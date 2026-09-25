@@ -1,6 +1,7 @@
 #include "converter/librw_session.h"
 
 #include "converter/ascii_text.h"
+#include "converter/librw_shape.h"
 #include "converter/raster_decode.h"
 #include "converter/rw_ids.h"
 
@@ -39,6 +40,22 @@ struct TxdJob {
     LibrwTxdLoad* load;
 };
 
+struct VisitClumpJob {
+    uint8_t* data;
+    uint32_t size;
+    ClumpVisitor visit;
+    void* context;
+    LibrwLoad* load;
+};
+
+struct VisitTxdJob {
+    uint8_t* data;
+    uint32_t size;
+    TexDictionaryVisitor visit;
+    void* context;
+    LibrwLoad* load;
+};
+
 // Runs a librw call under structured exception handling, so an access
 // violation on one malformed file is recorded instead of ending the scan.
 DWORD RunGuarded(GuardedCall call, void* context) {
@@ -48,95 +65,6 @@ DWORD RunGuarded(GuardedCall call, void* context) {
         return GetExceptionCode();
     }
     return 0;
-}
-
-// FNV-1a over a byte range, continuing from hash.
-uint64_t HashBytes(uint64_t hash, const void* data, size_t size) {
-    constexpr uint64_t kPrime = 0x100000001B3ull;
-    const uint8_t* bytes = static_cast<const uint8_t*>(data);
-    for (size_t i = 0; i < size; ++i) {
-        hash = (hash ^ bytes[i]) * kPrime;
-    }
-    return hash;
-}
-
-constexpr uint64_t kHashSeed = 0xCBF29CE484222325ull;
-
-// Per-vertex key over the attributes a morph target cannot change: texture
-// coordinates and skin bone indices and weights.
-std::vector<uint64_t> VertexKeys(const rw::Geometry* geometry, const rw::Skin* skin) {
-    std::vector<uint64_t> keys(static_cast<size_t>(geometry->numVertices), kHashSeed);
-    for (size_t i = 0; i < keys.size(); ++i) {
-        if (geometry->numTexCoordSets > 0 && geometry->texCoords[0] != nullptr) {
-            keys[i] = HashBytes(keys[i], &geometry->texCoords[0][i], sizeof(rw::TexCoords));
-        }
-        if (skin != nullptr) {
-            keys[i] = HashBytes(keys[i], skin->indices + 4 * i, 4);
-            keys[i] = HashBytes(keys[i], skin->weights + 4 * i, 4 * sizeof(float));
-        }
-    }
-    return keys;
-}
-
-// Hashes that ignore vertex and triangle order: the sorted vertex keys, and
-// the sorted triangles written as vertex keys, rotated to start at the
-// smallest key so the winding is kept.
-void HashUnordered(const rw::Geometry* geometry, const std::vector<uint64_t>& keys,
-                   LibrwGeometryShape& shape) {
-    std::vector<uint64_t> sorted = keys;
-    std::sort(sorted.begin(), sorted.end());
-    shape.vertexKeySetHash =
-        HashBytes(kHashSeed, sorted.data(), sorted.size() * sizeof(uint64_t));
-    std::vector<uint64_t> triangles;
-    for (int32_t i = 0; geometry->triangles != nullptr && i < geometry->numTriangles; ++i) {
-        const rw::Triangle& triangle = geometry->triangles[i];
-        uint64_t corners[3] = {keys[triangle.v[0]], keys[triangle.v[1]], keys[triangle.v[2]]};
-        std::rotate(corners, std::min_element(corners, corners + 3), corners + 3);
-        uint64_t hash = HashBytes(kHashSeed, corners, sizeof(corners));
-        triangles.push_back(HashBytes(hash, &triangle.matId, sizeof(triangle.matId)));
-    }
-    std::sort(triangles.begin(), triangles.end());
-    shape.triangleSetHash =
-        HashBytes(kHashSeed, triangles.data(), triangles.size() * sizeof(uint64_t));
-}
-
-LibrwGeometryShape DescribeGeometry(const rw::Geometry* geometry) {
-    LibrwGeometryShape shape;
-    shape.vertices = static_cast<uint32_t>(geometry->numVertices);
-    shape.triangles = static_cast<uint32_t>(geometry->numTriangles);
-    shape.materials = static_cast<uint32_t>(geometry->matList.numMaterials);
-    const size_t vertices = static_cast<size_t>(geometry->numVertices);
-    if (geometry->triangles != nullptr) {
-        shape.triangleHash = HashBytes(kHashSeed, geometry->triangles,
-                                       sizeof(rw::Triangle) * geometry->numTriangles);
-    }
-    if (geometry->numTexCoordSets > 0 && geometry->texCoords[0] != nullptr) {
-        shape.texCoordHash =
-            HashBytes(kHashSeed, geometry->texCoords[0], sizeof(rw::TexCoords) * vertices);
-    }
-    if (geometry->numMorphTargets > 0 && geometry->morphTargets[0].vertices != nullptr) {
-        shape.positionHash = HashBytes(kHashSeed, geometry->morphTargets[0].vertices,
-                                       sizeof(rw::V3d) * vertices);
-    }
-    const rw::Skin* skin = rw::Skin::get(geometry);
-    shape.skinned = skin != nullptr;
-    if (skin != nullptr) {
-        shape.skinHash = HashBytes(kHashSeed, skin->indices, 4 * vertices);
-        shape.skinHash = HashBytes(shape.skinHash, skin->weights, 4 * sizeof(float) * vertices);
-    }
-    HashUnordered(geometry, VertexKeys(geometry, skin), shape);
-    return shape;
-}
-
-LibrwClumpShape DescribeClump(rw::Clump* clump) {
-    LibrwClumpShape shape;
-    for (rw::LLLink* link = clump->atomics.link.next; link != clump->atomics.end();
-         link = link->next) {
-        const rw::Atomic* atomic = rw::Atomic::fromClump(link);
-        shape.atomics.push_back(atomic->geometry != nullptr ? DescribeGeometry(atomic->geometry)
-                                                            : LibrwGeometryShape{});
-    }
-    return shape;
 }
 
 // Reads clumps until the stream ends; player.img clothes hold three.
@@ -163,35 +91,90 @@ void ReadClumps(rw::StreamMemory& stream, rw::ChunkHeaderInfo& header, LibrwClum
     load.ok = true;
 }
 
+// Reads the first chunk header and, when it is a UV animation dictionary, the
+// dictionary; header then describes the chunk after it. San Andreas stores UV
+// animations in front of the clump, and materials look their animations up
+// in the current dictionary by name.
+bool ReadLeadingUvDictionary(rw::StreamMemory& stream, rw::ChunkHeaderInfo& header,
+                             rw::UVAnimDictionary*& dictionary, std::string& error) {
+    if (!rw::readChunkHeaderInfo(&stream, &header)) {
+        error = "cannot read the first chunk header";
+        return false;
+    }
+    if (header.type != rw::ID_UVANIMDICT) {
+        return true;
+    }
+    dictionary = rw::UVAnimDictionary::streamRead(&stream);
+    if (dictionary == nullptr) {
+        error = "UVAnimDictionary::streamRead failed";
+        return false;
+    }
+    rw::currentUVAnimDictionary = dictionary;
+    if (!rw::readChunkHeaderInfo(&stream, &header)) {
+        header.type = 0;
+    }
+    return true;
+}
+
+void ReleaseUvDictionary(rw::UVAnimDictionary* dictionary) {
+    rw::currentUVAnimDictionary = nullptr;
+    if (dictionary != nullptr) {
+        dictionary->destroy();
+    }
+}
+
 void LoadClumpJob(void* context) {
     ClumpJob& job = *static_cast<ClumpJob*>(context);
     LibrwClumpLoad& load = *job.load;
     rw::StreamMemory stream;
     stream.open(job.data, job.size);
     rw::ChunkHeaderInfo header{};
-    if (!rw::readChunkHeaderInfo(&stream, &header)) {
-        load.error = "cannot read the first chunk header";
+    rw::UVAnimDictionary* uvAnimations = nullptr;
+    if (ReadLeadingUvDictionary(stream, header, uvAnimations, load.error)) {
+        ReadClumps(stream, header, load);
+    }
+    ReleaseUvDictionary(uvAnimations);
+}
+
+void VisitClumpJobRun(void* context) {
+    VisitClumpJob& job = *static_cast<VisitClumpJob*>(context);
+    LibrwLoad& load = *job.load;
+    rw::StreamMemory stream;
+    stream.open(job.data, job.size);
+    rw::ChunkHeaderInfo header{};
+    rw::UVAnimDictionary* uvAnimations = nullptr;
+    if (ReadLeadingUvDictionary(stream, header, uvAnimations, load.error)) {
+        rw::Clump* clump = header.type == rw::ID_CLUMP ? rw::Clump::streamRead(&stream) : nullptr;
+        if (clump != nullptr) {
+            job.visit(clump, job.context);
+            clump->destroy();
+            load.ok = true;
+        } else {
+            load.error = header.type == rw::ID_CLUMP ? "Clump::streamRead failed"
+                                                     : "expected a Clump chunk, found " +
+                                                           ChunkLabel(header.type);
+        }
+    }
+    ReleaseUvDictionary(uvAnimations);
+}
+
+void VisitTxdJobRun(void* context) {
+    VisitTxdJob& job = *static_cast<VisitTxdJob*>(context);
+    rw::StreamMemory stream;
+    stream.open(job.data, job.size);
+    rw::ChunkHeaderInfo header{};
+    if (!rw::readChunkHeaderInfo(&stream, &header) || header.type != rw::ID_TEXDICTIONARY) {
+        job.load->error = "expected a Texture Dictionary chunk, found " + ChunkLabel(header.type);
         return;
     }
-    // San Andreas stores UV animations in a dictionary in front of the clump;
-    // materials look their animations up in the current dictionary by name.
-    rw::UVAnimDictionary* uvAnimations = nullptr;
-    if (header.type == rw::ID_UVANIMDICT) {
-        uvAnimations = rw::UVAnimDictionary::streamRead(&stream);
-        if (uvAnimations == nullptr) {
-            load.error = "UVAnimDictionary::streamRead failed";
-            return;
-        }
-        rw::currentUVAnimDictionary = uvAnimations;
-        if (!rw::readChunkHeaderInfo(&stream, &header)) {
-            header.type = 0;
-        }
+    rw::TexDictionary* txd = rw::TexDictionary::streamRead(&stream);
+    if (txd == nullptr) {
+        job.load->error = "TexDictionary::streamRead failed";
+        return;
     }
-    ReadClumps(stream, header, load);
-    rw::currentUVAnimDictionary = nullptr;
-    if (uvAnimations != nullptr) {
-        uvAnimations->destroy();
-    }
+    job.visit(txd, job.context);
+    txd->destroy();
+    job.load->ok = true;
 }
 
 LibrwTextureDecode DecodeTexture(rw::Texture* texture) {
@@ -391,14 +374,7 @@ LibrwClumpLoad LibrwSession::LoadClump(std::vector<uint8_t>& bytes) {
     LibrwClumpLoad load;
     ClumpJob job{bytes.data(), static_cast<uint32_t>(bytes.size()), &load};
     BeginCapture();
-    const DWORD exception = RunGuarded(LoadClumpJob, &job);
-    load.messages = EndCapture();
-    rw::currentUVAnimDictionary = nullptr;
-    if (exception != 0) {
-        load.ok = false;
-        load.error = "exception " + FormatHex(exception, 8) + " inside librw";
-    }
-    AppendFirstMessage(load);
+    FinishLoad(load, RunGuarded(LoadClumpJob, &job));
     return load;
 }
 
@@ -406,13 +382,35 @@ LibrwTxdLoad LibrwSession::LoadTexDictionary(std::vector<uint8_t>& bytes) {
     LibrwTxdLoad load;
     TxdJob job{bytes.data(), static_cast<uint32_t>(bytes.size()), &load};
     BeginCapture();
-    const DWORD exception = RunGuarded(LoadTxdJob, &job);
+    FinishLoad(load, RunGuarded(LoadTxdJob, &job));
+    return load;
+}
+
+void LibrwSession::FinishLoad(LibrwLoad& load, unsigned long exception) {
     load.messages = EndCapture();
+    rw::currentUVAnimDictionary = nullptr;
     if (exception != 0) {
         load.ok = false;
         load.error = "exception " + FormatHex(exception, 8) + " inside librw";
     }
     AppendFirstMessage(load);
+}
+
+LibrwLoad LibrwSession::VisitClump(std::vector<uint8_t>& bytes, ClumpVisitor visit,
+                                   void* context) {
+    LibrwLoad load;
+    VisitClumpJob job{bytes.data(), static_cast<uint32_t>(bytes.size()), visit, context, &load};
+    BeginCapture();
+    FinishLoad(load, RunGuarded(VisitClumpJobRun, &job));
+    return load;
+}
+
+LibrwLoad LibrwSession::VisitTexDictionary(std::vector<uint8_t>& bytes, TexDictionaryVisitor visit,
+                                           void* context) {
+    LibrwLoad load;
+    VisitTxdJob job{bytes.data(), static_cast<uint32_t>(bytes.size()), visit, context, &load};
+    BeginCapture();
+    FinishLoad(load, RunGuarded(VisitTxdJobRun, &job));
     return load;
 }
 

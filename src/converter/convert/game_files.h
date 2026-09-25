@@ -1,0 +1,33 @@
+#pragma once
+
+#include "converter/img_archive.h"
+
+#include <cstdint>
+#include <filesystem>
+#include <map>
+#include <string>
+#include <vector>
+
+namespace convert {
+
+// Read-only access to the game directory: files inside models\gta3.img by
+// name, and loose files by path relative to the game directory.
+class GameFiles {
+public:
+    bool Open(const std::filesystem::path& gameDir, std::string& error);
+
+    // name is the IMG entry name, compared case-insensitively.
+    bool HasImgEntry(const std::string& name) const;
+    bool ReadImgEntry(const std::string& name, std::vector<uint8_t>& bytes, std::string& error);
+    bool ReadLooseFile(const std::string& relative, std::vector<uint8_t>& bytes,
+                       std::string& error) const;
+    bool ReadLooseLines(const std::string& relative, std::vector<std::string>& lines,
+                        std::string& error) const;
+
+private:
+    std::filesystem::path root;
+    ImgArchive archive;
+    std::map<std::string, size_t> entries;
+};
+
+}

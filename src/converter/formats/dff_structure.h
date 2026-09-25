@@ -2,6 +2,7 @@
 
 #include "converter/formats/byte_reader.h"
 
+#include <array>
 #include <cstdint>
 #include <vector>
 
@@ -19,6 +20,8 @@ struct PluginChunk {
 using PluginList = std::vector<PluginChunk>;
 
 struct DffFrame {
+    // Right, up and at axes, then the position, relative to the parent.
+    std::array<float, 12> matrix{};
     int32_t parent = -1;
     PluginList plugins;
 };

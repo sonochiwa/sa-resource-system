@@ -1,0 +1,140 @@
+#pragma once
+
+#include "converter/convert/transform.h"
+
+#include <array>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+// The part of a vehicle model the loader turns into RenderWare objects,
+// described the same way for the vanilla DFF and for a glb read back, so the
+// two can be compared field by field. Names are the frame and texture names
+// the loader writes; vectors are GTA axes.
+namespace verify {
+
+struct FrameState {
+    std::string name;
+    // Name of the parent frame; empty for the clump root.
+    std::string parent;
+    convert::Matrix4 local;
+    // Index into ModelState::geometries, or -1.
+    int geometry = -1;
+};
+
+struct VertexState {
+    std::array<float, 3> position{};
+    std::array<float, 3> normal{};
+    std::array<std::array<float, 2>, 2> texCoords{};
+    std::array<uint8_t, 4> prelight{};
+    std::array<uint8_t, 4> night{};
+};
+
+struct MaterialState {
+    std::array<uint8_t, 4> colour{};
+    std::string texture;
+    float ambient = 1.0f;
+    float diffuse = 1.0f;
+    float specular = 1.0f;
+    bool envMap = false;
+    std::string envTexture;
+    float envCoefficient = 0.0f;
+    bool envFramebufferAlpha = false;
+    bool reflection = false;
+    // Scale X, Y, offset X, Y, shininess.
+    std::array<float, 5> reflectionValues{};
+    bool specularMaterial = false;
+    float specularLevel = 0.0f;
+    std::string specularTexture;
+};
+
+struct GeometryState {
+    bool normals = false;
+    bool lit = false;
+    bool prelit = false;
+    bool night = false;
+    bool modulate = false;
+    int texCoordSets = 0;
+    std::string pipeline;
+    std::vector<VertexState> vertices;
+    std::vector<std::array<uint32_t, 3>> triangles;
+    // Material slot of each triangle.
+    std::vector<int> triangleMaterials;
+    std::vector<MaterialState> materials;
+};
+
+struct TextureState {
+    std::string name;
+    // A glTF sampler exists only for textures that materials sample.
+    bool sampled = false;
+    uint32_t filterAddressing = 0;
+    bool alpha = false;
+    uint32_t width = 0;
+    uint32_t height = 0;
+    std::vector<uint8_t> rgba;
+};
+
+struct ShapeState {
+    std::array<float, 3> centre{};
+    // Sphere radius, or box size in size.
+    float radius = 0.0f;
+    std::array<float, 3> size{};
+    int surface = 0;
+    int piece = 0;
+    int lighting = 0;
+};
+
+struct FaceState {
+    std::array<std::array<float, 3>, 3> corners{};
+    int surface = 0;
+    int lighting = 0;
+};
+
+struct CollisionState {
+    bool present = false;
+    std::array<float, 3> boundsMin{};
+    std::array<float, 3> boundsMax{};
+    std::array<float, 3> sphereCentre{};
+    float sphereRadius = 0.0f;
+    std::vector<ShapeState> spheres;
+    std::vector<ShapeState> boxes;
+    std::vector<FaceState> faces;
+    std::vector<FaceState> shadowFaces;
+};
+
+// A 2dfx light: position, colour and the corona fields of extras.gtasa.
+struct LightState {
+    std::array<float, 3> position{};
+    std::array<uint8_t, 4> colour{};
+    std::string coronaTexture;
+    std::string shadowTexture;
+    // Far clip, point light range, corona size, shadow size.
+    std::array<float, 4> distances{};
+    int shadowIntensity = 0;
+    int shadowZDistance = 0;
+    int flash = 0;
+    bool reflection = false;
+    int flare = 0;
+    // The 16-bit flag word, fog type bits included.
+    int flags = 0;
+    std::array<int, 3> direction{0, 0, 100};
+};
+
+struct ModelState {
+    std::vector<FrameState> frames;
+    std::vector<GeometryState> geometries;
+    std::vector<TextureState> textures;
+    CollisionState collision;
+    std::vector<LightState> lights;
+};
+
+// Canonical text of a material, used to pair triangles across the two sides.
+std::string MaterialKey(const MaterialState& material);
+
+// The derived modulate flag: some material colour is not opaque white.
+bool NeedsModulate(const std::vector<MaterialState>& materials);
+
+// Frame names compare as the engine's frame search does.
+bool SameName(const std::string& a, const std::string& b);
+
+}

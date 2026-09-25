@@ -1,0 +1,91 @@
+#pragma once
+
+#include "converter/formats/breakable.h"
+#include "converter/formats/collision.h"
+#include "converter/formats/effect2d.h"
+#include "converter/formats/gta_plugins.h"
+#include "converter/formats/material_effects.h"
+#include "converter/librw_session.h"
+
+#include <array>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+// Everything a vanilla DFF holds, as plain data: geometry and materials read
+// by librw, frames and the Rockstar plugin chunks read by the tool's own
+// parsers. Indices follow the file's stream order.
+namespace convert {
+
+struct SourceFrame {
+    std::string name;
+    int parent = -1;
+    // Right, up and at axes, then the position, in the parent's space.
+    std::array<float, 12> matrix{};
+};
+
+struct SourceMaterial {
+    formats::Rgba colour;
+    float ambient = 1.0f;
+    float specular = 1.0f;
+    float diffuse = 1.0f;
+    bool textured = false;
+    std::string texture;
+    bool hasEffects = false;
+    formats::MaterialEffects effects;
+    bool hasReflection = false;
+    formats::ReflectionMaterial reflection;
+    bool hasSpecularMaterial = false;
+    formats::SpecularMaterial specularMaterial;
+};
+
+struct SourceTriangle {
+    std::array<uint16_t, 3> vertices{};
+    uint16_t material = 0;
+};
+
+struct SourceGeometry {
+    // The Geometry struct's format word: flags, texture coordinate set count.
+    uint32_t format = 0;
+    int texCoordSets = 0;
+    int morphTargets = 0;
+    std::vector<formats::Vec3> positions;
+    std::vector<formats::Vec3> normals;
+    std::vector<formats::Rgba> prelight;
+    std::array<std::vector<formats::Vec2>, 2> texCoords;
+    std::vector<SourceTriangle> triangles;
+    std::vector<SourceMaterial> materials;
+    formats::NightVertexColours night;
+    std::vector<formats::Effect2d> effects;
+    formats::Breakable breakable;
+};
+
+struct SourceAtomic {
+    int frame = -1;
+    int geometry = -1;
+    bool hasPipeline = false;
+    uint32_t pipeline = 0;
+};
+
+struct SourceModel {
+    std::vector<SourceFrame> frames;
+    std::vector<SourceGeometry> geometries;
+    std::vector<SourceAtomic> atomics;
+    bool hasCollision = false;
+    formats::ColModel collision;
+    bool hasUvAnimations = false;
+    uint32_t lights = 0;
+    // Plugin chunks and structures the conversion does not carry, one line each.
+    std::vector<std::string> unsupported;
+};
+
+// Geometry format flags (rpGEOMETRY*).
+constexpr uint32_t kGeometryPrelit = 0x08;
+constexpr uint32_t kGeometryNormals = 0x10;
+constexpr uint32_t kGeometryLight = 0x20;
+constexpr uint32_t kGeometryModulate = 0x40;
+
+bool LoadSourceModel(LibrwSession& session, std::vector<uint8_t>& bytes, SourceModel& model,
+                     std::string& error);
+
+}

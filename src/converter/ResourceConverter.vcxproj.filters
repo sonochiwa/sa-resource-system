@@ -1,14 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
+    <Filter Include="convert" />
     <Filter Include="formats" />
+    <Filter Include="gltf" />
     <Filter Include="vendor" />
+    <Filter Include="vendor\cgltf" />
+    <Filter Include="vendor\cgltf\include" />
     <Filter Include="vendor\librw" />
     <Filter Include="vendor\librw\src" />
     <Filter Include="vendor\librw\src\d3d" />
     <Filter Include="vendor\librw\src\gl" />
     <Filter Include="vendor\librw\src\lodepng" />
     <Filter Include="vendor\librw\src\ps2" />
+    <Filter Include="verify" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="ResourceConverter.cpp" />
@@ -16,6 +21,75 @@
     <ClCompile Include="asset_inventory.cpp" />
     <ClCompile Include="clump_validation.cpp" />
     <ClCompile Include="collision_validation.cpp" />
+    <ClCompile Include="convert\asset_options.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
+    <ClCompile Include="convert\collision_builder.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
+    <ClCompile Include="convert\convert_command.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
+    <ClCompile Include="convert\dff_model.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
+    <ClCompile Include="convert\dff_plugins.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
+    <ClCompile Include="convert\effect_builder.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
+    <ClCompile Include="convert\frame_plan.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
+    <ClCompile Include="convert\game_files.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
+    <ClCompile Include="convert\handling_definition.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
+    <ClCompile Include="convert\handling_manifest.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
+    <ClCompile Include="convert\material_builder.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
+    <ClCompile Include="convert\material_semantics.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
+    <ClCompile Include="convert\mesh_builder.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
+    <ClCompile Include="convert\surface_names.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
+    <ClCompile Include="convert\texture_binder.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
+    <ClCompile Include="convert\texture_library.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
+    <ClCompile Include="convert\transform.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
+    <ClCompile Include="convert\vehicle_converter.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
+    <ClCompile Include="convert\vehicle_definition.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
+    <ClCompile Include="convert\vehicle_manifest.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
+    <ClCompile Include="convert\vehicle_role_tables.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
+    <ClCompile Include="convert\vehicle_roles.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
+    <ClCompile Include="convert\vehicle_scene.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
     <ClCompile Include="dff_validation.cpp" />
     <ClCompile Include="effect_validation.cpp" />
     <ClCompile Include="file_io.cpp" />
@@ -53,13 +127,27 @@
     <ClCompile Include="formats\uv_anim_dictionary.cpp">
       <Filter>formats</Filter>
     </ClCompile>
+    <ClCompile Include="gltf\cgltf_library.cpp">
+      <Filter>gltf</Filter>
+    </ClCompile>
+    <ClCompile Include="gltf\glb_reader.cpp">
+      <Filter>gltf</Filter>
+    </ClCompile>
+    <ClCompile Include="gltf\glb_writer.cpp">
+      <Filter>gltf</Filter>
+    </ClCompile>
+    <ClCompile Include="gltf\gltf_document.cpp">
+      <Filter>gltf</Filter>
+    </ClCompile>
     <ClCompile Include="ide_catalog.cpp" />
     <ClCompile Include="ifp_validation.cpp" />
     <ClCompile Include="img_archive.cpp" />
     <ClCompile Include="inspect.cpp" />
+    <ClCompile Include="json_reader.cpp" />
     <ClCompile Include="json_writer.cpp" />
     <ClCompile Include="librw_gl3_caps.cpp" />
     <ClCompile Include="librw_session.cpp" />
+    <ClCompile Include="librw_shape.cpp" />
     <ClCompile Include="markdown_text.cpp" />
     <ClCompile Include="plugin_validation.cpp" />
     <ClCompile Include="raster_decode.cpp" />
@@ -72,6 +160,39 @@
     <ClCompile Include="rw_ids.cpp" />
     <ClCompile Include="rw_scan.cpp" />
     <ClCompile Include="texture_usage.cpp" />
+    <ClCompile Include="verify\geometry_compare.cpp">
+      <Filter>verify</Filter>
+    </ClCompile>
+    <ClCompile Include="verify\glb_collision.cpp">
+      <Filter>verify</Filter>
+    </ClCompile>
+    <ClCompile Include="verify\glb_geometry.cpp">
+      <Filter>verify</Filter>
+    </ClCompile>
+    <ClCompile Include="verify\glb_state.cpp">
+      <Filter>verify</Filter>
+    </ClCompile>
+    <ClCompile Include="verify\glb_textures.cpp">
+      <Filter>verify</Filter>
+    </ClCompile>
+    <ClCompile Include="verify\loader_frames.cpp">
+      <Filter>verify</Filter>
+    </ClCompile>
+    <ClCompile Include="verify\model_state.cpp">
+      <Filter>verify</Filter>
+    </ClCompile>
+    <ClCompile Include="verify\reference_state.cpp">
+      <Filter>verify</Filter>
+    </ClCompile>
+    <ClCompile Include="verify\state_compare.cpp">
+      <Filter>verify</Filter>
+    </ClCompile>
+    <ClCompile Include="verify\vehicle_verifier.cpp">
+      <Filter>verify</Filter>
+    </ClCompile>
+    <ClCompile Include="verify\verify_command.cpp">
+      <Filter>verify</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\vendor\librw\src\anim.cpp">
       <Filter>vendor\librw\src</Filter>
     </ClCompile>
@@ -241,6 +362,72 @@
     <ClInclude Include="binary.h" />
     <ClInclude Include="clump_validation.h" />
     <ClInclude Include="collision_validation.h" />
+    <ClInclude Include="convert\asset_options.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\collision_builder.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\convert_command.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\dff_model.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\dff_plugins.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\effect_builder.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\frame_plan.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\game_files.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\handling_definition.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\handling_manifest.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\material_builder.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\material_semantics.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\mesh_builder.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\surface_names.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\texture_binder.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\texture_library.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\transform.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\vehicle_converter.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\vehicle_definition.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\vehicle_manifest.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\vehicle_roles.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\vehicle_scene.h">
+      <Filter>convert</Filter>
+    </ClInclude>
     <ClInclude Include="dff_validation.h" />
     <ClInclude Include="effect_validation.h" />
     <ClInclude Include="file_io.h" />
@@ -278,12 +465,23 @@
     <ClInclude Include="formats\uv_anim_dictionary.h">
       <Filter>formats</Filter>
     </ClInclude>
+    <ClInclude Include="gltf\glb_reader.h">
+      <Filter>gltf</Filter>
+    </ClInclude>
+    <ClInclude Include="gltf\glb_writer.h">
+      <Filter>gltf</Filter>
+    </ClInclude>
+    <ClInclude Include="gltf\gltf_document.h">
+      <Filter>gltf</Filter>
+    </ClInclude>
     <ClInclude Include="ide_catalog.h" />
     <ClInclude Include="ifp_validation.h" />
     <ClInclude Include="img_archive.h" />
     <ClInclude Include="inspect.h" />
+    <ClInclude Include="json_reader.h" />
     <ClInclude Include="json_writer.h" />
     <ClInclude Include="librw_session.h" />
+    <ClInclude Include="librw_shape.h" />
     <ClInclude Include="markdown_text.h" />
     <ClInclude Include="plugin_validation.h" />
     <ClInclude Include="raster_decode.h" />
@@ -296,6 +494,36 @@
     <ClInclude Include="rw_ids.h" />
     <ClInclude Include="rw_scan.h" />
     <ClInclude Include="texture_usage.h" />
+    <ClInclude Include="verify\glb_parts.h">
+      <Filter>verify</Filter>
+    </ClInclude>
+    <ClInclude Include="verify\glb_state.h">
+      <Filter>verify</Filter>
+    </ClInclude>
+    <ClInclude Include="verify\loader_frames.h">
+      <Filter>verify</Filter>
+    </ClInclude>
+    <ClInclude Include="verify\model_state.h">
+      <Filter>verify</Filter>
+    </ClInclude>
+    <ClInclude Include="verify\reference_state.h">
+      <Filter>verify</Filter>
+    </ClInclude>
+    <ClInclude Include="verify\state_compare.h">
+      <Filter>verify</Filter>
+    </ClInclude>
+    <ClInclude Include="verify\vehicle_verifier.h">
+      <Filter>verify</Filter>
+    </ClInclude>
+    <ClInclude Include="verify\verify_command.h">
+      <Filter>verify</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\vendor\cgltf\include\cgltf.h">
+      <Filter>vendor\cgltf\include</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\vendor\cgltf\include\cgltf_write.h">
+      <Filter>vendor\cgltf\include</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\vendor\librw\rw.h">
       <Filter>vendor\librw</Filter>
     </ClInclude>
@@ -379,6 +607,9 @@
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
+    <None Include="..\..\vendor\cgltf\LICENSE">
+      <Filter>vendor\cgltf</Filter>
+    </None>
     <None Include="..\..\vendor\librw\src\base.err">
       <Filter>vendor\librw\src</Filter>
     </None>

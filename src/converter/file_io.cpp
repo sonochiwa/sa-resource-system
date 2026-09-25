@@ -44,18 +44,44 @@ bool ReadFileBytes(const std::filesystem::path& path, std::vector<uint8_t>& byte
     return true;
 }
 
-bool WriteFileText(const std::filesystem::path& path, std::string_view text, std::string& error) {
+bool ReadFileLines(const std::filesystem::path& path, std::vector<std::string>& lines,
+                   std::string& error) {
+    std::vector<uint8_t> bytes;
+    if (!ReadFileBytes(path, bytes, error)) {
+        return false;
+    }
+    std::string current;
+    for (uint8_t byte : bytes) {
+        if (byte == '\n') {
+            lines.push_back(current);
+            current.clear();
+        } else {
+            current.push_back(static_cast<char>(byte));
+        }
+    }
+    if (!current.empty()) {
+        lines.push_back(current);
+    }
+    return true;
+}
+
+bool WriteFileBytes(const std::filesystem::path& path, const void* data, size_t size,
+                    std::string& error) {
     FILE* file = nullptr;
     const errno_t openResult = _wfopen_s(&file, path.c_str(), L"wb");
     if (openResult != 0 || file == nullptr) {
         error = "cannot create " + PathToUtf8(path) + ": " + DescribeErrno(openResult);
         return false;
     }
-    const size_t written = std::fwrite(text.data(), 1, text.size(), file);
+    const size_t written = size == 0 ? 0 : std::fwrite(data, 1, size, file);
     const bool closed = std::fclose(file) == 0;
-    if (written != text.size() || !closed) {
+    if (written != size || !closed) {
         error = "cannot write " + PathToUtf8(path);
         return false;
     }
     return true;
+}
+
+bool WriteFileText(const std::filesystem::path& path, std::string_view text, std::string& error) {
+    return WriteFileBytes(path, text.data(), text.size(), error);
 }

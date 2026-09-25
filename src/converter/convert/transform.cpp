@@ -1,0 +1,206 @@
+#include "converter/convert/transform.h"
+
+#include <algorithm>
+#include <cmath>
+
+namespace convert {
+
+namespace {
+
+// Columns within this of orthogonal and unit length count as a rotation.
+constexpr double kOrthogonalTolerance = 1e-5;
+constexpr double kUnitScaleTolerance = 1e-6;
+
+// The axis change as a matrix: glTF = C * GTA, and C is a rotation, so its
+// inverse is its transpose.
+Matrix4 AxisChange() {
+    Matrix4 c;
+    c.m = {1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0, 0, 0, 0, 0, 1};
+    return c;
+}
+
+Matrix4 Transpose3(const Matrix4& matrix) {
+    Matrix4 result = matrix;
+    for (int row = 0; row < 3; ++row) {
+        for (int column = 0; column < 3; ++column) {
+            result.At(row, column) = matrix.At(column, row);
+        }
+    }
+    return result;
+}
+
+double Dot(const double* a, const double* b) {
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+}
+
+std::array<float, 4> QuaternionFromRotation(const double r[3][3]) {
+    // r[row][column]; Shepperd's method picks the largest diagonal term for stability.
+    const double trace = r[0][0] + r[1][1] + r[2][2];
+    double q[4];
+    if (trace > 0.0) {
+        const double s = std::sqrt(trace + 1.0) * 2.0;
+        q[3] = 0.25 * s;
+        q[0] = (r[2][1] - r[1][2]) / s;
+        q[1] = (r[0][2] - r[2][0]) / s;
+        q[2] = (r[1][0] - r[0][1]) / s;
+    } else if (r[0][0] > r[1][1] && r[0][0] > r[2][2]) {
+        const double s = std::sqrt(1.0 + r[0][0] - r[1][1] - r[2][2]) * 2.0;
+        q[3] = (r[2][1] - r[1][2]) / s;
+        q[0] = 0.25 * s;
+        q[1] = (r[0][1] + r[1][0]) / s;
+        q[2] = (r[0][2] + r[2][0]) / s;
+    } else if (r[1][1] > r[2][2]) {
+        const double s = std::sqrt(1.0 + r[1][1] - r[0][0] - r[2][2]) * 2.0;
+        q[3] = (r[0][2] - r[2][0]) / s;
+        q[0] = (r[0][1] + r[1][0]) / s;
+        q[1] = 0.25 * s;
+        q[2] = (r[1][2] + r[2][1]) / s;
+    } else {
+        const double s = std::sqrt(1.0 + r[2][2] - r[0][0] - r[1][1]) * 2.0;
+        q[3] = (r[1][0] - r[0][1]) / s;
+        q[0] = (r[0][2] + r[2][0]) / s;
+        q[1] = (r[1][2] + r[2][1]) / s;
+        q[2] = 0.25 * s;
+    }
+    const double length = std::sqrt(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]);
+    std::array<float, 4> result{};
+    for (size_t i = 0; i < 4; ++i) {
+        result[i] = static_cast<float>(q[i] / length);
+    }
+    return result;
+}
+
+}
+
+Matrix4 FromRwFrame(const std::array<float, 12>& rightUpAtPos) {
+    Matrix4 result;
+    for (int column = 0; column < 4; ++column) {
+        for (int row = 0; row < 3; ++row) {
+            result.At(row, column) = rightUpAtPos[static_cast<size_t>(column * 3 + row)];
+        }
+    }
+    return result;
+}
+
+Matrix4 Multiply(const Matrix4& a, const Matrix4& b) {
+    Matrix4 result;
+    for (int row = 0; row < 4; ++row) {
+        for (int column = 0; column < 4; ++column) {
+            double sum = 0.0;
+            for (int k = 0; k < 4; ++k) {
+                sum += a.At(row, k) * b.At(k, column);
+            }
+            result.At(row, column) = sum;
+        }
+    }
+    return result;
+}
+
+Matrix4 InverseAffine(const Matrix4& matrix) {
+    const double a = matrix.At(0, 0), b = matrix.At(0, 1), c = matrix.At(0, 2);
+    const double d = matrix.At(1, 0), e = matrix.At(1, 1), f = matrix.At(1, 2);
+    const double g = matrix.At(2, 0), h = matrix.At(2, 1), i = matrix.At(2, 2);
+    const double det = a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g);
+    Matrix4 result;
+    if (std::fabs(det) < 1e-12) {
+        return result;
+    }
+    const double inv[3][3] = {
+        {(e * i - f * h) / det, (c * h - b * i) / det, (b * f - c * e) / det},
+        {(f * g - d * i) / det, (a * i - c * g) / det, (c * d - a * f) / det},
+        {(d * h - e * g) / det, (b * g - a * h) / det, (a * e - b * d) / det}};
+    for (int row = 0; row < 3; ++row) {
+        double translation = 0.0;
+        for (int column = 0; column < 3; ++column) {
+            result.At(row, column) = inv[row][column];
+            translation -= inv[row][column] * matrix.At(column, 3);
+        }
+        result.At(row, 3) = translation;
+    }
+    return result;
+}
+
+Vec3d TransformPoint(const Matrix4& matrix, const Vec3d& point) {
+    Vec3d result;
+    result.x = matrix.At(0, 0) * point.x + matrix.At(0, 1) * point.y + matrix.At(0, 2) * point.z +
+               matrix.At(0, 3);
+    result.y = matrix.At(1, 0) * point.x + matrix.At(1, 1) * point.y + matrix.At(1, 2) * point.z +
+               matrix.At(1, 3);
+    result.z = matrix.At(2, 0) * point.x + matrix.At(2, 1) * point.y + matrix.At(2, 2) * point.z +
+               matrix.At(2, 3);
+    return result;
+}
+
+Matrix4 GtaToGltf(const Matrix4& matrix) {
+    const Matrix4 c = AxisChange();
+    return Multiply(Multiply(c, matrix), Transpose3(c));
+}
+
+Matrix4 GltfToGta(const Matrix4& matrix) {
+    const Matrix4 c = AxisChange();
+    return Multiply(Multiply(Transpose3(c), matrix), c);
+}
+
+std::array<float, 3> GtaToGltf(float x, float y, float z) {
+    return {x, z, -y};
+}
+
+std::array<float, 3> GltfToGta(float x, float y, float z) {
+    return {x, -z, y};
+}
+
+void SetNodeTransform(const Matrix4& gltfMatrix, gltf::Node& node) {
+    double axes[3][3];
+    double scale[3];
+    for (int column = 0; column < 3; ++column) {
+        for (int row = 0; row < 3; ++row) {
+            axes[column][row] = gltfMatrix.At(row, column);
+        }
+        scale[column] = std::sqrt(Dot(axes[column], axes[column]));
+    }
+    const double det = axes[0][0] * (axes[1][1] * axes[2][2] - axes[1][2] * axes[2][1]) -
+                       axes[1][0] * (axes[0][1] * axes[2][2] - axes[0][2] * axes[2][1]) +
+                       axes[2][0] * (axes[0][1] * axes[1][2] - axes[0][2] * axes[1][1]);
+    const auto perpendicular = [&](int a, int b) {
+        return std::fabs(Dot(axes[a], axes[b])) < kOrthogonalTolerance * scale[a] * scale[b];
+    };
+    const bool orthogonal = perpendicular(0, 1) && perpendicular(0, 2) && perpendicular(1, 2);
+    if (!orthogonal || det <= 0.0 || scale[0] == 0.0 || scale[1] == 0.0 || scale[2] == 0.0) {
+        node.hasMatrix = true;
+        for (size_t i = 0; i < 16; ++i) {
+            node.matrix[i] = static_cast<float>(gltfMatrix.m[i]);
+        }
+        return;
+    }
+    double rotation[3][3];
+    for (int column = 0; column < 3; ++column) {
+        for (int row = 0; row < 3; ++row) {
+            rotation[row][column] = axes[column][row] / scale[column];
+        }
+        const bool unit = std::fabs(scale[column] - 1.0) < kUnitScaleTolerance;
+        node.scale[static_cast<size_t>(column)] = unit ? 1.0f : static_cast<float>(scale[column]);
+        node.translation[static_cast<size_t>(column)] =
+            static_cast<float>(gltfMatrix.At(column, 3));
+    }
+    node.rotation = QuaternionFromRotation(rotation);
+    const bool identityRotation = std::fabs(node.rotation[0]) < 1e-8f &&
+                                  std::fabs(node.rotation[1]) < 1e-8f &&
+                                  std::fabs(node.rotation[2]) < 1e-8f;
+    if (identityRotation) {
+        node.rotation = {0.0f, 0.0f, 0.0f, 1.0f};
+    }
+}
+
+bool IsIdentity(const Matrix4& matrix, double tolerance) {
+    return MaxDifference(matrix, Matrix4{}) <= tolerance;
+}
+
+double MaxDifference(const Matrix4& a, const Matrix4& b) {
+    double result = 0.0;
+    for (size_t i = 0; i < 16; ++i) {
+        result = std::max(result, std::fabs(a.m[i] - b.m[i]));
+    }
+    return result;
+}
+
+}

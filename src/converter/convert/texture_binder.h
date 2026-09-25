@@ -1,0 +1,45 @@
+#pragma once
+
+#include "converter/convert/texture_library.h"
+#include "converter/gltf/gltf_document.h"
+
+#include <map>
+#include <string>
+
+namespace convert {
+
+// Resolves material texture names the way the game does for vehicles
+// (vehicle.txd first, then the model's own dictionary) and adds the glTF
+// images, samplers and textures they need. Shared textures are referenced by
+// URI; the model's own textures are embedded as PNG.
+class TextureBinder {
+public:
+    TextureBinder(gltf::Document& target, const TextureDictionary& sharedTextures,
+                  const TextureDictionary& modelTextures, std::string sharedUri);
+
+    const TextureImage* Resolve(const std::string& name) const;
+    bool IsShared(const std::string& name) const;
+    // glTF texture index for a base colour texture, or -1 when neither
+    // dictionary has the name.
+    int TextureFor(const std::string& name, std::string& error);
+    // Value for a textureRef in extras: the relative URI of a shared texture,
+    // or the name of an embedded image (added even when no material samples it).
+    bool ReferenceFor(const std::string& name, std::string& reference, std::string& error);
+
+private:
+    int ImageFor(const TextureImage& texture, bool shared, std::string& error);
+    int SamplerFor(uint32_t filterAddressing);
+
+    gltf::Document& document;
+    const TextureDictionary& shared;
+    const TextureDictionary& model;
+    std::string sharedUriPrefix;
+    std::map<std::string, int> images;
+    std::map<std::string, int> textures;
+    std::map<uint32_t, int> samplers;
+};
+
+// glTF sampler values for a RenderWare filter mode and addressing word.
+gltf::Sampler SamplerFromRw(uint32_t filterAddressing);
+
+}

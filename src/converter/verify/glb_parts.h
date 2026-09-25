@@ -1,0 +1,56 @@
+#pragma once
+
+#include "converter/convert/transform.h"
+#include "converter/json_reader.h"
+#include "converter/verify/model_state.h"
+
+#include <filesystem>
+#include <string>
+#include <vector>
+
+struct cgltf_extras;
+struct cgltf_image;
+struct cgltf_material;
+struct cgltf_mesh;
+struct cgltf_node;
+
+namespace gltf {
+class LoadedGlb;
+}
+
+// Readers for the pieces of a glb that BuildGlbState assembles.
+namespace verify {
+
+// Parses extras and returns the "gtasa" member, or nullptr.
+const JsonValue* ReadGtasaExtras(const cgltf_extras& extras, JsonValue& storage);
+
+// A name with Blender's ".001" duplicate suffix removed.
+std::string StripBlenderSuffix(const std::string& name);
+
+// Texture name of an image: its name, else the file stem of its URI.
+std::string ImageTextureName(const cgltf_image* image);
+// Texture name of an extras textureRef (an image name or a relative URI).
+std::string TextureRefName(const std::string& reference);
+
+GeometryState ReadGeometry(const cgltf_mesh* mesh, const JsonValue* gtasa,
+                           std::vector<std::string>& problems);
+
+// Textures named by the materials of all geometries: sampler, alpha and pixels.
+void ReadTextures(const gltf::LoadedGlb& glb, const std::filesystem::path& glbPath,
+                  const std::vector<GeometryState>& geometries,
+                  std::vector<TextureState>& textures, std::vector<std::string>& problems);
+
+// Collision shapes, collision meshes and lights, with their transforms
+// relative to the model root.
+void ReadCollisionNode(const cgltf_node* node, const JsonValue& collision,
+                       const convert::Matrix4& toRoot, CollisionState& state,
+                       std::vector<std::string>& problems);
+void ReadLightNode(const cgltf_node* node, const JsonValue& corona,
+                   const convert::Matrix4& toRoot, std::vector<LightState>& lights,
+                   std::vector<std::string>& problems);
+void ReadCollisionBounds(const JsonValue& root, CollisionState& state);
+
+// Local transform of a node in GTA axes.
+convert::Matrix4 NodeLocalGta(const cgltf_node* node);
+
+}

@@ -1,0 +1,44 @@
+#pragma once
+
+#include "converter/gltf/gltf_document.h"
+
+#include <array>
+
+// Affine transforms and the axis change between GTA and glTF. GTA axes are X
+// right, Y forward, Z up; glTF is Y up, so GTA (x, y, z) = glTF (x, -z, y).
+namespace convert {
+
+// Column-major 4x4 matrix, as glTF stores it.
+struct Matrix4 {
+    std::array<double, 16> m{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+
+    double& At(int row, int column) { return m[static_cast<size_t>(column * 4 + row)]; }
+    double At(int row, int column) const { return m[static_cast<size_t>(column * 4 + row)]; }
+};
+
+struct Vec3d {
+    double x = 0.0;
+    double y = 0.0;
+    double z = 0.0;
+};
+
+// A RenderWare frame matrix: the right, up and at axes and the position.
+Matrix4 FromRwFrame(const std::array<float, 12>& rightUpAtPos);
+Matrix4 Multiply(const Matrix4& a, const Matrix4& b);
+// Inverse of an affine matrix; singular matrices return identity.
+Matrix4 InverseAffine(const Matrix4& matrix);
+Vec3d TransformPoint(const Matrix4& matrix, const Vec3d& point);
+
+Matrix4 GtaToGltf(const Matrix4& matrix);
+Matrix4 GltfToGta(const Matrix4& matrix);
+std::array<float, 3> GtaToGltf(float x, float y, float z);
+std::array<float, 3> GltfToGta(float x, float y, float z);
+
+// Writes the matrix as translation, rotation and scale when it has that
+// form, else as a matrix.
+void SetNodeTransform(const Matrix4& gltfMatrix, gltf::Node& node);
+
+bool IsIdentity(const Matrix4& matrix, double tolerance);
+double MaxDifference(const Matrix4& a, const Matrix4& b);
+
+}

@@ -1,0 +1,232 @@
+#include "converter/verify/state_compare.h"
+
+#include "converter/ascii_text.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <map>
+
+namespace verify {
+
+namespace {
+
+constexpr double kTransformTolerance = 1e-4;
+constexpr float kShapeTolerance = 1e-4f;
+
+std::string Fixed(float value) {
+    char text[32];
+    std::snprintf(text, sizeof(text), "%.4f", static_cast<double>(value));
+    // "-0.0000" and "0.0000" are the same position.
+    return std::string(text) == "-0.0000" ? "0.0000" : text;
+}
+
+std::string PointKey(const std::array<float, 3>& point) {
+    return Fixed(point[0]) + "," + Fixed(point[1]) + "," + Fixed(point[2]);
+}
+
+void CompareFrames(const ModelState& reference, const ModelState& converted,
+                   CompareReport& report) {
+    std::map<std::string, const FrameState*> byName;
+    for (const FrameState& frame : converted.frames) {
+        byName[ToLowerAscii(frame.name)] = &frame;
+    }
+    size_t matched = 0;
+    for (const FrameState& frame : reference.frames) {
+        const auto found = byName.find(ToLowerAscii(frame.name));
+        if (found == byName.end()) {
+            report.differences.push_back("frame " + frame.name + " missing from the glb");
+            continue;
+        }
+        const FrameState& other = *found->second;
+        byName.erase(found);
+        ++matched;
+        if (!SameName(frame.parent, other.parent)) {
+            report.differences.push_back("frame " + frame.name + ": parent " + frame.parent +
+                                         " in the DFF, " + other.parent + " in the glb");
+        }
+        const double drift = convert::MaxDifference(frame.local, other.local);
+        if (drift > kTransformTolerance) {
+            report.differences.push_back("frame " + frame.name + ": transform differs by " +
+                                         std::to_string(drift));
+        }
+        if ((frame.geometry >= 0) != (other.geometry >= 0)) {
+            report.differences.push_back("frame " + frame.name + ": atomic only on one side");
+        } else if (frame.geometry >= 0) {
+            CompareGeometry(frame.name, reference.geometries[static_cast<size_t>(frame.geometry)],
+                            converted.geometries[static_cast<size_t>(other.geometry)], report);
+        }
+    }
+    for (const auto& [name, frame] : byName) {
+        report.differences.push_back("frame " + frame->name + " only in the glb");
+    }
+    report.summary.push_back("frames: " + std::to_string(reference.frames.size()) + " -> " +
+                             std::to_string(converted.frames.size()) + ", " +
+                             std::to_string(matched) + " matched by name");
+}
+
+// rwFILTERNEAREST, MIPNEAREST and MIPLINEAR sample the texel point; the
+// others filter linearly. glTF tools keep that split and the addressing.
+bool SameSamplingClass(uint32_t a, uint32_t b) {
+    const auto point = [](uint32_t filterAddressing) {
+        const uint32_t filter = filterAddressing & 0xFF;
+        return filter == 1 || filter == 3 || filter == 4;
+    };
+    return (a & 0xFF00) == (b & 0xFF00) && point(a) == point(b);
+}
+
+bool SamePixels(const TextureState& a, const TextureState& b) {
+    if (a.width != b.width || a.height != b.height || a.rgba.size() != b.rgba.size()) {
+        return false;
+    }
+    for (size_t i = 0; i < a.rgba.size(); ++i) {
+        // A texture without alpha keeps only its colour channels.
+        if ((i % 4 != 3 || a.alpha) && a.rgba[i] != b.rgba[i]) {
+            return false;
+        }
+    }
+    return true;
+}
+
+void CompareTextures(const ModelState& reference, const ModelState& converted,
+                     CompareReport& report) {
+    std::map<std::string, const TextureState*> byName;
+    for (const TextureState& texture : converted.textures) {
+        byName[ToLowerAscii(texture.name)] = &texture;
+    }
+    for (const TextureState& texture : reference.textures) {
+        const auto found = byName.find(ToLowerAscii(texture.name));
+        if (found == byName.end()) {
+            report.differences.push_back("texture " + texture.name + " missing from the glb");
+            continue;
+        }
+        const TextureState& other = *found->second;
+        byName.erase(found);
+        if (texture.sampled && other.sampled &&
+            texture.filterAddressing != other.filterAddressing) {
+            const std::string line = "texture " + texture.name + ": filter and addressing " +
+                                     FormatHex(texture.filterAddressing, 4) + " in the TXD, " +
+                                     FormatHex(other.filterAddressing, 4) + " in the glb";
+            if (SameSamplingClass(texture.filterAddressing, other.filterAddressing)) {
+                report.explained.push_back(line +
+                                           " (same point/linear sampling and addressing; "
+                                           "Blender writes only Closest or Linear samplers)");
+            } else {
+                report.differences.push_back(line);
+            }
+        }
+        if (texture.alpha != other.alpha) {
+            report.differences.push_back("texture " + texture.name + ": alpha channel differs");
+        }
+        if (!SamePixels(texture, other)) {
+            report.differences.push_back("texture " + texture.name + ": pixels differ");
+        }
+    }
+    for (const auto& [name, texture] : byName) {
+        report.differences.push_back("texture " + texture->name + " only in the glb");
+    }
+    report.summary.push_back("textures: " + std::to_string(reference.textures.size()) + " -> " +
+                             std::to_string(converted.textures.size()) +
+                             ", names, samplers, alpha and pixels");
+}
+
+std::vector<std::string> ShapeKeys(const std::vector<ShapeState>& shapes) {
+    std::vector<std::string> keys;
+    for (const ShapeState& shape : shapes) {
+        keys.push_back(PointKey(shape.centre) + " r" + Fixed(shape.radius) + " s" +
+                       PointKey(shape.size) + " " + std::to_string(shape.surface) + "/" +
+                       std::to_string(shape.piece) + "/" + std::to_string(shape.lighting));
+    }
+    std::sort(keys.begin(), keys.end());
+    return keys;
+}
+
+std::vector<std::string> FaceKeys(const std::vector<FaceState>& faces) {
+    std::vector<std::string> keys;
+    for (const FaceState& face : faces) {
+        std::array<std::string, 3> corners = {PointKey(face.corners[0]), PointKey(face.corners[1]),
+                                              PointKey(face.corners[2])};
+        std::rotate(corners.begin(), std::min_element(corners.begin(), corners.end()),
+                    corners.end());
+        keys.push_back(corners[0] + ";" + corners[1] + ";" + corners[2] + " " +
+                       std::to_string(face.surface) + "/" + std::to_string(face.lighting));
+    }
+    std::sort(keys.begin(), keys.end());
+    return keys;
+}
+
+bool CloseArrays(const std::array<float, 3>& a, const std::array<float, 3>& b) {
+    for (size_t i = 0; i < 3; ++i) {
+        if (std::fabs(a[i] - b[i]) > kShapeTolerance) {
+            return false;
+        }
+    }
+    return true;
+}
+
+void CompareCollision(const CollisionState& a, const CollisionState& b, CompareReport& report) {
+    if (a.present != b.present) {
+        report.differences.push_back("collision present only on one side");
+        return;
+    }
+    if (!CloseArrays(a.boundsMin, b.boundsMin) || !CloseArrays(a.boundsMax, b.boundsMax) ||
+        !CloseArrays(a.sphereCentre, b.sphereCentre) ||
+        std::fabs(a.sphereRadius - b.sphereRadius) > kShapeTolerance) {
+        report.differences.push_back("collision bounds differ");
+    }
+    const std::pair<const char*, bool> checks[] = {
+        {"spheres", ShapeKeys(a.spheres) == ShapeKeys(b.spheres)},
+        {"boxes", ShapeKeys(a.boxes) == ShapeKeys(b.boxes)},
+        {"faces", FaceKeys(a.faces) == FaceKeys(b.faces)},
+        {"shadow faces", FaceKeys(a.shadowFaces) == FaceKeys(b.shadowFaces)},
+    };
+    for (const auto& [what, same] : checks) {
+        if (!same) {
+            report.differences.push_back(std::string("collision ") + what + " differ");
+        }
+    }
+    report.summary.push_back(
+        "collision: spheres " + std::to_string(a.spheres.size()) + " -> " +
+        std::to_string(b.spheres.size()) + ", boxes " + std::to_string(a.boxes.size()) + " -> " +
+        std::to_string(b.boxes.size()) + ", faces " + std::to_string(a.faces.size()) + " -> " +
+        std::to_string(b.faces.size()) + ", shadow faces " + std::to_string(a.shadowFaces.size()) +
+        " -> " + std::to_string(b.shadowFaces.size()));
+}
+
+std::vector<std::string> LightKeys(const std::vector<LightState>& lights) {
+    std::vector<std::string> keys;
+    for (const LightState& light : lights) {
+        std::string key = PointKey(light.position) + " " + light.coronaTexture + " " +
+                          light.shadowTexture;
+        for (uint8_t channel : light.colour) {
+            key += " " + std::to_string(channel);
+        }
+        for (float distance : light.distances) {
+            key += " " + Fixed(distance);
+        }
+        for (int value : {light.shadowIntensity, light.shadowZDistance, light.flash,
+                          static_cast<int>(light.reflection), light.flare, light.flags,
+                          light.direction[0], light.direction[1], light.direction[2]}) {
+            key += " " + std::to_string(value);
+        }
+        keys.push_back(key);
+    }
+    std::sort(keys.begin(), keys.end());
+    return keys;
+}
+
+}
+
+void CompareStates(const ModelState& reference, const ModelState& converted,
+                   CompareReport& report) {
+    CompareFrames(reference, converted, report);
+    CompareTextures(reference, converted, report);
+    CompareCollision(reference.collision, converted.collision, report);
+    if (LightKeys(reference.lights) != LightKeys(converted.lights)) {
+        report.differences.push_back("2dfx lights differ");
+    }
+    report.summary.push_back("2dfx lights: " + std::to_string(reference.lights.size()) + " -> " +
+                             std::to_string(converted.lights.size()));
+}
+
+}

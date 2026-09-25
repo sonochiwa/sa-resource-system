@@ -1,0 +1,204 @@
+#include "converter/verify/glb_parts.h"
+
+#include "converter/convert/material_semantics.h"
+#include "converter/gltf/glb_reader.h"
+
+#pragma warning(push, 3)
+#include <cgltf.h>
+#pragma warning(pop)
+
+#include <cmath>
+#include <map>
+
+namespace verify {
+
+namespace {
+
+uint8_t ToByte(float value) {
+    const float scaled = std::round(value * 255.0f);
+    return static_cast<uint8_t>(scaled < 0.0f ? 0.0f : (scaled > 255.0f ? 255.0f : scaled));
+}
+
+const cgltf_attribute* FindAttribute(const cgltf_primitive& primitive, const char* name) {
+    for (size_t i = 0; i < primitive.attributes_count; ++i) {
+        if (primitive.attributes[i].name != nullptr &&
+            std::string(primitive.attributes[i].name) == name) {
+            return &primitive.attributes[i];
+        }
+    }
+    return nullptr;
+}
+
+std::array<float, 2> ReadFloats2(const float* value) {
+    return {value[0], value[1]};
+}
+
+// Reads COLOR_0 or _NIGHT_COLOR as bytes, quantized with round(v x 255).
+void ReadColours(const cgltf_attribute* attribute, size_t base, std::vector<VertexState>& vertices,
+                 bool night) {
+    size_t components = 0;
+    const std::vector<float> values = gltf::ReadFloats(attribute->data, components);
+    for (size_t i = 0; i < attribute->data->count; ++i) {
+        std::array<uint8_t, 4> colour{255, 255, 255, 255};
+        for (size_t c = 0; c < components && c < 4; ++c) {
+            colour[c] = ToByte(values[i * components + c]);
+        }
+        (night ? vertices[base + i].night : vertices[base + i].prelight) = colour;
+    }
+}
+
+void ReadVertices(const cgltf_primitive& primitive, size_t base,
+                  std::vector<VertexState>& vertices) {
+    const cgltf_attribute* position = FindAttribute(primitive, "POSITION");
+    size_t components = 0;
+    const std::vector<float> positions = gltf::ReadFloats(position->data, components);
+    vertices.resize(base + position->data->count);
+    for (size_t i = 0; i < position->data->count; ++i) {
+        vertices[base + i].position =
+            convert::GltfToGta(positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2]);
+    }
+    if (const cgltf_attribute* normal = FindAttribute(primitive, "NORMAL")) {
+        const std::vector<float> normals = gltf::ReadFloats(normal->data, components);
+        for (size_t i = 0; i < normal->data->count; ++i) {
+            vertices[base + i].normal =
+                convert::GltfToGta(normals[i * 3], normals[i * 3 + 1], normals[i * 3 + 2]);
+        }
+    }
+    for (size_t set = 0; set < 2; ++set) {
+        const std::string name = "TEXCOORD_" + std::to_string(set);
+        if (const cgltf_attribute* uv = FindAttribute(primitive, name.c_str())) {
+            const std::vector<float> values = gltf::ReadFloats(uv->data, components);
+            for (size_t i = 0; i < uv->data->count; ++i) {
+                vertices[base + i].texCoords[set] = ReadFloats2(&values[i * 2]);
+            }
+        }
+    }
+    if (const cgltf_attribute* colour = FindAttribute(primitive, "COLOR_0")) {
+        ReadColours(colour, base, vertices, false);
+    }
+    if (const cgltf_attribute* night = FindAttribute(primitive, "_NIGHT_COLOR")) {
+        ReadColours(night, base, vertices, true);
+    }
+}
+
+std::array<float, 2> ReadVec2(const JsonValue* value, std::array<float, 2> fallback) {
+    if (value == nullptr || !value->IsArray() || value->items.size() != 2) {
+        return fallback;
+    }
+    return {static_cast<float>(value->items[0].number), static_cast<float>(value->items[1].number)};
+}
+
+void ReadEnvMap(const JsonValue& env, MaterialState& material) {
+    material.envMap = true;
+    material.envTexture = TextureRefName(env.StringOr("texture", ""));
+    material.envCoefficient = static_cast<float>(env.NumberOr("coefficient", 1.0));
+    material.envFramebufferAlpha = env.BoolOr("framebufferAlpha", false);
+    material.reflection = env.Find("scale") != nullptr || env.Find("transScale") != nullptr ||
+                          env.Find("shininess") != nullptr;
+    if (material.reflection) {
+        const std::array<float, 2> scale = ReadVec2(env.Find("scale"), {1.0f, 1.0f});
+        const std::array<float, 2> offset = ReadVec2(env.Find("transScale"), {1.0f, 1.0f});
+        material.reflectionValues = {scale[0], scale[1], offset[0], offset[1],
+                                     static_cast<float>(env.NumberOr("shininess", 0.0))};
+    }
+}
+
+void ApplyGtasa(const JsonValue& gtasa, MaterialState& material) {
+    uint8_t rgb[3];
+    if (convert::ColourForPaintSlot(gtasa.StringOr("paint", ""), rgb) ||
+        convert::ColourForLight(gtasa.StringOr("light", ""), rgb)) {
+        material.colour = {rgb[0], rgb[1], rgb[2], material.colour[3]};
+    }
+    if (const JsonValue* surface = gtasa.Find("surfaceProperties")) {
+        material.ambient = static_cast<float>(surface->NumberOr("ambient", 1.0));
+        material.diffuse = static_cast<float>(surface->NumberOr("diffuse", 1.0));
+        material.specular = static_cast<float>(surface->NumberOr("specular", 1.0));
+    }
+    if (const JsonValue* env = gtasa.Find("envMap")) {
+        ReadEnvMap(*env, material);
+    }
+    if (const JsonValue* specular = gtasa.Find("specular")) {
+        material.specularMaterial = true;
+        material.specularLevel = static_cast<float>(specular->NumberOr("factor", 0.0));
+        material.specularTexture = TextureRefName(specular->StringOr("texture", ""));
+    }
+}
+
+MaterialState ReadMaterial(const cgltf_material* source) {
+    MaterialState material;
+    material.colour = {255, 255, 255, 255};
+    if (source == nullptr) {
+        return material;
+    }
+    const float* factor = source->pbr_metallic_roughness.base_color_factor;
+    material.colour = {ToByte(factor[0]), ToByte(factor[1]), ToByte(factor[2]), ToByte(factor[3])};
+    const cgltf_texture* texture = source->pbr_metallic_roughness.base_color_texture.texture;
+    if (texture != nullptr && texture->image != nullptr) {
+        material.texture = ImageTextureName(texture->image);
+    }
+    JsonValue storage;
+    if (const JsonValue* gtasa = ReadGtasaExtras(source->extras, storage)) {
+        ApplyGtasa(*gtasa, material);
+    }
+    return material;
+}
+
+}
+
+GeometryState ReadGeometry(const cgltf_mesh* mesh, const JsonValue* gtasa,
+                           std::vector<std::string>& problems) {
+    GeometryState geometry;
+    geometry.lit = gtasa == nullptr || gtasa->BoolOr("lit", true);
+    geometry.pipeline = gtasa != nullptr ? gtasa->StringOr("pipeline", "") : "";
+    const bool normalsWanted = gtasa == nullptr || gtasa->BoolOr("normals", true);
+    std::map<const cgltf_accessor*, size_t> bases;
+    for (size_t p = 0; p < mesh->primitives_count; ++p) {
+        const cgltf_primitive& primitive = mesh->primitives[p];
+        const cgltf_attribute* position = FindAttribute(primitive, "POSITION");
+        if (position == nullptr || primitive.type != cgltf_primitive_type_triangles ||
+            primitive.indices == nullptr) {
+            problems.push_back(std::string("mesh ") + (mesh->name ? mesh->name : "") +
+                               ": primitive without POSITION, indices or triangles");
+            continue;
+        }
+        geometry.normals = normalsWanted && FindAttribute(primitive, "NORMAL") != nullptr;
+        geometry.prelit = FindAttribute(primitive, "COLOR_0") != nullptr;
+        geometry.night = FindAttribute(primitive, "_NIGHT_COLOR") != nullptr;
+        geometry.texCoordSets = FindAttribute(primitive, "TEXCOORD_1") != nullptr   ? 2
+                                : FindAttribute(primitive, "TEXCOORD_0") != nullptr ? 1
+                                                                                     : 0;
+        auto found = bases.find(position->data);
+        if (found == bases.end()) {
+            found = bases.emplace(position->data, geometry.vertices.size()).first;
+            ReadVertices(primitive, found->second, geometry.vertices);
+        }
+        const std::vector<uint32_t> indices = gltf::ReadIndices(primitive.indices);
+        const int material = static_cast<int>(geometry.materials.size());
+        geometry.materials.push_back(ReadMaterial(primitive.material));
+        for (size_t i = 0; i + 2 < indices.size(); i += 3) {
+            geometry.triangles.push_back({static_cast<uint32_t>(found->second + indices[i]),
+                                          static_cast<uint32_t>(found->second + indices[i + 1]),
+                                          static_cast<uint32_t>(found->second + indices[i + 2])});
+            geometry.triangleMaterials.push_back(material);
+        }
+    }
+    if (!geometry.normals) {
+        for (VertexState& vertex : geometry.vertices) {
+            vertex.normal = {};
+        }
+    }
+    geometry.modulate = NeedsModulate(geometry.materials);
+    return geometry;
+}
+
+convert::Matrix4 NodeLocalGta(const cgltf_node* node) {
+    float values[16];
+    gltf::LocalMatrix(node, values);
+    convert::Matrix4 matrix;
+    for (size_t i = 0; i < 16; ++i) {
+        matrix.m[i] = values[i];
+    }
+    return convert::GltfToGta(matrix);
+}
+
+}

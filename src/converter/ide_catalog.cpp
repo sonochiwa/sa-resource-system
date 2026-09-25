@@ -36,26 +36,6 @@ bool IsModelSection(const std::string& section) {
            std::end(kModelSections);
 }
 
-bool ReadLines(const std::filesystem::path& path, std::vector<std::string>& lines,
-               std::string& error) {
-    std::vector<uint8_t> bytes;
-    if (!ReadFileBytes(path, bytes, error)) {
-        return false;
-    }
-    std::string current;
-    for (uint8_t byte : bytes) {
-        if (byte == '\n') {
-            lines.push_back(current);
-            current.clear();
-        } else {
-            current.push_back(static_cast<char>(byte));
-        }
-    }
-    if (!current.empty()) {
-        lines.push_back(current);
-    }
-    return true;
-}
 
 void AddIdeFile(std::vector<std::string>& files, const std::string& relative) {
     const std::string normalized = NormalizeRelative(relative);
@@ -68,7 +48,7 @@ bool CollectIdeFiles(const std::filesystem::path& gameDir, std::vector<std::stri
                      std::string& error) {
     for (const char* datFile : kDatFiles) {
         std::vector<std::string> lines;
-        if (!ReadLines(gameDir / std::filesystem::u8path(datFile), lines, error)) {
+        if (!ReadFileLines(gameDir / std::filesystem::u8path(datFile), lines, error)) {
             return false;
         }
         for (const std::string& line : lines) {
@@ -122,7 +102,7 @@ bool LoadIdeCatalog(const std::filesystem::path& gameDir, IdeCatalog& catalog, s
     for (const std::string& file : files) {
         std::vector<std::string> lines;
         std::string readError;
-        if (!ReadLines(gameDir / std::filesystem::u8path(file), lines, readError)) {
+        if (!ReadFileLines(gameDir / std::filesystem::u8path(file), lines, readError)) {
             catalog.missingFiles.push_back(file);
             continue;
         }

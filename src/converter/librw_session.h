@@ -4,6 +4,15 @@
 #include <string>
 #include <vector>
 
+namespace rw {
+struct Clump;
+struct TexDictionary;
+}
+
+// Callbacks that receive a librw object while the session still owns it.
+using ClumpVisitor = void (*)(rw::Clump* clump, void* context);
+using TexDictionaryVisitor = void (*)(rw::TexDictionary* txd, void* context);
+
 // A headless librw engine (null device, Direct3D 9 platform) with only the
 // stock RenderWare plugins attached, so Rockstar plugin chunks stay unknown to it.
 struct LibrwLoad {
@@ -74,9 +83,15 @@ public:
     bool Start(std::string& error);
     LibrwClumpLoad LoadClump(std::vector<uint8_t>& bytes);
     LibrwTxdLoad LoadTexDictionary(std::vector<uint8_t>& bytes);
+    // Reads the file's first clump, hands it to visit and destroys it. A UV
+    // animation dictionary in front of the clump is current during the visit.
+    LibrwLoad VisitClump(std::vector<uint8_t>& bytes, ClumpVisitor visit, void* context);
+    LibrwLoad VisitTexDictionary(std::vector<uint8_t>& bytes, TexDictionaryVisitor visit,
+                                 void* context);
     PluginSupport QueryPlugin(uint32_t ownerType, uint32_t pluginId) const;
 
 private:
+    void FinishLoad(LibrwLoad& load, unsigned long exception);
     bool StartCapture(std::string& error);
     void StopCapture();
     void BeginCapture();

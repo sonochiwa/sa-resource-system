@@ -11,7 +11,6 @@ namespace {
 
 // Frame List struct entry: 3x3 rotation, position, parent index, matrix flags.
 constexpr size_t kFrameEntrySize = 56;
-constexpr size_t kFrameParentOffset = 48;
 constexpr size_t kFrameFlagsSize = 4;
 constexpr size_t kGeometryHeaderSize = 16;
 // Clump struct: atomic count, then light and camera counts since RenderWare 3.3.
@@ -61,7 +60,9 @@ ParseStatus ReadFrameList(ByteSpan data, std::vector<DffFrame>& frames) {
     if (reader.HasItems(count, kFrameEntrySize)) {
         frames.resize(count);
         for (DffFrame& frame : frames) {
-            reader.Skip(kFrameParentOffset);
+            for (float& value : frame.matrix) {
+                value = reader.F32();
+            }
             frame.parent = reader.I32();
             reader.Skip(kFrameFlagsSize);
         }

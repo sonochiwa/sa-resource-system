@@ -1,0 +1,145 @@
+#include "converter/convert/texture_binder.h"
+
+#include "converter/ascii_text.h"
+
+namespace convert {
+
+namespace {
+
+constexpr int kNearest = 9728;
+constexpr int kLinear = 9729;
+constexpr int kNearestMipmapNearest = 9984;
+constexpr int kLinearMipmapNearest = 9985;
+constexpr int kNearestMipmapLinear = 9986;
+constexpr int kLinearMipmapLinear = 9987;
+constexpr int kRepeat = 10497;
+constexpr int kMirroredRepeat = 33648;
+constexpr int kClampToEdge = 33071;
+
+// rwFILTER* 1-6 as glTF min and mag filters.
+struct FilterPair {
+    int min;
+    int mag;
+};
+
+constexpr FilterPair kFilters[] = {
+    {kNearest, kNearest},               {kLinear, kLinear},
+    {kNearestMipmapNearest, kNearest},  {kNearestMipmapLinear, kNearest},
+    {kLinearMipmapNearest, kLinear},    {kLinearMipmapLinear, kLinear},
+};
+
+// rwTEXTUREADDRESS* 1 wrap, 2 mirror, 3 clamp; 4 (border) has no glTF mode
+// and becomes clamp.
+int WrapFromRw(uint32_t addressing) {
+    switch (addressing) {
+    case 2:
+        return kMirroredRepeat;
+    case 3:
+    case 4:
+        return kClampToEdge;
+    default:
+        return kRepeat;
+    }
+}
+
+}
+
+gltf::Sampler SamplerFromRw(uint32_t filterAddressing) {
+    gltf::Sampler sampler;
+    const uint32_t filter = filterAddressing & 0xFF;
+    const FilterPair pair = filter >= 1 && filter <= 6 ? kFilters[filter - 1] : kFilters[1];
+    sampler.minFilter = pair.min;
+    sampler.magFilter = pair.mag;
+    sampler.wrapS = WrapFromRw((filterAddressing >> 8) & 0xF);
+    sampler.wrapT = WrapFromRw((filterAddressing >> 12) & 0xF);
+    return sampler;
+}
+
+TextureBinder::TextureBinder(gltf::Document& target, const TextureDictionary& sharedTextures,
+                             const TextureDictionary& modelTextures, std::string sharedUri)
+    : document(target), shared(sharedTextures), model(modelTextures),
+      sharedUriPrefix(std::move(sharedUri)) {}
+
+const TextureImage* TextureBinder::Resolve(const std::string& name) const {
+    const TextureImage* texture = shared.Find(name);
+    return texture != nullptr ? texture : model.Find(name);
+}
+
+bool TextureBinder::IsShared(const std::string& name) const {
+    return shared.Find(name) != nullptr;
+}
+
+int TextureBinder::SamplerFor(uint32_t filterAddressing) {
+    const uint32_t key = filterAddressing & 0xFFFF;
+    const auto found = samplers.find(key);
+    if (found != samplers.end()) {
+        return found->second;
+    }
+    document.samplers.push_back(SamplerFromRw(key));
+    const int index = static_cast<int>(document.samplers.size() - 1);
+    samplers.emplace(key, index);
+    return index;
+}
+
+int TextureBinder::ImageFor(const TextureImage& texture, bool isShared, std::string& error) {
+    const std::string key = ToLowerAscii(texture.name);
+    const auto found = images.find(key);
+    if (found != images.end()) {
+        return found->second;
+    }
+    gltf::Image image;
+    image.name = texture.name;
+    if (isShared) {
+        image.uri = sharedUriPrefix + texture.name + ".png";
+    } else {
+        std::vector<uint8_t> png;
+        if (!EncodePng(texture, png, error)) {
+            return -1;
+        }
+        image.bufferView = document.AddBufferView(png.data(), png.size());
+    }
+    document.images.push_back(image);
+    const int index = static_cast<int>(document.images.size() - 1);
+    images.emplace(key, index);
+    return index;
+}
+
+int TextureBinder::TextureFor(const std::string& name, std::string& error) {
+    const TextureImage* texture = Resolve(name);
+    if (texture == nullptr) {
+        return -1;
+    }
+    const std::string key = ToLowerAscii(texture->name);
+    const auto found = textures.find(key);
+    if (found != textures.end()) {
+        return found->second;
+    }
+    const int image = ImageFor(*texture, IsShared(name), error);
+    if (image < 0) {
+        return -1;
+    }
+    document.textures.push_back(gltf::Texture{image, SamplerFor(texture->filterAddressing)});
+    const int index = static_cast<int>(document.textures.size() - 1);
+    textures.emplace(key, index);
+    return index;
+}
+
+bool TextureBinder::ReferenceFor(const std::string& name, std::string& reference,
+                                 std::string& error) {
+    const TextureImage* texture = Resolve(name);
+    if (texture == nullptr) {
+        error = "texture " + name + " is in neither vehicle.txd nor the model's dictionary";
+        return false;
+    }
+    if (IsShared(name)) {
+        reference = sharedUriPrefix + texture->name + ".png";
+        return true;
+    }
+    if (ImageFor(*texture, false, error) < 0) {
+        return false;
+    }
+    reference = texture->name;
+    return true;
+}
+
+}

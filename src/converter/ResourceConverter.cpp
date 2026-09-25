@@ -1,25 +1,38 @@
-// ResourceConverter is the offline tool of Resource System. Its one command,
-// inspect, measures the game's legacy assets: DFF models and TXD texture
-// dictionaries inside the IMG archives and loose under models.
+// ResourceConverter is the offline tool of Resource System. It has three
+// commands.
 //
-// It walks every RenderWare chunk tree itself, so plugin chunks that librw
-// does not know still show up with counts, then loads every file with a
-// headless librw build to find what librw can read and decode. Texture
-// references are resolved through IDE TXD assignments and parent links to
-// measure how much sharing a per-model export would lose.
+// inspect measures the game's legacy assets: DFF models and TXD texture
+// dictionaries inside the IMG archives and loose under models. It walks every
+// RenderWare chunk tree itself, so plugin chunks that librw does not know
+// still show up with counts, then loads every file with a headless librw
+// build to find what librw can read and decode. Texture references are
+// resolved through IDE TXD assignments and parent links to measure how much
+// sharing a per-model export would lose. The GTA data librw skips (Rockstar
+// plugin chunks, COL collision and IFP animations) is read by the tool's own
+// parsers under formats, which the inspection runs over every file and checks
+// for exact consumption.
 //
-// The GTA data librw skips (Rockstar plugin chunks, COL collision and IFP
-// animations) is read by the tool's own parsers under formats, which the
-// inspection runs over every file and checks for exact consumption.
+// convert writes vanilla vehicles in the new format: a glTF binary per model
+// whose extras.gtasa carry what DFF frame names, magic material colours and
+// plugin chunks encoded, an asset.json built from the IDE, handling, carcols
+// and carmods lines, and vehicle.txd as shared PNG files.
+//
+// verify reads a converted glb back with cgltf, regenerates the vanilla frame
+// names, material colours and texture names the loader would produce, and
+// compares them, the geometry and the collision with the original DFF.
 
+#include "converter/convert/convert_command.h"
 #include "converter/inspect.h"
+#include "converter/verify/verify_command.h"
 
 #include <windows.h>
 
 #include <crtdbg.h>
 #include <cstdio>
 #include <cstdlib>
+#include <string>
 #include <string_view>
+#include <vector>
 
 namespace {
 
@@ -38,7 +51,13 @@ void DisableErrorDialogs() {
 }
 
 void PrintUsage() {
-    std::fprintf(stderr, "Usage: ResourceConverter inspect <gameDir> <outDir>\n");
+    std::fprintf(stderr,
+                 "Usage:\n"
+                 "  ResourceConverter inspect <gameDir> <outDir>\n"
+                 "  ResourceConverter convert <gameDir> <outDir> [--asset vehicles/<name>]... "
+                 "[--verify]\n"
+                 "  ResourceConverter verify <gameDir> <outDir> [--asset vehicles/<name>]... "
+                 "[--glb <file>]\n");
 }
 
 }
@@ -47,8 +66,16 @@ int wmain(int argc, wchar_t* argv[]) {
     DisableErrorDialogs();
     // Progress lines must appear while the scan runs, also when stdout is a pipe.
     std::setvbuf(stdout, nullptr, _IONBF, 0);
-    if (argc == 4 && std::wstring_view(argv[1]) == L"inspect") {
+    const std::vector<std::wstring> args(argv + (argc > 2 ? 2 : argc), argv + argc);
+    const std::wstring_view command = argc > 1 ? argv[1] : L"";
+    if (argc == 4 && command == L"inspect") {
         return RunInspect(argv[2], argv[3]);
+    }
+    if (command == L"convert") {
+        return RunConvert(args);
+    }
+    if (command == L"verify") {
+        return RunVerify(args);
     }
     PrintUsage();
     return 2;
