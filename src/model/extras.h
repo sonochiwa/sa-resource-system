@@ -16,6 +16,8 @@ struct NodeExtras {
     std::string renderPath;
     std::string dummy;
     std::string upgradeSlot;
+    // Root node only.
+    int formatVersion = 0;
     // Effect, corona and collision nodes are not rendered.
     bool effect = false;
     bool collision = false;

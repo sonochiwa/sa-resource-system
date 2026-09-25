@@ -76,6 +76,7 @@ NodeExtras ParseNodeExtras(const char* json) {
     extras.renderPath = gtasa->StringOr("renderPath", "");
     extras.dummy = gtasa->StringOr("dummy", "");
     extras.upgradeSlot = gtasa->StringOr("upgradeSlot", "");
+    extras.formatVersion = static_cast<int>(gtasa->NumberOr("formatVersion", 0.0));
     extras.effect = gtasa->Find("effect") != nullptr || gtasa->Find("corona") != nullptr;
     extras.collision = gtasa->Find("collision") != nullptr;
     return extras;

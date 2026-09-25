@@ -6,6 +6,7 @@ namespace vehicle {
 namespace {
 
 constexpr int kMaxDepth = 64;
+constexpr int kFormatVersion = 1;
 
 struct Context {
     int part;
@@ -54,8 +55,13 @@ private:
         }
         if (!set_.root) {
             error = "no node has role root";
+            return false;
         }
-        return set_.root != nullptr;
+        if (document_.Node(set_.root).formatVersion != kFormatVersion) {
+            error = "the root node's formatVersion is not 1";
+            return false;
+        }
+        return true;
     }
 
     // The part a role node belongs to, created on first sight.
