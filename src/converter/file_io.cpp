@@ -1,0 +1,61 @@
+#include "converter/file_io.h"
+
+#include <cerrno>
+#include <cstdio>
+#include <cstring>
+
+namespace {
+
+std::string DescribeErrno(int code) {
+    char buffer[128];
+    strerror_s(buffer, sizeof(buffer), code);
+    return buffer;
+}
+
+}
+
+std::string PathToUtf8(const std::filesystem::path& path) {
+    return path.u8string();
+}
+
+bool ReadFileBytes(const std::filesystem::path& path, std::vector<uint8_t>& bytes,
+                   std::string& error) {
+    FILE* file = nullptr;
+    const errno_t openResult = _wfopen_s(&file, path.c_str(), L"rb");
+    if (openResult != 0 || file == nullptr) {
+        error = "cannot open " + PathToUtf8(path) + ": " + DescribeErrno(openResult);
+        return false;
+    }
+    _fseeki64(file, 0, SEEK_END);
+    const long long size = _ftelli64(file);
+    _fseeki64(file, 0, SEEK_SET);
+    if (size < 0) {
+        std::fclose(file);
+        error = "cannot determine the size of " + PathToUtf8(path);
+        return false;
+    }
+    bytes.resize(static_cast<size_t>(size));
+    const size_t read = bytes.empty() ? 0 : std::fread(bytes.data(), 1, bytes.size(), file);
+    std::fclose(file);
+    if (read != bytes.size()) {
+        error = "short read from " + PathToUtf8(path);
+        return false;
+    }
+    return true;
+}
+
+bool WriteFileText(const std::filesystem::path& path, std::string_view text, std::string& error) {
+    FILE* file = nullptr;
+    const errno_t openResult = _wfopen_s(&file, path.c_str(), L"wb");
+    if (openResult != 0 || file == nullptr) {
+        error = "cannot create " + PathToUtf8(path) + ": " + DescribeErrno(openResult);
+        return false;
+    }
+    const size_t written = std::fwrite(text.data(), 1, text.size(), file);
+    const bool closed = std::fclose(file) == 0;
+    if (written != text.size() || !closed) {
+        error = "cannot write " + PathToUtf8(path);
+        return false;
+    }
+    return true;
+}
