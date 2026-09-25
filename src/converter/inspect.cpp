@@ -5,6 +5,7 @@
 #include "converter/ide_catalog.h"
 #include "converter/report_json.h"
 #include "converter/report_markdown.h"
+#include "converter/report_parsers.h"
 #include "converter/texture_usage.h"
 
 #include <cstdio>
@@ -76,6 +77,8 @@ int RunInspect(const std::filesystem::path& gameDir, const std::filesystem::path
     std::printf("DFF: %zu, TXD: %zu, texture references: %zu, unresolved: %zu\n",
                 inventory.dffs.size(), inventory.txds.size(), usage.references,
                 usage.unresolved.size());
+    std::printf("GTA data parser failures: %llu\n",
+                static_cast<unsigned long long>(CountParserFailures(inventory.formats)));
 
     std::filesystem::create_directories(out, code);
     if (code) {

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
+    <Filter Include="formats" />
     <Filter Include="vendor" />
     <Filter Include="vendor\librw" />
     <Filter Include="vendor\librw\src" />
@@ -13,19 +14,60 @@
     <ClCompile Include="ResourceConverter.cpp" />
     <ClCompile Include="ascii_text.cpp" />
     <ClCompile Include="asset_inventory.cpp" />
+    <ClCompile Include="clump_validation.cpp" />
+    <ClCompile Include="collision_validation.cpp" />
+    <ClCompile Include="dff_validation.cpp" />
+    <ClCompile Include="effect_validation.cpp" />
     <ClCompile Include="file_io.cpp" />
+    <ClCompile Include="format_stats.cpp" />
+    <ClCompile Include="formats\breakable.cpp">
+      <Filter>formats</Filter>
+    </ClCompile>
+    <ClCompile Include="formats\byte_reader.cpp">
+      <Filter>formats</Filter>
+    </ClCompile>
+    <ClCompile Include="formats\collision.cpp">
+      <Filter>formats</Filter>
+    </ClCompile>
+    <ClCompile Include="formats\collision_v2.cpp">
+      <Filter>formats</Filter>
+    </ClCompile>
+    <ClCompile Include="formats\dff_structure.cpp">
+      <Filter>formats</Filter>
+    </ClCompile>
+    <ClCompile Include="formats\effect2d.cpp">
+      <Filter>formats</Filter>
+    </ClCompile>
+    <ClCompile Include="formats\gta_plugins.cpp">
+      <Filter>formats</Filter>
+    </ClCompile>
+    <ClCompile Include="formats\ifp.cpp">
+      <Filter>formats</Filter>
+    </ClCompile>
+    <ClCompile Include="formats\material_effects.cpp">
+      <Filter>formats</Filter>
+    </ClCompile>
+    <ClCompile Include="formats\rw_chunk.cpp">
+      <Filter>formats</Filter>
+    </ClCompile>
+    <ClCompile Include="formats\uv_anim_dictionary.cpp">
+      <Filter>formats</Filter>
+    </ClCompile>
     <ClCompile Include="ide_catalog.cpp" />
+    <ClCompile Include="ifp_validation.cpp" />
     <ClCompile Include="img_archive.cpp" />
     <ClCompile Include="inspect.cpp" />
     <ClCompile Include="json_writer.cpp" />
     <ClCompile Include="librw_gl3_caps.cpp" />
     <ClCompile Include="librw_session.cpp" />
     <ClCompile Include="markdown_text.cpp" />
+    <ClCompile Include="plugin_validation.cpp" />
     <ClCompile Include="raster_decode.cpp" />
     <ClCompile Include="report_json.cpp" />
     <ClCompile Include="report_json_files.cpp" />
     <ClCompile Include="report_markdown.cpp" />
     <ClCompile Include="report_markdown_tables.cpp" />
+    <ClCompile Include="report_parsers.cpp" />
     <ClCompile Include="report_summary.cpp" />
     <ClCompile Include="rw_ids.cpp" />
     <ClCompile Include="rw_scan.cpp" />
@@ -197,18 +239,59 @@
     <ClInclude Include="ascii_text.h" />
     <ClInclude Include="asset_inventory.h" />
     <ClInclude Include="binary.h" />
+    <ClInclude Include="clump_validation.h" />
+    <ClInclude Include="collision_validation.h" />
+    <ClInclude Include="dff_validation.h" />
+    <ClInclude Include="effect_validation.h" />
     <ClInclude Include="file_io.h" />
+    <ClInclude Include="format_stats.h" />
+    <ClInclude Include="formats\breakable.h">
+      <Filter>formats</Filter>
+    </ClInclude>
+    <ClInclude Include="formats\byte_reader.h">
+      <Filter>formats</Filter>
+    </ClInclude>
+    <ClInclude Include="formats\collision.h">
+      <Filter>formats</Filter>
+    </ClInclude>
+    <ClInclude Include="formats\collision_v2.h">
+      <Filter>formats</Filter>
+    </ClInclude>
+    <ClInclude Include="formats\dff_structure.h">
+      <Filter>formats</Filter>
+    </ClInclude>
+    <ClInclude Include="formats\effect2d.h">
+      <Filter>formats</Filter>
+    </ClInclude>
+    <ClInclude Include="formats\gta_plugins.h">
+      <Filter>formats</Filter>
+    </ClInclude>
+    <ClInclude Include="formats\ifp.h">
+      <Filter>formats</Filter>
+    </ClInclude>
+    <ClInclude Include="formats\material_effects.h">
+      <Filter>formats</Filter>
+    </ClInclude>
+    <ClInclude Include="formats\rw_chunk.h">
+      <Filter>formats</Filter>
+    </ClInclude>
+    <ClInclude Include="formats\uv_anim_dictionary.h">
+      <Filter>formats</Filter>
+    </ClInclude>
     <ClInclude Include="ide_catalog.h" />
+    <ClInclude Include="ifp_validation.h" />
     <ClInclude Include="img_archive.h" />
     <ClInclude Include="inspect.h" />
     <ClInclude Include="json_writer.h" />
     <ClInclude Include="librw_session.h" />
     <ClInclude Include="markdown_text.h" />
+    <ClInclude Include="plugin_validation.h" />
     <ClInclude Include="raster_decode.h" />
     <ClInclude Include="report_json.h" />
     <ClInclude Include="report_json_files.h" />
     <ClInclude Include="report_markdown.h" />
     <ClInclude Include="report_markdown_tables.h" />
+    <ClInclude Include="report_parsers.h" />
     <ClInclude Include="report_summary.h" />
     <ClInclude Include="rw_ids.h" />
     <ClInclude Include="rw_scan.h" />

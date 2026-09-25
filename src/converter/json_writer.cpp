@@ -123,3 +123,15 @@ void JsonWriter::BoolField(std::string_view key, bool value) {
     Key(key);
     Bool(value);
 }
+
+void JsonWriter::Double(double value) {
+    BeforeValue();
+    char buffer[32];
+    std::snprintf(buffer, sizeof(buffer), "%.9g", value);
+    text += buffer;
+}
+
+void JsonWriter::DoubleField(std::string_view key, double value) {
+    Key(key);
+    Double(value);
+}

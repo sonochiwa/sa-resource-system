@@ -21,10 +21,18 @@ constexpr uint32_t kChunkAtomic = 0x14;
 constexpr uint32_t kChunkTextureNative = 0x15;
 constexpr uint32_t kChunkTexDictionary = 0x16;
 constexpr uint32_t kChunkGeometryList = 0x1A;
+constexpr uint32_t kChunkAnimAnimation = 0x1B;
 constexpr uint32_t kChunkUvAnimDictionary = 0x2B;
 constexpr uint32_t kPluginMaterialEffects = 0x120;
 constexpr uint32_t kPluginUvAnimation = 0x135;
+constexpr uint32_t kPluginPipelineSet = 0x0253F2F3;
 constexpr uint32_t kPluginSpecularMaterial = 0x0253F2F6;
+constexpr uint32_t kPlugin2dEffect = 0x0253F2F8;
+constexpr uint32_t kPluginNightVertexColours = 0x0253F2F9;
+constexpr uint32_t kPluginCollisionModel = 0x0253F2FA;
+constexpr uint32_t kPluginReflectionMaterial = 0x0253F2FC;
+constexpr uint32_t kPluginBreakableModel = 0x0253F2FD;
+constexpr uint32_t kPluginNodeName = 0x0253F2FE;
 
 // Parent value recorded for chunks at the top level of a file.
 constexpr uint32_t kNoParent = 0xFFFFFFFF;

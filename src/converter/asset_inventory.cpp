@@ -1,7 +1,10 @@
 #include "converter/asset_inventory.h"
 
 #include "converter/ascii_text.h"
+#include "converter/collision_validation.h"
+#include "converter/dff_validation.h"
 #include "converter/file_io.h"
+#include "converter/ifp_validation.h"
 #include "converter/img_archive.h"
 
 #include <algorithm>
@@ -13,8 +16,9 @@ namespace {
 
 // Streaming archives in the order their names take priority in this report.
 constexpr const char* kImgArchives[] = {"models/gta3.img", "models/gta_int.img",
-                                        "models/player.img", "models/cutscene.img"};
-constexpr const char* kLooseRoot = "models";
+                                        "models/player.img", "models/cutscene.img",
+                                        "anim/anim.img",     "anim/cuts.img"};
+constexpr const char* kLooseRoots[] = {"models", "anim"};
 constexpr size_t kProgressInterval = 2000;
 
 struct BuildContext {
@@ -36,6 +40,8 @@ void ProcessDff(BuildContext& context, const std::string& source, const std::str
     record.scanError = scan.ok ? std::string() : scan.error;
     record.textureRefs = std::move(scan.textureRefs);
     record.librw = context.session.LoadClump(bytes);
+    CheckDff(context.inventory.formats, source + "/" + stem + ".dff",
+             {bytes.data(), bytes.size()}, record.librw);
     context.inventory.dffs.push_back(std::move(record));
 }
 
@@ -54,12 +60,21 @@ void ProcessTxd(BuildContext& context, const std::string& source, const std::str
     context.inventory.txds.push_back(std::move(record));
 }
 
+bool IsInspected(const std::string& extension) {
+    return extension == "dff" || extension == "txd" || extension == "col" || extension == "ifp";
+}
+
 void ProcessFile(BuildContext& context, const std::string& source, const std::string& stem,
                  const std::string& extension, std::vector<uint8_t>& bytes) {
+    const std::string file = source + "/" + stem + "." + extension;
     if (extension == "dff") {
         ProcessDff(context, source, stem, bytes);
-    } else {
+    } else if (extension == "txd") {
         ProcessTxd(context, source, stem, bytes);
+    } else if (extension == "col") {
+        CheckColFile(context.inventory.formats, file, {bytes.data(), bytes.size()});
+    } else {
+        CheckIfpFile(context.inventory.formats, file, {bytes.data(), bytes.size()});
     }
     ++context.processed;
     if (context.processed % kProgressInterval == 0) {
@@ -87,7 +102,7 @@ void ScanImgArchive(BuildContext& context, const std::filesystem::path& gameDir,
         std::string extension;
         SplitFileName(entry.name, stem, extension);
         ++summary.byExtension[extension];
-        if (extension != "dff" && extension != "txd") {
+        if (!IsInspected(extension)) {
             continue;
         }
         std::string error;
@@ -100,10 +115,11 @@ void ScanImgArchive(BuildContext& context, const std::filesystem::path& gameDir,
     context.inventory.archives.push_back(std::move(summary));
 }
 
-void ScanLooseFiles(BuildContext& context, const std::filesystem::path& gameDir) {
-    const std::filesystem::path root = gameDir / kLooseRoot;
+void ScanLooseFiles(BuildContext& context, const std::filesystem::path& gameDir,
+                    const char* relative) {
+    const std::filesystem::path root = gameDir / relative;
     ArchiveSummary summary;
-    summary.name = "models (loose files)";
+    summary.name = std::string(relative) + " (loose files)";
     std::vector<std::filesystem::path> files;
     std::error_code code;
     for (std::filesystem::recursive_directory_iterator it(root, code), end; !code && it != end;
@@ -127,7 +143,7 @@ void ScanLooseFiles(BuildContext& context, const std::filesystem::path& gameDir)
         }
         ++summary.entries;
         ++summary.byExtension[extension];
-        if (extension != "dff" && extension != "txd") {
+        if (!IsInspected(extension)) {
             continue;
         }
         std::string error;
@@ -164,7 +180,9 @@ bool BuildInventory(const std::filesystem::path& gameDir, Inventory& inventory,
     for (const char* archive : kImgArchives) {
         ScanImgArchive(context, gameDir, archive);
     }
-    ScanLooseFiles(context, gameDir);
+    for (const char* root : kLooseRoots) {
+        ScanLooseFiles(context, gameDir, root);
+    }
     QueryPluginSupport(inventory, session);
     return true;
 }

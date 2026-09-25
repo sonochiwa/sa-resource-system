@@ -3,6 +3,7 @@
 #include "converter/ascii_text.h"
 #include "converter/markdown_text.h"
 #include "converter/report_markdown_tables.h"
+#include "converter/report_parsers.h"
 #include "converter/report_summary.h"
 
 #include <algorithm>
@@ -38,7 +39,8 @@ std::vector<std::pair<std::string, size_t>> TopEntries(const std::map<std::strin
     return entries;
 }
 
-void AppendKeyNumbers(std::string& out, const ReportSummary& summary, const UsageReport& usage) {
+void AppendKeyNumbers(std::string& out, const ReportSummary& summary, const UsageReport& usage,
+                      const FormatStats& formats) {
     out += "## Key numbers\n\n";
     AppendTableHeader(out, {{"Measure"}, {"Value"}});
     AppendTableRow(out, {"DFF files", FormatCount(summary.dff.files) + " (" +
@@ -48,6 +50,7 @@ void AppendKeyNumbers(std::string& out, const ReportSummary& summary, const Usag
     AppendTableRow(out, {"Textures in TXDs", FormatCount(summary.nativeTextures)});
     AppendTableRow(out, {"Chunk walk errors", "DFF " + FormatCount(summary.dff.scanErrors) +
                                                   ", TXD " + FormatCount(summary.txd.scanErrors)});
+    AppendTableRow(out, {"GTA data parser failures", FormatCount(CountParserFailures(formats))});
     AppendTableRow(out, {"DFFs loaded by librw", FormatCount(summary.dff.librwLoaded) + " of " +
                                                      FormatCount(summary.dff.files)});
     AppendTableRow(out, {"TXDs loaded by librw", FormatCount(summary.txd.librwLoaded) + " of " +
@@ -219,11 +222,26 @@ void AppendMethod(std::string& out) {
            "player.img, cutscene.img, loose files order is used.\n";
     out += "- RGBA size is width x height x 4 of the base level. Stored size is the whole "
            "Texture Native chunk, header and mipmaps included.\n";
-    out += "- librw loads the first Clump of each DFF; the chunk walk covers every top-level "
-           "chunk.\n";
+    out += "- librw loads every Clump of each DFF; the chunk walk covers every top-level "
+           "chunk. The GTA data parsers read the DFF object layout themselves and never call "
+           "librw.\n";
     out += "- Palettized Direct3D rasters are expanded to RGBA by the tool, because librw's "
            "`d3d::rasterToImage` converts their palette indices as colours and writes past "
            "the image buffer.\n";
+    out += "- COL files come from gta3.img, gta_int.img and models/coll; IFP files from "
+           "anim/ped.ifp, anim.img and cuts.img.\n";
+    out += "- models/coll/peds.col is read by the game only for its version stamp (every "
+           "100th byte from offset 100, minus 23). The entries the stamp overwrites are "
+           "counted, not parsed, and entries whose name field is one byte short are parsed "
+           "from byte 31.\n";
+    out += "- A Collision Model plugin that does not start with a COL FourCC is parsed as a "
+           "COLL body without the entry header.\n";
+    out += "- In a UV animation the opening key frames at time 0, one per animated node, "
+           "have no predecessor; their previous-frame field is not checked.\n";
+    out += "- Clothes clumps are compared with the clump whose atomic is named `normal`. "
+           "Hashes cover triangles with material indices, the first texture coordinate set, "
+           "skin indices and weights, and positions; the order-free variants compare "
+           "vertices by texture coordinates and skin data.\n";
 }
 
 }
@@ -232,10 +250,11 @@ std::string BuildMarkdownReport(const Inventory& inventory, const IdeCatalog& ca
                                 const UsageReport& usage) {
     const ReportSummary summary = SummarizeInventory(inventory);
     std::string out = "# Vanilla Asset Inspection\n\n";
-    AppendKeyNumbers(out, summary, usage);
+    AppendKeyNumbers(out, summary, usage, inventory.formats);
     AppendSharing(out, usage);
     AppendUnusedAndUnresolved(out, usage);
     AppendLibrw(out, inventory);
+    AppendParserSections(out, inventory.formats);
     AppendPluginTables(out, inventory);
     AppendChunkTables(out, inventory);
     AppendSourceTables(out, inventory, catalog);

@@ -18,12 +18,15 @@ public:
     void String(std::string_view value);
     void UInt(uint64_t value);
     void Bool(bool value);
+    // Finite values only; JSON has no NaN or infinity.
+    void Double(double value);
 
     void BeginObjectField(std::string_view key);
     void BeginArrayField(std::string_view key);
     void StringField(std::string_view key, std::string_view value);
     void UIntField(std::string_view key, uint64_t value);
     void BoolField(std::string_view key, bool value);
+    void DoubleField(std::string_view key, double value);
 
     const std::string& Text() const { return text; }
 

@@ -7,6 +7,10 @@
 // headless librw build to find what librw can read and decode. Texture
 // references are resolved through IDE TXD assignments and parent links to
 // measure how much sharing a per-model export would lose.
+//
+// The GTA data librw skips (Rockstar plugin chunks, COL collision and IFP
+// animations) is read by the tool's own parsers under formats, which the
+// inspection runs over every file and checks for exact consumption.
 
 #include "converter/inspect.h"
 

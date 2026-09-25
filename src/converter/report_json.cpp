@@ -2,6 +2,7 @@
 
 #include "converter/json_writer.h"
 #include "converter/report_json_files.h"
+#include "converter/report_parsers.h"
 #include "converter/report_summary.h"
 #include "converter/rw_ids.h"
 
@@ -165,6 +166,7 @@ std::string BuildJsonReport(const Inventory& inventory, const IdeCatalog& catalo
     WriteCounters(json, "txd", inventory.txdChunks, inventory);
     json.EndObject();
     WriteTextureUsageJson(json, usage);
+    WriteParsersJson(json, inventory.formats);
     WriteDffFilesJson(json, inventory);
     WriteTxdFilesJson(json, inventory);
     json.EndObject();

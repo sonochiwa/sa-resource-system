@@ -128,6 +128,7 @@ void WriteDffFilesJson(JsonWriter& json, const Inventory& inventory) {
         json.BeginObjectField("librw");
         WriteLibrwLoad(json, dff.librw);
         json.UIntField("atomics", dff.librw.atomics);
+        json.UIntField("clumps", dff.librw.clumps.size());
         json.EndObject();
         json.BeginArrayField("textureReferences");
         for (const TextureReference& reference : dff.textureRefs) {

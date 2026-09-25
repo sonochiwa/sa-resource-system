@@ -23,8 +23,35 @@ struct LibrwTextureDecode {
     uint32_t height = 0;
 };
 
+// What librw read for one atomic's geometry. The hashes cover the triangle
+// list with material indices, the first texture coordinate set, the skin
+// bone indices and weights, and the morph target 0 positions, so two
+// geometries can be compared without keeping their data.
+struct LibrwGeometryShape {
+    uint32_t vertices = 0;
+    uint32_t triangles = 0;
+    uint32_t materials = 0;
+    bool skinned = false;
+    uint64_t triangleHash = 0;
+    uint64_t texCoordHash = 0;
+    uint64_t skinHash = 0;
+    uint64_t positionHash = 0;
+    // Order-independent: equal when the vertices and triangles are the same
+    // up to a reordering, compared by texture coordinates and skin data.
+    uint64_t vertexKeySetHash = 0;
+    uint64_t triangleSetHash = 0;
+};
+
+// One entry per atomic, in stream order.
+struct LibrwClumpShape {
+    std::vector<LibrwGeometryShape> atomics;
+};
+
 struct LibrwClumpLoad : LibrwLoad {
+    // Atomics of the first clump.
     uint32_t atomics = 0;
+    // Every clump of the file; a load fails when any clump fails.
+    std::vector<LibrwClumpShape> clumps;
 };
 
 struct LibrwTxdLoad : LibrwLoad {
