@@ -1,0 +1,44 @@
+#pragma once
+
+#include "model/gltf_document.h"
+#include "model/transform.h"
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace model {
+
+struct Color {
+    uint8_t r, g, b, a;
+};
+
+struct Triangle {
+    uint32_t vertices[3];
+    // Index into MeshData::materials.
+    uint32_t material;
+};
+
+// Vertex data of one future RW geometry, in GTA axes and in the space of the
+// frame it will hang on. Attribute arrays are either empty or one entry per
+// position.
+struct MeshData {
+    std::vector<Vec3> positions;
+    std::vector<Vec3> normals;
+    std::vector<float> uv0;
+    std::vector<float> uv1;
+    std::vector<Color> colors;
+    std::vector<Color> nightColors;
+    std::vector<Triangle> triangles;
+    // glTF materials in first-use order; nullptr stands for "no material".
+    std::vector<const cgltf_material*> materials;
+    bool normalsWanted = true;
+    bool lit = true;
+};
+
+// Appends every primitive of the mesh, transformed by `bake` (GTA axes,
+// from the mesh node's space into the frame's space).
+bool AppendMesh(const GltfDocument& document, const cgltf_mesh* mesh, const Mat4& bake,
+                MeshData& out, std::string& error);
+
+}  // namespace model

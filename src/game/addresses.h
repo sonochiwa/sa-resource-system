@@ -1,0 +1,187 @@
+#pragma once
+
+#include "core/patch.h"
+
+#include <cstddef>
+#include <cstdint>
+
+// Everything the plugin knows about GTA San Andreas 1.0 US (gta_sa.exe,
+// 14,383,616 bytes). Addresses are absolute in the default 0x400000 image.
+// The expected bytes were read from the Hoodlum executable and are compared
+// with the running image before any hook is created or any function is called.
+namespace game {
+
+using core::Site;
+
+// The PE header of 1.0 US; other builds stamp different values.
+constexpr uint32_t kTimeDateStamp = 0x427101CA;
+constexpr uint32_t kSizeOfImage = 0x1177000;
+
+// Hook targets. Each replaces the instructions listed with a jump.
+
+// CFileLoader::LoadClumpFile(RwStream*, uint32 modelId): push ebx; push ebp;
+// mov ebp,[esp+10h]; push esi; mov esi,[ebp*4+CModelInfo::ms_modelInfoPtrs]
+inline constexpr auto kLoadClumpFile = Site("CFileLoader::LoadClumpFile", 0x5372D0,
+                                            "\x53\x55\x8B\x6C\x24\x10\x56\x8B\x34\xAD\xC8\xB0\xA9");
+// CTxdStore::LoadTxd(int, RwStream*): mov eax,[CTxdStore::ms_pTxdPool]; mov ecx,[eax+4]
+inline constexpr auto kLoadTxd = Site("CTxdStore::LoadTxd", 0x731DD0,
+                                      "\xA1\x0C\x80\xC8\x00\x8B\x48\x04");
+// CTxdStore::StartLoadTxd(int, RwStream*): mov ecx,[CTxdStore::ms_pTxdPool]
+inline constexpr auto kStartLoadTxd = Site("CTxdStore::StartLoadTxd", 0x731930,
+                                           "\x8B\x0D\x0C\x80\xC8\x00\x8B\x51\x04");
+// CTxdStore::FinishLoadTxd(int, RwStream*): mov eax,[CTxdStore::ms_pTxdPool]; mov ecx,[eax+4]
+inline constexpr auto kFinishLoadTxd = Site("CTxdStore::FinishLoadTxd", 0x731E40,
+                                            "\xA1\x0C\x80\xC8\x00\x8B\x48\x04");
+// CGame::Process(): sub esp,0Ch; push ebx; push esi; push edi
+inline constexpr auto kGameProcess = Site("CGame::Process", 0x53BEE0,
+                                          "\x83\xEC\x0C\x53\x56\x57");
+
+// RenderWare functions (all __cdecl).
+inline constexpr core::CodeSite kRwFunctions[] = {
+    Site("RwFrameCreate", 0x7F0410, "\xA1\x24\x7B\xC9\x00\x8B\x0D\x6C"),
+    Site("RwFrameAddChild", 0x7F0B00, "\x8B\x4C\x24\x08\x56\x57\x8B\x41"),
+    Site("RwFrameUpdateObjects", 0x7F0910, "\x8B\x44\x24\x04\x33\xC9\x8B\x90"),
+    Site("RpClumpCreate", 0x74A290, "\xA1\x24\x7B\xC9\x00\x8B\x0D\xAC"),
+    Site("RpClumpDestroy", 0x74A310, "\x53\x55\x56\x8B\x74\x24\x10\x57"),
+    Site("RpClumpAddAtomic", 0x74A490, "\x8B\x44\x24\x04\x56\x8B\x74\x24"),
+    Site("RpAtomicCreate", 0x749C50, "\xA1\x24\x7B\xC9\x00\x8B\x0D\xAC"),
+    Site("RpAtomicSetFrame", 0x74BF20, "\x8B\x44\x24\x08\x56\x8B\x74\x24"),
+    Site("RpAtomicSetGeometry", 0x749D40, "\x56\x8B\x74\x24\x08\x57\x8B\x7C"),
+    Site("RpGeometryCreate", 0x74CA90, "\x8B\x44\x24\x04\x83\xEC\x08\x53"),
+    Site("RpGeometryDestroy", 0x74CCC0, "\x56\x8B\x74\x24\x08\x66\x8B\x46"),
+    Site("RpGeometryLock", 0x74C7D0, "\x8B\x44\x24\x08\x56\x8B\x74\x24"),
+    Site("RpGeometryUnlock", 0x74C800, "\x83\xEC\x24\x53\x8B\x5C\x24\x2C"),
+    Site("RpMorphTargetCalcBoundingSphere", 0x74C200, "\x83\xEC\x2C\x56\x57\x8B\x7C\x24"),
+    Site("RpMaterialCreate", 0x74D990, "\x51\xA1\x24\x7B\xC9\x00\x8B\x0D"),
+    Site("RpMaterialDestroy", 0x74DA20, "\x56\x8B\x74\x24\x08\x66\x8B\x46"),
+    Site("RpMaterialSetTexture", 0x74DBC0, "\x56\x57\x8B\x7C\x24\x10\x85\xFF"),
+    Site("_rpMaterialListAppendMaterial", 0x74E350, "\x83\xEC\x08\x56\x8B\x74\x24\x10"),
+    Site("RpMatFXMaterialSetEffects", 0x811C80, "\xA1\x74\xAB\xC9\x00\x55\x8B\x6C"),
+    Site("RpMatFXMaterialSetupEnvMap", 0x811ED0, "\x51\xA1\x74\xAB\xC9\x00\x8B\x4C"),
+    Site("RpMatFXAtomicEnableEffects", 0x811C00, "\xA1\x84\xAB\xC9\x00\x56\x57\x8B"),
+    Site("RpMatFXMaterialGetEffects", 0x812140, "\x8B\x44\x24\x04\x8B\x0D\x74\xAB"),
+    Site("RpMatFXMaterialGetEnvMapTexture", 0x8126F0, "\x8B\x44\x24\x04\x8B\x0D\x74\xAB"),
+    Site("RpMatFXMaterialGetEnvMapCoefficient", 0x8127E0, "\x8B\x44\x24\x04\x8B\x0D\x74\xAB"),
+    Site("RwTextureRead", 0x7F3AC0, "\xA1\x24\x7B\xC9\x00\x8B\x0D\x4C"),
+    Site("RwTextureCreate", 0x7F37C0, "\xA1\x24\x7B\xC9\x00\x8B\x0D\x4C"),
+    Site("RwTextureDestroy", 0x7F3820, "\x56\x8B\x74\x24\x08\x8B\x56\x54"),
+    Site("RwTextureSetName", 0x7F38A0, "\x83\xEC\x08\x8B\x0D\x24\x7B\xC9"),
+    Site("RwTexDictionaryCreate", 0x7F3600, "\xA1\x24\x7B\xC9\x00\x8B\x0D\x4C"),
+    Site("RwTexDictionaryDestroy", 0x7F36A0, "\xA1\x4C\x7B\xC9\x00\x8B\x0D\x24"),
+    Site("RwTexDictionaryAddTexture", 0x7F3980, "\x8B\x44\x24\x08\x8B\x48\x04\x85"),
+    Site("RwRasterCreate", 0x7FB230, "\xA1\x24\x7B\xC9\x00\x8B\x0D\xD8"),
+    Site("RwRasterDestroy", 0x7FB020, "\x56\x8B\x74\x24\x08\x56\x68\x18"),
+    Site("RwRasterLock", 0x7FB2D0, "\x8B\x44\x24\x08\x8B\x54\x24\x0C"),
+    Site("RwRasterUnlock", 0x7FAEC0, "\xA1\x24\x7B\xC9\x00\x56\x8B\x74"),
+    Site("RwRasterGetNumLevels", 0x7FB160, "\x8B\x4C\x24\x04\x8A\x41\x23\x84"),
+    Site("RwStreamOpen", 0x7ECEF0, "\xA1\x24\x7B\xC9\x00\x8B\x0D\x2C"),
+    Site("RwStreamClose", 0x7ECE20, "\x83\xEC\x08\x56\x8B\x74\x24\x10"),
+    Site("RwStreamFindChunk", 0x7ED2D0, "\x83\xEC\x0C\x8D\x44\x24\x04\x8D"),
+    Site("RwStreamReadChunkHeaderInfo", 0x7ED590, "\x83\xEC\x0C\x8D\x44\x24\x08\x8D"),
+    Site("RwStreamSkip", 0x7ECD00, "\x8B\x44\x24\x08\x83\xEC\x08\x85"),
+};
+
+// Game functions and plugin callbacks.
+inline constexpr core::CodeSite kGameFunctions[] = {
+    // Installs FindTextureCB so RwTextureRead searches vehicle.txd first.
+    Site("CVehicleModelInfo::UseCommonVehicleTexDicationary", 0x4C75A0, "\xE8\x4B\xBF\x32\x00\xE9"),
+    Site("CVehicleModelInfo::StopUsingCommonVehicleTexDicationary", 0x4C75C0,
+         "\xA1\xA0\xE6\xB4\x00\x50\xE8"),
+    // Stores CCollisionPlugin::ms_currentModel.
+    Site("CCollisionPlugin::SetModelInfo", 0x41B350, "\x8B\x44\x24\x04\xA3\xE0\x89\x96\x00\xC3"),
+    // Clump plugin 0x253F2FA stream reader: builds the CColModel of ms_currentModel.
+    Site("ClumpCollisionStreamRead", 0x41B1D0, "\x64\xA1\x00\x00\x00\x00\x6A\xFF"),
+    // Material plugin 0x253F2FC (reflection) and 0x253F2F6 (specular) readers.
+    Site("CCustomCarEnvMapPipeline::pluginEnvMatStreamReadCB", 0x5D9660,
+         "\x8B\x44\x24\x08\x8B\x54\x24\x04\x83\xEC"),
+    Site("CCustomCarEnvMapPipeline::pluginSpecMatStreamReadCB", 0x5D9880,
+         "\x8B\x44\x24\x0C\x8B\x0D\xCC\x12\x8D\x00"),
+    // Geometry plugin 0x253F2F9 (night vertex colours) reader.
+    Site("CCustomBuildingDNPipeline::pluginExtraVertColourStreamReadCB", 0x5D6DE0,
+         "\xA1\xBC\x12\x8D\x00\x55\x8B\x6C"),
+    Site("CTxdStore::SetupTxdParent", 0x731D50, "\x8B\x44\x24\x04\x56\x8B\x35\x0C\x80\xC8\x00"),
+    Site("CStreaming::RequestModel", 0x4087E0, "\x53\x8B\x5C\x24\x0C\x55\x8B\x6C"),
+    Site("CStreaming::LoadAllRequestedModels", 0x40EA10, "\xE9\x49\xBA\xFF\xFF"),
+    Site("CStreaming::SetModelIsDeletable", 0x409C10, "\x56\x8B\x74\x24\x08\x8D\x04\xB6"),
+    // SetFrameNodeName: mov eax,[gNodeNamePluginOffset]
+    Site("SetFrameNodeName", 0x72FB00, "\xA1\x5C\x7C\xC8\x00\x85\xC0"),
+    // CVisibilityPlugins::GetAtomicId: mov ecx,[ms_atomicPluginOffset]
+    Site("CVisibilityPlugins::GetAtomicId", 0x732370, "\x8B\x44\x24\x04\x8B\x0D\x8C\x60\x8D\x00"),
+    Site("CVisibilityPlugins::GetFrameHierarchyId", 0x732A20, "\x8B\x44\x24\x04\x90\xE9"),
+    // CCustomCarEnvMapPipeline::GetFxEnvShininess: mov ecx,[ms_envMapPluginOffset]
+    Site("CCustomCarEnvMapPipeline::GetFxEnvShininess", 0x5D8AD0,
+         "\x8B\x44\x24\x04\x8B\x0D\xC4\x12\x8D\x00"),
+};
+
+// Indices into the tables above, in the same order.
+enum RwFunction : size_t {
+    kRwFrameCreate, kRwFrameAddChild, kRwFrameUpdateObjects, kRpClumpCreate, kRpClumpDestroy,
+    kRpClumpAddAtomic, kRpAtomicCreate, kRpAtomicSetFrame, kRpAtomicSetGeometry,
+    kRpGeometryCreate, kRpGeometryDestroy, kRpGeometryLock, kRpGeometryUnlock,
+    kRpMorphTargetCalcBoundingSphere, kRpMaterialCreate, kRpMaterialDestroy,
+    kRpMaterialSetTexture, kRpMaterialListAppendMaterial, kRpMatFXMaterialSetEffects,
+    kRpMatFXMaterialSetupEnvMap, kRpMatFXAtomicEnableEffects, kRpMatFXMaterialGetEffects,
+    kRpMatFXMaterialGetEnvMapTexture, kRpMatFXMaterialGetEnvMapCoefficient, kRwTextureRead,
+    kRwTextureCreate, kRwTextureDestroy, kRwTextureSetName, kRwTexDictionaryCreate,
+    kRwTexDictionaryDestroy, kRwTexDictionaryAddTexture, kRwRasterCreate, kRwRasterDestroy,
+    kRwRasterLock, kRwRasterUnlock, kRwRasterGetNumLevels, kRwStreamOpen, kRwStreamClose,
+    kRwStreamFindChunk, kRwStreamReadChunkHeaderInfo, kRwStreamSkip, kRwFunctionCount,
+};
+static_assert(kRwFunctionCount == sizeof(kRwFunctions) / sizeof(kRwFunctions[0]));
+
+enum GameFunction : size_t {
+    kUseCommonVehicleTexDictionary, kStopUsingCommonVehicleTexDictionary,
+    kCollisionSetModelInfo, kClumpCollisionStreamRead, kEnvMatStreamRead, kSpecMatStreamRead,
+    kExtraVertColourStreamRead, kSetupTxdParent, kRequestModel, kLoadAllRequestedModels,
+    kSetModelIsDeletable, kSetFrameNodeName, kGetAtomicId, kGetFrameHierarchyId,
+    kGetFxEnvShininess, kGameFunctionCount,
+};
+static_assert(kGameFunctionCount == sizeof(kGameFunctions) / sizeof(kGameFunctions[0]));
+
+// Globals. Each is read by one of the verified functions above.
+// CModelInfo::ms_modelInfoPtrs, read by CFileLoader::LoadClumpFile.
+constexpr uintptr_t kModelInfoPointers = 0xA9B0C8;
+// CTxdStore::ms_pTxdPool, read by CTxdStore::LoadTxd.
+constexpr uintptr_t kTxdPool = 0xC8800C;
+// gNodeNamePluginOffset, read by SetFrameNodeName.
+constexpr uintptr_t kNodeNamePluginOffset = 0xC87C5C;
+// CVisibilityPlugins::ms_atomicPluginOffset, read by GetAtomicId.
+constexpr uintptr_t kAtomicVisibilityOffset = 0x8D608C;
+// CCustomCarEnvMapPipeline::ms_envMapPluginOffset, read by GetFxEnvShininess.
+constexpr uintptr_t kEnvMapPluginOffset = 0x8D12C4;
+// CCustomCarEnvMapPipeline::ms_specularMapPluginOffset, read by pluginSpecMatStreamReadCB.
+constexpr uintptr_t kSpecMapPluginOffset = 0x8D12CC;
+// CCustomBuildingDNPipeline::ms_extraVertColourPluginOffset, read by its stream reader.
+constexpr uintptr_t kNightColourPluginOffset = 0x8D12BC;
+
+// CBaseModelInfo: int16 m_nTxdIndex, RwObject* m_pRwObject, and the vtable
+// slots GetModelType() and CClumpModelInfo::SetClump(RpClump*).
+constexpr size_t kModelInfoTxdIndex = 0x0A;
+constexpr size_t kModelInfoRwObject = 0x1C;
+constexpr size_t kModelInfoGetModelType = 0x10;
+constexpr size_t kModelInfoSetClump = 0x40;
+// ModelInfoType MODEL_INFO_VEHICLE.
+constexpr uint8_t kModelInfoTypeVehicle = 6;
+
+// CVehicleModelInfo: eVehicleType m_nVehicleType, uint8 m_nNumDoors and
+// CVehicleStructure* m_pVehicleStruct.
+constexpr size_t kVehicleType = 0x3C;
+constexpr size_t kVehicleNumDoors = 0x4C;
+constexpr size_t kVehicleStructure = 0x5C;
+
+// CVehicleStructure: CVector m_avDummyPos[15] at 0, UpgradePosnDesc
+// m_aUpgrades[18] of 0x20 bytes, uint8 m_nNumExtras and uint32
+// m_nMaskComponentsDamagable.
+constexpr size_t kStructDummyCount = 15;
+constexpr size_t kStructUpgrades = 0xB4;
+constexpr size_t kStructUpgradeCount = 18;
+// UpgradePosnDesc: CVector m_vPosition at 0, int32 m_nParentComponentId.
+constexpr size_t kUpgradeSize = 0x20;
+constexpr size_t kUpgradeParent = 0x1C;
+constexpr size_t kStructNumExtras = 0x30C;
+constexpr size_t kStructDamageableMask = 0x310;
+
+// eStreamingFlags::STREAMING_GAME_REQUIRED.
+constexpr int32_t kStreamingGameRequired = 0x2;
+
+}  // namespace game

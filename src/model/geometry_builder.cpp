@@ -1,0 +1,131 @@
+#include "model/geometry_builder.h"
+
+#include "game/game_api.h"
+#include "game/rw_api.h"
+
+#include <cstring>
+
+namespace model {
+namespace {
+
+constexpr size_t kMaxVertices = 65535;
+// Night colour plugin stream: a non-zero word, then one RGBA per vertex.
+constexpr uint32_t kNightColourPresent = 1;
+
+uint32_t GeometryFormat(const MeshData& mesh, const std::vector<MaterialSpec>& materials) {
+    uint32_t flags = game::kGeometryPositions;
+    if (!mesh.normals.empty() && mesh.normalsWanted) {
+        flags |= game::kGeometryNormals;
+    }
+    if (mesh.lit) {
+        flags |= game::kGeometryLight;
+    }
+    if (!mesh.colors.empty()) {
+        flags |= game::kGeometryPrelit;
+    }
+    uint32_t texCoordSets = 0;
+    if (!mesh.uv1.empty()) {
+        flags |= game::kGeometryTextured2;
+        texCoordSets = 2;
+    } else if (!mesh.uv0.empty()) {
+        flags |= game::kGeometryTextured;
+        texCoordSets = 1;
+    }
+    for (const MaterialSpec& spec : materials) {
+        const game::RwRGBA& c = spec.color;
+        if (c.red != 255 || c.green != 255 || c.blue != 255 || c.alpha != 255) {
+            flags |= game::kGeometryModulateMaterialColor;
+        }
+    }
+    return flags | (texCoordSets << 16);
+}
+
+void CopyVertices(const MeshData& mesh, game::RpGeometry* geometry) {
+    game::RpMorphTarget& target = geometry->morphTarget[0];
+    const size_t count = mesh.positions.size();
+    std::memcpy(target.verts, mesh.positions.data(), count * sizeof(game::RwV3d));
+    if (target.normals && !mesh.normals.empty()) {
+        std::memcpy(target.normals, mesh.normals.data(), count * sizeof(game::RwV3d));
+    }
+    if (geometry->preLitLum) {
+        std::memcpy(geometry->preLitLum, mesh.colors.data(), count * sizeof(game::RwRGBA));
+    }
+    const std::vector<float>* sets[2] = {&mesh.uv0, &mesh.uv1};
+    for (int set = 0; set < geometry->numTexCoordSets && set < 2; ++set) {
+        if (!sets[set]->empty()) {
+            std::memcpy(geometry->texCoords[set], sets[set]->data(),
+                        count * sizeof(game::RwTexCoords));
+        }
+    }
+    for (size_t i = 0; i < mesh.triangles.size(); ++i) {
+        game::RpTriangle& triangle = geometry->triangles[i];
+        for (int corner = 0; corner < 3; ++corner) {
+            triangle.vertIndex[corner] = static_cast<uint16_t>(mesh.triangles[i].vertices[corner]);
+        }
+        triangle.matIndex = static_cast<uint16_t>(mesh.triangles[i].material);
+    }
+}
+
+bool AppendMaterials(const std::vector<MaterialSpec>& materials, game::RpGeometry* geometry) {
+    for (const MaterialSpec& spec : materials) {
+        game::RpMaterial* material = CreateMaterial(spec);
+        if (!material) {
+            return false;
+        }
+        const int32_t index = game::RpMaterialListAppendMaterial(&geometry->matList, material);
+        game::RpMaterialDestroy(material);
+        if (index < 0) {
+            return false;
+        }
+    }
+    return true;
+}
+
+void AttachNightColours(const MeshData& mesh, game::RpGeometry* geometry) {
+    std::vector<uint8_t> stream(sizeof(uint32_t) + mesh.nightColors.size() * sizeof(Color));
+    std::memcpy(stream.data(), &kNightColourPresent, sizeof(uint32_t));
+    std::memcpy(stream.data() + sizeof(uint32_t), mesh.nightColors.data(),
+                mesh.nightColors.size() * sizeof(Color));
+    game::ReadNightColourPlugin(geometry, stream.data(), static_cast<uint32_t>(stream.size()));
+}
+
+}  // namespace
+
+game::RpGeometry* CreateGeometry(const MeshData& mesh, const std::vector<MaterialSpec>& materials,
+                                 std::string& error) {
+    if (mesh.positions.empty() || mesh.triangles.empty()) {
+        error = "empty mesh";
+        return nullptr;
+    }
+    if (mesh.positions.size() > kMaxVertices) {
+        error = "more than 65535 vertices";
+        return nullptr;
+    }
+
+    game::RpGeometry* geometry = game::RpGeometryCreate(
+        static_cast<int32_t>(mesh.positions.size()), static_cast<int32_t>(mesh.triangles.size()),
+        GeometryFormat(mesh, materials));
+    if (!geometry) {
+        error = "RpGeometryCreate failed";
+        return nullptr;
+    }
+    game::RpGeometryLock(geometry, game::kGeometryLockAll);
+    CopyVertices(mesh, geometry);
+    if (!AppendMaterials(materials, geometry)) {
+        game::RpGeometryDestroy(geometry);
+        error = "material creation failed";
+        return nullptr;
+    }
+
+    game::RwSphere sphere = {};
+    game::RpMorphTargetCalcBoundingSphere(&geometry->morphTarget[0], &sphere);
+    geometry->morphTarget[0].boundingSphere = sphere;
+    game::RpGeometryUnlock(geometry);
+
+    if (!mesh.nightColors.empty() && geometry->preLitLum) {
+        AttachNightColours(mesh, geometry);
+    }
+    return geometry;
+}
+
+}  // namespace model
