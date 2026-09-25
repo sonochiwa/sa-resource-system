@@ -1,0 +1,205 @@
+#include "game/game_api.h"
+
+#include "game/addresses.h"
+#include "game/rw_api.h"
+
+#include <cstring>
+
+namespace game {
+namespace {
+
+constexpr int32_t kModelInfoCount = 20000;
+constexpr size_t kNodeNameLength = 23;
+constexpr uint8_t kPoolSlotFree = 0x80;
+
+// CPool<TxdDef>: objects, byte map (bit 7 set = free slot), size.
+struct TxdPool {
+    uint8_t* objects;
+    uint8_t* byteMap;
+    int32_t size;
+};
+
+// TxdDef: RwTexDictionary*, refs, parent index, name hash.
+struct TxdDef {
+    RwTexDictionary* dictionary;
+    int16_t refs;
+    int16_t parentIndex;
+    uint32_t hash;
+};
+static_assert(sizeof(TxdDef) == 0xC);
+
+using PluginStreamRead = RwStream*(RwStream*, int32_t, void*, int32_t, int32_t);
+
+template <typename Signature>
+Signature* At(GameFunction function) {
+    return reinterpret_cast<Signature*>(kGameFunctions[function].address);
+}
+
+template <typename T>
+T& Field(void* object, size_t offset) {
+    return *reinterpret_cast<T*>(static_cast<uint8_t*>(object) + offset);
+}
+
+int32_t Global(uintptr_t address) {
+    return *reinterpret_cast<const int32_t*>(address);
+}
+
+TxdDef* TxdSlot(int32_t index) {
+    const TxdPool* pool = *reinterpret_cast<TxdPool* const*>(kTxdPool);
+    if (!pool || index < 0 || index >= pool->size || (pool->byteMap[index] & kPoolSlotFree)) {
+        return nullptr;
+    }
+    return reinterpret_cast<TxdDef*>(pool->objects) + index;
+}
+
+// Runs a plugin stream reader over a memory stream holding `data`.
+void ReadPlugin(GameFunction reader, void* object, uintptr_t offsetGlobal, const void* data,
+                uint32_t length) {
+    RwMemory memory = {static_cast<const uint8_t*>(data), length};
+    RwStream* stream = RwStreamOpen(kStreamMemory, kStreamRead, &memory);
+    if (!stream) {
+        return;
+    }
+    At<PluginStreamRead>(reader)(stream, static_cast<int32_t>(length), object,
+                                 Global(offsetGlobal), 4);
+    RwStreamClose(stream, &memory);
+}
+
+}  // namespace
+
+void* ModelInfo(int32_t modelId) {
+    if (modelId < 0 || modelId >= kModelInfoCount) {
+        return nullptr;
+    }
+    return reinterpret_cast<void* const*>(kModelInfoPointers)[modelId];
+}
+
+bool IsVehicleModel(void* modelInfo) {
+    using GetModelType = uint8_t(__thiscall*)(void*);
+    const uintptr_t vtable = Field<uintptr_t>(modelInfo, 0);
+    const auto getType = *reinterpret_cast<GetModelType*>(vtable + kModelInfoGetModelType);
+    return getType(modelInfo) == kModelInfoTypeVehicle;
+}
+
+int16_t ModelTxdIndex(void* modelInfo) {
+    return Field<int16_t>(modelInfo, kModelInfoTxdIndex);
+}
+
+int32_t VehicleType(void* modelInfo) {
+    return Field<int32_t>(modelInfo, kVehicleType);
+}
+
+RpClump* ModelClump(void* modelInfo) {
+    return Field<RpClump*>(modelInfo, kModelInfoRwObject);
+}
+
+void SetModelClump(void* modelInfo, RpClump* clump) {
+    using SetClump = void(__thiscall*)(void*, RpClump*);
+    const uintptr_t vtable = Field<uintptr_t>(modelInfo, 0);
+    const auto setClump = *reinterpret_cast<SetClump*>(vtable + kModelInfoSetClump);
+    setClump(modelInfo, clump);
+}
+
+RwTexDictionary* TxdDictionary(int32_t index) {
+    const TxdDef* slot = TxdSlot(index);
+    return slot ? slot->dictionary : nullptr;
+}
+
+bool SetTxdDictionary(int32_t index, RwTexDictionary* dictionary) {
+    TxdDef* slot = TxdSlot(index);
+    if (!slot) {
+        return false;
+    }
+    slot->dictionary = dictionary;
+    return true;
+}
+
+void SetupTxdParent(int32_t index) {
+    At<void(int32_t)>(kSetupTxdParent)(index);
+}
+
+void UseCommonVehicleTexDictionary() {
+    At<void()>(kUseCommonVehicleTexDictionary)();
+}
+
+void StopUsingCommonVehicleTexDictionary() {
+    At<void()>(kStopUsingCommonVehicleTexDictionary)();
+}
+
+void ReadVehicleCollision(void* modelInfo, RwStream* stream, uint32_t length) {
+    At<void(void*)>(kCollisionSetModelInfo)(modelInfo);
+    At<PluginStreamRead>(kClumpCollisionStreamRead)(stream, static_cast<int32_t>(length),
+                                                    nullptr, 0, 0);
+    At<void(void*)>(kCollisionSetModelInfo)(nullptr);
+}
+
+void ReadReflectionPlugin(RpMaterial* material, const void* data, uint32_t length) {
+    ReadPlugin(kEnvMatStreamRead, material, kEnvMapPluginOffset, data, length);
+}
+
+void ReadSpecularPlugin(RpMaterial* material, const void* data, uint32_t length) {
+    ReadPlugin(kSpecMatStreamRead, material, kSpecMapPluginOffset, data, length);
+}
+
+void ReadNightColourPlugin(RpGeometry* geometry, const void* data, uint32_t length) {
+    ReadPlugin(kExtraVertColourStreamRead, geometry, kNightColourPluginOffset, data, length);
+}
+
+void SetFrameName(RwFrame* frame, const char* name) {
+    char* storage = &Field<char>(frame, static_cast<size_t>(Global(kNodeNamePluginOffset)));
+    std::strncpy(storage, name, kNodeNameLength);
+    storage[kNodeNameLength] = '\0';
+}
+
+const char* FrameName(const RwFrame* frame) {
+    return &Field<char>(const_cast<RwFrame*>(frame),
+                        static_cast<size_t>(Global(kNodeNamePluginOffset)));
+}
+
+int32_t FrameHierarchyId(RwFrame* frame) {
+    return At<int32_t(RwFrame*)>(kGetFrameHierarchyId)(frame);
+}
+
+uint16_t AtomicVisibilityFlags(const RpAtomic* atomic) {
+    const size_t offset = static_cast<size_t>(Global(kAtomicVisibilityOffset));
+    return Field<uint16_t>(const_cast<RpAtomic*>(atomic), offset + 2);
+}
+
+bool MaterialReflection(const RpMaterial* material, ReflectionData& data) {
+    const size_t offset = static_cast<size_t>(Global(kEnvMapPluginOffset));
+    const uint8_t* stored = Field<uint8_t*>(const_cast<RpMaterial*>(material), offset);
+    if (!stored) {
+        return false;
+    }
+    std::memcpy(&data, stored, sizeof(data));
+    return true;
+}
+
+bool MaterialSpecular(const RpMaterial* material, float& specularity, const RwTexture*& texture) {
+    struct SpecularData {
+        float specularity;
+        RwTexture* texture;
+    };
+    const size_t offset = static_cast<size_t>(Global(kSpecMapPluginOffset));
+    const SpecularData* stored = Field<SpecularData*>(const_cast<RpMaterial*>(material), offset);
+    if (!stored) {
+        return false;
+    }
+    specularity = stored->specularity;
+    texture = stored->texture;
+    return true;
+}
+
+void RequestModel(int32_t modelId, int32_t flags) {
+    At<void(int32_t, int32_t)>(kRequestModel)(modelId, flags);
+}
+
+void LoadAllRequestedModels(bool onlyPriority) {
+    At<void(bool)>(kLoadAllRequestedModels)(onlyPriority);
+}
+
+void SetModelIsDeletable(int32_t modelId) {
+    At<void(int32_t)>(kSetModelIsDeletable)(modelId);
+}
+
+}  // namespace game

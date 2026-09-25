@@ -1,0 +1,74 @@
+#pragma once
+
+#include <string>
+
+// The extras.gtasa vocabulary of format version 1 that the loader reads.
+namespace model {
+
+struct NodeExtras {
+    bool present = false;
+    std::string role;
+    std::string side;
+    int index = 0;
+    std::string state;
+    std::string lod;
+    std::string motion;
+    std::string renderPath;
+    std::string dummy;
+    std::string upgradeSlot;
+    // Root node only.
+    int formatVersion = 0;
+    // Effect, corona and collision nodes are not rendered.
+    bool effect = false;
+    bool collision = false;
+};
+
+struct MeshExtras {
+    bool normals = true;
+    bool lit = true;
+};
+
+struct EnvMapExtras {
+    bool present = false;
+    std::string texture;
+    float coefficient = 1.0f;
+    bool frameBufferAlpha = false;
+    float scale[2] = {1.0f, 1.0f};
+    float transScale[2] = {1.0f, 1.0f};
+    float shininess = 0.0f;
+};
+
+struct SpecularExtras {
+    bool present = false;
+    float factor = 0.0f;
+    std::string texture;
+};
+
+struct MaterialExtras {
+    std::string paint;
+    std::string light;
+    bool plate = false;
+    bool plateBack = false;
+    bool remap = false;
+    bool uvAnimations = false;
+    float ambient = 1.0f;
+    float diffuse = 1.0f;
+    float specular = 1.0f;
+    EnvMapExtras envMap;
+    SpecularExtras specularMap;
+};
+
+// Each parser takes the raw extras JSON of the object (may be null) and
+// reads its "gtasa" member. Malformed JSON leaves the defaults.
+NodeExtras ParseNodeExtras(const char* json);
+MeshExtras ParseMeshExtras(const char* json);
+MaterialExtras ParseMaterialExtras(const char* json);
+
+// The name a textureRef resolves to: the file stem of a URI, or an image
+// name with Blender's .NNN suffix removed.
+std::string TextureRefName(const std::string& reference);
+
+// Removes a Blender duplicate suffix such as ".001".
+std::string StripBlenderSuffix(const std::string& name);
+
+}  // namespace model

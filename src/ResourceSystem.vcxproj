@@ -1,0 +1,197 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|Win32">
+      <Configuration>Debug</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|Win32">
+      <Configuration>Release</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>17.0</VCProjectVersion>
+    <Keyword>Win32Proj</Keyword>
+    <ProjectGuid>{209E1CBF-39EE-456B-BE92-F1D8EA29AB35}</ProjectGuid>
+    <RootNamespace>ResourceSystem</RootNamespace>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'" Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <UseDebugLibraries>true</UseDebugLibraries>
+    <PlatformToolset>v143</PlatformToolset>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'" Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <PlatformToolset>v143</PlatformToolset>
+    <WholeProgramOptimization>true</WholeProgramOptimization>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+
+  <PropertyGroup>
+    <OutDir>$(SolutionDir)build\</OutDir>
+    <IntDir>$(SolutionDir)build\obj\$(ProjectName)\$(Platform)\$(Configuration)\</IntDir>
+    <TargetName>ResourceSystem</TargetName>
+    <TargetExt>.asi</TargetExt>
+    <VcpkgEnabled>false</VcpkgEnabled>
+  </PropertyGroup>
+
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
+    <ClCompile>
+      <WarningLevel>Level4</WarningLevel>
+      <TreatWarningAsError>true</TreatWarningAsError>
+      <SDLCheck>false</SDLCheck>
+      <PreprocessorDefinitions>WIN32;_DEBUG;_WINDOWS;_USRDLL;_CRT_SECURE_NO_WARNINGS;WIN32_LEAN_AND_MEAN;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <ConformanceMode>true</ConformanceMode>
+      <LanguageStandard>stdcpp17</LanguageStandard>
+      <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <AdditionalIncludeDirectories>$(SolutionDir)src;$(SolutionDir)vendor\minhook\include;$(SolutionDir)vendor\cgltf\include;$(SolutionDir)vendor\stb\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <Link>
+      <SubSystem>Windows</SubSystem>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+    </Link>
+  </ItemDefinitionGroup>
+
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
+    <ClCompile>
+      <WarningLevel>Level4</WarningLevel>
+      <TreatWarningAsError>true</TreatWarningAsError>
+      <FunctionLevelLinking>true</FunctionLevelLinking>
+      <IntrinsicFunctions>true</IntrinsicFunctions>
+      <SDLCheck>false</SDLCheck>
+      <PreprocessorDefinitions>WIN32;NDEBUG;_WINDOWS;_USRDLL;_CRT_SECURE_NO_WARNINGS;WIN32_LEAN_AND_MEAN;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <ConformanceMode>true</ConformanceMode>
+      <LanguageStandard>stdcpp17</LanguageStandard>
+      <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <AdditionalIncludeDirectories>$(SolutionDir)src;$(SolutionDir)vendor\minhook\include;$(SolutionDir)vendor\cgltf\include;$(SolutionDir)vendor\stb\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <Link>
+      <SubSystem>Windows</SubSystem>
+      <EnableCOMDATFolding>true</EnableCOMDATFolding>
+      <OptimizeReferences>true</OptimizeReferences>
+      <GenerateDebugInformation>false</GenerateDebugInformation>
+    </Link>
+  </ItemDefinitionGroup>
+
+  <ItemGroup>
+    <ClCompile Include="ResourceSystem.cpp" />
+    <ClCompile Include="core\file.cpp" />
+    <ClCompile Include="core\hook.cpp" />
+    <ClCompile Include="core\json.cpp" />
+    <ClCompile Include="core\log.cpp" />
+    <ClCompile Include="core\module.cpp" />
+    <ClCompile Include="core\patch.cpp" />
+    <ClCompile Include="game\dff_collision.cpp" />
+    <ClCompile Include="game\executable_check.cpp" />
+    <ClCompile Include="game\game_api.cpp" />
+    <ClCompile Include="game\rw_api.cpp" />
+    <ClCompile Include="model\cgltf_impl.cpp">
+      <WarningLevel>Level3</WarningLevel>
+      <TreatWarningAsError>false</TreatWarningAsError>
+      <PreprocessorDefinitions>CGLTF_IMPLEMENTATION;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <ObjectFileName>$(IntDir)cgltf_%(Filename).obj</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="model\clump_builder.cpp" />
+    <ClCompile Include="model\extras.cpp" />
+    <ClCompile Include="model\geometry_builder.cpp" />
+    <ClCompile Include="model\gltf_document.cpp" />
+    <ClCompile Include="model\material_builder.cpp" />
+    <ClCompile Include="model\mesh_data.cpp" />
+    <ClCompile Include="model\transform.cpp" />
+    <ClCompile Include="selftest\clump_dump.cpp" />
+    <ClCompile Include="selftest\self_test.cpp" />
+    <ClCompile Include="texture\image.cpp" />
+    <ClCompile Include="texture\raster_builder.cpp" />
+    <ClCompile Include="texture\stb_image_impl.cpp">
+      <WarningLevel>Level3</WarningLevel>
+      <TreatWarningAsError>false</TreatWarningAsError>
+      <PreprocessorDefinitions>STB_IMAGE_IMPLEMENTATION;STBI_ONLY_PNG;STBI_ONLY_JPEG;STBI_NO_STDIO;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <ObjectFileName>$(IntDir)stb_%(Filename).obj</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="texture\txd_builder.cpp" />
+    <ClCompile Include="vehicle\hierarchy_plan.cpp" />
+    <ClCompile Include="vehicle\part_collector.cpp" />
+    <ClCompile Include="vehicle\role_table.cpp" />
+    <ClCompile Include="vehicle\streaming_hooks.cpp" />
+    <ClCompile Include="vehicle\vehicle_loader.cpp" />
+    <ClCompile Include="vehicle\vehicle_materials.cpp" />
+    <ClCompile Include="vfs\content_index.cpp" />
+    <ClCompile Include="vfs\manifest.cpp" />
+    <ClCompile Include="..\vendor\minhook\src\buffer.c">
+      <WarningLevel>Level3</WarningLevel>
+      <TreatWarningAsError>false</TreatWarningAsError>
+      <ObjectFileName>$(IntDir)minhook_%(Filename).obj</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\vendor\minhook\src\hook.c">
+      <WarningLevel>Level3</WarningLevel>
+      <TreatWarningAsError>false</TreatWarningAsError>
+      <ObjectFileName>$(IntDir)minhook_%(Filename).obj</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\vendor\minhook\src\trampoline.c">
+      <WarningLevel>Level3</WarningLevel>
+      <TreatWarningAsError>false</TreatWarningAsError>
+      <ObjectFileName>$(IntDir)minhook_%(Filename).obj</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\vendor\minhook\src\hde\hde32.c">
+      <WarningLevel>Level3</WarningLevel>
+      <TreatWarningAsError>false</TreatWarningAsError>
+      <ObjectFileName>$(IntDir)minhook_%(Filename).obj</ObjectFileName>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="resource.h" />
+    <ClInclude Include="version.h" />
+    <ClInclude Include="core\file.h" />
+    <ClInclude Include="core\hook.h" />
+    <ClInclude Include="core\json.h" />
+    <ClInclude Include="core\log.h" />
+    <ClInclude Include="core\module.h" />
+    <ClInclude Include="core\patch.h" />
+    <ClInclude Include="game\addresses.h" />
+    <ClInclude Include="game\dff_collision.h" />
+    <ClInclude Include="game\executable_check.h" />
+    <ClInclude Include="game\game_api.h" />
+    <ClInclude Include="game\rw_api.h" />
+    <ClInclude Include="game\rw_types.h" />
+    <ClInclude Include="model\clump_builder.h" />
+    <ClInclude Include="model\extras.h" />
+    <ClInclude Include="model\geometry_builder.h" />
+    <ClInclude Include="model\gltf_document.h" />
+    <ClInclude Include="model\material_builder.h" />
+    <ClInclude Include="model\mesh_data.h" />
+    <ClInclude Include="model\transform.h" />
+    <ClInclude Include="selftest\clump_dump.h" />
+    <ClInclude Include="selftest\self_test.h" />
+    <ClInclude Include="texture\image.h" />
+    <ClInclude Include="texture\raster_builder.h" />
+    <ClInclude Include="texture\txd_builder.h" />
+    <ClInclude Include="vehicle\hierarchy_plan.h" />
+    <ClInclude Include="vehicle\part_collector.h" />
+    <ClInclude Include="vehicle\role_table.h" />
+    <ClInclude Include="vehicle\streaming_hooks.h" />
+    <ClInclude Include="vehicle\vehicle_loader.h" />
+    <ClInclude Include="vehicle\vehicle_materials.h" />
+    <ClInclude Include="vfs\content_index.h" />
+    <ClInclude Include="vfs\manifest.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ResourceCompile Include="ResourceSystem.rc" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="..\LICENSE" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>

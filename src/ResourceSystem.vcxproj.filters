@@ -1,0 +1,255 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="core">
+      <UniqueIdentifier>{7E414C93-5BA0-4165-8B6B-749803BEB102}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="game">
+      <UniqueIdentifier>{119D03FD-95F9-4C71-9F34-B84D5D11CD1B}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="model">
+      <UniqueIdentifier>{1DACF128-04C8-4313-8AEF-A54096BFAA3B}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="selftest">
+      <UniqueIdentifier>{055BB874-B764-450B-AFC7-A75D28FFAF29}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="texture">
+      <UniqueIdentifier>{B065C3D4-C4AF-476E-A406-CEF423A334FA}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="vehicle">
+      <UniqueIdentifier>{BBCCB51D-0297-4246-BDD9-6E6C4672D411}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="vendor">
+      <UniqueIdentifier>{720064B2-2C60-486C-8357-3E4E76ED356B}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="vendor\minhook">
+      <UniqueIdentifier>{75FA8C7B-1084-4794-ADD2-6FA778D39240}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="vendor\minhook\src">
+      <UniqueIdentifier>{835FA27D-F8B0-44E5-945C-9E7FE3D1C9D3}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="vendor\minhook\src\hde">
+      <UniqueIdentifier>{0124B115-5953-456C-86DF-5B29B536FE2B}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="vfs">
+      <UniqueIdentifier>{A456ABD0-55FE-4017-9E99-B9100C533384}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="ResourceSystem.cpp" />
+    <ClCompile Include="core\file.cpp">
+      <Filter>core</Filter>
+    </ClCompile>
+    <ClCompile Include="core\hook.cpp">
+      <Filter>core</Filter>
+    </ClCompile>
+    <ClCompile Include="core\json.cpp">
+      <Filter>core</Filter>
+    </ClCompile>
+    <ClCompile Include="core\log.cpp">
+      <Filter>core</Filter>
+    </ClCompile>
+    <ClCompile Include="core\module.cpp">
+      <Filter>core</Filter>
+    </ClCompile>
+    <ClCompile Include="core\patch.cpp">
+      <Filter>core</Filter>
+    </ClCompile>
+    <ClCompile Include="game\dff_collision.cpp">
+      <Filter>game</Filter>
+    </ClCompile>
+    <ClCompile Include="game\executable_check.cpp">
+      <Filter>game</Filter>
+    </ClCompile>
+    <ClCompile Include="game\game_api.cpp">
+      <Filter>game</Filter>
+    </ClCompile>
+    <ClCompile Include="game\rw_api.cpp">
+      <Filter>game</Filter>
+    </ClCompile>
+    <ClCompile Include="model\cgltf_impl.cpp">
+      <Filter>model</Filter>
+    </ClCompile>
+    <ClCompile Include="model\clump_builder.cpp">
+      <Filter>model</Filter>
+    </ClCompile>
+    <ClCompile Include="model\extras.cpp">
+      <Filter>model</Filter>
+    </ClCompile>
+    <ClCompile Include="model\geometry_builder.cpp">
+      <Filter>model</Filter>
+    </ClCompile>
+    <ClCompile Include="model\gltf_document.cpp">
+      <Filter>model</Filter>
+    </ClCompile>
+    <ClCompile Include="model\material_builder.cpp">
+      <Filter>model</Filter>
+    </ClCompile>
+    <ClCompile Include="model\mesh_data.cpp">
+      <Filter>model</Filter>
+    </ClCompile>
+    <ClCompile Include="model\transform.cpp">
+      <Filter>model</Filter>
+    </ClCompile>
+    <ClCompile Include="selftest\clump_dump.cpp">
+      <Filter>selftest</Filter>
+    </ClCompile>
+    <ClCompile Include="selftest\self_test.cpp">
+      <Filter>selftest</Filter>
+    </ClCompile>
+    <ClCompile Include="texture\image.cpp">
+      <Filter>texture</Filter>
+    </ClCompile>
+    <ClCompile Include="texture\raster_builder.cpp">
+      <Filter>texture</Filter>
+    </ClCompile>
+    <ClCompile Include="texture\stb_image_impl.cpp">
+      <Filter>texture</Filter>
+    </ClCompile>
+    <ClCompile Include="texture\txd_builder.cpp">
+      <Filter>texture</Filter>
+    </ClCompile>
+    <ClCompile Include="vehicle\hierarchy_plan.cpp">
+      <Filter>vehicle</Filter>
+    </ClCompile>
+    <ClCompile Include="vehicle\part_collector.cpp">
+      <Filter>vehicle</Filter>
+    </ClCompile>
+    <ClCompile Include="vehicle\role_table.cpp">
+      <Filter>vehicle</Filter>
+    </ClCompile>
+    <ClCompile Include="vehicle\streaming_hooks.cpp">
+      <Filter>vehicle</Filter>
+    </ClCompile>
+    <ClCompile Include="vehicle\vehicle_loader.cpp">
+      <Filter>vehicle</Filter>
+    </ClCompile>
+    <ClCompile Include="vehicle\vehicle_materials.cpp">
+      <Filter>vehicle</Filter>
+    </ClCompile>
+    <ClCompile Include="vfs\content_index.cpp">
+      <Filter>vfs</Filter>
+    </ClCompile>
+    <ClCompile Include="vfs\manifest.cpp">
+      <Filter>vfs</Filter>
+    </ClCompile>
+    <ClCompile Include="..\vendor\minhook\src\buffer.c">
+      <Filter>vendor\minhook\src</Filter>
+    </ClCompile>
+    <ClCompile Include="..\vendor\minhook\src\hook.c">
+      <Filter>vendor\minhook\src</Filter>
+    </ClCompile>
+    <ClCompile Include="..\vendor\minhook\src\trampoline.c">
+      <Filter>vendor\minhook\src</Filter>
+    </ClCompile>
+    <ClCompile Include="..\vendor\minhook\src\hde\hde32.c">
+      <Filter>vendor\minhook\src\hde</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="resource.h" />
+    <ClInclude Include="version.h" />
+    <ClInclude Include="core\file.h">
+      <Filter>core</Filter>
+    </ClInclude>
+    <ClInclude Include="core\hook.h">
+      <Filter>core</Filter>
+    </ClInclude>
+    <ClInclude Include="core\json.h">
+      <Filter>core</Filter>
+    </ClInclude>
+    <ClInclude Include="core\log.h">
+      <Filter>core</Filter>
+    </ClInclude>
+    <ClInclude Include="core\module.h">
+      <Filter>core</Filter>
+    </ClInclude>
+    <ClInclude Include="core\patch.h">
+      <Filter>core</Filter>
+    </ClInclude>
+    <ClInclude Include="game\addresses.h">
+      <Filter>game</Filter>
+    </ClInclude>
+    <ClInclude Include="game\dff_collision.h">
+      <Filter>game</Filter>
+    </ClInclude>
+    <ClInclude Include="game\executable_check.h">
+      <Filter>game</Filter>
+    </ClInclude>
+    <ClInclude Include="game\game_api.h">
+      <Filter>game</Filter>
+    </ClInclude>
+    <ClInclude Include="game\rw_api.h">
+      <Filter>game</Filter>
+    </ClInclude>
+    <ClInclude Include="game\rw_types.h">
+      <Filter>game</Filter>
+    </ClInclude>
+    <ClInclude Include="model\clump_builder.h">
+      <Filter>model</Filter>
+    </ClInclude>
+    <ClInclude Include="model\extras.h">
+      <Filter>model</Filter>
+    </ClInclude>
+    <ClInclude Include="model\geometry_builder.h">
+      <Filter>model</Filter>
+    </ClInclude>
+    <ClInclude Include="model\gltf_document.h">
+      <Filter>model</Filter>
+    </ClInclude>
+    <ClInclude Include="model\material_builder.h">
+      <Filter>model</Filter>
+    </ClInclude>
+    <ClInclude Include="model\mesh_data.h">
+      <Filter>model</Filter>
+    </ClInclude>
+    <ClInclude Include="model\transform.h">
+      <Filter>model</Filter>
+    </ClInclude>
+    <ClInclude Include="selftest\clump_dump.h">
+      <Filter>selftest</Filter>
+    </ClInclude>
+    <ClInclude Include="selftest\self_test.h">
+      <Filter>selftest</Filter>
+    </ClInclude>
+    <ClInclude Include="texture\image.h">
+      <Filter>texture</Filter>
+    </ClInclude>
+    <ClInclude Include="texture\raster_builder.h">
+      <Filter>texture</Filter>
+    </ClInclude>
+    <ClInclude Include="texture\txd_builder.h">
+      <Filter>texture</Filter>
+    </ClInclude>
+    <ClInclude Include="vehicle\hierarchy_plan.h">
+      <Filter>vehicle</Filter>
+    </ClInclude>
+    <ClInclude Include="vehicle\part_collector.h">
+      <Filter>vehicle</Filter>
+    </ClInclude>
+    <ClInclude Include="vehicle\role_table.h">
+      <Filter>vehicle</Filter>
+    </ClInclude>
+    <ClInclude Include="vehicle\streaming_hooks.h">
+      <Filter>vehicle</Filter>
+    </ClInclude>
+    <ClInclude Include="vehicle\vehicle_loader.h">
+      <Filter>vehicle</Filter>
+    </ClInclude>
+    <ClInclude Include="vehicle\vehicle_materials.h">
+      <Filter>vehicle</Filter>
+    </ClInclude>
+    <ClInclude Include="vfs\content_index.h">
+      <Filter>vfs</Filter>
+    </ClInclude>
+    <ClInclude Include="vfs\manifest.h">
+      <Filter>vfs</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <ResourceCompile Include="ResourceSystem.rc" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="..\LICENSE" />
+  </ItemGroup>
+</Project>

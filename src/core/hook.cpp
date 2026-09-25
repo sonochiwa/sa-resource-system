@@ -1,0 +1,52 @@
+#include "core/hook.h"
+
+#include "core/log.h"
+
+#include "MinHook.h"
+
+namespace core {
+
+bool InitializeHooks() {
+    const MH_STATUS status = MH_Initialize();
+    if (status != MH_OK && status != MH_ERROR_ALREADY_INITIALIZED) {
+        Log("MinHook initialization failed: %s", MH_StatusToString(status));
+        return false;
+    }
+    return true;
+}
+
+bool CreateHook(const CodeSite& site, void* detour, void** original) {
+    if (!VerifySite(site)) {
+        return false;
+    }
+
+    void* target = reinterpret_cast<void*>(site.address);
+    MH_STATUS status = MH_CreateHook(target, detour, original);
+    if (status == MH_OK) {
+        status = MH_QueueEnableHook(target);
+        if (status != MH_OK) {
+            MH_RemoveHook(target);
+        }
+    }
+    if (status != MH_OK) {
+        Log("hook %s failed: %s", site.name, MH_StatusToString(status));
+        *original = nullptr;
+        return false;
+    }
+    return true;
+}
+
+void RemoveHook(const CodeSite& site) {
+    MH_RemoveHook(reinterpret_cast<void*>(site.address));
+}
+
+bool ApplyQueuedHooks() {
+    const MH_STATUS status = MH_ApplyQueued();
+    if (status != MH_OK) {
+        Log("applying hooks failed: %s", MH_StatusToString(status));
+        return false;
+    }
+    return true;
+}
+
+}  // namespace core

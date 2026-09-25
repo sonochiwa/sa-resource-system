@@ -1,0 +1,147 @@
+#include "model/extras.h"
+
+#include "core/json.h"
+#include "core/log.h"
+
+#include <cctype>
+#include <cstring>
+
+namespace model {
+namespace {
+
+// Parses the extras JSON and returns its gtasa object, or nullptr.
+const core::JsonValue* Gtasa(const char* json, core::JsonValue& document) {
+    if (!json) {
+        return nullptr;
+    }
+    std::string error;
+    if (!core::ParseJson(json, std::strlen(json), document, error)) {
+        core::Log("extras: %s", error.c_str());
+        return nullptr;
+    }
+    const core::JsonValue* gtasa = document.Find("gtasa");
+    return gtasa && gtasa->IsObject() ? gtasa : nullptr;
+}
+
+void ReadPair(const core::JsonValue& object, const char* key, float (&out)[2]) {
+    const core::JsonValue* value = object.Find(key);
+    if (value && value->IsArray() && value->Items().size() == 2) {
+        out[0] = static_cast<float>(value->Items()[0].AsNumber(out[0]));
+        out[1] = static_cast<float>(value->Items()[1].AsNumber(out[1]));
+    }
+}
+
+EnvMapExtras ParseEnvMap(const core::JsonValue* value) {
+    EnvMapExtras env;
+    if (!value || !value->IsObject()) {
+        return env;
+    }
+    env.texture = value->StringOr("texture", "");
+    env.present = !env.texture.empty();
+    env.coefficient = static_cast<float>(value->NumberOr("coefficient", 1.0));
+    env.frameBufferAlpha = value->BoolOr("framebufferAlpha", false);
+    env.shininess = static_cast<float>(value->NumberOr("shininess", 0.0));
+    ReadPair(*value, "scale", env.scale);
+    ReadPair(*value, "transScale", env.transScale);
+    return env;
+}
+
+SpecularExtras ParseSpecular(const core::JsonValue* value) {
+    SpecularExtras specular;
+    if (!value || !value->IsObject()) {
+        return specular;
+    }
+    specular.factor = static_cast<float>(value->NumberOr("factor", 0.0));
+    specular.texture = value->StringOr("texture", "");
+    specular.present = specular.factor != 0.0f && !specular.texture.empty();
+    return specular;
+}
+
+}  // namespace
+
+NodeExtras ParseNodeExtras(const char* json) {
+    NodeExtras extras;
+    core::JsonValue document;
+    const core::JsonValue* gtasa = Gtasa(json, document);
+    if (!gtasa) {
+        return extras;
+    }
+    extras.present = true;
+    extras.role = gtasa->StringOr("role", "");
+    extras.side = gtasa->StringOr("side", "");
+    extras.index = static_cast<int>(gtasa->NumberOr("index", 0.0));
+    extras.state = gtasa->StringOr("state", "");
+    extras.lod = gtasa->StringOr("lod", "");
+    extras.motion = gtasa->StringOr("motion", "");
+    extras.renderPath = gtasa->StringOr("renderPath", "");
+    extras.dummy = gtasa->StringOr("dummy", "");
+    extras.upgradeSlot = gtasa->StringOr("upgradeSlot", "");
+    extras.formatVersion = static_cast<int>(gtasa->NumberOr("formatVersion", 0.0));
+    extras.effect = gtasa->Find("effect") != nullptr || gtasa->Find("corona") != nullptr;
+    extras.collision = gtasa->Find("collision") != nullptr;
+    return extras;
+}
+
+MeshExtras ParseMeshExtras(const char* json) {
+    MeshExtras extras;
+    core::JsonValue document;
+    const core::JsonValue* gtasa = Gtasa(json, document);
+    if (gtasa) {
+        extras.normals = gtasa->BoolOr("normals", true);
+        extras.lit = gtasa->BoolOr("lit", true);
+    }
+    return extras;
+}
+
+MaterialExtras ParseMaterialExtras(const char* json) {
+    MaterialExtras extras;
+    core::JsonValue document;
+    const core::JsonValue* gtasa = Gtasa(json, document);
+    if (!gtasa) {
+        return extras;
+    }
+    extras.paint = gtasa->StringOr("paint", "");
+    extras.light = gtasa->StringOr("light", "");
+    extras.plate = gtasa->BoolOr("plate", false);
+    extras.plateBack = gtasa->BoolOr("plateBack", false);
+    extras.remap = gtasa->BoolOr("remap", false);
+    extras.uvAnimations = gtasa->Find("uvAnimations") != nullptr;
+    if (const core::JsonValue* surface = gtasa->Find("surfaceProperties")) {
+        extras.ambient = static_cast<float>(surface->NumberOr("ambient", 1.0));
+        extras.diffuse = static_cast<float>(surface->NumberOr("diffuse", 1.0));
+        extras.specular = static_cast<float>(surface->NumberOr("specular", 1.0));
+    }
+    extras.envMap = ParseEnvMap(gtasa->Find("envMap"));
+    extras.specularMap = ParseSpecular(gtasa->Find("specular"));
+    return extras;
+}
+
+std::string TextureRefName(const std::string& reference) {
+    const bool isUri = reference.find('/') != std::string::npos ||
+                       (reference.size() > 4 &&
+                        reference.compare(reference.size() - 4, 4, ".png") == 0);
+    if (!isUri) {
+        return StripBlenderSuffix(reference);
+    }
+    std::string stem = reference.substr(reference.find_last_of("/\\") + 1);
+    const size_t dot = stem.find_last_of('.');
+    if (dot != std::string::npos) {
+        stem.erase(dot);
+    }
+    return stem;
+}
+
+std::string StripBlenderSuffix(const std::string& name) {
+    const size_t dot = name.find_last_of('.');
+    if (dot == std::string::npos || name.size() - dot != 4) {
+        return name;
+    }
+    for (size_t i = dot + 1; i < name.size(); ++i) {
+        if (!std::isdigit(static_cast<unsigned char>(name[i]))) {
+            return name;
+        }
+    }
+    return name.substr(0, dot);
+}
+
+}  // namespace model
