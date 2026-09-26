@@ -27,8 +27,8 @@ inline constexpr PatternSite kRegisterAnimBlock = {"CAnimManager::RegisterAnimBl
                                                    "56 57 8B 7C 24 0C 57 E8|E9 ?? ?? ?? ??"};
 // CAnimManager::RemoveLastAnimFile(): unloads the block added last, as the
 // cutscene manager does with a cutscene's animations. mov ecx,[ms_numAnimBlocks]
-inline constexpr PatternSite kRemoveLastAnimFile = {"CAnimManager::RemoveLastAnimFile",
-                                                    0x4D3ED0, "8B 0D 30 EA B4 00 49|E9 ?? ?? ?? ??"};
+inline constexpr PatternSite kRemoveLastAnimFile = {
+    "CAnimManager::RemoveLastAnimFile", 0x4D3ED0, "8B 0D 30 EA B4 00 49|E9 ?? ?? ?? ??"};
 // RwStreamRead(RwStream*, void* buffer, uint32 length): returns the bytes
 // read. sub esp,8; push ebx; mov ebx,[esp+10h]
 inline constexpr PatternSite kRwStreamRead = {"RwStreamRead", 0x7EC9D0,
