@@ -1,5 +1,6 @@
 #include "autotest/autotest.h"
 
+#include "autotest/anim_test.h"
 #include "autotest/vehicle_dump.h"
 #include "autotest/watchdog.h"
 #include "core/file.h"
@@ -24,6 +25,8 @@ namespace {
 
 constexpr wchar_t kVariable[] = L"RESOURCESYSTEM_AUTOTEST";
 constexpr wchar_t kAllVehicles[] = L"all-vehicles";
+// The animation test of anim_test.h instead of a model list.
+constexpr wchar_t kAnimations[] = L"anims";
 // The vehicle IDs of vehicles.ide.
 constexpr int32_t kFirstVehicleId = 400;
 constexpr int32_t kLastVehicleId = 611;
@@ -167,11 +170,18 @@ void __cdecl UpdatePadsHook() {
     }
     game::SkipToNewGame();
     g_updatePads();
+    if (g_listSource == kAnimations) {
+        DriveAnimationTestPad();
+    }
 }
 
 void __cdecl GameProcessHook() {
-    if (!g_done) {
+    if (!g_done && g_listSource != kAnimations) {
         RunAll();
+    } else if (!g_done && RunAnimationTestFrame()) {
+        g_done = true;
+        core::Log("autotest: finished");
+        game::RequestQuit();
     }
     g_gameProcess();
 }
@@ -192,6 +202,9 @@ bool CreateAutotestHooks() {
     // state only means the movies or the menu may already have begun, which
     // SkipToNewGame still ends.
     core::Log("autotest: game state %d when the hooks were created", game::GameState());
+    if (g_listSource == kAnimations) {
+        StartAnimationTest();
+    }
     AddVectoredExceptionHandler(0, LogAccessViolation);
     // Other plugins in the target setup detour CPad::UpdatePads too; the
     // autotest chains through theirs.

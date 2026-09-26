@@ -50,4 +50,14 @@ constexpr uintptr_t kVehiclePool = 0xB74494;
 constexpr size_t kVehiclePoolElementSize = 0xA18;
 constexpr size_t kEntityModelIndex = 0x22;
 
+// CPad::Pads[0]: CControllerState NewState at 0, the state the game reads
+// after CPad::UpdatePads: int16 LeftStickX at 0 and LeftStickY at 2 (-128
+// is forward), ButtonSquare (jump on foot) at 0x1C, ButtonCross (sprint)
+// at 0x20.
+constexpr uintptr_t kPlayerPad = 0xB73458;
+constexpr size_t kPadLeftStickX = 0x00;
+constexpr size_t kPadLeftStickY = 0x02;
+constexpr size_t kPadButtonSquare = 0x1C;
+constexpr size_t kPadButtonCross = 0x20;
+
 }  // namespace game
