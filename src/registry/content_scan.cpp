@@ -5,6 +5,7 @@
 #include "registry/id_table.h"
 #include "vfs/index_cache.h"
 #include "vfs/layers.h"
+#include "vfs/logical_path.h"
 
 #include <windows.h>
 
@@ -102,6 +103,23 @@ void SetServed(AssetType type) {
 
 bool IsServed(AssetType type) {
     return (g_servedTypes.load() & (1u << static_cast<uint32_t>(type))) != 0;
+}
+
+bool ResolveContentUri(const std::wstring& glbDirectory, const std::string& uri,
+                       std::wstring& path) {
+    const Content* content = g_active.load();
+    std::string glbFile;
+    std::string logical;
+    if (!content || !content->files.LogicalPathOf(glbDirectory + L"\\glb", glbFile) ||
+        !vfs::ResolveRelative(vfs::ParentPath(glbFile), uri, logical)) {
+        return false;
+    }
+    const vfs::FileEntry* file = content->files.Find(logical);
+    if (!file) {
+        return false;
+    }
+    path = file->physical;
+    return true;
 }
 
 const Asset* ServedAsset(int32_t modelId) {
