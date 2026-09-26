@@ -9,9 +9,14 @@
 
 namespace convert {
 
-// The logical path of a converted model: weapons/<model> for weap lines,
-// objects/<ide stem>/<model> for the others (directory names lower case,
-// the model name as the IDE writes it).
+// The last path segment for a model name: characters logical paths do not
+// allow (format.md 2.4) become '_'. The manifest then names the model with
+// modelName.
+std::string AssetSegment(const std::string& modelName);
+
+// The logical path of a converted model: weapons/<segment> for weap lines,
+// objects/<ide stem>/<segment> for the others (directory names lower case,
+// the segment as the IDE writes the model name).
 std::string ObjectAssetPath(const ModelDefinition& definition);
 
 // The IDE flags as manifest names: every bit the engine reads for the model

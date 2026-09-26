@@ -300,7 +300,7 @@ bool ConvertObject(ObjectContext& context, const ModelDefinition& definition,
         IsConverted(context, partner) ? ObjectAssetPath(*partner) : std::string(),
         IsConverted(context, lod) ? ObjectAssetPath(*lod) : std::string(), hud, result.notes);
     const std::filesystem::path directory = ObjectAssetDirectory(context.outDir, definition);
-    result.glb = directory / std::filesystem::u8path(definition.name + ".glb");
+    result.glb = directory / std::filesystem::u8path(AssetSegment(definition.name) + ".glb");
     return MakeDirectories(directory, error) && gltf::WriteGlb(document, result.glb, error) &&
            WriteFileText(directory / "asset.json", manifest, error) &&
            WriteLooseTextures(hud, directory, cache, error);

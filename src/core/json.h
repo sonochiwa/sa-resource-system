@@ -23,6 +23,7 @@ public:
     double AsNumber(double fallback) const { return IsNumber() ? number_ : fallback; }
     std::string AsString(const char* fallback) const { return IsString() ? string_ : fallback; }
     const std::vector<JsonValue>& Items() const { return items_; }
+    const std::vector<std::pair<std::string, JsonValue>>& Members() const { return members_; }
 
     // The member with that key, or nullptr when this is not an object or the
     // key is absent.

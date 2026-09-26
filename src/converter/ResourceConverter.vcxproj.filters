@@ -55,6 +55,9 @@
     <ClCompile Include="convert\convert_command.cpp">
       <Filter>convert</Filter>
     </ClCompile>
+    <ClCompile Include="convert\data_converter.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
     <ClCompile Include="convert\dff_model.cpp">
       <Filter>convert</Filter>
     </ClCompile>
@@ -77,6 +80,9 @@
       <Filter>convert</Filter>
     </ClCompile>
     <ClCompile Include="convert\ipl_lods.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
+    <ClCompile Include="convert\level_file.cpp">
       <Filter>convert</Filter>
     </ClCompile>
     <ClCompile Include="convert\loose_textures.cpp">
@@ -498,6 +504,9 @@
     <ClInclude Include="convert\convert_command.h">
       <Filter>convert</Filter>
     </ClInclude>
+    <ClInclude Include="convert\data_converter.h">
+      <Filter>convert</Filter>
+    </ClInclude>
     <ClInclude Include="convert\dff_model.h">
       <Filter>convert</Filter>
     </ClInclude>
@@ -520,6 +529,9 @@
       <Filter>convert</Filter>
     </ClInclude>
     <ClInclude Include="convert\ipl_lods.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\level_file.h">
       <Filter>convert</Filter>
     </ClInclude>
     <ClInclude Include="convert\loose_textures.h">

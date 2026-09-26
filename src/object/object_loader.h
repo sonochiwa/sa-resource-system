@@ -1,8 +1,14 @@
 #pragma once
 
+#include "registry/asset.h"
+
 #include <cstdint>
 
 namespace object {
+
+// The served object, clump or weapon asset of the active content that owns
+// the model ID, or nullptr.
+const registry::Asset* ServedObject(int32_t modelId);
 
 // Loads an objs or tobj model from its asset instead of the DFF, as
 // CFileLoader::LoadAtomicFile would: the model's atomic and, for damageable

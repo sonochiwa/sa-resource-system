@@ -162,9 +162,9 @@ bool VerifyObject(convert::ObjectContext& context, const convert::ModelDefinitio
                   const std::filesystem::path& glbOverride, bool detailed,
                   ObjectVerification& result) {
     const std::filesystem::path directory = convert::ObjectAssetDirectory(context.outDir, definition);
+    const std::string glbName = convert::AssetSegment(definition.name) + ".glb";
     const std::filesystem::path glbPath =
-        glbOverride.empty() ? directory / std::filesystem::u8path(definition.name + ".glb")
-                            : glbOverride;
+        glbOverride.empty() ? directory / std::filesystem::u8path(glbName) : glbOverride;
     std::printf("verify %s: %s\n", convert::ObjectAssetPath(definition).c_str(),
                 PathToUtf8(glbPath).c_str());
     std::vector<uint8_t> dff;

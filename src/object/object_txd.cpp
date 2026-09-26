@@ -1,12 +1,12 @@
 #include "object/object_txd.h"
 
 #include "core/log.h"
-#include "core/module.h"
 #include "game/game_api.h"
 #include "game/object_api.h"
 #include "model/gltf_document.h"
+#include "object/object_loader.h"
 #include "texture/txd_builder.h"
-#include "vfs/object_index.h"
+#include "vfs/content_index.h"
 
 #include <memory>
 #include <string>
@@ -31,7 +31,7 @@ void IndexModels() {
 
 bool AllAssets(int32_t txd) {
     for (const int32_t id : g_modelsByTxd[static_cast<size_t>(txd)]) {
-        if (!vfs::FindObject(id)) {
+        if (!ServedObject(id)) {
             return false;
         }
     }
@@ -62,11 +62,10 @@ std::vector<uint8_t> BuildObjectTxd(int32_t txdIndex) {
     if (!Eligible(txdIndex)) {
         return {};
     }
-    const std::wstring contentRoot = core::GameDirectory() + L"\\content";
     std::vector<std::unique_ptr<model::GltfDocument>> documents;
     std::vector<texture::DictionaryPart> parts;
     for (const int32_t id : g_modelsByTxd[static_cast<size_t>(txdIndex)]) {
-        const vfs::ObjectAsset& asset = *vfs::FindObject(id);
+        const registry::Asset& asset = *ServedObject(id);
         auto document = std::make_unique<model::GltfDocument>();
         std::string error;
         if (!document->Load(asset.glbPath, error)) {
@@ -76,7 +75,7 @@ std::vector<uint8_t> BuildObjectTxd(int32_t txdIndex) {
         }
         texture::DictionarySource source;
         source.glbDirectory = asset.directory;
-        source.contentRoot = contentRoot;
+        source.contentRoot = vfs::ContentRoot();
         source.providedElsewhere = [](const std::string&) { return false; };
         parts.push_back({document.get(), std::move(source)});
         documents.push_back(std::move(document));

@@ -5,6 +5,7 @@
 #include "core/log.h"
 #include "core/module.h"
 #include "game/rw_types.h"
+#include "registry/content_scan.h"
 #include "texture/native_txd.h"
 #include "texture/texture_cache.h"
 
@@ -183,9 +184,12 @@ bool ResolveUri(const DictionarySource& source, const char* uri, std::wstring& p
            path[root.size()] == L'\\';
 }
 
+// A file the glb's own layer lacks is looked up through the other layers, so a
+// mod's glb can name base textures by the path they have in the base.
 bool ReadUri(const char* uri, const DictionarySource& source, std::vector<uint8_t>& file) {
     std::wstring path;
-    if (!ResolveUri(source, uri, path)) {
+    const bool local = ResolveUri(source, uri, path) && core::FileExists(path);
+    if (!local && !registry::ResolveContentUri(source.glbDirectory, uri, path)) {
         core::Log("image %s: uri missing or outside the content folder", uri);
         return false;
     }

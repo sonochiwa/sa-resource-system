@@ -11,7 +11,7 @@
 #include "object/object_effects.h"
 #include "object/object_geometry.h"
 #include "object/object_tree.h"
-#include "vfs/object_index.h"
+#include "registry/content_scan.h"
 
 #include <cstddef>
 #include <set>
@@ -72,7 +72,7 @@ void Release(std::vector<GeometryResult>& results) {
     results.clear();
 }
 
-bool BuildAtomics(const vfs::ObjectAsset& asset, void* modelInfo,
+bool BuildAtomics(const registry::Asset& asset, void* modelInfo,
                   const model::GltfDocument& document, const ObjectTree& tree,
                   std::vector<GeometryResult>& results, std::string& error) {
     std::vector<MeshNode> meshes[2];
@@ -139,11 +139,29 @@ bool BuildClumpParts(const model::GltfDocument& document, const ObjectTree& tree
 
 }  // namespace
 
+const registry::Asset* ServedObject(int32_t modelId) {
+    const registry::Asset* asset = registry::ServedAsset(modelId);
+    if (!asset || asset->glbPath.empty()) {
+        return nullptr;
+    }
+    switch (asset->type) {
+    case registry::AssetType::kObject:
+    case registry::AssetType::kTimedObject:
+    case registry::AssetType::kAnimatedObject:
+    case registry::AssetType::kClump:
+    case registry::AssetType::kWeapon:
+        return asset;
+    default:
+        return nullptr;
+    }
+}
+
 bool LoadAtomicModel(int32_t modelId) {
     g_loadedFromAsset.erase(modelId);
-    const vfs::ObjectAsset* asset = vfs::FindObject(modelId);
+    const registry::Asset* asset = ServedObject(modelId);
     void* modelInfo = game::ModelInfo(modelId);
-    if (!asset || !modelInfo || (asset->type != "object" && asset->type != "timedObject")) {
+    if (!asset || !modelInfo || (asset->type != registry::AssetType::kObject &&
+                                     asset->type != registry::AssetType::kTimedObject)) {
         return false;
     }
     const uint8_t type = game::ModelType(modelInfo);
@@ -185,13 +203,14 @@ bool LoadAtomicModel(int32_t modelId) {
 
 bool LoadClumpModel(int32_t modelId) {
     g_loadedFromAsset.erase(modelId);
-    const vfs::ObjectAsset* asset = vfs::FindObject(modelId);
+    const registry::Asset* asset = ServedObject(modelId);
     void* modelInfo = game::ModelInfo(modelId);
     if (!asset || !modelInfo) {
         return false;
     }
-    const bool weapon = asset->type == "weapon";
-    if (!weapon && asset->type != "animatedObject" && asset->type != "clump") {
+    const bool weapon = asset->type == registry::AssetType::kWeapon;
+    if (!weapon && asset->type != registry::AssetType::kAnimatedObject &&
+        asset->type != registry::AssetType::kClump) {
         return false;
     }
     const uint8_t type = game::ModelType(modelInfo);
