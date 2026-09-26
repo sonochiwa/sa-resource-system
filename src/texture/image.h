@@ -10,13 +10,14 @@ namespace texture {
 struct RgbaImage {
     int width = 0;
     int height = 0;
+    // The file stores an alpha channel (grey+alpha, RGBA, or a palette or
+    // colour key with tRNS); a raster built from it keeps alpha (format.md 10.1).
+    bool alpha = false;
     std::vector<uint8_t> pixels;
 };
 
 // Decodes a PNG (8 or 16 bit, any colour type) or baseline JPEG.
 bool DecodeImage(const uint8_t* data, size_t size, RgbaImage& image);
-
-bool HasTranslucentPixels(const RgbaImage& image);
 
 // Box-filters the image to half size, at least 1x1.
 RgbaImage HalfSize(const RgbaImage& image);

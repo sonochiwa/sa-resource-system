@@ -112,6 +112,25 @@ const uint8_t* Model2dEffect(void* modelInfo, int32_t index) {
     return reinterpret_cast<Get2dEffect>(kAutotestSites[kGet2dEffect].address)(modelInfo, index);
 }
 
+int16_t RemapTxdSlot(void* modelInfo, size_t index) {
+    return Field<int16_t>(modelInfo, kVehicleRemapTxds + index * sizeof(int16_t));
+}
+
+void SetRemapTxdSlot(void* modelInfo, size_t index, int16_t slot) {
+    Field<int16_t>(modelInfo, kVehicleRemapTxds + index * sizeof(int16_t)) = slot;
+}
+
+void SetVehicleColours(void* modelInfo, const uint8_t (*combinations)[4], size_t count) {
+    for (size_t i = 0; i < count && i < kVehicleColourSlots; ++i) {
+        for (size_t slot = 0; slot < 4; ++slot) {
+            Field<uint8_t>(modelInfo, kVehicleColours + slot * kVehicleColourSlots + i) =
+                combinations[i][slot];
+        }
+    }
+    Field<uint8_t>(modelInfo, kVehicleNumColours) =
+        static_cast<uint8_t>(count < kVehicleColourSlots ? count : kVehicleColourSlots);
+}
+
 void SetModelClump(void* modelInfo, RpClump* clump) {
     using SetClump = void(__thiscall*)(void*, RpClump*);
     const uintptr_t vtable = Field<uintptr_t>(modelInfo, 0);

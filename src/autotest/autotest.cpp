@@ -5,6 +5,7 @@
 #include "core/hook.h"
 #include "core/log.h"
 #include "core/module.h"
+#include "core/patch.h"
 #include "game/addresses.h"
 #include "game/frontend.h"
 #include "game/game_api.h"
@@ -126,6 +127,32 @@ void RunAll() {
     game::RequestQuit();
 }
 
+// Logs where an access violation happened, with the code addresses found on
+// the stack, so a crash during the run can be located with the PDB.
+LONG CALLBACK LogAccessViolation(EXCEPTION_POINTERS* exception) {
+    constexpr size_t kStackWords = 256;
+    const EXCEPTION_RECORD& record = *exception->ExceptionRecord;
+    if (record.ExceptionCode != EXCEPTION_ACCESS_VIOLATION) {
+        return EXCEPTION_CONTINUE_SEARCH;
+    }
+    const auto plugin = reinterpret_cast<uintptr_t>(core::SelfModule());
+    core::Log("autotest: access violation at 0x%08X (plugin base 0x%08X) reading 0x%08X",
+              static_cast<unsigned>(reinterpret_cast<uintptr_t>(record.ExceptionAddress)),
+              static_cast<unsigned>(plugin),
+              static_cast<unsigned>(record.ExceptionInformation[1]));
+    const auto* stack = reinterpret_cast<const uintptr_t*>(exception->ContextRecord->Esp);
+    for (size_t i = 0; i < kStackWords && core::IsReadable(reinterpret_cast<uintptr_t>(stack + i),
+                                                          sizeof(uintptr_t)); ++i) {
+        const uintptr_t value = stack[i];
+        const bool game = value >= 0x401000 && value < 0x1000000;
+        const bool own = value >= plugin && value < plugin + 0x400000;
+        if (game || own) {
+            core::Log("autotest:   stack 0x%08X", static_cast<unsigned>(value));
+        }
+    }
+    return EXCEPTION_CONTINUE_SEARCH;
+}
+
 void __cdecl UpdatePadsHook() {
     game::SkipToNewGame();
     g_updatePads();
@@ -150,6 +177,11 @@ bool CreateAutotestHooks() {
         core::Log("autotest: unexpected code, not started");
         return false;
     }
+    // The hooks go live from this thread while the game starts up; a later
+    // state only means the movies or the menu may already have begun, which
+    // SkipToNewGame still ends.
+    core::Log("autotest: game state %d when the hooks were created", game::GameState());
+    AddVectoredExceptionHandler(0, LogAccessViolation);
     if (!core::CreateHook(game::kUpdatePads, reinterpret_cast<void*>(&UpdatePadsHook),
                           reinterpret_cast<void**>(&g_updatePads))) {
         return false;

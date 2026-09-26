@@ -17,6 +17,10 @@ bool DecodeImage(const uint8_t* data, size_t size, RgbaImage& image) {
     int channels = 0;
     stbi_uc* pixels = stbi_load_from_memory(data, static_cast<int>(size), &image.width,
                                             &image.height, &channels, 4);
+    // stb_image reports the channels of the file, a tRNS chunk counting as alpha.
+    constexpr int kGreyAlpha = 2;
+    constexpr int kRgba = 4;
+    image.alpha = channels == kGreyAlpha || channels == kRgba;
     if (!pixels) {
         core::Log("image decoding failed: %s", stbi_failure_reason());
         return false;
@@ -25,15 +29,6 @@ bool DecodeImage(const uint8_t* data, size_t size, RgbaImage& image) {
     image.pixels.assign(pixels, pixels + bytes);
     stbi_image_free(pixels);
     return true;
-}
-
-bool HasTranslucentPixels(const RgbaImage& image) {
-    for (size_t i = 3; i < image.pixels.size(); i += 4) {
-        if (image.pixels[i] != 255) {
-            return true;
-        }
-    }
-    return false;
 }
 
 RgbaImage HalfSize(const RgbaImage& image) {

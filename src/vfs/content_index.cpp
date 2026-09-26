@@ -11,19 +11,17 @@ namespace {
 constexpr size_t kMaxModelNameLength = 23;
 
 std::vector<VehicleAsset> g_vehicles;
+std::wstring g_contentRoot;
 
-// The glb is <model>.glb; a directory with a single differently named glb is
-// accepted too, since the manifest does not name the file.
-std::wstring FindGlb(const std::wstring& directory, const std::wstring& modelName) {
-    const std::wstring expected = directory + L"\\" + modelName + L".glb";
-    if (core::FileExists(expected)) {
-        return expected;
-    }
-    const std::vector<std::wstring> glbs = core::ListFiles(directory, L"*.glb");
-    if (glbs.size() == 1) {
-        return directory + L"\\" + glbs.front();
-    }
-    return {};
+// The manifest's model file, default <asset name>.glb (format.md 2.2).
+std::wstring FindGlb(const std::wstring& directory, const std::wstring& assetName,
+                     const std::string& model) {
+    const std::wstring file = model.empty() ? assetName + L".glb"
+                                            : std::wstring(model.begin(), model.end());
+    const std::wstring path = directory + L"\\" + file;
+    return file.find_first_of(L"\\/") == std::wstring::npos && core::FileExists(path)
+               ? path
+               : std::wstring();
 }
 
 void AddVehicle(const std::wstring& root, const std::wstring& name) {
@@ -57,7 +55,8 @@ void AddVehicle(const std::wstring& root, const std::wstring& name) {
     asset.modelName = modelName;
     asset.vehicleType = manifest.vehicleType;
     asset.directory = directory;
-    asset.glbPath = FindGlb(directory, name);
+    asset.colors = manifest.colors;
+    asset.glbPath = FindGlb(directory, name, manifest.model);
     if (asset.glbPath.empty()) {
         core::Log("vehicles/%s: no glb", modelName.c_str());
         return;
@@ -70,7 +69,8 @@ void AddVehicle(const std::wstring& root, const std::wstring& name) {
 }  // namespace
 
 void ScanBaseContent(const std::wstring& gameDirectory) {
-    const std::wstring root = gameDirectory + L"\\content\\base\\vehicles";
+    g_contentRoot = gameDirectory + L"\\content";
+    const std::wstring root = g_contentRoot + L"\\base\\vehicles";
     for (const std::wstring& name : core::ListSubdirectories(root)) {
         AddVehicle(root, name);
     }
@@ -88,6 +88,10 @@ const VehicleAsset* FindVehicle(int32_t legacyId) {
 
 const std::vector<VehicleAsset>& Vehicles() {
     return g_vehicles;
+}
+
+const std::wstring& ContentRoot() {
+    return g_contentRoot;
 }
 
 }  // namespace vfs

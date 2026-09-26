@@ -8,6 +8,7 @@ namespace core {
 
 // The ASI module itself. Set once from DllMain.
 void SetSelfModule(HMODULE module);
+HMODULE SelfModule();
 
 // A file next to the ASI, which may sit in the game directory or in scripts.
 std::wstring SiblingPath(const wchar_t* fileName);

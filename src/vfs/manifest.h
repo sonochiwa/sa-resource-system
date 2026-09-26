@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace vfs {
 
@@ -10,6 +11,10 @@ struct Manifest {
     std::string type;
     int32_t legacyId = -1;
     std::string vehicleType;
+    // The glb file name; empty for the default <asset name>.glb.
+    std::string model;
+    // Colour combinations of palette indices, two or four each.
+    std::vector<std::vector<int>> colors;
 };
 
 // Parses an asset.json file. Rejects files that are not JSON, lack

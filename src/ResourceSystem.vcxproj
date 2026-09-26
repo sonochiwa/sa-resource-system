@@ -100,7 +100,6 @@
     <ClCompile Include="core\log.cpp" />
     <ClCompile Include="core\module.cpp" />
     <ClCompile Include="core\patch.cpp" />
-    <ClCompile Include="game\dff_collision.cpp" />
     <ClCompile Include="game\executable_check.cpp" />
     <ClCompile Include="game\frontend.cpp" />
     <ClCompile Include="game\game_api.cpp" />
@@ -112,6 +111,7 @@
       <ObjectFileName>$(IntDir)cgltf_%(Filename).obj</ObjectFileName>
     </ClCompile>
     <ClCompile Include="model\clump_builder.cpp" />
+    <ClCompile Include="model\colour_space.cpp" />
     <ClCompile Include="model\extras.cpp" />
     <ClCompile Include="model\geometry_builder.cpp" />
     <ClCompile Include="model\gltf_document.cpp" />
@@ -127,12 +127,17 @@
       <ObjectFileName>$(IntDir)stb_%(Filename).obj</ObjectFileName>
     </ClCompile>
     <ClCompile Include="texture\txd_builder.cpp" />
+    <ClCompile Include="vehicle\frame_names.cpp" />
     <ClCompile Include="vehicle\hierarchy_plan.cpp" />
-    <ClCompile Include="vehicle\part_collector.cpp" />
-    <ClCompile Include="vehicle\role_table.cpp" />
+    <ClCompile Include="vehicle\paintjobs.cpp" />
     <ClCompile Include="vehicle\streaming_hooks.cpp" />
+    <ClCompile Include="vehicle\surface_names.cpp" />
+    <ClCompile Include="vehicle\vehicle_classes.cpp" />
+    <ClCompile Include="vehicle\vehicle_collision.cpp" />
+    <ClCompile Include="vehicle\vehicle_effects.cpp" />
     <ClCompile Include="vehicle\vehicle_loader.cpp" />
     <ClCompile Include="vehicle\vehicle_materials.cpp" />
+    <ClCompile Include="vehicle\vehicle_tree.cpp" />
     <ClCompile Include="vfs\content_index.cpp" />
     <ClCompile Include="vfs\manifest.cpp" />
     <ClCompile Include="..\vendor\minhook\src\buffer.c">
@@ -172,13 +177,13 @@
     <ClInclude Include="core\module.h" />
     <ClInclude Include="core\patch.h" />
     <ClInclude Include="game\addresses.h" />
-    <ClInclude Include="game\dff_collision.h" />
     <ClInclude Include="game\executable_check.h" />
     <ClInclude Include="game\frontend.h" />
     <ClInclude Include="game\game_api.h" />
     <ClInclude Include="game\rw_api.h" />
     <ClInclude Include="game\rw_types.h" />
     <ClInclude Include="model\clump_builder.h" />
+    <ClInclude Include="model\colour_space.h" />
     <ClInclude Include="model\extras.h" />
     <ClInclude Include="model\geometry_builder.h" />
     <ClInclude Include="model\gltf_document.h" />
@@ -188,12 +193,17 @@
     <ClInclude Include="texture\image.h" />
     <ClInclude Include="texture\raster_builder.h" />
     <ClInclude Include="texture\txd_builder.h" />
+    <ClInclude Include="vehicle\frame_names.h" />
     <ClInclude Include="vehicle\hierarchy_plan.h" />
-    <ClInclude Include="vehicle\part_collector.h" />
-    <ClInclude Include="vehicle\role_table.h" />
+    <ClInclude Include="vehicle\paintjobs.h" />
     <ClInclude Include="vehicle\streaming_hooks.h" />
+    <ClInclude Include="vehicle\surface_names.h" />
+    <ClInclude Include="vehicle\vehicle_classes.h" />
+    <ClInclude Include="vehicle\vehicle_collision.h" />
+    <ClInclude Include="vehicle\vehicle_effects.h" />
     <ClInclude Include="vehicle\vehicle_loader.h" />
     <ClInclude Include="vehicle\vehicle_materials.h" />
+    <ClInclude Include="vehicle\vehicle_tree.h" />
     <ClInclude Include="vfs\content_index.h" />
     <ClInclude Include="vfs\manifest.h" />
   </ItemGroup>

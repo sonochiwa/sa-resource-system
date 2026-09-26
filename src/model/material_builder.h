@@ -4,7 +4,6 @@
 #include "model/extras.h"
 #include "model/gltf_document.h"
 
-#include <cstdint>
 #include <string>
 
 namespace model {
@@ -14,19 +13,17 @@ struct MaterialSpec {
     game::RwRGBA color = {255, 255, 255, 255};
     // Texture name looked up with RwTextureRead; empty for none.
     std::string texture;
-    // Sampler state for the texture; 0 keeps the texture's own.
-    uint32_t filterAddressing = 0;
     game::RwSurfaceProperties surface = {1.0f, 1.0f, 1.0f};
     EnvMapExtras envMap;
+    // RW name of the environment texture; empty: the engine's default.
+    std::string envTexture;
     SpecularExtras specular;
 };
 
-// Maps a glTF material and its extras to a spec (format.md section 3.6).
-// A null material gives the default white material.
+// Maps a glTF material and its extras to a spec (format.md 3.6, 3.7). A null
+// material gives the default white material. The texture's filter and
+// addressing belong to the dictionary that owns it.
 MaterialSpec DescribeMaterial(const GltfDocument& document, const cgltf_material* material);
-
-// The sampler of a texture as RW filterAddressing (filter | u << 8 | v << 12).
-uint32_t SamplerFilterAddressing(const cgltf_sampler* sampler);
 
 // Creates the RpMaterial. Texture lookups go through RwTextureRead, so the
 // caller decides which dictionaries are searched.

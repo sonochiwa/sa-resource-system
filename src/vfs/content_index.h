@@ -15,7 +15,11 @@ struct VehicleAsset {
     std::string vehicleType;
     std::wstring directory;
     std::wstring glbPath;
+    std::vector<std::vector<int>> colors;
 };
+
+// <game>\content, the root that uri images must stay inside.
+const std::wstring& ContentRoot();
 
 // Scans <game>\content\base\vehicles\*\asset.json once, before the hooks
 // are installed; the list is read-only afterwards.

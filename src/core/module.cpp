@@ -25,6 +25,10 @@ void SetSelfModule(HMODULE module) {
     g_module = module;
 }
 
+HMODULE SelfModule() {
+    return g_module;
+}
+
 std::wstring SiblingPath(const wchar_t* fileName) {
     return DirectoryOf(g_module) + L"\\" + fileName;
 }

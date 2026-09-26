@@ -1,60 +1,119 @@
 #include "vehicle/hierarchy_plan.h"
 
 #include "core/log.h"
-#include "vehicle/part_collector.h"
+#include "vehicle/frame_names.h"
 
 #include <map>
-#include <set>
 
 namespace vehicle {
 namespace {
 
-constexpr const char* kRequiredParts[] = {"chassis", "wheel_lf_dummy", "wheel_lb_dummy",
-                                          "wheel_rf_dummy", "wheel_rb_dummy"};
-
-std::string Suffix(const std::string& state, const std::string& lod) {
-    std::string suffix;
-    if (state == "ok") {
-        suffix += "_ok";
-    } else if (state == "damaged") {
-        suffix += "_dam";
-    }
-    if (lod == "vlo") {
-        suffix += "_vlo";
-    }
-    return suffix;
-}
+// Chassis part ID in every class table that has one.
+constexpr int kChassisId = 1;
 
 class Planner {
 public:
-    Planner(const model::GltfDocument& document, const PartSet& set, VehiclePlan& plan)
-        : document_(document), set_(set), plan_(plan), partFrames_(set.parts.size(), -1) {}
+    Planner(const model::GltfDocument& document, const VehicleTree& tree, VehicleClass type,
+            VehiclePlan& plan)
+        : document_(document), tree_(tree), class_(type), plan_(plan),
+          frameOf_(tree.nodes.size(), -1) {}
 
-    bool Run(const std::string& modelName, std::string& error) {
-        AddFrame(modelName, -1, model::Identity());
-        for (size_t i = 0; i < set_.parts.size(); ++i) {
-            const PartKind kind = set_.parts[i].kind;
-            if (kind != PartKind::kUpgrade && kind != PartKind::kExtra &&
-                !AddPartFrame(i, ParentFrame(i, false), error)) {
-                return false;
+    bool Run(const std::string& modelName) {
+        // Mounts and extras hang from part frames that may come later in node order.
+        for (const bool late : {false, true}) {
+            for (size_t i = 0; i < tree_.nodes.size(); ++i) {
+                const NodeKind kind = tree_.nodes[i].kind;
+                if ((kind == NodeKind::kMount || kind == NodeKind::kExtra) == late) {
+                    EmitFrame(static_cast<int>(i), modelName);
+                }
             }
         }
-        for (size_t i = 0; i < set_.parts.size(); ++i) {
-            const PartKind kind = set_.parts[i].kind;
-            if ((kind == PartKind::kUpgrade || kind == PartKind::kExtra) &&
-                !AddPartFrame(i, ParentFrame(i, true), error)) {
-                return false;
+        // Member frames come last, so RwFrameAddChild puts them first among
+        // their siblings, where the engine's main wheel search looks.
+        for (size_t i = 0; i < tree_.nodes.size(); ++i) {
+            if (tree_.nodes[i].node->mesh) {
+                PlaceMesh(static_cast<int>(i));
             }
         }
-        for (size_t i = 0; i < set_.parts.size(); ++i) {
-            AddAtomics(i);
-        }
-        return Validate(error);
+        return true;
     }
 
 private:
-    const model::Mat4& NodeTransform(const cgltf_node* node) const {
-        return set_.nodeTransforms[cgltf_node_index(&document_.data(), node)];
+    const TreeNode& Node(int node) const { return tree_.nodes[static_cast<size_t>(node)]; }
+    const model::NodeExtras& Extras(int node) const { return document_.Node(Node(node).node); }
+
+    int PivotOf(int node) const {
+        const int owner = Node(node).owner;
+        return owner >= 0 && Node(owner).kind == NodeKind::kPart
+                   ? tree_.pivots.at(PartKey(Extras(owner)))
+                   : -1;
+    }
+
+    bool IsMember(int node) const {
+        return Node(node).kind == NodeKind::kRoleless && Node(node).node->mesh &&
+               PivotOf(node) >= 0;
+    }
+
+    bool IsFrameNode(int node) const {
+        switch (Node(node).kind) {
+        case NodeKind::kRoot:
+        case NodeKind::kDummy:
+        case NodeKind::kMount:
+        case NodeKind::kExtra:
+            return true;
+        case NodeKind::kPart:
+            return PivotOf(node) == node;
+        case NodeKind::kRoleless:
+            break;
+        }
+        // A mesh below a dummy, mount or extra belongs to it and makes no frame.
+        return !IsMember(node) &&
+               (Extras(node).present || (Node(node).node->mesh && Node(node).owner < 0));
+    }
+
+    // The frame a node's children hang from; members and the other role
+    // nodes of a part stand for its pivot frame.
+    int StandInFrame(int node) const {
+        if (Node(node).kind == NodeKind::kPart || IsMember(node)) {
+            return frameOf_[static_cast<size_t>(PivotOf(node))];
+        }
+        return IsFrameNode(node) ? frameOf_[static_cast<size_t>(node)] : -1;
+    }
+
+    int ParentFrame(int node) const {
+        for (int a = Node(node).parent; a >= 0; a = Node(a).parent) {
+            const NodeKind kind = Node(a).kind;
+            if (kind == NodeKind::kDummy || kind == NodeKind::kMount || kind == NodeKind::kExtra) {
+                continue;
+            }
+            const int frame = StandInFrame(a);
+            if (frame >= 0) {
+                return frame;
+            }
+        }
+        return 0;
+    }
+
+    int ChassisFrame() const {
+        for (const auto& [key, pivot] : tree_.pivots) {
+            const PivotEntry* entry = FindPivot(class_, Extras(pivot));
+            if (entry && entry->id == kChassisId) {
+                return frameOf_[static_cast<size_t>(pivot)];
+            }
+        }
+        return 0;
+    }
+
+    // Upgrade mounts need a parent with a component ID.
+    int PartFrameWithId(int node) const {
+        for (int a = Node(node).parent; a >= 0; a = Node(a).parent) {
+            const PivotEntry* entry =
+                Node(a).kind == NodeKind::kPart ? FindPivot(class_, Extras(a)) : nullptr;
+            if (entry && entry->id > 0) {
+                return StandInFrame(a);
+            }
+        }
+        return ChassisFrame();
     }
 
     int AddFrame(const std::string& name, int parent, const model::Mat4& world) {
@@ -66,176 +125,139 @@ private:
         return static_cast<int>(plan_.frames.size() - 1);
     }
 
-    // Nearest enclosing part with a frame of its own. Upgrade mounts need a
-    // part with a component ID, extras hang under the chassis.
-    int ParentFrame(size_t index, bool secondPass) const {
-        const Part& part = set_.parts[index];
-        if (secondPass && part.kind == PartKind::kExtra) {
-            return ChassisFrame();
+    // A role-less frame inside a part never takes the name of one of the
+    // part's member frames (a meshless vanilla duplicate such as a second
+    // bonnet_ok); it becomes node<N> instead.
+    std::string RolelessName(int node) const {
+        const TreeNode& source = Node(node);
+        const bool alpha = Extras(node).renderPath == "alpha";
+        const std::string name = RolelessFrameName(source.node->name, source.state, source.lod,
+                                                   alpha, source.gltfIndex, class_);
+        const int pivot = PivotOf(node);
+        const PivotEntry* entry = pivot >= 0 ? FindPivot(class_, Extras(pivot)) : nullptr;
+        if (entry && _stricmp(name.c_str(), MemberFrameName(*entry, source.state, source.lod,
+                                                            alpha, Node(pivot).gltfIndex)
+                                                .c_str()) == 0) {
+            return "node" + std::to_string(source.gltfIndex) +
+                   StateSuffix(source.state, source.lod);
         }
-        for (int p = part.parentPart; p >= 0; p = set_.parts[static_cast<size_t>(p)].parentPart) {
-            const PartKind kind = set_.parts[static_cast<size_t>(p)].kind;
-            const bool usable = secondPass ? kind == PartKind::kComponent
-                                           : kind == PartKind::kComponent || kind == PartKind::kLoose;
-            if (usable) {
-                return partFrames_[static_cast<size_t>(p)];
-            }
-        }
-        return secondPass ? ChassisFrame() : 0;
+        return name;
     }
 
-    int ChassisFrame() const {
-        for (size_t i = 0; i < set_.parts.size(); ++i) {
-            if (set_.parts[i].name.chassis) {
-                return partFrames_[i];
+    void EmitFrame(int node, const std::string& modelName) {
+        const TreeNode& source = Node(node);
+        if (source.kind == NodeKind::kRoot) {
+            frameOf_[static_cast<size_t>(node)] = AddFrame(modelName, -1, model::Identity());
+            return;
+        }
+        if (!IsFrameNode(node)) {
+            return;
+        }
+        std::string name;
+        int parent = ParentFrame(node);
+        if (source.kind == NodeKind::kRoleless) {
+            name = RolelessName(node);
+        } else {
+            RoleFrameName(class_, Extras(node), name);
+            if (source.kind == NodeKind::kMount) {
+                parent = PartFrameWithId(node);
+            } else if (source.kind == NodeKind::kExtra) {
+                parent = ExtrasUnderRoot(class_) ? 0 : ChassisFrame();
             }
         }
-        return 0;
+        frameOf_[static_cast<size_t>(node)] =
+            AddFrame(name, parent, model::RigidPart(source.world));
     }
 
-    const cgltf_node* Pivot(const Part& part, std::string& error) const {
-        std::set<std::string> seen;
-        const cgltf_node* plain = nullptr;
-        const cgltf_node* ok = nullptr;
-        for (const cgltf_node* node : part.roleNodes) {
-            const model::NodeExtras& extras = document_.Node(node);
-            if (!seen.insert(MemberKey(extras.state, extras.lod)).second) {
-                error = "duplicate part member for " + part.frameName;
-                return nullptr;
-            }
-            if (extras.state.empty() && extras.lod.empty() && !plain) {
-                plain = node;
-            } else if (extras.state == "ok" && !ok) {
-                ok = node;
-            }
+    int MemberFrame(int node, int pivot) {
+        const TreeNode& source = Node(node);
+        const int pivotFrame = frameOf_[static_cast<size_t>(pivot)];
+        const PivotEntry* entry = FindPivot(class_, Extras(pivot));
+        const std::string name =
+            MemberFrameName(*entry, source.state, source.lod,
+                            Extras(node).renderPath == "alpha", Node(pivot).gltfIndex);
+        if (name == plan_.frames[static_cast<size_t>(pivotFrame)].name) {
+            return pivotFrame;
         }
-        return plain ? plain : (ok ? ok : part.roleNodes.front());
-    }
-
-    bool AddPartFrame(size_t index, int parent, std::string& error) {
-        const Part& part = set_.parts[index];
-        const cgltf_node* pivot = Pivot(part, error);
-        if (!pivot) {
-            return false;
-        }
-        const model::Mat4 world = model::RigidPart(NodeTransform(pivot));
-        for (const cgltf_node* node : part.roleNodes) {
-            if (!model::NearlyEqual(model::RigidPart(NodeTransform(node)), world)) {
-                core::Log("%s: part members have different transforms", part.frameName.c_str());
-            }
-        }
-        std::string name = part.frameName;
-        if (part.kind == PartKind::kLoose) {
-            const model::NodeExtras& extras = document_.Node(pivot);
-            name += Suffix(extras.state, extras.lod);
-        }
-        partFrames_[index] = AddFrame(name, parent, world);
-        return true;
-    }
-
-    int ChildFrame(size_t index, const std::string& name) {
-        const int pivot = partFrames_[index];
-        if (plan_.frames[static_cast<size_t>(pivot)].name == name) {
-            return pivot;
-        }
-        const std::string key = std::to_string(index) + "/" + name;
-        const auto found = childFrames_.find(key);
-        if (found != childFrames_.end()) {
+        const std::string key = std::to_string(pivotFrame) + "/" + name;
+        const auto found = memberFrames_.find(key);
+        if (found != memberFrames_.end()) {
             return found->second;
         }
-        const int frame = AddFrame(name, pivot, worlds_[static_cast<size_t>(pivot)]);
-        childFrames_[key] = frame;
+        const int frame = AddFrame(name, pivotFrame, worlds_[static_cast<size_t>(pivotFrame)]);
+        memberFrames_.emplace(key, frame);
         return frame;
     }
 
-    int MemberFrame(size_t index, const std::string& state, const std::string& lod) {
-        const Part& part = set_.parts[index];
-        if (part.kind == PartKind::kExtra) {
-            return partFrames_[index];
+    // The frame a mesh goes to and the transform into that frame's space.
+    int MeshFrame(int node, model::Mat4& bake) {
+        const TreeNode& source = Node(node);
+        const int owner = source.owner;
+        const NodeKind ownerKind = owner >= 0 ? Node(owner).kind : NodeKind::kRoleless;
+        if (ownerKind == NodeKind::kDummy || ownerKind == NodeKind::kMount) {
+            core::Log("node %s: meshes below dummies and upgrade mounts are ignored",
+                      source.node->name ? source.node->name : "");
+            return -1;
         }
-        const bool plain = state.empty() && lod.empty();
-        if (part.kind == PartKind::kLoose) {
-            return ChildFrame(index, part.frameName + Suffix(state, lod));
+        int anchor = node;
+        int frame = frameOf_[static_cast<size_t>(node)];
+        if (ownerKind == NodeKind::kExtra) {
+            anchor = owner;
+            frame = frameOf_[static_cast<size_t>(owner)];
+        } else if (ownerKind == NodeKind::kPart) {
+            anchor = PivotOf(node);
+            frame = MemberFrame(node, anchor);
         }
-        if (plain) {
-            return part.name.wheel ? ChildFrame(index, "wheel") : partFrames_[index];
-        }
-        return ChildFrame(index, part.name.base + Suffix(state, lod));
+        bake = model::Multiply(model::InverseAffine(model::RigidPart(Node(anchor).world)),
+                               source.world);
+        return frame;
     }
 
-    void AddAtomics(size_t index) {
-        const Part& part = set_.parts[index];
-        if (part.members.empty()) {
+    void PlaceMesh(int node) {
+        model::Mat4 bake = model::Identity();
+        const int frame = MeshFrame(node, bake);
+        if (frame < 0) {
             return;
         }
-        if (part.kind == PartKind::kDummy || part.kind == PartKind::kUpgrade ||
-            (part.name.wheel && !part.name.mainWheel)) {
-            core::Log("%s: meshes ignored; only the main wheel carries one",
-                      part.frameName.c_str());
+        const auto found = atomicOf_.find(frame);
+        if (found != atomicOf_.end()) {
+            plan_.atomics[static_cast<size_t>(found->second)].sources.push_back(
+                {Node(node).node, bake});
             return;
         }
-        // The engine takes the first atomic of an extra's frame, so all of
-        // an extra's meshes merge into one.
-        const bool merge = part.kind == PartKind::kExtra;
-        AtomicPlan atomic = {-1, {}};
-        for (const auto& [key, nodes] : part.members) {
-            const size_t bar = key.find('|');
-            const int frame = MemberFrame(index, key.substr(0, bar), key.substr(bar + 1));
-            if (!merge || atomic.frame < 0) {
-                atomic = {frame, {}};
-            }
-            const model::Mat4 toFrame = model::InverseAffine(worlds_[static_cast<size_t>(frame)]);
-            for (const cgltf_node* node : nodes) {
-                atomic.sources.push_back({node, model::Multiply(toFrame, NodeTransform(node))});
-            }
-            if (!merge) {
-                plan_.atomics.push_back(std::move(atomic));
-            }
+        atomicOf_.emplace(frame, static_cast<int>(plan_.atomics.size()));
+        plan_.atomics.push_back({frame, {{Node(node).node, bake}}});
+        // 2dfx go to the chassis atomic, else to the first atomic that stays
+        // in the clump (extras leave it).
+        const bool chassis = frame == ChassisFrame() && frame != 0;
+        const NodeKind ownerKind =
+            Node(node).owner >= 0 ? Node(Node(node).owner).kind : NodeKind::kRoleless;
+        if (chassis || (plan_.effectAtomic < 0 && ownerKind != NodeKind::kExtra)) {
+            plan_.effectAtomic = static_cast<int>(plan_.atomics.size() - 1);
         }
-        if (merge) {
-            plan_.atomics.push_back(std::move(atomic));
-        }
-    }
-
-    bool Validate(std::string& error) const {
-        std::set<std::string> names;
-        for (const model::FrameSpec& frame : plan_.frames) {
-            if (!names.insert(frame.name).second) {
-                error = "frame name " + frame.name + " is used twice";
-                return false;
-            }
-        }
-        for (const char* required : kRequiredParts) {
-            if (names.count(required) == 0) {
-                error = std::string("missing part ") + required;
-                return false;
-            }
-        }
-        if (names.count("wheel") == 0) {
-            error = "the rf wheel has no mesh";
-            return false;
-        }
-        return true;
     }
 
     const model::GltfDocument& document_;
-    const PartSet& set_;
+    const VehicleTree& tree_;
+    VehicleClass class_;
     VehiclePlan& plan_;
-    std::vector<int> partFrames_;
+    std::vector<int> frameOf_;
     std::vector<model::Mat4> worlds_;
-    std::map<std::string, int> childFrames_;
+    std::map<std::string, int> memberFrames_;
+    std::map<int, int> atomicOf_;
 };
 
 }  // namespace
 
-bool PlanAutomobile(const model::GltfDocument& document, const std::string& modelName,
-                    VehiclePlan& plan, std::string& error) {
-    PartSet set;
-    if (!CollectParts(document, set, error)) {
+bool PlanVehicle(const model::GltfDocument& document, const VehicleTree& tree,
+                 VehicleClass vehicleClass, const std::string& modelName, VehiclePlan& plan,
+                 std::string& error) {
+    Planner(document, tree, vehicleClass, plan).Run(modelName);
+    if (plan.frames.size() < 2) {
+        error = "the model has no frames below its root";
         return false;
     }
-    Planner planner(document, set, plan);
-    return planner.Run(modelName, error);
+    return true;
 }
 
 }  // namespace vehicle

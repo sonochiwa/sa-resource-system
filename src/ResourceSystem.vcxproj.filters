@@ -73,9 +73,6 @@
     <ClCompile Include="core\patch.cpp">
       <Filter>core</Filter>
     </ClCompile>
-    <ClCompile Include="game\dff_collision.cpp">
-      <Filter>game</Filter>
-    </ClCompile>
     <ClCompile Include="game\executable_check.cpp">
       <Filter>game</Filter>
     </ClCompile>
@@ -92,6 +89,9 @@
       <Filter>model</Filter>
     </ClCompile>
     <ClCompile Include="model\clump_builder.cpp">
+      <Filter>model</Filter>
+    </ClCompile>
+    <ClCompile Include="model\colour_space.cpp">
       <Filter>model</Filter>
     </ClCompile>
     <ClCompile Include="model\extras.cpp">
@@ -124,22 +124,37 @@
     <ClCompile Include="texture\txd_builder.cpp">
       <Filter>texture</Filter>
     </ClCompile>
+    <ClCompile Include="vehicle\frame_names.cpp">
+      <Filter>vehicle</Filter>
+    </ClCompile>
     <ClCompile Include="vehicle\hierarchy_plan.cpp">
       <Filter>vehicle</Filter>
     </ClCompile>
-    <ClCompile Include="vehicle\part_collector.cpp">
-      <Filter>vehicle</Filter>
-    </ClCompile>
-    <ClCompile Include="vehicle\role_table.cpp">
+    <ClCompile Include="vehicle\paintjobs.cpp">
       <Filter>vehicle</Filter>
     </ClCompile>
     <ClCompile Include="vehicle\streaming_hooks.cpp">
+      <Filter>vehicle</Filter>
+    </ClCompile>
+    <ClCompile Include="vehicle\surface_names.cpp">
+      <Filter>vehicle</Filter>
+    </ClCompile>
+    <ClCompile Include="vehicle\vehicle_classes.cpp">
+      <Filter>vehicle</Filter>
+    </ClCompile>
+    <ClCompile Include="vehicle\vehicle_collision.cpp">
+      <Filter>vehicle</Filter>
+    </ClCompile>
+    <ClCompile Include="vehicle\vehicle_effects.cpp">
       <Filter>vehicle</Filter>
     </ClCompile>
     <ClCompile Include="vehicle\vehicle_loader.cpp">
       <Filter>vehicle</Filter>
     </ClCompile>
     <ClCompile Include="vehicle\vehicle_materials.cpp">
+      <Filter>vehicle</Filter>
+    </ClCompile>
+    <ClCompile Include="vehicle\vehicle_tree.cpp">
       <Filter>vehicle</Filter>
     </ClCompile>
     <ClCompile Include="vfs\content_index.cpp">
@@ -203,9 +218,6 @@
     <ClInclude Include="game\addresses.h">
       <Filter>game</Filter>
     </ClInclude>
-    <ClInclude Include="game\dff_collision.h">
-      <Filter>game</Filter>
-    </ClInclude>
     <ClInclude Include="game\executable_check.h">
       <Filter>game</Filter>
     </ClInclude>
@@ -222,6 +234,9 @@
       <Filter>game</Filter>
     </ClInclude>
     <ClInclude Include="model\clump_builder.h">
+      <Filter>model</Filter>
+    </ClInclude>
+    <ClInclude Include="model\colour_space.h">
       <Filter>model</Filter>
     </ClInclude>
     <ClInclude Include="model\extras.h">
@@ -251,22 +266,37 @@
     <ClInclude Include="texture\txd_builder.h">
       <Filter>texture</Filter>
     </ClInclude>
+    <ClInclude Include="vehicle\frame_names.h">
+      <Filter>vehicle</Filter>
+    </ClInclude>
     <ClInclude Include="vehicle\hierarchy_plan.h">
       <Filter>vehicle</Filter>
     </ClInclude>
-    <ClInclude Include="vehicle\part_collector.h">
-      <Filter>vehicle</Filter>
-    </ClInclude>
-    <ClInclude Include="vehicle\role_table.h">
+    <ClInclude Include="vehicle\paintjobs.h">
       <Filter>vehicle</Filter>
     </ClInclude>
     <ClInclude Include="vehicle\streaming_hooks.h">
+      <Filter>vehicle</Filter>
+    </ClInclude>
+    <ClInclude Include="vehicle\surface_names.h">
+      <Filter>vehicle</Filter>
+    </ClInclude>
+    <ClInclude Include="vehicle\vehicle_classes.h">
+      <Filter>vehicle</Filter>
+    </ClInclude>
+    <ClInclude Include="vehicle\vehicle_collision.h">
+      <Filter>vehicle</Filter>
+    </ClInclude>
+    <ClInclude Include="vehicle\vehicle_effects.h">
       <Filter>vehicle</Filter>
     </ClInclude>
     <ClInclude Include="vehicle\vehicle_loader.h">
       <Filter>vehicle</Filter>
     </ClInclude>
     <ClInclude Include="vehicle\vehicle_materials.h">
+      <Filter>vehicle</Filter>
+    </ClInclude>
+    <ClInclude Include="vehicle\vehicle_tree.h">
       <Filter>vehicle</Filter>
     </ClInclude>
     <ClInclude Include="vfs\content_index.h">

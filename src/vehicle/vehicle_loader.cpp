@@ -2,7 +2,7 @@
 
 #include "core/log.h"
 #include "core/module.h"
-#include "game/dff_collision.h"
+#include "game/addresses.h"
 #include "game/game_api.h"
 #include "game/rw_api.h"
 #include "model/clump_builder.h"
@@ -10,9 +10,14 @@
 #include "model/gltf_document.h"
 #include "texture/txd_builder.h"
 #include "vehicle/hierarchy_plan.h"
+#include "vehicle/paintjobs.h"
+#include "vehicle/vehicle_collision.h"
+#include "vehicle/vehicle_effects.h"
 #include "vehicle/vehicle_materials.h"
+#include "vehicle/vehicle_tree.h"
 #include "vfs/content_index.h"
 
+#include <algorithm>
 #include <set>
 #include <string>
 #include <vector>
@@ -20,10 +25,10 @@
 namespace vehicle {
 namespace {
 
-std::set<int32_t> g_loadedFromAsset;
+// Palette indices are bytes; the engine keeps eight combinations.
+constexpr int kMaxPaletteIndex = 255;
 
-// eVehicleType VEHICLE_TYPE_AUTOMOBILE, the only class this stage builds.
-constexpr int32_t kVehicleTypeAutomobile = 0;
+std::set<int32_t> g_loadedFromAsset;
 
 void ReleaseGeometries(std::vector<model::AtomicSpec>& atomics) {
     for (const model::AtomicSpec& atomic : atomics) {
@@ -33,7 +38,8 @@ void ReleaseGeometries(std::vector<model::AtomicSpec>& atomics) {
 }
 
 bool BuildAtomic(const model::GltfDocument& document, const AtomicPlan& plan,
-                 model::AtomicSpec& atomic, std::string& error) {
+                 const std::vector<uint8_t>& effects, model::AtomicSpec& atomic,
+                 std::string& error) {
     model::MeshData mesh;
     for (const MeshSource& source : plan.sources) {
         if (!model::AppendMesh(document, source.node->mesh, source.bake, mesh, error)) {
@@ -54,61 +60,113 @@ bool BuildAtomic(const model::GltfDocument& document, const AtomicPlan& plan,
     if (!geometry) {
         return false;
     }
+    if (!effects.empty()) {
+        game::Read2dEffectPlugin(geometry, effects.data(), static_cast<uint32_t>(effects.size()));
+    }
     atomic = {plan.frame, geometry, matFx};
     return true;
 }
 
 // Runs while FindTextureCB is installed, so texture names resolve from
 // vehicle.txd first and then from the model's own dictionary.
-game::RpClump* BuildClump(const model::GltfDocument& document, const VehiclePlan& plan,
-                          std::string& error) {
+game::RpClump* BuildClump(const model::GltfDocument& document, const VehicleTree& tree,
+                          const VehiclePlan& plan, std::string& error) {
+    static const std::vector<uint8_t> kNoEffects;
+    const std::vector<uint8_t> effects = BuildEffectStream(tree);
     std::vector<model::AtomicSpec> atomics;
-    for (const AtomicPlan& atomicPlan : plan.atomics) {
+    for (size_t i = 0; i < plan.atomics.size(); ++i) {
+        const bool carriesEffects = static_cast<int>(i) == plan.effectAtomic;
         model::AtomicSpec atomic = {};
-        if (!BuildAtomic(document, atomicPlan, atomic, error)) {
+        const std::vector<uint8_t>& atomicEffects = carriesEffects ? effects : kNoEffects;
+        if (!BuildAtomic(document, plan.atomics[i], atomicEffects, atomic, error)) {
             ReleaseGeometries(atomics);
             return nullptr;
         }
         atomics.push_back(atomic);
     }
+    if (!effects.empty() && plan.effectAtomic < 0) {
+        core::Log("2dfx dropped: the model has no atomic to carry them");
+    }
     return model::CreateClump(plan.frames, atomics);
 }
 
-// The model info of an asset this stage can load: a vehicle model of the
-// automobile class on both the IDE and the manifest side. The TXD and the DFF
-// are replaced together or not at all, since the DFF's texture names would
-// not match a dictionary built from the glb.
-void* SupportedModelInfo(const vfs::VehicleAsset& asset) {
+// The model info of an asset: a vehicle whose IDE type is the manifest's class.
+void* SupportedModelInfo(const vfs::VehicleAsset& asset, VehicleClass& vehicleClass) {
     void* modelInfo = game::ModelInfo(asset.legacyId);
     if (!modelInfo || !game::IsVehicleModel(modelInfo)) {
         return nullptr;
     }
-    if (game::VehicleType(modelInfo) != kVehicleTypeAutomobile ||
-        asset.vehicleType != "automobile") {
-        core::Log("%s: only automobiles are loaded in this stage", asset.modelName.c_str());
+    if (!ClassFromManifest(asset.vehicleType, vehicleClass) ||
+        static_cast<int32_t>(vehicleClass) != game::VehicleType(modelInfo)) {
+        core::Log("%s: vehicleType %s does not match the vehicles.ide type",
+                  asset.modelName.c_str(), asset.vehicleType.c_str());
         return nullptr;
     }
     return modelInfo;
 }
 
-game::RpClump* ClumpFromAsset(const vfs::VehicleAsset& asset, std::string& error) {
-    model::GltfDocument document;
-    if (!document.Load(asset.glbPath, error)) {
-        return nullptr;
+// Manifest colours replace carcols.dat; the engine keeps eight combinations.
+void ApplyColours(const vfs::VehicleAsset& asset, void* modelInfo) {
+    if (asset.colors.empty()) {
+        return;
     }
+    if (asset.colors.size() > game::kVehicleColourSlots) {
+        core::Log("%s: %u colour combinations; the engine keeps the first eight",
+                  asset.modelName.c_str(), static_cast<unsigned>(asset.colors.size()));
+    }
+    uint8_t combinations[game::kVehicleColourSlots][4] = {};
+    const size_t count = std::min(asset.colors.size(), game::kVehicleColourSlots);
+    for (size_t i = 0; i < count; ++i) {
+        const std::vector<int>& colours = asset.colors[i];
+        for (size_t slot = 0; slot < colours.size() && slot < 4; ++slot) {
+            combinations[i][slot] =
+                static_cast<uint8_t>(std::clamp(colours[slot], 0, kMaxPaletteIndex));
+        }
+    }
+    game::SetVehicleColours(modelInfo, combinations, count);
+}
+
+bool BuildModel(const vfs::VehicleAsset& asset, VehicleClass vehicleClass,
+                const model::GltfDocument& document, game::RpClump*& clump,
+                std::vector<uint8_t>& collision, std::string& error) {
+    VehicleTree tree;
     VehiclePlan plan;
-    if (!PlanAutomobile(document, asset.modelName, plan, error)) {
-        return nullptr;
+    if (!BuildVehicleTree(document, vehicleClass, tree, error) ||
+        !PlanVehicle(document, tree, vehicleClass, asset.modelName, plan, error) ||
+        !BuildCollisionFile(tree, asset.modelName, collision, error)) {
+        return false;
     }
     game::UseCommonVehicleTexDictionary();
-    game::RpClump* clump = BuildClump(document, plan, error);
+    clump = BuildClump(document, tree, plan, error);
     game::StopUsingCommonVehicleTexDictionary();
     if (clump) {
         core::Log("%s: %u frames, %u atomics", asset.modelName.c_str(),
                   static_cast<unsigned>(plan.frames.size()),
                   static_cast<unsigned>(plan.atomics.size()));
     }
-    return clump;
+    return clump != nullptr;
+}
+
+bool FoundInVehicleTxd(const std::string& name) {
+    game::RwTexDictionary* dictionary = game::VehicleTxd();
+    return dictionary && game::RwTexDictionaryFindNamedTexture(dictionary, name.c_str());
+}
+
+texture::DictionarySource SourceOf(const vfs::VehicleAsset& asset) {
+    texture::DictionarySource source;
+    source.glbDirectory = asset.directory;
+    source.contentRoot = vfs::ContentRoot();
+    source.providedElsewhere = FoundInVehicleTxd;
+    return source;
+}
+
+game::RwTexDictionary* PaintjobDictionary(const vfs::VehicleAsset& asset,
+                                          const model::GltfDocument& document, size_t index) {
+    const std::vector<const cgltf_image*> images = PaintjobImages(document);
+    if (index >= images.size() || !images[index]) {
+        return nullptr;
+    }
+    return texture::BuildImageDictionary(*images[index], SourceOf(asset));
 }
 
 }  // namespace
@@ -116,27 +174,25 @@ game::RpClump* ClumpFromAsset(const vfs::VehicleAsset& asset, std::string& error
 bool LoadClump(game::RwStream* stream, int32_t modelId) {
     g_loadedFromAsset.erase(modelId);
     const vfs::VehicleAsset* asset = vfs::FindVehicle(modelId);
-    void* modelInfo = asset ? SupportedModelInfo(*asset) : nullptr;
-    if (!modelInfo) {
+    VehicleClass vehicleClass = VehicleClass::kAutomobile;
+    void* modelInfo = asset ? SupportedModelInfo(*asset, vehicleClass) : nullptr;
+    if (!modelInfo || !stream) {
         return false;
     }
-    game::StreamMark mark = {};
-    if (!game::MarkStream(stream, mark)) {
-        return false;
-    }
-
+    model::GltfDocument document;
+    game::RpClump* clump = nullptr;
+    std::vector<uint8_t> collision;
     std::string error;
-    game::RpClump* clump = ClumpFromAsset(*asset, error);
-    if (!clump) {
+    if (!document.Load(asset->glbPath, error) ||
+        !BuildModel(*asset, vehicleClass, document, clump, collision, error)) {
         core::Log("%s: %s; loading the DFF instead", asset->modelName.c_str(), error.c_str());
         return false;
     }
-    if (!game::ReadDffCollision(stream, modelInfo)) {
-        core::Log("%s: no collision; loading the DFF instead", asset->modelName.c_str());
-        game::RpClumpDestroy(clump);
-        game::RewindStream(stream, mark);
-        return false;
-    }
+    // The DFF reader builds the collision before SetClump runs.
+    game::ReadVehicleCollision(modelInfo, collision.data(),
+                               static_cast<uint32_t>(collision.size()));
+    ApplyColours(*asset, modelInfo);
+    AssignPaintjobSlots(modelInfo, PaintjobImages(document).size(), asset->modelName.c_str());
     game::SetModelClump(modelInfo, clump);
     g_loadedFromAsset.insert(modelId);
     core::Log("%s: model %d loaded from %s", asset->modelName.c_str(), modelId,
@@ -150,9 +206,17 @@ bool LoadedFromAsset(int32_t modelId) {
 
 game::RwTexDictionary* BuildTxd(int32_t txdIndex) {
     for (const vfs::VehicleAsset& asset : vfs::Vehicles()) {
+        VehicleClass vehicleClass = VehicleClass::kAutomobile;
         void* modelInfo = game::ModelInfo(asset.legacyId);
-        if (!modelInfo || game::ModelTxdIndex(modelInfo) != txdIndex ||
-            !SupportedModelInfo(asset)) {
+        if (!modelInfo || !SupportedModelInfo(asset, vehicleClass)) {
+            continue;
+        }
+        size_t paintjob = game::kVehicleRemapCount;
+        for (size_t i = 0; i < game::kVehicleRemapCount; ++i) {
+            paintjob = game::RemapTxdSlot(modelInfo, i) == txdIndex ? i : paintjob;
+        }
+        const bool own = game::ModelTxdIndex(modelInfo) == txdIndex;
+        if (!own && paintjob == game::kVehicleRemapCount) {
             continue;
         }
         model::GltfDocument document;
@@ -161,10 +225,14 @@ game::RwTexDictionary* BuildTxd(int32_t txdIndex) {
             core::Log("%s: %s; loading the TXD instead", asset.modelName.c_str(), error.c_str());
             return nullptr;
         }
-        game::RwTexDictionary* dictionary = texture::BuildDictionary(document, asset.directory);
+        if (!own) {
+            return PaintjobDictionary(asset, document, paintjob);
+        }
+        texture::DictionarySource source = SourceOf(asset);
+        source.copies = ConventionCopies(document, source.providedElsewhere);
         core::Log("%s: texture dictionary %d built from the asset", asset.modelName.c_str(),
                   txdIndex);
-        return dictionary;
+        return texture::BuildDictionary(document, source);
     }
     return nullptr;
 }

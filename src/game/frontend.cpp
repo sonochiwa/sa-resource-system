@@ -35,6 +35,10 @@ void SkipToNewGame() {
     }
 }
 
+int32_t GameState() {
+    return Global<int32_t>(kGameState);
+}
+
 void RequestQuit() {
     Global<int32_t>(kRsGlobalQuit) = 1;
 }

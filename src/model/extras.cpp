@@ -36,8 +36,9 @@ EnvMapExtras ParseEnvMap(const core::JsonValue* value) {
     if (!value || !value->IsObject()) {
         return env;
     }
+    env.present = true;
     env.texture = value->StringOr("texture", "");
-    env.present = !env.texture.empty();
+    env.mode = value->StringOr("mode", "camera");
     env.coefficient = static_cast<float>(value->NumberOr("coefficient", 1.0));
     env.frameBufferAlpha = value->BoolOr("framebufferAlpha", false);
     env.shininess = static_cast<float>(value->NumberOr("shininess", 0.0));
@@ -55,6 +56,16 @@ SpecularExtras ParseSpecular(const core::JsonValue* value) {
     specular.texture = value->StringOr("texture", "");
     specular.present = specular.factor != 0.0f && !specular.texture.empty();
     return specular;
+}
+
+bool HintMipmaps(const core::JsonValue* hints, const char* slot) {
+    const core::JsonValue* hint = hints ? hints->Find(slot) : nullptr;
+    return !hint || hint->BoolOr("mipmaps", true);
+}
+
+TextureHints ParseHints(const core::JsonValue* hints) {
+    return {HintMipmaps(hints, "baseColor"), HintMipmaps(hints, "envMap"),
+            HintMipmaps(hints, "specular")};
 }
 
 }  // namespace
@@ -77,7 +88,8 @@ NodeExtras ParseNodeExtras(const char* json) {
     extras.dummy = gtasa->StringOr("dummy", "");
     extras.upgradeSlot = gtasa->StringOr("upgradeSlot", "");
     extras.formatVersion = static_cast<int>(gtasa->NumberOr("formatVersion", 0.0));
-    extras.effect = gtasa->Find("effect") != nullptr || gtasa->Find("corona") != nullptr;
+    extras.effect = gtasa->Find("effect") != nullptr;
+    extras.corona = gtasa->Find("corona") != nullptr;
     extras.collision = gtasa->Find("collision") != nullptr;
     return extras;
 }
@@ -105,6 +117,8 @@ MaterialExtras ParseMaterialExtras(const char* json) {
     extras.plate = gtasa->BoolOr("plate", false);
     extras.plateBack = gtasa->BoolOr("plateBack", false);
     extras.remap = gtasa->BoolOr("remap", false);
+    extras.dirt = gtasa->BoolOr("dirt", false);
+    extras.hints = ParseHints(gtasa->Find("textureHints"));
     extras.uvAnimations = gtasa->Find("uvAnimations") != nullptr;
     if (const core::JsonValue* surface = gtasa->Find("surfaceProperties")) {
         extras.ambient = static_cast<float>(surface->NumberOr("ambient", 1.0));

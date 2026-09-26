@@ -2,6 +2,7 @@
 
 #include "game/rw_types.h"
 
+#include <cstddef>
 #include <cstdint>
 
 // Game objects and functions other than RenderWare itself.
@@ -20,6 +21,13 @@ uint8_t Model2dfxCount(void* modelInfo);
 // CBaseModelInfo::Get2dEffect; Debug autotest only (its site is verified there).
 const uint8_t* Model2dEffect(void* modelInfo, int32_t index);
 void SetModelClump(void* modelInfo, RpClump* clump);
+
+// CVehicleModelInfo::m_anRemapTxds: TXD slots of the model's paintjobs, -1 unused.
+int16_t RemapTxdSlot(void* modelInfo, size_t index);
+void SetRemapTxdSlot(void* modelInfo, size_t index, int16_t slot);
+// Replaces the model's colour combinations (at most eight) with palette
+// indices: primary, secondary, tertiary, quaternary.
+void SetVehicleColours(void* modelInfo, const uint8_t (*combinations)[4], size_t count);
 
 // CTxdStore slots.
 RwTexDictionary* TxdDictionary(int32_t index);

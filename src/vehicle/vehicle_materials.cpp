@@ -4,6 +4,7 @@
 
 #include <cstdint>
 #include <iterator>
+#include <set>
 
 namespace vehicle {
 namespace {
@@ -31,9 +32,16 @@ constexpr MagicColour kLightColours[] = {
     {"tailLightRight", 255, 60, 0},
 };
 
-constexpr const char* kLightsTexture = "vehiclelights128";
-constexpr const char* kPlateTexture = "carplate";
-constexpr const char* kPlateBackTexture = "carpback";
+constexpr char kLightsTexture[] = "vehiclelights128";
+constexpr char kPlateTexture[] = "carplate";
+constexpr char kPlateBackTexture[] = "carpback";
+constexpr char kDirtTexture[] = "vehiclegrunge256";
+constexpr char kRemapPrefix[] = "remap";
+// CCustomCarEnvMapPipeline picks the scrolling shine for env textures whose
+// name starts with x, the camera shine for the others.
+constexpr char kWavePrefix = 'x';
+constexpr char kWaveWhite[] = "xwhite";
+constexpr size_t kMaxTextureName = 31;
 
 bool ApplyMagic(const MagicColour* table, size_t count, const std::string& key,
                 game::RwRGBA& color) {
@@ -48,6 +56,36 @@ bool ApplyMagic(const MagicColour* table, size_t count, const std::string& key,
     return false;
 }
 
+std::string RemapName(const std::string& texture) {
+    return texture.compare(0, sizeof(kRemapPrefix) - 1, kRemapPrefix) == 0
+               ? texture
+               : (kRemapPrefix + texture).substr(0, kMaxTextureName);
+}
+
+// The name an env texture needs for its mode; empty for the engine default.
+std::string EnvName(const model::EnvMapExtras& env, const std::string& texture) {
+    const bool wave = env.mode == "wave";
+    if (texture.empty()) {
+        return wave ? kWaveWhite : "";
+    }
+    if (wave && texture[0] != kWavePrefix) {
+        return (kWavePrefix + texture).substr(0, kMaxTextureName);
+    }
+    if (!wave && texture[0] == kWavePrefix) {
+        return "_" + texture.substr(1);
+    }
+    return texture;
+}
+
+const cgltf_image* ImageNamed(const cgltf_data& data, const std::string& name) {
+    for (cgltf_size i = 0; i < data.images_count; ++i) {
+        if (_stricmp(model::ImageTextureName(&data.images[i]).c_str(), name.c_str()) == 0) {
+            return &data.images[i];
+        }
+    }
+    return nullptr;
+}
+
 }  // namespace
 
 void ApplyVehicleConventions(const model::MaterialExtras& extras, model::MaterialSpec& spec) {
@@ -60,7 +98,6 @@ void ApplyVehicleConventions(const model::MaterialExtras& extras, model::Materia
             // FindTextureCB resolves the name from vehicle.txd first, which
             // yields the pointer the lamp code compares against.
             spec.texture = kLightsTexture;
-            spec.filterAddressing = 0;
         } else {
             core::Log("unknown light %s", extras.light.c_str());
         }
@@ -69,10 +106,46 @@ void ApplyVehicleConventions(const model::MaterialExtras& extras, model::Materia
         spec.texture = kPlateTexture;
     } else if (extras.plateBack) {
         spec.texture = kPlateBackTexture;
+    } else if (extras.dirt) {
+        spec.texture = kDirtTexture;
+    } else if (extras.remap && !spec.texture.empty()) {
+        spec.texture = RemapName(spec.texture);
     }
-    if (extras.remap) {
-        core::Log("paintjob remaps are not loaded yet");
+    if (extras.envMap.present) {
+        spec.envTexture = EnvName(extras.envMap, spec.envTexture);
     }
+}
+
+std::vector<texture::TextureCopy> ConventionCopies(
+    const model::GltfDocument& document,
+    const std::function<bool(const std::string&)>& providedElsewhere) {
+    const cgltf_data& data = document.data();
+    std::vector<texture::TextureCopy> copies;
+    std::set<std::string> names;
+    const auto add = [&](const cgltf_image* image, const std::string& uri,
+                         const std::string& original, const std::string& name) {
+        if (name.empty() || _stricmp(name.c_str(), original.c_str()) == 0 ||
+            providedElsewhere(name) || !names.insert(name).second) {
+            return;
+        }
+        copies.push_back({image, image ? std::string() : uri, name});
+    };
+    for (cgltf_size i = 0; i < data.materials_count; ++i) {
+        const model::MaterialExtras& extras = document.Material(&data.materials[i]);
+        const cgltf_texture* texture =
+            data.materials[i].pbr_metallic_roughness.base_color_texture.texture;
+        if (extras.remap && texture && texture->image && !extras.plate && !extras.plateBack &&
+            !extras.dirt) {
+            const std::string name = model::ImageTextureName(texture->image);
+            add(texture->image, "", name, RemapName(name));
+        }
+        if (extras.envMap.present) {
+            const std::string name = model::TextureRefName(extras.envMap.texture);
+            add(ImageNamed(data, name), extras.envMap.texture, name,
+                EnvName(extras.envMap, name));
+        }
+    }
+    return copies;
 }
 
 }  // namespace vehicle

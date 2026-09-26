@@ -18,8 +18,9 @@ struct NodeExtras {
     std::string upgradeSlot;
     // Root node only.
     int formatVersion = 0;
-    // Effect, corona and collision nodes are not rendered.
+    // Effect, corona and collision nodes are data, never frames.
     bool effect = false;
+    bool corona = false;
     bool collision = false;
 };
 
@@ -30,6 +31,9 @@ struct MeshExtras {
 
 struct EnvMapExtras {
     bool present = false;
+    // "wave" or "camera".
+    std::string mode;
+    // Optional; the engine uses its white texture without one.
     std::string texture;
     float coefficient = 1.0f;
     bool frameBufferAlpha = false;
@@ -44,18 +48,27 @@ struct SpecularExtras {
     std::string texture;
 };
 
+// Texture hints per texture slot (format.md 10.2); only mipmaps is read.
+struct TextureHints {
+    bool baseColorMipmaps = true;
+    bool envMapMipmaps = true;
+    bool specularMipmaps = true;
+};
+
 struct MaterialExtras {
     std::string paint;
     std::string light;
     bool plate = false;
     bool plateBack = false;
     bool remap = false;
+    bool dirt = false;
     bool uvAnimations = false;
     float ambient = 1.0f;
     float diffuse = 1.0f;
     float specular = 1.0f;
     EnvMapExtras envMap;
     SpecularExtras specularMap;
+    TextureHints hints;
 };
 
 // Each parser takes the raw extras JSON of the object (may be null) and

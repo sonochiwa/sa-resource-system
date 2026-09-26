@@ -36,11 +36,14 @@ bool FillLevel(game::RwRaster* raster, int level, const RgbaImage& image, bool a
 
 }  // namespace
 
-game::RwRaster* CreateRaster(const RgbaImage& image, bool alpha) {
+game::RwRaster* CreateRaster(const RgbaImage& image, bool mipmaps) {
+    const bool alpha = image.alpha;
     const int32_t format =
         game::kRasterTypeTexture | (alpha ? game::kRasterFormat8888 : game::kRasterFormat888);
-    game::RwRaster* raster = game::RwRasterCreate(image.width, image.height, kRasterDepth,
-                                                  format | game::kRasterFormatMipmap);
+    game::RwRaster* raster = mipmaps ? game::RwRasterCreate(image.width, image.height,
+                                                            kRasterDepth,
+                                                            format | game::kRasterFormatMipmap)
+                                     : nullptr;
     if (raster) {
         const int levels = game::RwRasterGetNumLevels(raster);
         RgbaImage level = image;
@@ -59,7 +62,8 @@ game::RwRaster* CreateRaster(const RgbaImage& image, bool alpha) {
         game::RwRasterDestroy(raster);
     }
 
-    // Without a mip chain the texture still shows, only less smoothly.
+    // Without a mip chain the texture still shows, only less smoothly, so a
+    // failed mipmapped raster falls back to a plain one.
     raster = game::RwRasterCreate(image.width, image.height, kRasterDepth, format);
     if (!raster || !FillLevel(raster, 0, image, alpha)) {
         core::Log("RwRasterCreate %dx%d failed", image.width, image.height);

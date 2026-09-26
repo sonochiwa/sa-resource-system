@@ -1,5 +1,7 @@
 #include "model/mesh_data.h"
 
+#include "model/colour_space.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -58,18 +60,14 @@ void PadTo(std::vector<T>& values, size_t count, const T& fill) {
     }
 }
 
-uint8_t Quantize(float value) {
-    const float clamped = std::min(1.0f, std::max(0.0f, value));
-    return static_cast<uint8_t>(std::lround(clamped * 255.0f));
-}
-
+// Linear RGB becomes sRGB bytes, alpha round(a x 255) (format.md 3.7).
 void AppendColors(const cgltf_accessor* accessor, size_t base, std::vector<Color>& out) {
     PadTo(out, base, kWhite);
     for (cgltf_size i = 0; i < accessor->count; ++i) {
         float value[4] = {1.0f, 1.0f, 1.0f, 1.0f};
         cgltf_accessor_read_float(accessor, i, value, 4);
-        out.push_back({Quantize(value[0]), Quantize(value[1]), Quantize(value[2]),
-                       Quantize(value[3])});
+        out.push_back({ToSrgb8(value[0]), ToSrgb8(value[1]), ToSrgb8(value[2]),
+                       ToByte(value[3])});
     }
 }
 
@@ -190,6 +188,14 @@ bool AppendMesh(const GltfDocument& document, const cgltf_mesh* mesh, const Mat4
         if (!inputs.position) {
             error = "mesh " + std::string(mesh->name ? mesh->name : "") + " has no POSITION";
             return false;
+        }
+        // One linear u8 step near black spans up to 13 sRGB steps.
+        for (const cgltf_accessor* colours : {inputs.color, inputs.night}) {
+            if (colours && colours->component_type == cgltf_component_type_r_8u) {
+                error = "mesh " + std::string(mesh->name ? mesh->name : "") +
+                        " stores vertex colours as u8";
+                return false;
+            }
         }
         const size_t base = out.positions.size();
         AppendVertices(inputs, bake, base, out);
