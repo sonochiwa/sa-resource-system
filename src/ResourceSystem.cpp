@@ -12,13 +12,21 @@
 // and lamp materials marked with the stock magic colours. Only the collision
 // chunk of the DFF is still read. CVehicleModelInfo::SetClump then processes
 // the clump exactly as it would a DFF.
+//
+// Peds load the same way. Their joints carry the stock bone IDs; the loader
+// sorts them into the HAnim order of male01, which the engine's static
+// animation groups are bound to, creates the frames in the vanilla frame
+// order, and feeds the bone IDs, the hierarchy's node table and the skin
+// (weights, bone indices, inverse bind matrices) through the HAnim and skin
+// plugins' own stream readers, so CPedModelInfo::SetClump receives the
+// objects a ped DFF would give.
 
 #include "autotest/autotest.h"
 #include "core/hook.h"
 #include "core/log.h"
 #include "core/module.h"
 #include "game/executable_check.h"
-#include "vehicle/streaming_hooks.h"
+#include "streaming/streaming_hooks.h"
 #include "vfs/content_index.h"
 
 #include <windows.h>
@@ -41,7 +49,7 @@ DWORD WINAPI Initialize(LPVOID) {
         core::Log("%ls is set: models load from the IMG archives", kVanillaSwitch);
     } else {
         vfs::ScanBaseContent(core::GameDirectory());
-        queued = vehicle::CreateStreamingHooks();
+        queued = streaming::CreateStreamingHooks();
     }
     if constexpr (core::kDebugBuild) {
         queued = autotest::CreateAutotestHooks() || queued;

@@ -191,4 +191,16 @@ RwStream* RwStreamSkip(RwStream* stream, uint32_t offset) {
     return At<RwStream*(RwStream*, uint32_t)>(kRwStreamSkip)(stream, offset);
 }
 
+RpAtomic* RpSkinAtomicSetType(RpAtomic* atomic, int32_t type) {
+    return At<RpAtomic*(RpAtomic*, int32_t)>(kRpSkinAtomicSetType)(atomic, type);
+}
+
+RpSkin* RpSkinGeometryGetSkin(const RpGeometry* geometry) {
+    return At<RpSkin*(const RpGeometry*)>(kRpSkinGeometryGetSkin)(geometry);
+}
+
+RpHAnimHierarchy* RpSkinAtomicGetHAnimHierarchy(const RpAtomic* atomic) {
+    return At<RpHAnimHierarchy*(const RpAtomic*)>(kRpSkinAtomicGetHAnimHierarchy)(atomic);
+}
+
 }  // namespace game

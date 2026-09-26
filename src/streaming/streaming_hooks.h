@@ -1,10 +1,10 @@
 #pragma once
 
-namespace vehicle {
+namespace streaming {
 
 // Hooks the streaming loaders of clump models and texture dictionaries so
-// vehicles with a content asset load from it. All four hooks are created or
-// none is; they become live with core::ApplyQueuedHooks().
+// vehicles and peds with a content asset load from it. All four hooks are
+// created or none is; they become live with core::ApplyQueuedHooks().
 bool CreateStreamingHooks();
 
-}  // namespace vehicle
+}  // namespace streaming

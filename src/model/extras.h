@@ -16,6 +16,8 @@ struct NodeExtras {
     std::string renderPath;
     std::string dummy;
     std::string upgradeSlot;
+    // Joints: the stock bone tag (format.md 6.1), -1 when absent.
+    int boneId = -1;
     // Root node only.
     int formatVersion = 0;
     // Effect, corona and collision nodes are data, never frames.

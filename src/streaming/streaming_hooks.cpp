@@ -1,4 +1,4 @@
-#include "vehicle/streaming_hooks.h"
+#include "streaming/streaming_hooks.h"
 
 #include "core/hook.h"
 #include "core/log.h"
@@ -6,12 +6,13 @@
 #include "game/game_api.h"
 #include "game/rw_api.h"
 #include "game/rw_types.h"
+#include "ped/ped_loader.h"
 #include "vehicle/vehicle_loader.h"
 
 #include <iterator>
 #include <set>
 
-namespace vehicle {
+namespace streaming {
 namespace {
 
 using LoadClumpFileFn = bool(__cdecl*)(game::RwStream*, uint32_t);
@@ -27,7 +28,10 @@ LoadTxdFn g_finishLoadTxd = nullptr;
 std::set<int32_t> g_awaitingFinish;
 
 bool InstallDictionary(int32_t index) {
-    game::RwTexDictionary* dictionary = BuildTxd(index);
+    game::RwTexDictionary* dictionary = vehicle::BuildTxd(index);
+    if (!dictionary) {
+        dictionary = ped::BuildTxd(index);
+    }
     if (!dictionary) {
         return false;
     }
@@ -39,7 +43,8 @@ bool InstallDictionary(int32_t index) {
 }
 
 bool __cdecl LoadClumpFileHook(game::RwStream* stream, uint32_t modelId) {
-    if (LoadClump(stream, static_cast<int32_t>(modelId))) {
+    const auto id = static_cast<int32_t>(modelId);
+    if (vehicle::LoadClump(stream, id) || ped::LoadClump(stream, id)) {
         return true;
     }
     return g_loadClumpFile(stream, modelId);
@@ -105,4 +110,4 @@ bool CreateStreamingHooks() {
     return false;
 }
 
-}  // namespace vehicle
+}  // namespace streaming

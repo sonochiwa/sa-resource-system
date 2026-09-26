@@ -52,6 +52,14 @@ TxdDef* TxdSlot(int32_t index) {
     return reinterpret_cast<TxdDef*>(pool->objects) + index;
 }
 
+// CBaseModelInfo::GetModelType, a virtual function.
+uint8_t ModelType(void* modelInfo) {
+    using GetModelType = uint8_t(__thiscall*)(void*);
+    const uintptr_t vtable = Field<uintptr_t>(modelInfo, 0);
+    const auto getType = *reinterpret_cast<GetModelType*>(vtable + kModelInfoGetModelType);
+    return getType(modelInfo);
+}
+
 // Runs a plugin stream reader over a memory stream holding `data`. A zero
 // offsetGlobal stands for a plugin that keeps no data in the object.
 void ReadPlugin(GameFunction reader, void* object, uintptr_t offsetGlobal, const void* data,
@@ -77,10 +85,7 @@ void* ModelInfo(int32_t modelId) {
 }
 
 bool IsVehicleModel(void* modelInfo) {
-    using GetModelType = uint8_t(__thiscall*)(void*);
-    const uintptr_t vtable = Field<uintptr_t>(modelInfo, 0);
-    const auto getType = *reinterpret_cast<GetModelType*>(vtable + kModelInfoGetModelType);
-    return getType(modelInfo) == kModelInfoTypeVehicle;
+    return ModelType(modelInfo) == kModelInfoTypeVehicle;
 }
 
 int16_t ModelTxdIndex(void* modelInfo) {
@@ -254,6 +259,28 @@ void SetModelIsDeletable(int32_t modelId) {
 
 void RemoveModel(int32_t modelId) {
     reinterpret_cast<void(__cdecl*)(int32_t)>(kAutotestSites[kRemoveModel].address)(modelId);
+}
+
+bool IsPedModel(void* modelInfo) {
+    return ModelType(modelInfo) == kModelInfoTypePed;
+}
+
+void ReadHAnimPlugin(RwFrame* frame, const void* data, uint32_t length) {
+    ReadPlugin(kHAnimFrameStreamRead, frame, kHAnimFramePluginOffset, data, length);
+}
+
+void ReadSkinPlugin(RpGeometry* geometry, const void* data, uint32_t length) {
+    ReadPlugin(kSkinGeometryStreamRead, geometry, kSkinGeometryPluginOffset, data, length);
+}
+
+int32_t FrameBoneId(const RwFrame* frame) {
+    const size_t offset = static_cast<size_t>(Global(kHAnimFramePluginOffset));
+    return Field<int32_t>(const_cast<RwFrame*>(frame), offset);
+}
+
+RpHAnimHierarchy* FrameHierarchy(const RwFrame* frame) {
+    const size_t offset = static_cast<size_t>(Global(kHAnimFramePluginOffset));
+    return Field<RpHAnimHierarchy*>(const_cast<RwFrame*>(frame), offset + sizeof(int32_t));
 }
 
 }  // namespace game

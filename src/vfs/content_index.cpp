@@ -11,6 +11,7 @@ namespace {
 constexpr size_t kMaxModelNameLength = 23;
 
 std::vector<VehicleAsset> g_vehicles;
+std::vector<PedAsset> g_peds;
 std::wstring g_contentRoot;
 
 // The manifest's model file, default <asset name>.glb (format.md 2.2).
@@ -24,57 +25,78 @@ std::wstring FindGlb(const std::wstring& directory, const std::wstring& assetNam
                : std::wstring();
 }
 
-void AddVehicle(const std::wstring& root, const std::wstring& name) {
+// Reads <root>\<name>\asset.json and checks what every asset with a legacy ID
+// needs: the type, a free ID, a model name the engine can hold and a glb.
+bool ReadAsset(const std::wstring& root, const std::wstring& name, const char* category,
+               const char* type, Manifest& manifest, std::wstring& glbPath) {
     const std::wstring directory = root + L"\\" + name;
     const std::wstring manifestPath = directory + L"\\asset.json";
-    if (!core::FileExists(manifestPath)) {
-        return;
-    }
-
-    Manifest manifest;
-    if (!ReadManifest(manifestPath, manifest)) {
-        return;
+    if (!core::FileExists(manifestPath) || !ReadManifest(manifestPath, manifest)) {
+        return false;
     }
     const std::string modelName = core::Narrow(name);
-    if (manifest.type != "vehicle" || manifest.legacyId < 0) {
-        core::Log("vehicles/%s: not a vehicle with a legacyId, skipped", modelName.c_str());
-        return;
+    if (manifest.type != type || manifest.legacyId < 0) {
+        core::Log("%s/%s: not a %s with a legacyId, skipped", category, modelName.c_str(), type);
+        return false;
     }
     if (modelName.size() > kMaxModelNameLength) {
-        core::Log("vehicles/%s: model name longer than 23 characters", modelName.c_str());
-        return;
+        core::Log("%s/%s: model name longer than 23 characters", category, modelName.c_str());
+        return false;
     }
-    if (FindVehicle(manifest.legacyId)) {
-        core::Log("vehicles/%s: legacyId %d is already taken", modelName.c_str(),
+    if (FindVehicle(manifest.legacyId) || FindPed(manifest.legacyId)) {
+        core::Log("%s/%s: legacyId %d is already taken", category, modelName.c_str(),
                   manifest.legacyId);
+        return false;
+    }
+    glbPath = FindGlb(directory, name, manifest.model);
+    if (glbPath.empty()) {
+        core::Log("%s/%s: no glb", category, modelName.c_str());
+        return false;
+    }
+    core::Log("%s/%s: legacyId %d, %s", category, modelName.c_str(), manifest.legacyId,
+              core::Narrow(glbPath).c_str());
+    return true;
+}
+
+void AddVehicle(const std::wstring& root, const std::wstring& name) {
+    Manifest manifest;
+    std::wstring glbPath;
+    if (!ReadAsset(root, name, "vehicles", "vehicle", manifest, glbPath)) {
         return;
     }
-
     VehicleAsset asset;
     asset.legacyId = manifest.legacyId;
-    asset.modelName = modelName;
+    asset.modelName = core::Narrow(name);
     asset.vehicleType = manifest.vehicleType;
-    asset.directory = directory;
+    asset.directory = root + L"\\" + name;
     asset.colors = manifest.colors;
-    asset.glbPath = FindGlb(directory, name, manifest.model);
-    if (asset.glbPath.empty()) {
-        core::Log("vehicles/%s: no glb", modelName.c_str());
+    asset.glbPath = glbPath;
+    g_vehicles.push_back(std::move(asset));
+}
+
+void AddPed(const std::wstring& root, const std::wstring& name) {
+    Manifest manifest;
+    std::wstring glbPath;
+    if (!ReadAsset(root, name, "peds", "ped", manifest, glbPath)) {
         return;
     }
-    core::Log("vehicles/%s: legacyId %d, %s", modelName.c_str(), asset.legacyId,
-              core::Narrow(asset.glbPath).c_str());
-    g_vehicles.push_back(std::move(asset));
+    g_peds.push_back(PedAsset{manifest.legacyId, core::Narrow(name), root + L"\\" + name, glbPath});
 }
 
 }  // namespace
 
 void ScanBaseContent(const std::wstring& gameDirectory) {
     g_contentRoot = gameDirectory + L"\\content";
-    const std::wstring root = g_contentRoot + L"\\base\\vehicles";
-    for (const std::wstring& name : core::ListSubdirectories(root)) {
-        AddVehicle(root, name);
+    const std::wstring vehicles = g_contentRoot + L"\\base\\vehicles";
+    for (const std::wstring& name : core::ListSubdirectories(vehicles)) {
+        AddVehicle(vehicles, name);
     }
-    core::Log("content\\base: %u vehicle assets", static_cast<unsigned>(g_vehicles.size()));
+    const std::wstring peds = g_contentRoot + L"\\base\\peds";
+    for (const std::wstring& name : core::ListSubdirectories(peds)) {
+        AddPed(peds, name);
+    }
+    core::Log("content\\base: %u vehicle assets, %u ped assets",
+              static_cast<unsigned>(g_vehicles.size()), static_cast<unsigned>(g_peds.size()));
 }
 
 const VehicleAsset* FindVehicle(int32_t legacyId) {
@@ -88,6 +110,19 @@ const VehicleAsset* FindVehicle(int32_t legacyId) {
 
 const std::vector<VehicleAsset>& Vehicles() {
     return g_vehicles;
+}
+
+const PedAsset* FindPed(int32_t legacyId) {
+    for (const PedAsset& asset : g_peds) {
+        if (asset.legacyId == legacyId) {
+            return &asset;
+        }
+    }
+    return nullptr;
+}
+
+const std::vector<PedAsset>& Peds() {
+    return g_peds;
 }
 
 const std::wstring& ContentRoot() {
