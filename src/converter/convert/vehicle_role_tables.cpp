@@ -304,8 +304,8 @@ const std::vector<UpgradeMountEntry>& UpgradeMountTable(VehicleClass vehicleClas
 }
 
 bool HasExtras(VehicleClass vehicleClass) {
-    return vehicleClass != VehicleClass::Boat && vehicleClass != VehicleClass::Train &&
-           vehicleClass != VehicleClass::RcHeli && vehicleClass != VehicleClass::RcPlane;
+    return vehicleClass != VehicleClass::Train && vehicleClass != VehicleClass::RcHeli &&
+           vehicleClass != VehicleClass::RcPlane;
 }
 
 }

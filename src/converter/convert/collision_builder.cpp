@@ -39,18 +39,16 @@ bool WriteSurface(JsonWriter& json, const formats::ColSurface& surface, std::str
     return true;
 }
 
-// Spheres and boxes store CColSurface: material, piece, lighting, and a
-// fourth byte no engine code is known to read, kept as `light` (default 0).
-void WriteSurfaceLight(JsonWriter& json, const formats::ColSurface& surface) {
-    if (surface.light != 0) {
+// COL2 and later spheres and boxes store CColSurface: material, piece,
+// lighting, and a fourth byte no engine code is known to read, kept as `light`
+// (default 0). COL1 stores material, piece, an unused byte and the lighting;
+// the engine copies material, piece and lighting only, so `light` stays unset.
+void WriteShapeSurface(JsonWriter& json, const formats::ColSurface& surface, uint32_t version) {
+    WriteLighting(json, version >= 2 ? surface.brightness : surface.light);
+    json.UIntField("piece", surface.flag);
+    if (version >= 2 && surface.light != 0) {
         json.UIntField("light", surface.light);
     }
-}
-
-// COL2 and later faces store material and lighting; COL1 faces store a full
-// CColSurface whose third byte is the lighting.
-uint8_t FaceLighting(const formats::ColSurface& surface, uint32_t version) {
-    return version >= 2 ? surface.light : surface.brightness;
 }
 
 int AddShapeNode(gltf::Document& document, const std::string& name, const formats::Vec3& centre,
@@ -75,9 +73,7 @@ bool AddSpheres(gltf::Document& document, const formats::ColModel& collision,
         if (!WriteSurface(json, sphere.surface, error)) {
             return false;
         }
-        WriteLighting(json, sphere.surface.brightness);
-        json.UIntField("piece", sphere.surface.flag);
-        WriteSurfaceLight(json, sphere.surface);
+        WriteShapeSurface(json, sphere.surface, collision.version);
         json.EndObject();
         json.EndObject();
         json.EndObject();
@@ -104,9 +100,7 @@ bool AddBoxes(gltf::Document& document, const formats::ColModel& collision,
         if (!WriteSurface(json, box.surface, error)) {
             return false;
         }
-        WriteLighting(json, box.surface.brightness);
-        json.UIntField("piece", box.surface.flag);
-        WriteSurfaceLight(json, box.surface);
+        WriteShapeSurface(json, box.surface, collision.version);
         json.EndObject();
         json.EndObject();
         json.EndObject();
@@ -118,11 +112,13 @@ bool AddBoxes(gltf::Document& document, const formats::ColModel& collision,
 
 class CollisionMaterials {
 public:
-    CollisionMaterials(gltf::Document& target, uint32_t colVersion)
-        : document(target), version(colVersion) {}
+    explicit CollisionMaterials(gltf::Document& target) : document(target) {}
 
+    // Faces of every version keep the lighting in the last surface byte: COL2
+    // stores material and lighting, COL1 a full surface the engine copies
+    // material and lighting from.
     int For(const formats::ColSurface& surface, std::string& error) {
-        const uint8_t lighting = FaceLighting(surface, version);
+        const uint8_t lighting = surface.light;
         const std::pair<uint8_t, uint8_t> key{surface.material, lighting};
         const auto found = materials.find(key);
         if (found != materials.end()) {
@@ -150,7 +146,6 @@ public:
 
 private:
     gltf::Document& document;
-    uint32_t version;
     std::map<std::pair<uint8_t, uint8_t>, int> materials;
 };
 
@@ -216,7 +211,7 @@ bool BuildCollision(gltf::Document& document, const formats::ColModel& collision
         !AddBoxes(document, collision, nodes, error)) {
         return false;
     }
-    CollisionMaterials materials(document, collision.version);
+    CollisionMaterials materials(document);
     int node = -1;
     if (!collision.faces.empty()) {
         if (!AddFaceMesh(document, materials, collision.vertices, collision.faces,
