@@ -21,9 +21,10 @@ namespace autotest {
 namespace {
 
 constexpr wchar_t kVariable[] = L"RESOURCESYSTEM_CONTENT_TEST";
-// The new vehicle of mods\test-newcar and the vanilla vehicle that
-// mods\test-replace replaces.
-constexpr const char* kTestVehicles[] = {"vehicles/testcar", "vehicles/banshee"};
+// The vanilla vehicle that mods\test-replace replaces and the new vehicle of
+// mods\test-newcar. The cheat spawner clears the spot it uses, so the vehicle
+// spawned last is the one that stays.
+constexpr const char* kTestVehicles[] = {"vehicles/banshee", "vehicles/testcar"};
 constexpr const char* kNewVehicle = "vehicles/testcar";
 // Slot 8 of the save menu (GTASAsf8.b).
 constexpr int32_t kSaveSlot = 7;
