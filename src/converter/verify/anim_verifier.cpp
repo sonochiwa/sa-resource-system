@@ -9,6 +9,7 @@
 #include "converter/gltf/glb_reader.h"
 #include "converter/json_reader.h"
 #include "converter/verify/anim_key_compare.h"
+#include "converter/verify/anim_rebuild.h"
 
 #pragma warning(push, 3)
 #include <cgltf.h>
@@ -323,7 +324,12 @@ bool VerifyAnimationLibrary(convert::AnimationFiles& files,
     }
     VerifyDocument(*glb.Data(), ifp, report);
     PrintReport(label, report);
-    return report.problemCount == 0;
+    std::vector<uint8_t> glbBytes;
+    const bool rebuilt = ReadFileBytes(path, glbBytes, error) &&
+                         CheckRebuild(label, source.name,
+                                      source.origin == convert::AnimationOrigin::Cutscene,
+                                      glbBytes, ifp);
+    return report.problemCount == 0 && rebuilt;
 }
 
 int VerifyAnimationAssets(const convert::AssetOptions& options) {

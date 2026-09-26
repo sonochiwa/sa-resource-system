@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
+    <Filter Include="anim" />
+    <Filter Include="core" />
     <Filter Include="convert" />
     <Filter Include="formats" />
     <Filter Include="gltf" />
@@ -219,6 +221,24 @@
     <ClCompile Include="rw_scan.cpp" />
     <ClCompile Include="texture_usage.cpp" />
     <ClCompile Include="verify\anim_key_compare.cpp">
+      <Filter>verify</Filter>
+    </ClCompile>
+    <ClCompile Include="..\anim\anp3_writer.cpp">
+      <Filter>anim</Filter>
+    </ClCompile>
+    <ClCompile Include="..\anim\anpk_writer.cpp">
+      <Filter>anim</Filter>
+    </ClCompile>
+    <ClCompile Include="..\anim\channel_keys.cpp">
+      <Filter>anim</Filter>
+    </ClCompile>
+    <ClCompile Include="..\anim\library.cpp">
+      <Filter>anim</Filter>
+    </ClCompile>
+    <ClCompile Include="..\core\json.cpp">
+      <Filter>core</Filter>
+    </ClCompile>
+    <ClCompile Include="verify\anim_rebuild.cpp">
       <Filter>verify</Filter>
     </ClCompile>
     <ClCompile Include="verify\anim_verifier.cpp">
@@ -625,6 +645,24 @@
     <ClInclude Include="rw_scan.h" />
     <ClInclude Include="texture_usage.h" />
     <ClInclude Include="verify\anim_key_compare.h">
+      <Filter>verify</Filter>
+    </ClInclude>
+    <ClInclude Include="..\anim\anp3_writer.h">
+      <Filter>anim</Filter>
+    </ClInclude>
+    <ClInclude Include="..\anim\anpk_writer.h">
+      <Filter>anim</Filter>
+    </ClInclude>
+    <ClInclude Include="..\anim\channel_keys.h">
+      <Filter>anim</Filter>
+    </ClInclude>
+    <ClInclude Include="..\anim\library.h">
+      <Filter>anim</Filter>
+    </ClInclude>
+    <ClInclude Include="..\core\json.h">
+      <Filter>core</Filter>
+    </ClInclude>
+    <ClInclude Include="verify\anim_rebuild.h">
       <Filter>verify</Filter>
     </ClInclude>
     <ClInclude Include="verify\anim_verifier.h">

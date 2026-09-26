@@ -14,6 +14,8 @@
 namespace convert {
 
 struct AnimationKeys {
+    // The stored time of the first playable key; times count from it.
+    float start = 0.0f;
     // Seconds from the sequence's first key, strictly increasing.
     std::vector<float> times;
     // x, y, z, w per key; unit length, each in the hemisphere of the previous one.

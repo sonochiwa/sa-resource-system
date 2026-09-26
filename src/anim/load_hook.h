@@ -1,0 +1,23 @@
+#pragma once
+
+// Loads animation libraries through the game's own IFP loader. Every package
+// CAnimManager::LoadAnimFile reads passes through the hook: a streamed block
+// bound to a library arrives as its glb, ped.ifp at start-up and cutscene
+// IFPs arrive as IFP data and are swapped for the served library of their
+// block name. The glb is written out as an ANP3 package (ANPK for a
+// cutscene) and handed to the original loader, which builds the
+// hierarchies and sequences exactly as it would from an IFP. A library that
+// fails to load falls back to the IFP.
+namespace anim {
+
+// Called after each package loaded, with its block name.
+using LoadObserver = void (*)(const char* blockName);
+
+// Verifies the sites and queues the hooks; they are live after
+// core::ApplyQueuedHooks(). With serve false the hooks only observe, for
+// the vanilla autotest pass.
+bool CreateAnimationHooks(bool serve);
+
+void SetLoadObserver(LoadObserver observer);
+
+}  // namespace anim

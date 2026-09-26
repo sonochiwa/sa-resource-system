@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
+    <Filter Include="anim">
+      <UniqueIdentifier>{7B3E2C41-5A9D-4E18-9C06-2D8F4A6B1E53}</UniqueIdentifier>
+    </Filter>
     <Filter Include="autotest">
       <UniqueIdentifier>{2969F4B6-9880-5D73-922D-BAB6E6812E66}</UniqueIdentifier>
     </Filter>
@@ -52,6 +55,30 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="ResourceSystem.cpp" />
+    <ClCompile Include="anim\anim_blocks.cpp">
+      <Filter>anim</Filter>
+    </ClCompile>
+    <ClCompile Include="anim\anp3_writer.cpp">
+      <Filter>anim</Filter>
+    </ClCompile>
+    <ClCompile Include="anim\anpk_writer.cpp">
+      <Filter>anim</Filter>
+    </ClCompile>
+    <ClCompile Include="anim\channel_keys.cpp">
+      <Filter>anim</Filter>
+    </ClCompile>
+    <ClCompile Include="anim\library.cpp">
+      <Filter>anim</Filter>
+    </ClCompile>
+    <ClCompile Include="anim\load_hook.cpp">
+      <Filter>anim</Filter>
+    </ClCompile>
+    <ClCompile Include="autotest\anim_dump.cpp">
+      <Filter>autotest</Filter>
+    </ClCompile>
+    <ClCompile Include="autotest\anim_test.cpp">
+      <Filter>autotest</Filter>
+    </ClCompile>
     <ClCompile Include="autotest\autotest.cpp">
       <Filter>autotest</Filter>
     </ClCompile>
@@ -308,6 +335,30 @@
   <ItemGroup>
     <ClInclude Include="resource.h" />
     <ClInclude Include="version.h" />
+    <ClInclude Include="anim\anim_blocks.h">
+      <Filter>anim</Filter>
+    </ClInclude>
+    <ClInclude Include="anim\anp3_writer.h">
+      <Filter>anim</Filter>
+    </ClInclude>
+    <ClInclude Include="anim\anpk_writer.h">
+      <Filter>anim</Filter>
+    </ClInclude>
+    <ClInclude Include="anim\channel_keys.h">
+      <Filter>anim</Filter>
+    </ClInclude>
+    <ClInclude Include="anim\library.h">
+      <Filter>anim</Filter>
+    </ClInclude>
+    <ClInclude Include="anim\load_hook.h">
+      <Filter>anim</Filter>
+    </ClInclude>
+    <ClInclude Include="autotest\anim_dump.h">
+      <Filter>autotest</Filter>
+    </ClInclude>
+    <ClInclude Include="autotest\anim_test.h">
+      <Filter>autotest</Filter>
+    </ClInclude>
     <ClInclude Include="autotest\autotest.h">
       <Filter>autotest</Filter>
     </ClInclude>
@@ -360,6 +411,9 @@
       <Filter>core</Filter>
     </ClInclude>
     <ClInclude Include="game\addresses.h">
+      <Filter>game</Filter>
+    </ClInclude>
+    <ClInclude Include="game\anim_addresses.h">
       <Filter>game</Filter>
     </ClInclude>
     <ClInclude Include="game\executable_check.h">

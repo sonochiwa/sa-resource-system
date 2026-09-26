@@ -90,6 +90,14 @@
 
   <ItemGroup>
     <ClCompile Include="ResourceSystem.cpp" />
+    <ClCompile Include="anim\anim_blocks.cpp" />
+    <ClCompile Include="anim\anp3_writer.cpp" />
+    <ClCompile Include="anim\anpk_writer.cpp" />
+    <ClCompile Include="anim\channel_keys.cpp" />
+    <ClCompile Include="anim\library.cpp" />
+    <ClCompile Include="anim\load_hook.cpp" />
+    <ClCompile Include="autotest\anim_dump.cpp" />
+    <ClCompile Include="autotest\anim_test.cpp" />
     <ClCompile Include="autotest\autotest.cpp" />
     <ClCompile Include="autotest\clump_dump.cpp" />
     <ClCompile Include="autotest\collision_dump.cpp" />
@@ -208,6 +216,14 @@
   <ItemGroup>
     <ClInclude Include="resource.h" />
     <ClInclude Include="version.h" />
+    <ClInclude Include="anim\anim_blocks.h" />
+    <ClInclude Include="anim\anp3_writer.h" />
+    <ClInclude Include="anim\anpk_writer.h" />
+    <ClInclude Include="anim\channel_keys.h" />
+    <ClInclude Include="anim\library.h" />
+    <ClInclude Include="anim\load_hook.h" />
+    <ClInclude Include="autotest\anim_dump.h" />
+    <ClInclude Include="autotest\anim_test.h" />
     <ClInclude Include="autotest\autotest.h" />
     <ClInclude Include="autotest\clump_dump.h" />
     <ClInclude Include="autotest\collision_dump.h" />
@@ -226,6 +242,7 @@
     <ClInclude Include="core\patch.h" />
     <ClInclude Include="core\pattern_hook.h" />
     <ClInclude Include="game\addresses.h" />
+    <ClInclude Include="game\anim_addresses.h" />
     <ClInclude Include="game\executable_check.h" />
     <ClInclude Include="game\frontend.h" />
     <ClInclude Include="game\game_api.h" />

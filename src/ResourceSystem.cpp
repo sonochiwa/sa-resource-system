@@ -23,6 +23,13 @@
 // materials marked with the stock magic colours. CVehicleModelInfo::SetClump
 // then processes the clump exactly as it would a DFF.
 //
+// Animation libraries are glb files with one glTF animation per clip.
+// Streamed animation blocks read their library through the virtual image,
+// ped.ifp and cutscene IFPs are swapped for their library when they load;
+// either way the library is written out as the IFP package the game's own
+// loader reads, with the converter's axis and time changes undone, so the
+// game builds the same hierarchies it builds from the IFP.
+//
 // The model-less texture dictionaries (fonts, HUD, menus, loading screens,
 // radar tiles, particles, effects, grass, script sprites) are PNG folders
 // with a textureSet manifest naming the vanilla TXD. When the game loads such
@@ -31,6 +38,7 @@
 // RenderWare starts, so these hooks go live with the others and the folder
 // scan runs before the registry scan.
 
+#include "anim/load_hook.h"
 #include "autotest/autotest.h"
 #include "autotest/content_test.h"
 #include "core/hook.h"
@@ -96,6 +104,9 @@ DWORD WINAPI Initialize(LPVOID) {
             queued = true;
         }
     }
+    // Without content (the vanilla pass) the hooks only report each block
+    // that loads, for the autotest.
+    queued = anim::CreateAnimationHooks(!vanilla) || queued;
     if constexpr (core::kDebugBuild) {
         queued = autotest::CreateContentTestHooks() || autotest::CreateAutotestHooks() || queued;
     }
