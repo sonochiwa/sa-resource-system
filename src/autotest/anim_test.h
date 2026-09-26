@@ -3,8 +3,10 @@
 // The animation autotest (RESOURCESYSTEM_AUTOTEST=anims). Every block that
 // loads is dumped as it loads, ped.ifp at start-up included. In the first
 // frame of the new game every other registered block is requested, loaded
-// and released again; then the player is driven for a few seconds (walk,
-// sprint, jump) with simulated pad input before the game quits.
+// and released again, and every cutscene IFP of anim\cuts.img is loaded and
+// unloaded the way the cutscene manager does it; then the player is driven
+// for half a minute (walk, sprint, jump) with simulated pad input before the
+// game quits.
 namespace autotest {
 
 // Installs the dump of every block that loads; call before the hooks go live.
