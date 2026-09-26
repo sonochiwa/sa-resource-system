@@ -48,4 +48,10 @@ double MaxDifference(const Matrix4& a, const Matrix4& b);
 // removed, as the loader gives frames (the rest is baked into geometry).
 Matrix4 RigidPart(const Matrix4& matrix);
 
+// Sets a joint node's rest transform from a GTA-axes local matrix. Joints are
+// animation targets, which cannot use a matrix, so a local matrix that is not
+// a rotation with positive scale (float noise in vanilla frames) is
+// orthonormalised first. Returns the glTF-axes matrix the node now holds.
+Matrix4 SetJointTransform(const Matrix4& gtaLocal, gltf::Node& node);
+
 }

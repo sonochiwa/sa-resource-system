@@ -9,7 +9,6 @@
 
 #include <algorithm>
 #include <set>
-#include <system_error>
 
 namespace convert {
 
@@ -87,16 +86,6 @@ void NoteAdjustments(const KeyAdjustments& adjustments, size_t durationChanges,
     note(adjustments.raisedTimes,
          "keys at or before the previous key's time moved 1 ms after it");
     note(durationChanges, "clips end at a time other than the engine's clip length");
-}
-
-bool MakeDirectories(const std::filesystem::path& directory, std::string& error) {
-    std::error_code code;
-    std::filesystem::create_directories(directory, code);
-    if (code) {
-        error = "cannot create " + PathToUtf8(directory) + ": " + code.message();
-        return false;
-    }
-    return true;
 }
 
 }

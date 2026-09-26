@@ -28,7 +28,17 @@ struct VertexState {
     std::array<std::array<float, 2>, 2> texCoords{};
     std::array<uint8_t, 4> prelight{};
     std::array<uint8_t, 4> night{};
+    // Skin influences in canonical order (SetSkin); zero for unskinned geometry.
+    std::array<uint8_t, 4> bones{};
+    std::array<float, 4> weights{};
 };
+
+// Stores the influences with a non-zero weight, one per bone (the engine sums
+// the influences of a bone listed twice), heaviest first (ties by bone), and
+// zeros in the unused slots, so that influence order and the bone index of a
+// zero weight, which the engine ignores, do not count as differences.
+void SetSkin(VertexState& vertex, const std::array<uint8_t, 4>& bones,
+             const std::array<float, 4>& weights);
 
 struct MaterialState {
     std::array<uint8_t, 4> colour{};

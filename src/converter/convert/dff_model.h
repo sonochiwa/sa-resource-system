@@ -5,6 +5,7 @@
 #include "converter/formats/effect2d.h"
 #include "converter/formats/gta_plugins.h"
 #include "converter/formats/material_effects.h"
+#include "converter/formats/skin_plugins.h"
 #include "converter/librw_session.h"
 
 #include <array>
@@ -22,6 +23,8 @@ struct SourceFrame {
     int parent = -1;
     // Right, up and at axes, then the position, in the parent's space.
     std::array<float, 12> matrix{};
+    bool hasHAnim = false;
+    formats::HAnimFrame hanim;
 };
 
 struct SourceMaterial {
@@ -60,6 +63,8 @@ struct SourceGeometry {
     formats::NightVertexColours night;
     std::vector<formats::Effect2d> effects;
     formats::Breakable breakable;
+    bool hasSkin = false;
+    formats::Skin skin;
 };
 
 struct SourceAtomic {

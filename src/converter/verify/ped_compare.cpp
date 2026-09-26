@@ -1,0 +1,214 @@
+#include "converter/verify/ped_compare.h"
+
+#include <algorithm>
+#include <cmath>
+#include <string>
+
+namespace verify {
+
+namespace {
+
+constexpr double kInverseBindTolerance = 1e-4;
+constexpr double kSameSpaceTolerance = 1e-6;
+// Blender's glTF exporter skips vertex group weights at or below this.
+constexpr float kPrunedWeight = 1e-4f;
+
+int AtomicFrame(const ModelState& model) {
+    for (size_t i = 0; i < model.frames.size(); ++i) {
+        if (model.frames[i].geometry >= 0) {
+            return static_cast<int>(i);
+        }
+    }
+    return -1;
+}
+
+std::string FrameLabel(const std::string& name) {
+    return name.empty() ? "the clump root" : "'" + name + "'";
+}
+
+void AlignAtomicFrame(const PedState& reference, PedState& converted,
+                      std::vector<std::string>& explained) {
+    const int from = AtomicFrame(converted.model);
+    const int to = AtomicFrame(reference.model);
+    if (from < 0 || to < 0) {
+        return;
+    }
+    const std::string& target = reference.model.frames[static_cast<size_t>(to)].name;
+    FrameState* match = nullptr;
+    for (FrameState& frame : converted.model.frames) {
+        match = SameName(frame.name, target) ? &frame : match;
+    }
+    FrameState& source = converted.model.frames[static_cast<size_t>(from)];
+    if (match == nullptr || match == &source) {
+        return;
+    }
+    explained.push_back("the atomic hangs on " + FrameLabel(source.name) + " instead of " +
+                        FrameLabel(target) +
+                        "; skinning cancels the atomic's frame, which only places the bounding "
+                        "sphere");
+    match->geometry = source.geometry;
+    source.geometry = -1;
+}
+
+// The transform from the reference's bind space into the converted one, when
+// every bone's inverse bind matrix differs by the same one.
+bool BindSpaceChange(const PedState& reference, const PedState& converted,
+                     convert::Matrix4& change) {
+    if (reference.inverseBinds.empty() ||
+        reference.inverseBinds.size() != converted.inverseBinds.size()) {
+        return false;
+    }
+    const convert::Matrix4 inverse = convert::Multiply(
+        convert::InverseAffine(reference.inverseBinds[0]), converted.inverseBinds[0]);
+    change = convert::InverseAffine(inverse);
+    for (size_t i = 0; i < reference.inverseBinds.size(); ++i) {
+        const convert::Matrix4 predicted = convert::Multiply(reference.inverseBinds[i], inverse);
+        if (convert::MaxDifference(predicted, converted.inverseBinds[i]) > kInverseBindTolerance) {
+            return false;
+        }
+    }
+    return !convert::IsIdentity(change, kSameSpaceTolerance);
+}
+
+std::array<float, 3> Apply(const convert::Matrix4& matrix, const std::array<float, 3>& point,
+                           bool direction) {
+    const convert::Vec3d moved = convert::TransformPoint(
+        matrix, convert::Vec3d{point[0], point[1], point[2]});
+    const double w[3] = {direction ? matrix.At(0, 3) : 0.0, direction ? matrix.At(1, 3) : 0.0,
+                         direction ? matrix.At(2, 3) : 0.0};
+    return {static_cast<float>(moved.x - w[0]), static_cast<float>(moved.y - w[1]),
+            static_cast<float>(moved.z - w[2])};
+}
+
+// Moves the converted mesh and inverse bind matrices back into the
+// reference's bind space.
+void AlignBindSpace(const PedState& reference, PedState& converted,
+                    std::vector<std::string>& explained) {
+    convert::Matrix4 change;
+    if (!BindSpaceChange(reference, converted, change)) {
+        return;
+    }
+    const convert::Matrix4 back = convert::InverseAffine(change);
+    for (GeometryState& geometry : converted.model.geometries) {
+        for (VertexState& vertex : geometry.vertices) {
+            vertex.position = Apply(back, vertex.position, false);
+            vertex.normal = Apply(back, vertex.normal, true);
+        }
+    }
+    for (convert::Matrix4& inverseBind : converted.inverseBinds) {
+        inverseBind = convert::Multiply(inverseBind, change);
+    }
+    explained.push_back("the mesh is bound in another space (vertices and inverse bind "
+                        "matrices differ by one transform); it skins to the same place and the "
+                        "engine reads bone positions from the matrices only relative to each "
+                        "other");
+}
+
+// Drops influences of kPrunedWeight or less, as Blender's exporter does, and
+// divides the rest by their sum, as CClumpModelInfo::SetClump does.
+void PruneAndNormaliseWeights(PedState& state) {
+    for (GeometryState& geometry : state.model.geometries) {
+        for (VertexState& vertex : geometry.vertices) {
+            std::array<float, 4> weights = vertex.weights;
+            float sum = 0.0f;
+            for (float& weight : weights) {
+                weight = weight <= kPrunedWeight ? 0.0f : weight;
+                sum += weight;
+            }
+            for (float& weight : weights) {
+                weight = sum > 0.0f ? weight / sum : weight;
+            }
+            SetSkin(vertex, vertex.bones, weights);
+        }
+    }
+}
+
+// Removes triangles with two corners at one position: they cover no pixel,
+// and Blender drops them.
+size_t RemoveDegenerateTriangles(PedState& state) {
+    size_t removed = 0;
+    for (GeometryState& geometry : state.model.geometries) {
+        std::vector<std::array<uint32_t, 3>> triangles;
+        std::vector<int> materials;
+        for (size_t t = 0; t < geometry.triangles.size(); ++t) {
+            const std::array<uint32_t, 3>& corners = geometry.triangles[t];
+            const auto& a = geometry.vertices[corners[0]].position;
+            const auto& b = geometry.vertices[corners[1]].position;
+            const auto& c = geometry.vertices[corners[2]].position;
+            if (a == b || b == c || a == c) {
+                ++removed;
+                continue;
+            }
+            triangles.push_back(corners);
+            materials.push_back(geometry.triangleMaterials[t]);
+        }
+        geometry.triangles = std::move(triangles);
+        geometry.triangleMaterials = std::move(materials);
+    }
+    return removed;
+}
+
+void CompareSkins(const PedState& reference, const PedState& converted, CompareReport& report) {
+    if (reference.boneIds != converted.boneIds ||
+        reference.inverseBinds.size() != converted.inverseBinds.size()) {
+        report.differences.push_back("skin: the bone lists differ");
+        return;
+    }
+    double worst = 0.0;
+    for (size_t i = 0; i < reference.inverseBinds.size(); ++i) {
+        const double drift =
+            convert::MaxDifference(reference.inverseBinds[i], converted.inverseBinds[i]);
+        worst = std::max(worst, drift);
+        if (drift > kInverseBindTolerance) {
+            report.differences.push_back("skin: inverse bind matrix of bone " +
+                                         std::to_string(reference.boneIds[i]) + " differs by " +
+                                         std::to_string(drift));
+        }
+    }
+    report.summary.push_back("skin: " + std::to_string(reference.boneIds.size()) +
+                             " bones in stock order, inverse bind matrices within " +
+                             std::to_string(worst));
+}
+
+CompareReport CompareAligned(const PedState& reference, const PedState& converted) {
+    CompareReport report;
+    CompareStates(reference.model, converted.model, report);
+    CompareSkins(reference, converted, report);
+    return report;
+}
+
+}
+
+CompareReport ComparePeds(const PedState& reference, const PedState& converted) {
+    std::vector<std::string> explained;
+    PedState left = reference;
+    PedState right = converted;
+    AlignAtomicFrame(left, right, explained);
+    AlignBindSpace(left, right, explained);
+    const size_t leftDegenerate = RemoveDegenerateTriangles(left);
+    const size_t rightDegenerate = RemoveDegenerateTriangles(right);
+    if (leftDegenerate != rightDegenerate) {
+        explained.push_back("degenerate triangles (two corners at one position, no pixels): " +
+                            std::to_string(leftDegenerate) + " in the DFF, " +
+                            std::to_string(rightDegenerate) + " in the glb");
+    }
+    CompareReport report = CompareAligned(left, right);
+    if (!report.differences.empty()) {
+        PruneAndNormaliseWeights(left);
+        PruneAndNormaliseWeights(right);
+        CompareReport pruned = CompareAligned(left, right);
+        if (pruned.differences.size() < report.differences.size()) {
+            explained.push_back(
+                "skin weights compared without influences of 1e-4 or less and divided by their "
+                "sum (Blender's exporter drops such influences, CClumpModelInfo::SetClump "
+                "normalises at load; a dropped influence moves a vertex by at most 0.1 mm per "
+                "metre of bone travel); " +
+                std::to_string(report.differences.size()) + " differences as stored");
+            report = std::move(pruned);
+        }
+    }
+    report.explained.insert(report.explained.begin(), explained.begin(), explained.end());
+    return report;
+}
+
+}

@@ -18,6 +18,10 @@ struct AssetOptions {
     std::vector<std::string> animations;
     // --asset anims: every animation library.
     bool allAnimations = false;
+    // Ped model names from --asset peds/<name>.
+    std::vector<std::string> peds;
+    // --asset peds: every ped.
+    bool allPeds = false;
     // At least one --asset was given; without one every asset is selected.
     bool assetsGiven = false;
     bool verify = false;
@@ -33,7 +37,9 @@ bool ParseAssetOptions(const std::vector<std::wstring>& args, bool allowVerify, 
 // Fills options.vehicles with every vehicle when no --asset was given.
 bool ResolveVehicleList(const GameFiles& files, AssetOptions& options, std::string& error);
 
-// True when the options select any animation library.
+// True when the options select any animation library, ped or vehicle.
 bool SelectsAnimations(const AssetOptions& options);
+bool SelectsPeds(const AssetOptions& options);
+bool SelectsVehicles(const AssetOptions& options);
 
 }

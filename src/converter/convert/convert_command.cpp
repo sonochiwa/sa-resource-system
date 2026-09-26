@@ -2,6 +2,7 @@
 
 #include "converter/convert/anim_command.h"
 #include "converter/convert/asset_options.h"
+#include "converter/convert/ped_command.h"
 #include "converter/convert/vehicle_converter.h"
 #include "converter/file_io.h"
 #include "converter/verify/vehicle_verifier.h"
@@ -16,22 +17,11 @@ int Fail(const std::string& message) {
     return 1;
 }
 
-}
-
-int RunConvert(const std::vector<std::wstring>& args) {
-    convert::AssetOptions options;
-    std::string error;
-    if (!convert::ParseAssetOptions(args, true, false, options, error)) {
-        return Fail(error);
-    }
-    const int animationFailures =
-        convert::SelectsAnimations(options) ? convert::ConvertAnimationAssets(options) : 0;
-    if (options.assetsGiven && options.vehicles.empty()) {
-        return animationFailures == 0 ? 0 : 1;
-    }
+int ConvertVehicles(convert::AssetOptions& options) {
     convert::GameFiles files;
     LibrwSession session;
     convert::TextureDictionary shared;
+    std::string error;
     if (!files.Open(options.gameDir, error) ||
         !convert::ResolveVehicleList(files, options, error) || !session.Start(error) ||
         !convert::LoadSharedVehicleTextures(files, session, shared, error) ||
@@ -58,5 +48,26 @@ int RunConvert(const std::vector<std::wstring>& args) {
         }
     }
     std::printf("%zu vehicle(s), %d failed\n", options.vehicles.size(), failures);
-    return failures == 0 && animationFailures == 0 ? 0 : 1;
+    return failures;
+}
+
+}
+
+int RunConvert(const std::vector<std::wstring>& args) {
+    convert::AssetOptions options;
+    std::string error;
+    if (!convert::ParseAssetOptions(args, true, false, options, error)) {
+        return Fail(error);
+    }
+    int failures = 0;
+    if (convert::SelectsAnimations(options)) {
+        failures += convert::ConvertAnimationAssets(options);
+    }
+    if (convert::SelectsPeds(options)) {
+        failures += convert::ConvertPedAssets(options);
+    }
+    if (convert::SelectsVehicles(options)) {
+        failures += ConvertVehicles(options);
+    }
+    return failures == 0 ? 0 : 1;
 }

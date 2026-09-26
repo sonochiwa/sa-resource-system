@@ -1,25 +1,18 @@
 #include "converter/convert/anim_skeleton.h"
 
+#include "converter/convert/ped_bones.h"
 #include "converter/formats/dff_structure.h"
 #include "converter/formats/gta_plugins.h"
+#include "converter/formats/skin_plugins.h"
+#include "converter/rw_ids.h"
 
 #include <algorithm>
-#include <iterator>
 
 namespace convert {
 
 namespace {
 
 constexpr const char* kSkeletonModel = "male01.dff";
-constexpr uint32_t kNodeNamePlugin = 0x253F2FE;
-constexpr uint32_t kHAnimPlugin = 0x11E;
-// HAnim node entry: node ID, node index, flags.
-constexpr size_t kHAnimNodeSize = 12;
-
-// Bone IDs of the stock ped skeleton in HAnim order (format.md 6.1).
-constexpr int32_t kStockBoneOrder[] = {0,  1,  2,  3,  4,  5,  8,  6,  7,  31, 32,
-                                       33, 34, 35, 36, 21, 22, 23, 24, 25, 26, 302,
-                                       301, 201, 41, 42, 43, 44, 51, 52, 53, 54};
 
 struct FrameInfo {
     std::string name;
@@ -28,39 +21,26 @@ struct FrameInfo {
     std::vector<int32_t> hierarchy;
 };
 
-bool ParseHAnim(formats::ByteSpan data, FrameInfo& frame, std::string& error) {
-    formats::ByteReader reader(data);
-    reader.Skip(4);
-    frame.boneId = reader.I32();
-    const uint32_t count = reader.U32();
-    if (count > 0) {
-        reader.Skip(8);
-        if (reader.HasItems(count, kHAnimNodeSize)) {
-            for (uint32_t i = 0; i < count; ++i) {
-                frame.hierarchy.push_back(reader.I32());
-                reader.Skip(8);
-            }
-        }
-    }
-    const formats::ParseStatus status = reader.Finish("the HAnim plugin");
-    if (!status.Ok()) {
-        error = std::string(kSkeletonModel) + ": " + status.message;
-        return false;
-    }
-    return true;
-}
-
 bool ReadFrameInfo(const formats::DffFrame& frame, FrameInfo& info, std::string& error) {
     for (const formats::PluginChunk& plugin : frame.plugins) {
-        if (plugin.id == kNodeNamePlugin) {
+        if (plugin.id == kPluginNodeName) {
             formats::NodeName name;
             if (!formats::ParseNodeName(plugin.data, name).Ok()) {
                 error = std::string(kSkeletonModel) + ": unreadable frame name";
                 return false;
             }
             info.name = name.name;
-        } else if (plugin.id == kHAnimPlugin && !ParseHAnim(plugin.data, info, error)) {
-            return false;
+        } else if (plugin.id == kPluginHAnim) {
+            formats::HAnimFrame hanim;
+            const formats::ParseStatus status = formats::ParseHAnimFrame(plugin.data, hanim);
+            if (!status.Ok()) {
+                error = std::string(kSkeletonModel) + ": " + status.message;
+                return false;
+            }
+            info.boneId = hanim.id;
+            for (const formats::HAnimNode& node : hanim.nodes) {
+                info.hierarchy.push_back(node.id);
+            }
         }
     }
     return true;
@@ -151,8 +131,8 @@ bool LoadPedSkeleton(GameFiles& files, PedSkeleton& skeleton, std::string& error
             order = infos[i].hierarchy;
         }
     }
-    if (!std::equal(order.begin(), order.end(), std::begin(kStockBoneOrder),
-                    std::end(kStockBoneOrder))) {
+    if (!std::equal(order.begin(), order.end(), kStockBones.begin(), kStockBones.end(),
+                    [](int32_t id, const StockBone& bone) { return id == bone.boneId; })) {
         error = std::string(kSkeletonModel) + ": the HAnim hierarchy differs from the stock bones";
         return false;
     }

@@ -8,31 +8,40 @@ namespace convert {
 
 namespace {
 
-constexpr const char* kVehiclePrefix = "vehicles/";
+constexpr const char* kVehicleCategory = "vehicles";
 constexpr const char* kAnimationCategory = "anims";
-constexpr const char* kAnimationPrefix = "anims/";
+constexpr const char* kPedCategory = "peds";
+
+// For "<category>/<name>" sets name (lower case) and returns true.
+bool AssetName(const std::string& path, const std::string& category, std::string& name) {
+    const std::string prefix = category + "/";
+    if (path.compare(0, prefix.size(), prefix) != 0 || path.size() == prefix.size() ||
+        path.find('/', prefix.size()) != std::string::npos) {
+        return false;
+    }
+    name = ToLowerAscii(path.substr(prefix.size()));
+    return true;
+}
 
 bool AddAsset(const std::string& path, AssetOptions& options, std::string& error) {
     options.assetsGiven = true;
+    std::string name;
     if (path == kAnimationCategory) {
         options.allAnimations = true;
-        return true;
-    }
-    const std::string animationPrefix = kAnimationPrefix;
-    if (path.compare(0, animationPrefix.size(), animationPrefix) == 0 &&
-        path.size() > animationPrefix.size() &&
-        path.find('/', animationPrefix.size()) == std::string::npos) {
-        options.animations.push_back(ToLowerAscii(path.substr(animationPrefix.size())));
-        return true;
-    }
-    const std::string prefix = kVehiclePrefix;
-    if (path.compare(0, prefix.size(), prefix) != 0 || path.size() == prefix.size() ||
-        path.find('/', prefix.size()) != std::string::npos) {
+    } else if (path == kPedCategory) {
+        options.allPeds = true;
+    } else if (AssetName(path, kAnimationCategory, name)) {
+        options.animations.push_back(name);
+    } else if (AssetName(path, kPedCategory, name)) {
+        options.peds.push_back(name);
+    } else if (AssetName(path, kVehicleCategory, name)) {
+        options.vehicles.push_back(name);
+    } else {
         error = "unsupported asset path '" + path +
-                "'; this build converts vehicles/<name>, anims and anims/<name>";
+                "'; this build converts vehicles/<name>, anims, anims/<name>, peds and "
+                "peds/<name>";
         return false;
     }
-    options.vehicles.push_back(ToLowerAscii(path.substr(prefix.size())));
     return true;
 }
 
@@ -62,8 +71,9 @@ bool ParseAssetOptions(const std::vector<std::wstring>& args, bool allowVerify, 
             return false;
         }
     }
+    const size_t named = options.vehicles.size() + options.animations.size() + options.peds.size();
     if (!options.glbOverride.empty() &&
-        (options.vehicles.size() + options.animations.size() != 1 || options.allAnimations)) {
+        (named != 1 || options.allAnimations || options.allPeds)) {
         error = "--glb needs exactly one --asset";
         return false;
     }
@@ -76,6 +86,14 @@ bool ResolveVehicleList(const GameFiles& files, AssetOptions& options, std::stri
 
 bool SelectsAnimations(const AssetOptions& options) {
     return !options.assetsGiven || options.allAnimations || !options.animations.empty();
+}
+
+bool SelectsPeds(const AssetOptions& options) {
+    return !options.assetsGiven || options.allPeds || !options.peds.empty();
+}
+
+bool SelectsVehicles(const AssetOptions& options) {
+    return !options.assetsGiven || !options.vehicles.empty();
 }
 
 }

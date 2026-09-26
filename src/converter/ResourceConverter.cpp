@@ -17,12 +17,15 @@
 // plugin chunks encoded, an asset.json built from the IDE, handling, carcols
 // and carmods lines, and vehicle.txd as shared PNG files. It also writes every
 // IFP the game loads as an animation library: the stock ped skeleton read from
-// male01 and one glTF animation per clip, keyed as the engine plays it.
+// male01 and one glTF animation per clip, keyed as the engine plays it. Peds
+// become a skinned mesh on joints that carry their bone IDs, with the DFF's
+// weights and inverse bind matrices, and an asset.json from the peds.ide line.
 //
 // verify reads a converted glb back with cgltf, regenerates the vanilla frame
 // names, material colours and texture names the loader would produce, and
 // compares them, the geometry and the collision with the original DFF. For
-// animation libraries it compares every clip, bone and key with the IFP.
+// animation libraries it compares every clip, bone and key with the IFP; for
+// peds the skeleton, the skin weights and the inverse bind matrices.
 
 #include "converter/convert/convert_command.h"
 #include "converter/inspect.h"
@@ -58,10 +61,10 @@ void PrintUsage() {
                  "Usage:\n"
                  "  ResourceConverter inspect <gameDir> <outDir>\n"
                  "  ResourceConverter convert <gameDir> <outDir> "
-                 "[--asset vehicles/<name> | anims | anims/<name>]... "
+                 "[--asset vehicles/<name> | anims | anims/<name> | peds | peds/<name>]... "
                  "[--verify]\n"
                  "  ResourceConverter verify <gameDir> <outDir> "
-                 "[--asset vehicles/<name> | anims | anims/<name>]... "
+                 "[--asset vehicles/<name> | anims | anims/<name> | peds | peds/<name>]... "
                  "[--glb <file>]\n");
 }
 

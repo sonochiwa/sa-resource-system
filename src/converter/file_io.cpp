@@ -3,6 +3,7 @@
 #include <cerrno>
 #include <cstdio>
 #include <cstring>
+#include <system_error>
 
 namespace {
 
@@ -84,4 +85,14 @@ bool WriteFileBytes(const std::filesystem::path& path, const void* data, size_t 
 
 bool WriteFileText(const std::filesystem::path& path, std::string_view text, std::string& error) {
     return WriteFileBytes(path, text.data(), text.size(), error);
+}
+
+bool MakeDirectories(const std::filesystem::path& directory, std::string& error) {
+    std::error_code code;
+    std::filesystem::create_directories(directory, code);
+    if (code) {
+        error = "cannot create " + PathToUtf8(directory) + ": " + code.message();
+        return false;
+    }
+    return true;
 }

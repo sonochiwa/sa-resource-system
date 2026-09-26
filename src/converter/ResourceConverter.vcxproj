@@ -113,6 +113,14 @@
     <ClCompile Include="convert\material_semantics.cpp" />
     <ClCompile Include="convert\mesh_builder.cpp" />
     <ClCompile Include="convert\paintjob_builder.cpp" />
+    <ClCompile Include="convert\ped_bones.cpp" />
+    <ClCompile Include="convert\ped_catalog.cpp" />
+    <ClCompile Include="convert\ped_command.cpp" />
+    <ClCompile Include="convert\ped_converter.cpp" />
+    <ClCompile Include="convert\ped_definition.cpp" />
+    <ClCompile Include="convert\ped_manifest.cpp" />
+    <ClCompile Include="convert\ped_scene.cpp" />
+    <ClCompile Include="convert\skeleton_extras.cpp" />
     <ClCompile Include="convert\surface_names.cpp" />
     <ClCompile Include="convert\texture_binder.cpp" />
     <ClCompile Include="convert\texture_hints.cpp" />
@@ -138,6 +146,7 @@
     <ClCompile Include="formats\ifp.cpp" />
     <ClCompile Include="formats\material_effects.cpp" />
     <ClCompile Include="formats\rw_chunk.cpp" />
+    <ClCompile Include="formats\skin_plugins.cpp" />
     <ClCompile Include="formats\uv_anim_dictionary.cpp" />
     <ClCompile Include="gltf\cgltf_library.cpp">
       <WarningLevel>Level3</WarningLevel>
@@ -169,6 +178,7 @@
     <ClCompile Include="texture_usage.cpp" />
     <ClCompile Include="verify\anim_key_compare.cpp" />
     <ClCompile Include="verify\anim_verifier.cpp" />
+    <ClCompile Include="verify\dff_state.cpp" />
     <ClCompile Include="verify\geometry_compare.cpp" />
     <ClCompile Include="verify\glb_collision.cpp" />
     <ClCompile Include="verify\glb_geometry.cpp" />
@@ -176,6 +186,9 @@
     <ClCompile Include="verify\glb_textures.cpp" />
     <ClCompile Include="verify\loader_frames.cpp" />
     <ClCompile Include="verify\model_state.cpp" />
+    <ClCompile Include="verify\ped_compare.cpp" />
+    <ClCompile Include="verify\ped_state.cpp" />
+    <ClCompile Include="verify\ped_verifier.cpp" />
     <ClCompile Include="verify\reference_state.cpp" />
     <ClCompile Include="verify\state_compare.cpp" />
     <ClCompile Include="verify\vehicle_verifier.cpp" />
@@ -473,6 +486,7 @@
     <ClInclude Include="convert\collision_builder.h" />
     <ClInclude Include="convert\colour_space.h" />
     <ClInclude Include="convert\convert_command.h" />
+    <ClInclude Include="convert\data_sections.h" />
     <ClInclude Include="convert\dff_model.h" />
     <ClInclude Include="convert\dff_plugins.h" />
     <ClInclude Include="convert\effect_builder.h" />
@@ -484,6 +498,14 @@
     <ClInclude Include="convert\material_semantics.h" />
     <ClInclude Include="convert\mesh_builder.h" />
     <ClInclude Include="convert\paintjob_builder.h" />
+    <ClInclude Include="convert\ped_bones.h" />
+    <ClInclude Include="convert\ped_catalog.h" />
+    <ClInclude Include="convert\ped_command.h" />
+    <ClInclude Include="convert\ped_converter.h" />
+    <ClInclude Include="convert\ped_definition.h" />
+    <ClInclude Include="convert\ped_manifest.h" />
+    <ClInclude Include="convert\ped_scene.h" />
+    <ClInclude Include="convert\skeleton_extras.h" />
     <ClInclude Include="convert\surface_names.h" />
     <ClInclude Include="convert\texture_binder.h" />
     <ClInclude Include="convert\texture_hints.h" />
@@ -508,6 +530,7 @@
     <ClInclude Include="formats\ifp.h" />
     <ClInclude Include="formats\material_effects.h" />
     <ClInclude Include="formats\rw_chunk.h" />
+    <ClInclude Include="formats\skin_plugins.h" />
     <ClInclude Include="formats\uv_anim_dictionary.h" />
     <ClInclude Include="gltf\glb_reader.h" />
     <ClInclude Include="gltf\glb_writer.h" />
@@ -534,10 +557,14 @@
     <ClInclude Include="texture_usage.h" />
     <ClInclude Include="verify\anim_key_compare.h" />
     <ClInclude Include="verify\anim_verifier.h" />
+    <ClInclude Include="verify\dff_state.h" />
     <ClInclude Include="verify\glb_parts.h" />
     <ClInclude Include="verify\glb_state.h" />
     <ClInclude Include="verify\loader_frames.h" />
     <ClInclude Include="verify\model_state.h" />
+    <ClInclude Include="verify\ped_compare.h" />
+    <ClInclude Include="verify\ped_state.h" />
+    <ClInclude Include="verify\ped_verifier.h" />
     <ClInclude Include="verify\reference_state.h" />
     <ClInclude Include="verify\state_compare.h" />
     <ClInclude Include="verify\vehicle_verifier.h" />

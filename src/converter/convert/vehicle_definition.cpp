@@ -1,6 +1,7 @@
 #include "converter/convert/vehicle_definition.h"
 
 #include "converter/ascii_text.h"
+#include "converter/convert/data_sections.h"
 
 #include <cstdlib>
 
@@ -15,30 +16,6 @@ constexpr const char* kCarModsDat = "data/carmods.dat";
 constexpr size_t kRequiredIdeColumns = 11;
 constexpr size_t kWheelScaleRearColumn = 13;
 constexpr size_t kUpgradeClassColumn = 14;
-
-// Walks the non-comment lines of a sectioned data file, handing each line
-// of the wanted section to visit. Returns false to stop.
-template <typename Visit>
-bool ForEachSectionLine(const std::vector<std::string>& lines, const std::string& wanted,
-                        Visit visit) {
-    std::string section;
-    for (const std::string& raw : lines) {
-        const std::string line = TrimAscii(std::string_view(raw).substr(0, raw.find('#')));
-        if (line.empty()) {
-            continue;
-        }
-        const std::vector<std::string> fields = SplitFields(line);
-        if (fields.size() == 1) {
-            const std::string word = ToLowerAscii(fields[0]);
-            section = word == "end" ? std::string() : word;
-            continue;
-        }
-        if (section == wanted && !visit(fields)) {
-            return false;
-        }
-    }
-    return true;
-}
 
 int ToInt(const std::string& text) {
     return static_cast<int>(std::strtol(text.c_str(), nullptr, 10));

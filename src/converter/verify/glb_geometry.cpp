@@ -53,8 +53,40 @@ void ReadColours(const cgltf_attribute* attribute, size_t base, std::vector<Vert
     }
 }
 
+// JOINTS_0 indexes the skin's joints; the loader's bone index of each joint
+// comes from boneOfJoint.
+void ReadSkin(const cgltf_attribute* joints, const cgltf_attribute* weights, size_t base,
+              const std::vector<int>& boneOfJoint, std::vector<VertexState>& vertices,
+              std::vector<std::string>& problems) {
+    size_t jointComponents = 0;
+    size_t weightComponents = 0;
+    const std::vector<float> jointValues = gltf::ReadFloats(joints->data, jointComponents);
+    const std::vector<float> weightValues = gltf::ReadFloats(weights->data, weightComponents);
+    if (jointComponents != 4 || weightComponents != 4 ||
+        joints->data->count != weights->data->count) {
+        problems.push_back("JOINTS_0 and WEIGHTS_0 are not two VEC4 accessors of equal length");
+        return;
+    }
+    for (size_t i = 0; i < joints->data->count; ++i) {
+        std::array<uint8_t, 4> bones{};
+        std::array<float, 4> influence{};
+        for (size_t c = 0; c < 4; ++c) {
+            const size_t joint = static_cast<size_t>(jointValues[i * 4 + c]);
+            influence[c] = weightValues[i * 4 + c];
+            if (joint >= boneOfJoint.size()) {
+                problems.push_back("JOINTS_0 names joint " + std::to_string(joint) +
+                                   " outside the skin");
+                return;
+            }
+            bones[c] = static_cast<uint8_t>(boneOfJoint[joint]);
+        }
+        SetSkin(vertices[base + i], bones, influence);
+    }
+}
+
 void ReadVertices(const cgltf_primitive& primitive, size_t base,
-                  std::vector<VertexState>& vertices, std::vector<std::string>& problems) {
+                  const std::vector<int>& boneOfJoint, std::vector<VertexState>& vertices,
+                  std::vector<std::string>& problems) {
     const cgltf_attribute* position = FindAttribute(primitive, "POSITION");
     size_t components = 0;
     const std::vector<float> positions = gltf::ReadFloats(position->data, components);
@@ -84,6 +116,11 @@ void ReadVertices(const cgltf_primitive& primitive, size_t base,
     }
     if (const cgltf_attribute* night = FindAttribute(primitive, "_NIGHT_COLOR")) {
         ReadColours(night, base, vertices, true, problems);
+    }
+    const cgltf_attribute* joints = FindAttribute(primitive, "JOINTS_0");
+    const cgltf_attribute* weights = FindAttribute(primitive, "WEIGHTS_0");
+    if (joints != nullptr && weights != nullptr && !boneOfJoint.empty()) {
+        ReadSkin(joints, weights, base, boneOfJoint, vertices, problems);
     }
 }
 
@@ -154,7 +191,8 @@ MaterialState ReadMaterial(const cgltf_material* source) {
 }
 
 GeometryState ReadGeometry(const cgltf_mesh* mesh, const JsonValue* gtasa,
-                           std::vector<std::string>& problems) {
+                           std::vector<std::string>& problems,
+                           const std::vector<int>& boneOfJoint) {
     GeometryState geometry;
     geometry.lit = gtasa == nullptr || gtasa->BoolOr("lit", true);
     geometry.pipeline = gtasa != nullptr ? gtasa->StringOr("pipeline", "") : "";
@@ -178,7 +216,7 @@ GeometryState ReadGeometry(const cgltf_mesh* mesh, const JsonValue* gtasa,
         auto found = bases.find(position->data);
         if (found == bases.end()) {
             found = bases.emplace(position->data, geometry.vertices.size()).first;
-            ReadVertices(primitive, found->second, geometry.vertices, problems);
+            ReadVertices(primitive, found->second, boneOfJoint, geometry.vertices, problems);
         }
         const std::vector<uint32_t> indices = gltf::ReadIndices(primitive.indices);
         const int material = static_cast<int>(geometry.materials.size());
