@@ -9,6 +9,7 @@
 
 #include <windows.h>
 
+#include <algorithm>
 #include <cstring>
 #include <set>
 #include <vector>
@@ -134,7 +135,9 @@ public:
         const cgltf_data& data = document_.data();
         for (cgltf_size i = 0; i < data.images_count; ++i) {
             const std::string name = model::ImageTextureName(&data.images[i]);
-            if (source_.providedElsewhere(name)) {
+            const auto& excluded = source_.excluded;
+            if (source_.providedElsewhere(name) ||
+                std::find(excluded.begin(), excluded.end(), &data.images[i]) != excluded.end()) {
                 continue;
             }
             Add(name, &data.images[i], uses_[i]);

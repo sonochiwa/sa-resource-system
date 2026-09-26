@@ -41,4 +41,8 @@ struct MeshData {
 bool AppendMesh(const GltfDocument& document, const cgltf_mesh* mesh, const Mat4& bake,
                 MeshData& out, std::string& error);
 
+// Merges vertices whose every attribute is identical (format.md 3.5: the
+// converter copies vertices that glTF tools would drop) and remaps triangles.
+void WeldVertices(MeshData& mesh);
+
 }  // namespace model

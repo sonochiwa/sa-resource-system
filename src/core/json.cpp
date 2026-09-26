@@ -9,7 +9,8 @@ namespace core {
 // file cannot exhaust the stack of the game thread.
 class JsonParser {
 public:
-    JsonParser(const char* text, size_t length) : cursor_(text), begin_(text), end_(text + length) {}
+    JsonParser(const char* text, size_t length)
+        : cursor_(text), begin_(text), end_(text + length) {}
 
     bool ParseDocument(JsonValue& out, std::string& error) {
         const bool ok = ParseValue(out, 0) && (SkipSpace(), cursor_ == end_);

@@ -15,8 +15,8 @@ bool InitializeHooks() {
     return true;
 }
 
-bool CreateHook(const CodeSite& site, void* detour, void** original) {
-    if (!VerifySite(site)) {
+bool CreateHook(const CodeSite& site, void* detour, void** original, bool overForeignDetour) {
+    if (!VerifySite(site) && !(overForeignDetour && IsForeignDetour(site))) {
         return false;
     }
 
@@ -46,6 +46,7 @@ bool ApplyQueuedHooks() {
         Log("applying hooks failed: %s", MH_StatusToString(status));
         return false;
     }
+    Log("hooks applied");
     return true;
 }
 

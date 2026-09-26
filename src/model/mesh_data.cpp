@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <map>
 
 namespace model {
 namespace {
@@ -174,6 +175,8 @@ bool AppendMesh(const GltfDocument& document, const cgltf_mesh* mesh, const Mat4
     out.normalsWanted = out.normalsWanted && extras.normals;
     out.lit = out.lit && extras.lit;
     const bool mirrored = Determinant3(bake) < 0.0f;
+    // Primitives that read the same accessors share one copy of the vertices.
+    std::map<std::vector<const cgltf_accessor*>, size_t> shared;
 
     for (cgltf_size p = 0; p < mesh->primitives_count; ++p) {
         const cgltf_primitive& primitive = mesh->primitives[p];
@@ -197,8 +200,14 @@ bool AppendMesh(const GltfDocument& document, const cgltf_mesh* mesh, const Mat4
                 return false;
             }
         }
-        const size_t base = out.positions.size();
-        AppendVertices(inputs, bake, base, out);
+        const std::vector<const cgltf_accessor*> key = {inputs.position, inputs.normal, inputs.uv0,
+                                                        inputs.uv1, inputs.color, inputs.night};
+        const auto found = shared.find(key);
+        const size_t base = found != shared.end() ? found->second : out.positions.size();
+        if (found == shared.end()) {
+            shared.emplace(key, base);
+            AppendVertices(inputs, bake, base, out);
+        }
         AppendTriangles(primitive, base, inputs.position->count, mirrored,
                         MaterialSlot(primitive.material, out), out);
     }
@@ -220,6 +229,62 @@ bool AppendMesh(const GltfDocument& document, const cgltf_mesh* mesh, const Mat4
         PadTo(out.nightColors, count, kWhite);
     }
     return true;
+}
+
+namespace {
+
+template <typename T>
+void AppendBytes(std::string& key, const std::vector<T>& values, size_t index, size_t width) {
+    if (!values.empty()) {
+        key.append(reinterpret_cast<const char*>(&values[index * width]), sizeof(T) * width);
+    }
+}
+
+template <typename T>
+void Compact(std::vector<T>& values, const std::vector<uint32_t>& kept, size_t width) {
+    if (values.empty()) {
+        return;
+    }
+    std::vector<T> result;
+    result.reserve(kept.size() * width);
+    for (const uint32_t index : kept) {
+        result.insert(result.end(), values.begin() + index * width,
+                      values.begin() + (index + 1) * width);
+    }
+    values.swap(result);
+}
+
+}  // namespace
+
+void WeldVertices(MeshData& mesh) {
+    std::map<std::string, uint32_t> seen;
+    std::vector<uint32_t> remap(mesh.positions.size());
+    std::vector<uint32_t> kept;
+    for (size_t i = 0; i < mesh.positions.size(); ++i) {
+        std::string key;
+        AppendBytes(key, mesh.positions, i, 1);
+        AppendBytes(key, mesh.normals, i, 1);
+        AppendBytes(key, mesh.uv0, i, 2);
+        AppendBytes(key, mesh.uv1, i, 2);
+        AppendBytes(key, mesh.colors, i, 1);
+        AppendBytes(key, mesh.nightColors, i, 1);
+        const auto inserted = seen.emplace(key, static_cast<uint32_t>(kept.size()));
+        if (inserted.second) {
+            kept.push_back(static_cast<uint32_t>(i));
+        }
+        remap[i] = inserted.first->second;
+    }
+    for (Triangle& triangle : mesh.triangles) {
+        for (uint32_t& vertex : triangle.vertices) {
+            vertex = remap[vertex];
+        }
+    }
+    Compact(mesh.positions, kept, 1);
+    Compact(mesh.normals, kept, 1);
+    Compact(mesh.uv0, kept, 2);
+    Compact(mesh.uv1, kept, 2);
+    Compact(mesh.colors, kept, 1);
+    Compact(mesh.nightColors, kept, 1);
 }
 
 }  // namespace model

@@ -77,7 +77,8 @@ model::Vec3 ReadVec3(const core::JsonValue* value) {
 
 uint8_t Lighting(const core::JsonValue& owner) {
     const core::JsonValue* lighting = owner.Find("lighting");
-    const int day = static_cast<int>(lighting ? lighting->NumberOr("day", kDefaultDay) : kDefaultDay);
+    const int day =
+        static_cast<int>(lighting ? lighting->NumberOr("day", kDefaultDay) : kDefaultDay);
     const int night =
         static_cast<int>(lighting ? lighting->NumberOr("night", kDefaultNight) : kDefaultNight);
     return static_cast<uint8_t>((day & 0xF) | (night & 0xF) << 4);

@@ -58,6 +58,8 @@ inline constexpr core::CodeSite kRwFunctions[] = {
     Site("_rpMaterialListAppendMaterial", 0x74E350, "\x83\xEC\x08\x56\x8B\x74\x24\x10"),
     Site("RpMatFXMaterialSetEffects", 0x811C80, "\xA1\x74\xAB\xC9\x00\x55\x8B\x6C"),
     Site("RpMatFXMaterialSetupEnvMap", 0x811ED0, "\x51\xA1\x74\xAB\xC9\x00\x8B\x4C"),
+    Site("RpMatFXMaterialSetEnvMapFrameBufferAlpha", 0x812610, "\xA1\x74\xAB\xC9\x00\x53\x56\x57"),
+    Site("RpMatFXMaterialSetEnvMapCoefficient", 0x812680, "\xA1\x74\xAB\xC9\x00\x53\x56\x57"),
     Site("RpMatFXAtomicEnableEffects", 0x811C00, "\xA1\x84\xAB\xC9\x00\x56\x57\x8B"),
     Site("RpMatFXMaterialGetEffects", 0x812140, "\x8B\x44\x24\x04\x8B\x0D\x74\xAB"),
     Site("RpMatFXMaterialGetEnvMapTexture", 0x8126F0, "\x8B\x44\x24\x04\x8B\x0D\x74\xAB"),
@@ -128,7 +130,8 @@ enum RwFunction : size_t {
     kRpGeometryCreate, kRpGeometryDestroy, kRpGeometryLock, kRpGeometryUnlock,
     kRpMorphTargetCalcBoundingSphere, kRpMaterialCreate, kRpMaterialDestroy,
     kRpMaterialSetTexture, kRpMaterialListAppendMaterial, kRpMatFXMaterialSetEffects,
-    kRpMatFXMaterialSetupEnvMap, kRpMatFXAtomicEnableEffects, kRpMatFXMaterialGetEffects,
+    kRpMatFXMaterialSetupEnvMap, kRpMatFXMaterialSetEnvMapFrameBufferAlpha,
+    kRpMatFXMaterialSetEnvMapCoefficient, kRpMatFXAtomicEnableEffects, kRpMatFXMaterialGetEffects,
     kRpMatFXMaterialGetEnvMapTexture, kRpMatFXMaterialGetEnvMapCoefficient, kRwTextureRead,
     kRwTextureCreate, kRwTextureDestroy, kRwTextureSetName, kRwTexDictionaryCreate,
     kRwTexDictionaryDestroy, kRwTexDictionaryAddTexture, kRwTexDictionaryFindNamedTexture,
@@ -186,6 +189,10 @@ constexpr uint8_t kModelInfoTypeVehicle = 6;
 constexpr size_t kVehicleType = 0x3C;
 constexpr size_t kVehicleNumDoors = 0x4C;
 constexpr size_t kVehicleStructure = 0x5C;
+// CFileLoader::LoadClumpFile sets m_nNumDoors of MODEL_JOURNEY to 2 after
+// SetClump, whatever doors its hierarchy has.
+constexpr int32_t kJourneyModelId = 508;
+constexpr uint8_t kJourneyDoors = 2;
 // CVehicleModelInfo: uint8 m_anPrimaryColors[8] followed by the secondary,
 // tertiary and quaternary arrays, uint8 m_nNumColorVariations and int16
 // m_anRemapTxds[4] (TXD slots of the paintjobs, -1 when unused).
@@ -239,11 +246,12 @@ enum AutotestSite : size_t {
     kAutotestSiteCount,
 };
 static_assert(kAutotestSiteCount == sizeof(kAutotestSites) / sizeof(kAutotestSites[0]));
-// gGameState and its values eGameState 1-4 (logo and intro movies), 5
-// (GAME_STATE_FRONTEND_LOADING) and 7 (GAME_STATE_FRONTEND_IDLE).
+// gGameState and its values eGameState 2-4 (logo movie, title, intro movie),
+// 5 (GAME_STATE_FRONTEND_LOADING) and 7 (GAME_STATE_FRONTEND_IDLE).
 constexpr uintptr_t kGameState = 0xC8D4C0;
-constexpr int32_t kGameStateMoviesFirst = 1;
-constexpr int32_t kGameStateMoviesLast = 4;
+constexpr int32_t kGameStatePlayingLogo = 2;
+constexpr int32_t kGameStateTitle = 3;
+constexpr int32_t kGameStatePlayingIntro = 4;
 constexpr int32_t kGameStateFrontendLoading = 5;
 constexpr int32_t kGameStateFrontendIdle = 7;
 // FrontEndMenuManager.m_bActivateMenuNextFrame and m_bMenuActive.

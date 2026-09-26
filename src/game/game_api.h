@@ -28,6 +28,7 @@ void SetRemapTxdSlot(void* modelInfo, size_t index, int16_t slot);
 // Replaces the model's colour combinations (at most eight) with palette
 // indices: primary, secondary, tertiary, quaternary.
 void SetVehicleColours(void* modelInfo, const uint8_t (*combinations)[4], size_t count);
+void SetVehicleDoorCount(void* modelInfo, uint8_t doors);
 
 // CTxdStore slots.
 RwTexDictionary* TxdDictionary(int32_t index);
@@ -50,6 +51,7 @@ void ReadReflectionPlugin(RpMaterial* material, const void* data, uint32_t lengt
 void ReadSpecularPlugin(RpMaterial* material, const void* data, uint32_t length);
 void ReadNightColourPlugin(RpGeometry* geometry, const void* data, uint32_t length);
 void Read2dEffectPlugin(RpGeometry* geometry, const void* data, uint32_t length);
+uint32_t Geometry2dfxCount(const RpGeometry* geometry);
 
 // The vehicle.txd dictionary, or nullptr before the game loaded it.
 RwTexDictionary* VehicleTxd();

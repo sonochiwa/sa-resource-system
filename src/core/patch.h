@@ -25,4 +25,8 @@ bool IsReadable(uintptr_t address, size_t size);
 // Compares the site with the running image and logs the outcome.
 bool VerifySite(const CodeSite& site);
 
+// True when the site starts with a jump into another module: a detour that a
+// plugin loaded earlier wrote over the expected bytes. Logs the module.
+bool IsForeignDetour(const CodeSite& site);
+
 }  // namespace core

@@ -46,6 +46,7 @@ bool BuildAtomic(const model::GltfDocument& document, const AtomicPlan& plan,
             return false;
         }
     }
+    model::WeldVertices(mesh);
     std::vector<model::MaterialSpec> materials;
     bool matFx = false;
     for (const cgltf_material* material : mesh.materials) {
@@ -194,6 +195,9 @@ bool LoadClump(game::RwStream* stream, int32_t modelId) {
     ApplyColours(*asset, modelInfo);
     AssignPaintjobSlots(modelInfo, PaintjobImages(document).size(), asset->modelName.c_str());
     game::SetModelClump(modelInfo, clump);
+    if (modelId == game::kJourneyModelId) {
+        game::SetVehicleDoorCount(modelInfo, game::kJourneyDoors);
+    }
     g_loadedFromAsset.insert(modelId);
     core::Log("%s: model %d loaded from %s", asset->modelName.c_str(), modelId,
               core::Narrow(asset->glbPath).c_str());
@@ -229,6 +233,7 @@ game::RwTexDictionary* BuildTxd(int32_t txdIndex) {
             return PaintjobDictionary(asset, document, paintjob);
         }
         texture::DictionarySource source = SourceOf(asset);
+        source.excluded = PaintjobImages(document);
         source.copies = ConventionCopies(document, source.providedElsewhere);
         core::Log("%s: texture dictionary %d built from the asset", asset.modelName.c_str(),
                   txdIndex);

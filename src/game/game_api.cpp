@@ -131,6 +131,10 @@ void SetVehicleColours(void* modelInfo, const uint8_t (*combinations)[4], size_t
         static_cast<uint8_t>(count < kVehicleColourSlots ? count : kVehicleColourSlots);
 }
 
+void SetVehicleDoorCount(void* modelInfo, uint8_t doors) {
+    Field<uint8_t>(modelInfo, kVehicleNumDoors) = doors;
+}
+
 void SetModelClump(void* modelInfo, RpClump* clump) {
     using SetClump = void(__thiscall*)(void*, RpClump*);
     const uintptr_t vtable = Field<uintptr_t>(modelInfo, 0);
@@ -189,6 +193,13 @@ void ReadNightColourPlugin(RpGeometry* geometry, const void* data, uint32_t leng
 
 void Read2dEffectPlugin(RpGeometry* geometry, const void* data, uint32_t length) {
     ReadPlugin(k2dEffectStreamRead, geometry, k2dEffectPluginOffset, data, length);
+}
+
+// The plugin slot holds a pointer to a block that starts with the count.
+uint32_t Geometry2dfxCount(const RpGeometry* geometry) {
+    const auto* block = Field<const uint32_t*>(const_cast<RpGeometry*>(geometry),
+                                               static_cast<size_t>(Global(k2dEffectPluginOffset)));
+    return block ? *block : 0;
 }
 
 RwTexDictionary* VehicleTxd() {

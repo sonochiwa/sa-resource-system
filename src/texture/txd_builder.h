@@ -27,6 +27,8 @@ struct DictionarySource {
     // Names the engine finds in another dictionary first (vehicle.txd):
     // images of these names are not added.
     std::function<bool(const std::string&)> providedElsewhere;
+    // Images that belong in other dictionaries (paintjobs).
+    std::vector<const cgltf_image*> excluded;
     std::vector<TextureCopy> copies;
 };
 
