@@ -10,8 +10,14 @@
     <Filter Include="game">
       <UniqueIdentifier>{8D0B0711-882B-5903-B892-A9958C63B28B}</UniqueIdentifier>
     </Filter>
+    <Filter Include="limits">
+      <UniqueIdentifier>{387742CB-C5A5-3F90-5F88-CFCD91B8FFE3}</UniqueIdentifier>
+    </Filter>
     <Filter Include="model">
       <UniqueIdentifier>{B0904E1F-6965-5E94-94FC-55D79ECB1ED9}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="registry">
+      <UniqueIdentifier>{CF5D20A9-A6D4-C2F7-CBE8-BE01566FF84A}</UniqueIdentifier>
     </Filter>
     <Filter Include="ped">
       <UniqueIdentifier>{5B0C2E7A-3F1D-4C6B-9A8E-2D7F1B4C6E91}</UniqueIdentifier>
@@ -37,6 +43,12 @@
     <Filter Include="vendor\minhook\src\hde">
       <UniqueIdentifier>{8C5CE7AB-5415-5EA6-B488-A24175DC0D2D}</UniqueIdentifier>
     </Filter>
+    <Filter Include="vendor\miniz">
+      <UniqueIdentifier>{B6C38997-1085-FCA0-2BD6-915D00ACB81C}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="vendor\miniz\src">
+      <UniqueIdentifier>{969475EE-7140-B196-EC9F-E02AB25D5687}</UniqueIdentifier>
+    </Filter>
     <Filter Include="vfs">
       <UniqueIdentifier>{EB7B0F64-E819-57B7-85F2-5CB06D08497A}</UniqueIdentifier>
     </Filter>
@@ -50,6 +62,9 @@
       <Filter>autotest</Filter>
     </ClCompile>
     <ClCompile Include="autotest\collision_dump.cpp">
+      <Filter>autotest</Filter>
+    </ClCompile>
+    <ClCompile Include="autotest\content_test.cpp">
       <Filter>autotest</Filter>
     </ClCompile>
     <ClCompile Include="autotest\dump_text.cpp">
@@ -66,6 +81,9 @@
     </ClCompile>
     <ClCompile Include="autotest\watchdog.cpp">
       <Filter>autotest</Filter>
+    </ClCompile>
+    <ClCompile Include="core\code_patch.cpp">
+      <Filter>core</Filter>
     </ClCompile>
     <ClCompile Include="core\file.cpp">
       <Filter>core</Filter>
@@ -85,6 +103,9 @@
     <ClCompile Include="core\patch.cpp">
       <Filter>core</Filter>
     </ClCompile>
+    <ClCompile Include="core\pattern_hook.cpp">
+      <Filter>core</Filter>
+    </ClCompile>
     <ClCompile Include="game\executable_check.cpp">
       <Filter>game</Filter>
     </ClCompile>
@@ -96,6 +117,15 @@
     </ClCompile>
     <ClCompile Include="game\rw_api.cpp">
       <Filter>game</Filter>
+    </ClCompile>
+    <ClCompile Include="limits\kill_counter.cpp">
+      <Filter>limits</Filter>
+    </ClCompile>
+    <ClCompile Include="limits\model_infos.cpp">
+      <Filter>limits</Filter>
+    </ClCompile>
+    <ClCompile Include="limits\vehicle_tables.cpp">
+      <Filter>limits</Filter>
     </ClCompile>
     <ClCompile Include="model\cgltf_impl.cpp">
       <Filter>model</Filter>
@@ -135,6 +165,45 @@
     </ClCompile>
     <ClCompile Include="ped\skin_stream.cpp">
       <Filter>ped</Filter>
+    </ClCompile>
+    <ClCompile Include="registry\asset_registry.cpp">
+      <Filter>registry</Filter>
+    </ClCompile>
+    <ClCompile Include="registry\asset.cpp">
+      <Filter>registry</Filter>
+    </ClCompile>
+    <ClCompile Include="registry\content_scan.cpp">
+      <Filter>registry</Filter>
+    </ClCompile>
+    <ClCompile Include="registry\glb_facts.cpp">
+      <Filter>registry</Filter>
+    </ClCompile>
+    <ClCompile Include="registry\id_table.cpp">
+      <Filter>registry</Filter>
+    </ClCompile>
+    <ClCompile Include="registry\ide_columns.cpp">
+      <Filter>registry</Filter>
+    </ClCompile>
+    <ClCompile Include="registry\ide_lines.cpp">
+      <Filter>registry</Filter>
+    </ClCompile>
+    <ClCompile Include="registry\level_file.cpp">
+      <Filter>registry</Filter>
+    </ClCompile>
+    <ClCompile Include="registry\level_hooks.cpp">
+      <Filter>registry</Filter>
+    </ClCompile>
+    <ClCompile Include="registry\manifest_reader.cpp">
+      <Filter>registry</Filter>
+    </ClCompile>
+    <ClCompile Include="registry\model_feed.cpp">
+      <Filter>registry</Filter>
+    </ClCompile>
+    <ClCompile Include="registry\ped_ide_line.cpp">
+      <Filter>registry</Filter>
+    </ClCompile>
+    <ClCompile Include="registry\vehicle_ide_line.cpp">
+      <Filter>registry</Filter>
     </ClCompile>
     <ClCompile Include="streaming\streaming_hooks.cpp">
       <Filter>streaming</Filter>
@@ -196,7 +265,34 @@
     <ClCompile Include="vfs\content_index.cpp">
       <Filter>vfs</Filter>
     </ClCompile>
-    <ClCompile Include="vfs\manifest.cpp">
+    <ClCompile Include="vfs\data_binding.cpp">
+      <Filter>vfs</Filter>
+    </ClCompile>
+    <ClCompile Include="vfs\file_index.cpp">
+      <Filter>vfs</Filter>
+    </ClCompile>
+    <ClCompile Include="vfs\index_cache.cpp">
+      <Filter>vfs</Filter>
+    </ClCompile>
+    <ClCompile Include="vfs\layers.cpp">
+      <Filter>vfs</Filter>
+    </ClCompile>
+    <ClCompile Include="vfs\logical_path.cpp">
+      <Filter>vfs</Filter>
+    </ClCompile>
+    <ClCompile Include="vfs\model_binding.cpp">
+      <Filter>vfs</Filter>
+    </ClCompile>
+    <ClCompile Include="vfs\stream_reader.cpp">
+      <Filter>vfs</Filter>
+    </ClCompile>
+    <ClCompile Include="vfs\streaming_binding.cpp">
+      <Filter>vfs</Filter>
+    </ClCompile>
+    <ClCompile Include="vfs\virtual_image.cpp">
+      <Filter>vfs</Filter>
+    </ClCompile>
+    <ClCompile Include="vfs\zip_extract.cpp">
       <Filter>vfs</Filter>
     </ClCompile>
     <ClCompile Include="..\vendor\minhook\src\buffer.c">
@@ -210,6 +306,9 @@
     </ClCompile>
     <ClCompile Include="..\vendor\minhook\src\hde\hde32.c">
       <Filter>vendor\minhook\src\hde</Filter>
+    </ClCompile>
+    <ClCompile Include="..\vendor\miniz\src\miniz.c">
+      <Filter>vendor\miniz\src</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -242,6 +341,9 @@
     <ClInclude Include="autotest\collision_dump.h">
       <Filter>autotest</Filter>
     </ClInclude>
+    <ClInclude Include="autotest\content_test.h">
+      <Filter>autotest</Filter>
+    </ClInclude>
     <ClInclude Include="autotest\dump_text.h">
       <Filter>autotest</Filter>
     </ClInclude>
@@ -253,6 +355,9 @@
     </ClInclude>
     <ClInclude Include="autotest\watchdog.h">
       <Filter>autotest</Filter>
+    </ClInclude>
+    <ClInclude Include="core\code_patch.h">
+      <Filter>core</Filter>
     </ClInclude>
     <ClInclude Include="core\file.h">
       <Filter>core</Filter>
@@ -272,6 +377,9 @@
     <ClInclude Include="core\patch.h">
       <Filter>core</Filter>
     </ClInclude>
+    <ClInclude Include="core\pattern_hook.h">
+      <Filter>core</Filter>
+    </ClInclude>
     <ClInclude Include="game\addresses.h">
       <Filter>game</Filter>
     </ClInclude>
@@ -284,11 +392,29 @@
     <ClInclude Include="game\game_api.h">
       <Filter>game</Filter>
     </ClInclude>
+    <ClInclude Include="game\limit_addresses.h">
+      <Filter>game</Filter>
+    </ClInclude>
+    <ClInclude Include="game\loader_addresses.h">
+      <Filter>game</Filter>
+    </ClInclude>
     <ClInclude Include="game\rw_api.h">
       <Filter>game</Filter>
     </ClInclude>
     <ClInclude Include="game\rw_types.h">
       <Filter>game</Filter>
+    </ClInclude>
+    <ClInclude Include="game\test_addresses.h">
+      <Filter>game</Filter>
+    </ClInclude>
+    <ClInclude Include="limits\kill_counter.h">
+      <Filter>limits</Filter>
+    </ClInclude>
+    <ClInclude Include="limits\model_infos.h">
+      <Filter>limits</Filter>
+    </ClInclude>
+    <ClInclude Include="limits\vehicle_tables.h">
+      <Filter>limits</Filter>
     </ClInclude>
     <ClInclude Include="model\clump_builder.h">
       <Filter>model</Filter>
@@ -313,6 +439,45 @@
     </ClInclude>
     <ClInclude Include="model\transform.h">
       <Filter>model</Filter>
+    </ClInclude>
+    <ClInclude Include="registry\asset_registry.h">
+      <Filter>registry</Filter>
+    </ClInclude>
+    <ClInclude Include="registry\asset.h">
+      <Filter>registry</Filter>
+    </ClInclude>
+    <ClInclude Include="registry\content_scan.h">
+      <Filter>registry</Filter>
+    </ClInclude>
+    <ClInclude Include="registry\glb_facts.h">
+      <Filter>registry</Filter>
+    </ClInclude>
+    <ClInclude Include="registry\id_table.h">
+      <Filter>registry</Filter>
+    </ClInclude>
+    <ClInclude Include="registry\ide_columns.h">
+      <Filter>registry</Filter>
+    </ClInclude>
+    <ClInclude Include="registry\ide_lines.h">
+      <Filter>registry</Filter>
+    </ClInclude>
+    <ClInclude Include="registry\level_file.h">
+      <Filter>registry</Filter>
+    </ClInclude>
+    <ClInclude Include="registry\level_hooks.h">
+      <Filter>registry</Filter>
+    </ClInclude>
+    <ClInclude Include="registry\manifest_reader.h">
+      <Filter>registry</Filter>
+    </ClInclude>
+    <ClInclude Include="registry\model_feed.h">
+      <Filter>registry</Filter>
+    </ClInclude>
+    <ClInclude Include="registry\ped_ide_line.h">
+      <Filter>registry</Filter>
+    </ClInclude>
+    <ClInclude Include="registry\vehicle_ide_line.h">
+      <Filter>registry</Filter>
     </ClInclude>
     <ClInclude Include="texture\bcn_encoder.h">
       <Filter>texture</Filter>
@@ -368,7 +533,34 @@
     <ClInclude Include="vfs\content_index.h">
       <Filter>vfs</Filter>
     </ClInclude>
-    <ClInclude Include="vfs\manifest.h">
+    <ClInclude Include="vfs\data_binding.h">
+      <Filter>vfs</Filter>
+    </ClInclude>
+    <ClInclude Include="vfs\file_index.h">
+      <Filter>vfs</Filter>
+    </ClInclude>
+    <ClInclude Include="vfs\index_cache.h">
+      <Filter>vfs</Filter>
+    </ClInclude>
+    <ClInclude Include="vfs\layers.h">
+      <Filter>vfs</Filter>
+    </ClInclude>
+    <ClInclude Include="vfs\logical_path.h">
+      <Filter>vfs</Filter>
+    </ClInclude>
+    <ClInclude Include="vfs\model_binding.h">
+      <Filter>vfs</Filter>
+    </ClInclude>
+    <ClInclude Include="vfs\stream_reader.h">
+      <Filter>vfs</Filter>
+    </ClInclude>
+    <ClInclude Include="vfs\streaming_binding.h">
+      <Filter>vfs</Filter>
+    </ClInclude>
+    <ClInclude Include="vfs\virtual_image.h">
+      <Filter>vfs</Filter>
+    </ClInclude>
+    <ClInclude Include="vfs\zip_extract.h">
       <Filter>vfs</Filter>
     </ClInclude>
   </ItemGroup>

@@ -56,7 +56,7 @@
       <LanguageStandard>stdcpp17</LanguageStandard>
       <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
-      <AdditionalIncludeDirectories>$(SolutionDir)src;$(SolutionDir)vendor\minhook\include;$(SolutionDir)vendor\cgltf\include;$(SolutionDir)vendor\stb\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(SolutionDir)src;$(SolutionDir)vendor\minhook\include;$(SolutionDir)vendor\cgltf\include;$(SolutionDir)vendor\stb\include;$(SolutionDir)vendor\miniz\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <AdditionalDependencies>bcrypt.lib;%(AdditionalDependencies)</AdditionalDependencies>
@@ -77,7 +77,7 @@
       <LanguageStandard>stdcpp17</LanguageStandard>
       <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
-      <AdditionalIncludeDirectories>$(SolutionDir)src;$(SolutionDir)vendor\minhook\include;$(SolutionDir)vendor\cgltf\include;$(SolutionDir)vendor\stb\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(SolutionDir)src;$(SolutionDir)vendor\minhook\include;$(SolutionDir)vendor\cgltf\include;$(SolutionDir)vendor\stb\include;$(SolutionDir)vendor\miniz\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <AdditionalDependencies>bcrypt.lib;%(AdditionalDependencies)</AdditionalDependencies>
@@ -93,21 +93,27 @@
     <ClCompile Include="autotest\autotest.cpp" />
     <ClCompile Include="autotest\clump_dump.cpp" />
     <ClCompile Include="autotest\collision_dump.cpp" />
+    <ClCompile Include="autotest\content_test.cpp" />
     <ClCompile Include="autotest\dump_text.cpp" />
     <ClCompile Include="autotest\ped_dump.cpp" />
     <ClCompile Include="autotest\txd_dump.cpp" />
     <ClCompile Include="autotest\vehicle_dump.cpp" />
     <ClCompile Include="autotest\watchdog.cpp" />
+    <ClCompile Include="core\code_patch.cpp" />
     <ClCompile Include="core\file.cpp" />
     <ClCompile Include="core\hook.cpp" />
     <ClCompile Include="core\json.cpp" />
     <ClCompile Include="core\log.cpp" />
     <ClCompile Include="core\module.cpp" />
     <ClCompile Include="core\patch.cpp" />
+    <ClCompile Include="core\pattern_hook.cpp" />
     <ClCompile Include="game\executable_check.cpp" />
     <ClCompile Include="game\frontend.cpp" />
     <ClCompile Include="game\game_api.cpp" />
     <ClCompile Include="game\rw_api.cpp" />
+    <ClCompile Include="limits\kill_counter.cpp" />
+    <ClCompile Include="limits\model_infos.cpp" />
+    <ClCompile Include="limits\vehicle_tables.cpp" />
     <ClCompile Include="model\cgltf_impl.cpp">
       <WarningLevel>Level3</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
@@ -126,6 +132,19 @@
     <ClCompile Include="ped\ped_loader.cpp" />
     <ClCompile Include="ped\ped_skeleton.cpp" />
     <ClCompile Include="ped\skin_stream.cpp" />
+    <ClCompile Include="registry\asset_registry.cpp" />
+    <ClCompile Include="registry\asset.cpp" />
+    <ClCompile Include="registry\content_scan.cpp" />
+    <ClCompile Include="registry\glb_facts.cpp" />
+    <ClCompile Include="registry\id_table.cpp" />
+    <ClCompile Include="registry\ide_columns.cpp" />
+    <ClCompile Include="registry\ide_lines.cpp" />
+    <ClCompile Include="registry\level_file.cpp" />
+    <ClCompile Include="registry\level_hooks.cpp" />
+    <ClCompile Include="registry\manifest_reader.cpp" />
+    <ClCompile Include="registry\model_feed.cpp" />
+    <ClCompile Include="registry\ped_ide_line.cpp" />
+    <ClCompile Include="registry\vehicle_ide_line.cpp" />
     <ClCompile Include="streaming\streaming_hooks.cpp" />
     <ClCompile Include="texture\bcn_encoder.cpp" />
     <ClCompile Include="texture\cache_key.cpp" />
@@ -151,7 +170,16 @@
     <ClCompile Include="vehicle\vehicle_materials.cpp" />
     <ClCompile Include="vehicle\vehicle_tree.cpp" />
     <ClCompile Include="vfs\content_index.cpp" />
-    <ClCompile Include="vfs\manifest.cpp" />
+    <ClCompile Include="vfs\data_binding.cpp" />
+    <ClCompile Include="vfs\file_index.cpp" />
+    <ClCompile Include="vfs\index_cache.cpp" />
+    <ClCompile Include="vfs\layers.cpp" />
+    <ClCompile Include="vfs\logical_path.cpp" />
+    <ClCompile Include="vfs\model_binding.cpp" />
+    <ClCompile Include="vfs\stream_reader.cpp" />
+    <ClCompile Include="vfs\streaming_binding.cpp" />
+    <ClCompile Include="vfs\virtual_image.cpp" />
+    <ClCompile Include="vfs\zip_extract.cpp" />
     <ClCompile Include="..\vendor\minhook\src\buffer.c">
       <WarningLevel>Level3</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
@@ -172,6 +200,11 @@
       <TreatWarningAsError>false</TreatWarningAsError>
       <ObjectFileName>$(IntDir)minhook_%(Filename).obj</ObjectFileName>
     </ClCompile>
+    <ClCompile Include="..\vendor\miniz\src\miniz.c">
+      <WarningLevel>Level3</WarningLevel>
+      <TreatWarningAsError>false</TreatWarningAsError>
+      <ObjectFileName>$(IntDir)miniz_%(Filename).obj</ObjectFileName>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="autotest\ped_dump.h" />
@@ -185,22 +218,31 @@
     <ClInclude Include="autotest\autotest.h" />
     <ClInclude Include="autotest\clump_dump.h" />
     <ClInclude Include="autotest\collision_dump.h" />
+    <ClInclude Include="autotest\content_test.h" />
     <ClInclude Include="autotest\dump_text.h" />
     <ClInclude Include="autotest\txd_dump.h" />
     <ClInclude Include="autotest\vehicle_dump.h" />
     <ClInclude Include="autotest\watchdog.h" />
+    <ClInclude Include="core\code_patch.h" />
     <ClInclude Include="core\file.h" />
     <ClInclude Include="core\hook.h" />
     <ClInclude Include="core\json.h" />
     <ClInclude Include="core\log.h" />
     <ClInclude Include="core\module.h" />
     <ClInclude Include="core\patch.h" />
+    <ClInclude Include="core\pattern_hook.h" />
     <ClInclude Include="game\addresses.h" />
     <ClInclude Include="game\executable_check.h" />
     <ClInclude Include="game\frontend.h" />
     <ClInclude Include="game\game_api.h" />
+    <ClInclude Include="game\limit_addresses.h" />
+    <ClInclude Include="game\loader_addresses.h" />
     <ClInclude Include="game\rw_api.h" />
     <ClInclude Include="game\rw_types.h" />
+    <ClInclude Include="game\test_addresses.h" />
+    <ClInclude Include="limits\kill_counter.h" />
+    <ClInclude Include="limits\model_infos.h" />
+    <ClInclude Include="limits\vehicle_tables.h" />
     <ClInclude Include="model\clump_builder.h" />
     <ClInclude Include="model\colour_space.h" />
     <ClInclude Include="model\extras.h" />
@@ -209,6 +251,19 @@
     <ClInclude Include="model\material_builder.h" />
     <ClInclude Include="model\mesh_data.h" />
     <ClInclude Include="model\transform.h" />
+    <ClInclude Include="registry\asset_registry.h" />
+    <ClInclude Include="registry\asset.h" />
+    <ClInclude Include="registry\content_scan.h" />
+    <ClInclude Include="registry\glb_facts.h" />
+    <ClInclude Include="registry\id_table.h" />
+    <ClInclude Include="registry\ide_columns.h" />
+    <ClInclude Include="registry\ide_lines.h" />
+    <ClInclude Include="registry\level_file.h" />
+    <ClInclude Include="registry\level_hooks.h" />
+    <ClInclude Include="registry\manifest_reader.h" />
+    <ClInclude Include="registry\model_feed.h" />
+    <ClInclude Include="registry\ped_ide_line.h" />
+    <ClInclude Include="registry\vehicle_ide_line.h" />
     <ClInclude Include="texture\bcn_encoder.h" />
     <ClInclude Include="texture\cache_key.h" />
     <ClInclude Include="texture\dds_file.h" />
@@ -227,7 +282,16 @@
     <ClInclude Include="vehicle\vehicle_materials.h" />
     <ClInclude Include="vehicle\vehicle_tree.h" />
     <ClInclude Include="vfs\content_index.h" />
-    <ClInclude Include="vfs\manifest.h" />
+    <ClInclude Include="vfs\data_binding.h" />
+    <ClInclude Include="vfs\file_index.h" />
+    <ClInclude Include="vfs\index_cache.h" />
+    <ClInclude Include="vfs\layers.h" />
+    <ClInclude Include="vfs\logical_path.h" />
+    <ClInclude Include="vfs\model_binding.h" />
+    <ClInclude Include="vfs\stream_reader.h" />
+    <ClInclude Include="vfs\streaming_binding.h" />
+    <ClInclude Include="vfs\virtual_image.h" />
+    <ClInclude Include="vfs\zip_extract.h" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="ResourceSystem.rc" />

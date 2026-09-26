@@ -1,0 +1,53 @@
+#pragma once
+
+#include "core/pattern_hook.h"
+
+#include <cstddef>
+#include <cstdint>
+
+// Debug content test only: the game functions and data it drives (companion
+// of game/addresses.h). Each function is verified before the test starts.
+namespace game {
+
+// CCheat::VehicleCheat(int32 model): the vehicle cheats' spawner; returns
+// the CVehicle placed in front of the player (nop; jmp to the body).
+inline constexpr core::PatternSite kVehicleCheat = {"CCheat::VehicleCheat", 0x43A0B0,
+                                                    "90 E9 ?? ?? ?? ??|E9 ?? ?? ?? ??"};
+// CTheCarGenerators::CreateCarGenerator(CVector, float angle, int32 model,
+// int16 colours x2, uint8 force spawn, alarm, lock, uint16 delays x2, uint8
+// IPL, bool ignore population limit): mov ecx,[esp+14h] (the model).
+inline constexpr core::PatternSite kCreateCarGenerator = {
+    "CTheCarGenerators::CreateCarGenerator", 0x6F31A0, "8B 4C 24 14 83 F9 FF"};
+// FindPlayerCoors(CVector* out, int32 player).
+inline constexpr core::PatternSite kFindPlayerCoors = {"FindPlayerCoors", 0x56E010,
+                                                       "8B 44 24 08 33 D2 3B C2"};
+// CGenericGameStorage::CheckSlotDataValid(int32 slot): sub esp,104h.
+inline constexpr core::PatternSite kCheckSlotDataValid = {
+    "CGenericGameStorage::CheckSlotDataValid", 0x5D1380, "81 EC 04 01 00 00 56"};
+// C_PcSave::SaveSlot(int32 slot), __thiscall on s_PcSaveHelper.
+inline constexpr core::PatternSite kSaveSlot = {"C_PcSave::SaveSlot", 0x619060,
+                                                "0F BE 44 24 04 50 E8"};
+constexpr uintptr_t kPcSaveHelper = 0xC17034;
+// CMenuManager::DoSettingsBeforeStartingAGame(), __thiscall on the menu.
+inline constexpr core::PatternSite kDoSettingsBeforeStartingAGame = {
+    "CMenuManager::DoSettingsBeforeStartingAGame", 0x573330, "56 8B F1 57 33 C0"};
+// FrontEndMenuManager and its m_bDontDrawFrontEnd and m_bLoadingData.
+constexpr uintptr_t kFrontEndMenuManager = 0xBA6748;
+constexpr uintptr_t kMenuDontDrawFrontEnd = 0xBA677A;
+constexpr uintptr_t kMenuLoadingData = 0xBA67A8;
+
+// CTheCarGenerators::CarGeneratorArray[500] of 0x20 bytes: int16 model at 0,
+// uint16 generate count (0xFFFF = always) at 0x1A, bool used at 0x1D.
+constexpr uintptr_t kCarGenerators = 0xC27AD0;
+constexpr size_t kCarGeneratorCount = 500;
+constexpr size_t kCarGeneratorSize = 0x20;
+constexpr size_t kCarGeneratorGenerateCount = 0x1A;
+constexpr size_t kCarGeneratorUsed = 0x1D;
+
+// CPools::ms_pVehiclePool: objects, byte map (bit 7 = free), size; the
+// elements are 0xA18 bytes. CEntity::m_nModelIndex is the int16 at 0x22.
+constexpr uintptr_t kVehiclePool = 0xB74494;
+constexpr size_t kVehiclePoolElementSize = 0xA18;
+constexpr size_t kEntityModelIndex = 0x22;
+
+}  // namespace game

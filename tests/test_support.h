@@ -1,0 +1,31 @@
+#pragma once
+
+#include <string>
+#include <utility>
+#include <vector>
+
+// Helpers for the unit tests of the virtual file system and the registry,
+// which run without the game.
+namespace tests {
+
+// Records a failed expectation; the run exits non-zero when any failed.
+void Check(bool ok, const std::string& what);
+int FailureCount();
+
+// A fresh directory under %TEMP%; RemoveTemporaryDirectories deletes all.
+std::wstring TemporaryDirectory(const wchar_t* name);
+void RemoveTemporaryDirectories();
+
+void WriteFile(const std::wstring& path, const std::string& contents);
+std::string ReadFile(const std::wstring& path);
+bool Exists(const std::wstring& path);
+
+// Writes a zip with the given (name, contents) entries; level 0 stores,
+// higher levels deflate.
+bool WriteZip(const std::wstring& path,
+              const std::vector<std::pair<std::string, std::string>>& entries, int level);
+
+// A minimal glb holding only a JSON chunk.
+std::string MakeGlb(const std::string& json);
+
+}  // namespace tests

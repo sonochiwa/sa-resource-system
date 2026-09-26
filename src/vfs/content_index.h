@@ -4,8 +4,8 @@
 #include <string>
 #include <vector>
 
-// Minimal content lookup: vehicle and ped assets of content\base that pin a
-// legacy model ID. Layers, mods and the full registry come later.
+// The vehicle and ped assets of the registry in the form their loaders read:
+// every layer's assets after override and ID assignment.
 namespace vfs {
 
 struct VehicleAsset {
@@ -25,13 +25,11 @@ struct PedAsset {
     std::wstring glbPath;
 };
 
-// <game>\content, the root that uri images must stay inside.
+// The game directory, which holds every layer (content\base, mods and the
+// zip extractions in cache); uri images must stay inside it.
 const std::wstring& ContentRoot();
 
-// Scans <game>\content\base\vehicles\*\asset.json and peds\*\asset.json
-// once, before the hooks are installed; the lists are read-only afterwards.
-void ScanBaseContent(const std::wstring& gameDirectory);
-
+// nullptr until the content scan has finished.
 const VehicleAsset* FindVehicle(int32_t legacyId);
 const std::vector<VehicleAsset>& Vehicles();
 
