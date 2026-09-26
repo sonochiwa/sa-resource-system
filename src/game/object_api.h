@@ -42,9 +42,7 @@ void ReleaseUvAnimation(void* animation);
 // RpMaterialUVAnimExists.
 bool MaterialHasUvAnimation(const RpMaterial* material);
 
-// CTxdStore slots: how many the pool has, and a slot's parent (-1 for none or
-// a free slot).
-int32_t TxdSlotCount();
+// The parent dictionary of a CTxdStore slot; -1 for none or a free slot.
 int32_t TxdParentSlot(int32_t index);
 
 }  // namespace game

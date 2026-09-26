@@ -118,11 +118,6 @@ bool MaterialHasUvAnimation(const RpMaterial* material) {
     return At<int32_t(const RpMaterial*)>(kMaterialUvAnimExists)(material) != 0;
 }
 
-int32_t TxdSlotCount() {
-    const TxdPool* pool = *reinterpret_cast<TxdPool* const*>(kTxdPool);
-    return pool ? pool->size : 0;
-}
-
 int32_t TxdParentSlot(int32_t index) {
     const TxdPool* pool = *reinterpret_cast<TxdPool* const*>(kTxdPool);
     if (!pool || index < 0 || index >= pool->size || (pool->byteMap[index] & kPoolSlotFree)) {
