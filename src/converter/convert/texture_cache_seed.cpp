@@ -41,7 +41,19 @@ bool NativeBlockImage(const TextureImage& texture, texture::BlockImage& image) {
     for (size_t level = 0; level < image.levels.size(); ++level) {
         const size_t expected = texture::BlockLevelSize(
             image.format, LevelSize(image.width, level), LevelSize(image.height, level));
-        if (image.levels[level].size() != expected) {
+        std::vector<uint8_t>& data = image.levels[level];
+        // Vanilla TXDs store their smallest mip levels with no data, which the
+        // game leaves as the driver allocated them; they take the first block
+        // of the last level with data, so the vanilla level count is kept.
+        if (data.empty() && level > 0) {
+            const std::vector<uint8_t>& previous = image.levels[level - 1];
+            const size_t block = texture::BlockLevelSize(image.format, 1, 1);
+            for (size_t offset = 0; offset < expected && previous.size() >= block;
+                 offset += block) {
+                data.insert(data.end(), previous.begin(), previous.begin() + block);
+            }
+        }
+        if (data.size() != expected) {
             return false;
         }
     }
