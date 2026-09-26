@@ -1,6 +1,7 @@
 #include "autotest/autotest.h"
 
 #include "autotest/vehicle_dump.h"
+#include "autotest/watchdog.h"
 #include "core/file.h"
 #include "core/hook.h"
 #include "core/log.h"
@@ -118,6 +119,7 @@ void TestModel(int32_t modelId) {
 // it spawns vehicles, so every model is dumped as it loaded.
 void RunAll() {
     g_done = true;
+    StopWatchdog();
     const std::vector<int32_t> models = ReadModelList(g_listSource);
     core::Log("autotest: %u models", static_cast<unsigned>(models.size()));
     for (const int32_t modelId : models) {
@@ -153,7 +155,16 @@ LONG CALLBACK LogAccessViolation(EXCEPTION_POINTERS* exception) {
     return EXCEPTION_CONTINUE_SEARCH;
 }
 
+// Each game state the skip passes through is logged once, so a run that does
+// not reach the game shows where it stopped.
 void __cdecl UpdatePadsHook() {
+    static int32_t lastState = -1;
+    SetMainThread(GetCurrentThreadId());
+    const int32_t state = game::GameState();
+    if (state != lastState) {
+        core::Log("autotest: CPad::UpdatePads in game state %d", state);
+        lastState = state;
+    }
     game::SkipToNewGame();
     g_updatePads();
 }
@@ -182,8 +193,10 @@ bool CreateAutotestHooks() {
     // SkipToNewGame still ends.
     core::Log("autotest: game state %d when the hooks were created", game::GameState());
     AddVectoredExceptionHandler(0, LogAccessViolation);
+    // Other plugins in the target setup detour CPad::UpdatePads too; the
+    // autotest chains through theirs.
     if (!core::CreateHook(game::kUpdatePads, reinterpret_cast<void*>(&UpdatePadsHook),
-                          reinterpret_cast<void**>(&g_updatePads))) {
+                          reinterpret_cast<void**>(&g_updatePads), true)) {
         return false;
     }
     if (!core::CreateHook(game::kGameProcess, reinterpret_cast<void*>(&GameProcessHook),
@@ -191,6 +204,7 @@ bool CreateAutotestHooks() {
         core::RemoveHook(game::kUpdatePads);
         return false;
     }
+    StartWatchdog();
     return true;
 }
 

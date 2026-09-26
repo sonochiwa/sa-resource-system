@@ -55,6 +55,9 @@
     <ClCompile Include="autotest\vehicle_dump.cpp">
       <Filter>autotest</Filter>
     </ClCompile>
+    <ClCompile Include="autotest\watchdog.cpp">
+      <Filter>autotest</Filter>
+    </ClCompile>
     <ClCompile Include="core\file.cpp">
       <Filter>core</Filter>
     </ClCompile>
@@ -195,6 +198,9 @@
       <Filter>autotest</Filter>
     </ClInclude>
     <ClInclude Include="autotest\vehicle_dump.h">
+      <Filter>autotest</Filter>
+    </ClInclude>
+    <ClInclude Include="autotest\watchdog.h">
       <Filter>autotest</Filter>
     </ClInclude>
     <ClInclude Include="core\file.h">
