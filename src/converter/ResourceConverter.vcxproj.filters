@@ -170,6 +170,9 @@
     <ClCompile Include="gltf\cgltf_library.cpp">
       <Filter>gltf</Filter>
     </ClCompile>
+    <ClCompile Include="gltf\glb_container.cpp">
+      <Filter>gltf</Filter>
+    </ClCompile>
     <ClCompile Include="gltf\glb_reader.cpp">
       <Filter>gltf</Filter>
     </ClCompile>
@@ -555,6 +558,9 @@
     </ClInclude>
     <ClInclude Include="formats\uv_anim_dictionary.h">
       <Filter>formats</Filter>
+    </ClInclude>
+    <ClInclude Include="gltf\glb_container.h">
+      <Filter>gltf</Filter>
     </ClInclude>
     <ClInclude Include="gltf\glb_reader.h">
       <Filter>gltf</Filter>
