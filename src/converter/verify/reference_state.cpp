@@ -116,6 +116,24 @@ void DescribeTextures(const std::vector<GeometryState>& geometries,
     }
 }
 
+// The model dictionary's textures that no material resolves to (vehicle.txd
+// comes first): the converter keeps them as loose PNG files.
+void DescribeLooseTextures(const std::vector<TextureState>& used,
+                           const convert::TextureDictionary& modelTextures,
+                           std::vector<TextureState>& loose) {
+    std::set<std::string> names;
+    for (const TextureState& texture : used) {
+        if (texture.own) {
+            names.insert(ToLowerAscii(texture.name));
+        }
+    }
+    for (const convert::TextureImage& image : modelTextures.textures) {
+        if (names.count(ToLowerAscii(image.name)) == 0) {
+            loose.push_back(DescribeTexture(image));
+        }
+    }
+}
+
 // The engine's COL1 loader copies material, piece and the last byte as the
 // lighting and leaves the fourth CColSurface byte unset.
 ShapeState DescribeShape(const formats::ColSurface& surface, uint32_t version) {
@@ -290,6 +308,7 @@ void BuildReferenceState(const convert::SourceModel& model,
     state.frames = std::move(frames.frames);
     state.geometries = std::move(frames.geometries);
     DescribeTextures(state.geometries, shared, modelTextures, state.textures);
+    DescribeLooseTextures(state.textures, modelTextures, state.looseTextures);
     DescribeCollision(model, state.collision);
     DescribeLights(model, state.lights);
 }

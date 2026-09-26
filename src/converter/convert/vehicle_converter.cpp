@@ -3,6 +3,7 @@
 #include "converter/ascii_text.h"
 #include "converter/convert/dff_model.h"
 #include "converter/convert/handling_definition.h"
+#include "converter/convert/loose_textures.h"
 #include "converter/convert/material_builder.h"
 #include "converter/convert/paintjob_builder.h"
 #include "converter/convert/texture_cache_seed.h"
@@ -113,8 +114,10 @@ bool ConvertVehicle(GameFiles& files, LibrwSession& session, const TextureDictio
         !BuildPaintjobs(files, session, name, materials, binder, document, result.notes, error)) {
         return false;
     }
+    const std::vector<const TextureImage*> loose = binder.UnusedModelTextures();
     std::string manifest;
-    if (!BuildVehicleManifest(definition, handling, vehicleClass, manifest, result.notes, error)) {
+    if (!BuildVehicleManifest(definition, handling, vehicleClass, loose, manifest, result.notes,
+                              error)) {
         return false;
     }
     const std::filesystem::path directory = outDir / std::filesystem::u8path(kBaseContentDir) /
@@ -123,6 +126,7 @@ bool ConvertVehicle(GameFiles& files, LibrwSession& session, const TextureDictio
     result.glb = directory / std::filesystem::u8path(name + ".glb");
     result.manifest = directory / "asset.json";
     return MakeDirectories(directory, error) && gltf::WriteGlb(document, result.glb, error) &&
+           WriteLooseTextures(loose, directory, outDir / kTextureCacheDir, error) &&
            WriteFileText(result.manifest, manifest, error);
 }
 

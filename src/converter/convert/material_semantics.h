@@ -9,6 +9,8 @@
 namespace convert {
 
 constexpr const char* kLightsTexture = "vehiclelights128";
+// The texture the engine draws on a lamp lens while the lamp is on.
+constexpr const char* kLightsOnTexture = "vehiclelightson128";
 constexpr const char* kPlateTexture = "carplate";
 constexpr const char* kPlateBackTexture = "carpback";
 constexpr const char* kDirtTexture = "vehiclegrunge256";

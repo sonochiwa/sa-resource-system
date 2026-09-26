@@ -46,6 +46,12 @@ void ReadTextures(const gltf::LoadedGlb& glb, const std::filesystem::path& glbPa
                   const std::vector<GeometryState>& geometries,
                   std::vector<TextureState>& textures, std::vector<std::string>& problems);
 
+// The loose PNG files next to the glb with their asset.json "textures"
+// settings, as the loader adds them to the model's dictionary.
+void ReadLooseTextures(const std::filesystem::path& directory,
+                       const std::filesystem::path& textureCache,
+                       std::vector<TextureState>& textures, std::vector<std::string>& problems);
+
 // The paintjob texture of every KHR_materials_variants variant, in order.
 void ReadPaintjobs(const gltf::LoadedGlb& glb, const std::filesystem::path& glbPath,
                    const std::filesystem::path& textureCache, std::vector<TextureState>& paintjobs,

@@ -1,6 +1,7 @@
 #include "texture/txd_builder.h"
 
 #include "core/file.h"
+#include "core/json.h"
 #include "core/log.h"
 #include "core/module.h"
 #include "game/rw_types.h"
@@ -12,6 +13,7 @@
 #include <algorithm>
 #include <cstring>
 #include <set>
+#include <utility>
 
 namespace texture {
 namespace {
@@ -20,10 +22,19 @@ constexpr size_t kMaxTextureNameLength = 31;
 constexpr int kWhiteSize = 4;
 constexpr uint8_t kWhite = 255;
 
+// How a texture samples: an explicit RW filter mode, or 0 to take point or
+// linear with the mip mode the raster allows (format.md 3.8).
+struct Sampling {
+    uint32_t filter = 0;
+    bool point = false;
+    uint32_t addressU = game::kAddressWrap;
+    uint32_t addressV = game::kAddressWrap;
+};
+
 // How the materials that use an image sample it and what they hint.
 struct ImageUse {
     bool used = false;
-    const cgltf_sampler* sampler = nullptr;
+    Sampling sampling;
     model::TextureHint hint;
 };
 
@@ -36,28 +47,41 @@ uint32_t Address(cgltf_wrap_mode mode) {
 }
 
 // minFilter names the RW filter mode one to one; without it magFilter
-// NEAREST is point sampling, anything else linear, with mip levels when the
-// raster has them (format.md 3.8).
-uint32_t FilterMode(const cgltf_sampler* sampler, bool mipmaps) {
-    switch (sampler ? sampler->min_filter : cgltf_filter_type_undefined) {
-    case cgltf_filter_type_nearest: return game::kFilterNearest;
-    case cgltf_filter_type_linear: return game::kFilterLinear;
-    case cgltf_filter_type_nearest_mipmap_nearest: return game::kFilterMipNearest;
-    case cgltf_filter_type_nearest_mipmap_linear: return game::kFilterMipLinear;
-    case cgltf_filter_type_linear_mipmap_nearest: return game::kFilterLinearMipNearest;
-    case cgltf_filter_type_linear_mipmap_linear: return game::kFilterLinearMipLinear;
-    default: break;
+// NEAREST is point sampling, anything else linear.
+Sampling FromSampler(const cgltf_sampler* sampler) {
+    Sampling sampling;
+    if (!sampler) {
+        return sampling;
     }
-    const bool point = sampler && sampler->mag_filter == cgltf_filter_type_nearest;
-    return point ? (mipmaps ? game::kFilterMipNearest : game::kFilterNearest)
-                 : (mipmaps ? game::kFilterLinearMipLinear : game::kFilterLinear);
+    static constexpr std::pair<cgltf_filter_type, uint32_t> kModes[] = {
+        {cgltf_filter_type_nearest, game::kFilterNearest},
+        {cgltf_filter_type_linear, game::kFilterLinear},
+        {cgltf_filter_type_nearest_mipmap_nearest, game::kFilterMipNearest},
+        {cgltf_filter_type_nearest_mipmap_linear, game::kFilterMipLinear},
+        {cgltf_filter_type_linear_mipmap_nearest, game::kFilterLinearMipNearest},
+        {cgltf_filter_type_linear_mipmap_linear, game::kFilterLinearMipLinear},
+    };
+    for (const auto& [gltf, mode] : kModes) {
+        sampling.filter = sampler->min_filter == gltf ? mode : sampling.filter;
+    }
+    sampling.point = sampler->mag_filter == cgltf_filter_type_nearest;
+    sampling.addressU = Address(sampler->wrap_s);
+    sampling.addressV = Address(sampler->wrap_t);
+    return sampling;
 }
 
+// Point or linear with the mip mode the raster allows, unless the filter
+// mode is explicit (format.md 3.8).
 uint32_t FilterAddressing(const ImageUse& use) {
-    const cgltf_sampler* sampler = use.sampler;
-    const uint32_t u = sampler ? Address(sampler->wrap_s) : game::kAddressWrap;
-    const uint32_t v = sampler ? Address(sampler->wrap_t) : game::kAddressWrap;
-    return FilterMode(sampler, use.hint.mipmaps) | u << 8 | v << 12;
+    const Sampling& s = use.sampling;
+    const bool mipmaps = use.hint.mipmaps;
+    uint32_t filter = s.filter;
+    if (filter == 0 && s.point) {
+        filter = mipmaps ? game::kFilterMipNearest : game::kFilterNearest;
+    } else if (filter == 0) {
+        filter = mipmaps ? game::kFilterLinearMipLinear : game::kFilterLinear;
+    }
+    return filter | s.addressU << 8 | s.addressV << 12;
 }
 
 // The first material sets the sampler and mipmaps; an explicit compression
@@ -66,7 +90,7 @@ void NoteUse(std::vector<ImageUse>& uses, size_t image, const cgltf_sampler* sam
              const model::TextureHint& hint) {
     ImageUse& use = uses[image];
     if (!use.used) {
-        use = {true, sampler, hint};
+        use = {true, FromSampler(sampler), hint};
     } else if (hint.explicitCompression && !use.hint.explicitCompression) {
         use.hint.compression = hint.compression;
         use.hint.explicitCompression = true;
@@ -75,6 +99,36 @@ void NoteUse(std::vector<ImageUse>& uses, size_t image, const cgltf_sampler* sam
                   use.hint.compression.c_str(), hint.compression.c_str(),
                   use.hint.compression.c_str());
     }
+}
+
+// The settings of a loose PNG in asset.json "textures" (asset.schema.json
+// textureSettings); defaults without an entry.
+ImageUse LooseUse(const core::JsonValue* settings) {
+    static const char* const kFilters[] = {"nearest",   "linear",           "mipNearest",
+                                           "mipLinear", "linearMipNearest", "linearMipLinear"};
+    static const char* const kWraps[] = {"repeat", "mirror", "clamp"};
+    ImageUse use;
+    if (!settings || !settings->IsObject()) {
+        return use;
+    }
+    const std::string compression = settings->StringOr("compression", "auto");
+    use.hint.explicitCompression = compression == "none" || compression == "bc1" ||
+                                   compression == "bc2" || compression == "bc3";
+    use.hint.compression = use.hint.explicitCompression ? compression : "auto";
+    use.hint.mipmaps = settings->BoolOr("mipmaps", true);
+    const std::string filter = settings->StringOr("filter", "linear");
+    use.sampling.point = filter == kFilters[0];
+    for (uint32_t mode = game::kFilterMipNearest; mode <= game::kFilterLinearMipLinear; ++mode) {
+        use.sampling.filter = filter == kFilters[mode - 1] ? mode : use.sampling.filter;
+    }
+    const std::string wrapU = settings->StringOr("wrapU", "repeat");
+    const std::string wrapV = settings->StringOr("wrapV", "repeat");
+    for (uint32_t address = game::kAddressWrap; address <= game::kAddressClamp; ++address) {
+        const char* wrap = kWraps[address - 1];
+        use.sampling.addressU = wrapU == wrap ? address : use.sampling.addressU;
+        use.sampling.addressV = wrapV == wrap ? address : use.sampling.addressV;
+    }
+    return use;
 }
 
 // The image an extras texture reference names, or -1.
@@ -187,12 +241,25 @@ public:
         }
     }
 
+    // Loose PNG files take their settings from the asset's manifest.
     void AddLoosePngs() {
         const std::wstring& directory = source_.glbDirectory;
-        for (const std::wstring& name : core::ListFiles(directory, L"*.png")) {
+        const std::vector<std::wstring> names = core::ListFiles(directory, L"*.png");
+        core::JsonValue manifest;
+        std::vector<uint8_t> text;
+        std::string error;
+        if (!names.empty() && core::ReadWholeFile(directory + L"\asset.json", text) &&
+            !core::ParseJson(reinterpret_cast<const char*>(text.data()), text.size(), manifest,
+                             error)) {
+            core::Log("asset.json: %s", error.c_str());
+        }
+        const core::JsonValue* settings = manifest.Find("textures");
+        for (const std::wstring& name : names) {
+            const std::string textureName = core::Narrow(name.substr(0, name.size() - 4));
             std::vector<uint8_t> file;
             if (core::ReadWholeFile(directory + L"\\" + name, file)) {
-                Add(core::Narrow(name.substr(0, name.size() - 4)), file, ImageUse{});
+                Add(textureName, file,
+                    LooseUse(settings ? settings->Find(textureName.c_str()) : nullptr));
             }
         }
     }

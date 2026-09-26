@@ -212,6 +212,14 @@ private:
                 pbr.base_color_texture.texcoord = source.baseColorTexCoord;
                 pbr.base_color_texture.scale = 1.0f;
             }
+            if (source.emissiveTexture >= 0) {
+                target.emissive_texture.texture =
+                    &textures[static_cast<size_t>(source.emissiveTexture)];
+                target.emissive_texture.texcoord = source.emissiveTexCoord;
+                target.emissive_texture.scale = 1.0f;
+                target.emissive_factor[0] = target.emissive_factor[1] = target.emissive_factor[2] =
+                    1.0f;
+            }
             target.alpha_mode = ToCgltf(source.alphaMode);
             target.alpha_cutoff = 0.5f;
             target.extras = Extras(source.extras);

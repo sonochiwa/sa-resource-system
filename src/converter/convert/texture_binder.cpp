@@ -152,4 +152,17 @@ bool TextureBinder::ReferenceFor(const std::string& name, std::string& reference
     return true;
 }
 
+std::vector<const TextureImage*> TextureBinder::UnusedModelTextures() const {
+    std::vector<const TextureImage*> unused;
+    for (const TextureImage& texture : model.textures) {
+        const auto found = images.find(ToLowerAscii(texture.name));
+        const bool embedded = found != images.end() &&
+                              document.images[static_cast<size_t>(found->second)].uri.empty();
+        if (!embedded) {
+            unused.push_back(&texture);
+        }
+    }
+    return unused;
+}
+
 }

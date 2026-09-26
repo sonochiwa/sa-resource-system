@@ -251,6 +251,17 @@ bool MaterialBuilder::MaterialFor(const SourceMaterial& material, const std::str
             textureAlpha = textures.Resolve(material.texture)->hasAlpha;
         }
     }
+    // Lamp lenses carry the lit texture as emissive for editors; the engine
+    // swaps in its own vehiclelightson128 (format.md 5.5).
+    if (semantics.light != nullptr) {
+        std::string textureError;
+        result.emissiveTexture = textures.TextureFor(kLightsOnTexture, textureError);
+        result.emissiveTexCoord = result.baseColorTexCoord;
+        if (!textureError.empty()) {
+            error = where + ": " + textureError;
+            return false;
+        }
+    }
     result.alphaMode = c.a < 255 || textureAlpha ? gltf::AlphaMode::Blend : gltf::AlphaMode::Opaque;
     if (!BuildExtras(material, where, nullptr, result.extras, error)) {
         return false;

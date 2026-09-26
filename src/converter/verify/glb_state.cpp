@@ -135,6 +135,7 @@ bool BuildGlbState(const gltf::LoadedGlb& glb, const std::filesystem::path& glbP
     state.frames = std::move(frames.frames);
     state.geometries = std::move(frames.geometries);
     ReadTextures(glb, glbPath, textureCache, state.geometries, state.textures, problems);
+    ReadLooseTextures(glbPath.parent_path(), textureCache, state.looseTextures, problems);
     ReadPaintjobs(glb, glbPath, textureCache, state.paintjobs, problems);
     return true;
 }

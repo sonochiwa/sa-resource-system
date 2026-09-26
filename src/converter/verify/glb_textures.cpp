@@ -13,6 +13,7 @@
 #pragma warning(pop)
 
 #include <map>
+#include <utility>
 #include <set>
 
 namespace verify {
@@ -173,6 +174,68 @@ bool LoadTexture(const gltf::LoadedGlb& glb, const std::filesystem::path& glbPat
     return true;
 }
 
+// The filter and addressing of asset.json textureSettings (format.md 3.8):
+// nearest and linear take the mip mode the raster allows.
+uint32_t SettingsFilter(const JsonValue* settings, bool mipmaps) {
+    static const char* const kFilters[] = {"nearest",   "linear",           "mipNearest",
+                                           "mipLinear", "linearMipNearest", "linearMipLinear"};
+    static const char* const kWraps[] = {"repeat", "mirror", "clamp"};
+    const std::string filter = settings != nullptr ? settings->StringOr("filter", "linear") : "";
+    uint32_t mode = filter == "nearest" ? (mipmaps ? 3 : 1) : (mipmaps ? 6 : 2);
+    for (uint32_t i = 3; i <= 6; ++i) {
+        mode = filter == kFilters[i - 1] ? i : mode;
+    }
+    uint32_t result = mode;
+    for (const auto& [key, shift] : {std::pair<const char*, int>{"wrapU", 8}, {"wrapV", 12}}) {
+        const std::string wrap = settings != nullptr ? settings->StringOr(key, "repeat") : "";
+        uint32_t address = 1;
+        for (uint32_t i = 1; i <= 3; ++i) {
+            address = wrap == kWraps[i - 1] ? i : address;
+        }
+        result |= address << shift;
+    }
+    return result;
+}
+
+}
+
+void ReadLooseTextures(const std::filesystem::path& directory,
+                       const std::filesystem::path& textureCache,
+                       std::vector<TextureState>& textures, std::vector<std::string>& problems) {
+    JsonValue manifest;
+    std::vector<uint8_t> text;
+    std::string error;
+    if (ReadFileBytes(directory / "asset.json", text, error) &&
+        !ParseJson(std::string(text.begin(), text.end()), manifest, error)) {
+        problems.push_back("asset.json: " + error);
+    }
+    const JsonValue* settings = manifest.Find("textures");
+    std::error_code code;
+    for (const auto& entry : std::filesystem::directory_iterator(directory, code)) {
+        if (ToLowerAscii(PathToUtf8(entry.path().extension())) != ".png") {
+            continue;
+        }
+        TextureState texture;
+        texture.name = PathToUtf8(entry.path().stem());
+        texture.own = true;
+        const JsonValue* entrySettings =
+            settings != nullptr ? settings->Find(texture.name) : nullptr;
+        Hint hint;
+        if (entrySettings != nullptr) {
+            hint.compression = entrySettings->StringOr("compression", "auto");
+            hint.mipmaps = entrySettings->BoolOr("mipmaps", true);
+        }
+        std::vector<uint8_t> file;
+        if (!ReadFileBytes(entry.path(), file, error) ||
+            !convert::DecodePng(file, texture.width, texture.height, texture.rgba, texture.alpha,
+                                error)) {
+            problems.push_back("loose texture " + texture.name + ": " + error);
+            continue;
+        }
+        texture.filterAddressing = SettingsFilter(entrySettings, hint.mipmaps);
+        LoaderRaster(file, hint, textureCache, texture);
+        textures.push_back(std::move(texture));
+    }
 }
 
 // minFilter names the RW filter mode one to one; without it magFilter NEAREST

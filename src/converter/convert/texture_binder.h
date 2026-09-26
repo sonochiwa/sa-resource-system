@@ -6,6 +6,7 @@
 #include <filesystem>
 #include <map>
 #include <string>
+#include <vector>
 
 namespace convert {
 
@@ -31,6 +32,9 @@ public:
     // Value for a textureRef in extras: the relative URI of a shared texture,
     // or the name of an embedded image (added even when no material samples it).
     bool ReferenceFor(const std::string& name, std::string& reference, std::string& error);
+    // The model dictionary's textures that no image of the glb embeds: glTF
+    // carries images only through materials.
+    std::vector<const TextureImage*> UnusedModelTextures() const;
 
 private:
     int ImageFor(const TextureImage& texture, bool shared, std::string& error);

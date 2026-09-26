@@ -111,6 +111,7 @@
     <ClCompile Include="convert\game_files.cpp" />
     <ClCompile Include="convert\handling_definition.cpp" />
     <ClCompile Include="convert\handling_manifest.cpp" />
+    <ClCompile Include="convert\loose_textures.cpp" />
     <ClCompile Include="convert\material_builder.cpp" />
     <ClCompile Include="convert\material_semantics.cpp" />
     <ClCompile Include="convert\mesh_builder.cpp" />
@@ -487,6 +488,7 @@
     <ClInclude Include="convert\game_files.h" />
     <ClInclude Include="convert\handling_definition.h" />
     <ClInclude Include="convert\handling_manifest.h" />
+    <ClInclude Include="convert\loose_textures.h" />
     <ClInclude Include="convert\material_builder.h" />
     <ClInclude Include="convert\material_semantics.h" />
     <ClInclude Include="convert\mesh_builder.h" />

@@ -130,6 +130,8 @@ struct ModelState {
     std::vector<FrameState> frames;
     std::vector<GeometryState> geometries;
     std::vector<TextureState> textures;
+    // Model dictionary textures no material names (loose PNG files in the glb).
+    std::vector<TextureState> looseTextures;
     CollisionState collision;
     std::vector<LightState> lights;
     // First textures of the paintjob dictionaries, in the engine's order.

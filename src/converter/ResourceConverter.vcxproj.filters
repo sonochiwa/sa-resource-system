@@ -73,6 +73,9 @@
     <ClCompile Include="convert\handling_manifest.cpp">
       <Filter>convert</Filter>
     </ClCompile>
+    <ClCompile Include="convert\loose_textures.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
     <ClCompile Include="convert\material_builder.cpp">
       <Filter>convert</Filter>
     </ClCompile>
@@ -460,6 +463,9 @@
       <Filter>convert</Filter>
     </ClInclude>
     <ClInclude Include="convert\handling_manifest.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\loose_textures.h">
       <Filter>convert</Filter>
     </ClInclude>
     <ClInclude Include="convert\material_builder.h">
