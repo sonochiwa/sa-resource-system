@@ -17,7 +17,9 @@ namespace verify {
 // - weights that match once influences of 1e-4 or less are dropped and the
 //   rest divided by their sum (Blender's exporter drops such influences,
 //   CClumpModelInfo::SetClump normalises at load);
-// - degenerate triangles, which cover no pixel and Blender drops.
+// - degenerate triangles, which cover no pixel and Blender drops;
+// - the point mip filter where the TXD has the point filter, on a raster with
+//   one level (Blender exports Closest as NEAREST_MIPMAP_NEAREST).
 CompareReport ComparePeds(const PedState& reference, const PedState& converted);
 
 }

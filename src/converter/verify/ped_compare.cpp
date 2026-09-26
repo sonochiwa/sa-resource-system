@@ -104,6 +104,33 @@ void AlignBindSpace(const PedState& reference, PedState& converted,
                         "other");
 }
 
+// A point filter without mip levels (RW 1) comes back from Blender as the
+// point mip filter (3): its exporter writes NEAREST_MIPMAP_NEAREST for
+// Closest. On a raster with one level both sample level 0 by point.
+void AlignSingleLevelFilters(const std::vector<TextureState>& reference,
+                             std::vector<TextureState>& converted,
+                             std::vector<std::string>& explained) {
+    constexpr uint32_t kFilterMask = 0xFF;
+    constexpr uint32_t kNearest = 1;
+    constexpr uint32_t kMipNearest = 3;
+    for (TextureState& texture : converted) {
+        for (const TextureState& original : reference) {
+            if (!SameName(texture.name, original.name) || texture.levels > 1 ||
+                (original.filterAddressing & kFilterMask) != kNearest ||
+                (texture.filterAddressing & kFilterMask) != kMipNearest ||
+                (texture.filterAddressing & ~kFilterMask) !=
+                    (original.filterAddressing & ~kFilterMask)) {
+                continue;
+            }
+            explained.push_back("texture " + texture.name +
+                                ": point filter with mip selection on a one-level raster, "
+                                "which samples as the TXD's point filter (Blender writes "
+                                "NEAREST_MIPMAP_NEAREST for Closest)");
+            texture.filterAddressing = original.filterAddressing;
+        }
+    }
+}
+
 // Drops influences of kPrunedWeight or less, as Blender's exporter does, and
 // divides the rest by their sum, as CClumpModelInfo::SetClump does.
 void PruneAndNormaliseWeights(PedState& state) {
@@ -185,6 +212,8 @@ CompareReport ComparePeds(const PedState& reference, const PedState& converted) 
     PedState right = converted;
     AlignAtomicFrame(left, right, explained);
     AlignBindSpace(left, right, explained);
+    AlignSingleLevelFilters(left.model.textures, right.model.textures, explained);
+    AlignSingleLevelFilters(left.model.looseTextures, right.model.looseTextures, explained);
     const size_t leftDegenerate = RemoveDegenerateTriangles(left);
     const size_t rightDegenerate = RemoveDegenerateTriangles(right);
     if (leftDegenerate != rightDegenerate) {
