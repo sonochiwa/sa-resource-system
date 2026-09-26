@@ -13,6 +13,8 @@ namespace convert {
 namespace {
 
 constexpr int kFormatVersion = 1;
+// ANP3 clip flag of clips stored in the 16-bit frame types.
+constexpr uint32_t kClipCompressed = 1;
 
 std::string RootExtras() {
     JsonWriter json(true);
@@ -20,6 +22,29 @@ std::string RootExtras() {
     json.BeginObjectField("gtasa");
     json.StringField("role", "root");
     json.IntField("formatVersion", kFormatVersion);
+    json.EndObject();
+    json.EndObject();
+    return json.Text();
+}
+
+// The engine's stored time of a sequence's first key, which the glTF times
+// count from: the clip lasts until the latest stored key time.
+std::string StartExtras(float start) {
+    JsonWriter json(true);
+    json.BeginObject();
+    json.BeginObjectField("gtasa");
+    json.FloatField("start", start);
+    json.EndObject();
+    json.EndObject();
+    return json.Text();
+}
+
+// ANP3 clips the game keeps in float frames instead of the 16-bit ones.
+std::string UncompressedExtras() {
+    JsonWriter json(true);
+    json.BeginObject();
+    json.BeginObjectField("gtasa");
+    json.BoolField("compressed", false);
     json.EndObject();
     json.EndObject();
     return json.Text();
@@ -185,6 +210,9 @@ size_t AnimationDocumentBuilder::AddClip(const formats::IfpClip& clip, bool anpk
                                          std::vector<std::string>& notes) {
     gltf::Animation animation;
     animation.name = clip.name;
+    if (!anpk && (clip.flags & kClipCompressed) == 0) {
+        animation.extras = UncompressedExtras();
+    }
     std::vector<int> nodes;
     for (const formats::IfpSequence& sequence : clip.sequences) {
         nodes.push_back(NodeFor(sequence));
@@ -218,6 +246,10 @@ size_t AnimationDocumentBuilder::AddClip(const formats::IfpClip& clip, bool anpk
             channel.sampler = AddSampler(animation, input, values, type);
             channel.node = node;
             channel.path = path;
+            if (keys.start != 0.0f) {
+                animation.samplers[static_cast<size_t>(channel.sampler)].extras =
+                    StartExtras(keys.start);
+            }
             animation.channels.push_back(channel);
         };
         addChannel(keys.rotations, gltf::AccessorType::Vec4, gltf::AnimationPath::Rotation);
