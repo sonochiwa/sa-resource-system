@@ -1,0 +1,25 @@
+#pragma once
+
+#include <cstdint>
+
+namespace object {
+
+// Loads an objs or tobj model from its asset instead of the DFF, as
+// CFileLoader::LoadAtomicFile would: the model's atomic and, for damageable
+// models, the damaged atomic are built from the glb (2dfx, breakable
+// fragments, night colours, pipeline, UV animations included) and handed to
+// the model info through SetRelatedModelInfoCB. The collision stays the one
+// the COL archives give the model. False, with nothing changed, when the
+// model has no asset or the asset fails; the caller then reads the DFF.
+bool LoadAtomicModel(int32_t modelId);
+
+// Loads an anim or hier model or a weapon from its asset instead of the DFF:
+// the frame tree and atomics are built from the glb and passed to the model
+// info's SetClump, as CFileLoader::LoadClumpFile does. The engine's shared
+// collision of weapons and hier clumps stays.
+bool LoadClumpModel(int32_t modelId);
+
+// True when the model was last built from its content asset.
+bool LoadedFromAsset(int32_t modelId);
+
+}  // namespace object

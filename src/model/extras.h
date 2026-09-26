@@ -27,6 +27,8 @@ struct NodeExtras {
 struct MeshExtras {
     bool normals = true;
     bool lit = true;
+    // "building", "buildingDayNight" or "vehicle"; empty for the default.
+    std::string pipeline;
 };
 
 struct EnvMapExtras {

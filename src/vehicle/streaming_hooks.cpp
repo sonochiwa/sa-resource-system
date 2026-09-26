@@ -6,10 +6,13 @@
 #include "game/game_api.h"
 #include "game/rw_api.h"
 #include "game/rw_types.h"
+#include "object/object_loader.h"
+#include "object/object_txd.h"
 #include "vehicle/vehicle_loader.h"
 
 #include <iterator>
 #include <set>
+#include <vector>
 
 namespace vehicle {
 namespace {
@@ -25,6 +28,9 @@ LoadTxdFn g_finishLoadTxd = nullptr;
 // Slots whose dictionary was built in StartLoadTxd; the streaming code still
 // calls FinishLoadTxd for them with the second half of the TXD file.
 std::set<int32_t> g_awaitingFinish;
+// Slots whose object dictionary CTxdStore::LoadTxd read whole in StartLoadTxd,
+// parent link included.
+std::set<int32_t> g_objectAwaitingFinish;
 
 bool InstallDictionary(int32_t index) {
     game::RwTexDictionary* dictionary = BuildTxd(index);
@@ -38,8 +44,32 @@ bool InstallDictionary(int32_t index) {
     return true;
 }
 
+// Runs the game's own CTxdStore::LoadTxd over the TXD file built from the
+// object assets of the slot, so the dictionary and its parent link are set
+// up as for a TXD from the IMG archives.
+bool LoadObjectDictionary(int32_t index) {
+    std::vector<uint8_t> file = object::BuildObjectTxd(index);
+    if (file.empty()) {
+        return false;
+    }
+    game::RwMemory memory = {file.data(), static_cast<uint32_t>(file.size())};
+    game::RwStream* stream = game::RwStreamOpen(game::kStreamMemory, game::kStreamRead, &memory);
+    if (!stream) {
+        return false;
+    }
+    const bool loaded = g_loadTxd(index, stream);
+    game::RwStreamClose(stream, &memory);
+    if (!loaded) {
+        core::Log("TXD %d: the object dictionary does not load; reading the archive", index);
+    }
+    return loaded;
+}
+
 bool __cdecl LoadClumpFileHook(game::RwStream* stream, uint32_t modelId) {
     if (LoadClump(stream, static_cast<int32_t>(modelId))) {
+        return true;
+    }
+    if (object::LoadClumpModel(static_cast<int32_t>(modelId))) {
         return true;
     }
     return g_loadClumpFile(stream, modelId);
@@ -50,7 +80,7 @@ bool __cdecl LoadTxdHook(int32_t index, game::RwStream* stream) {
         game::SetupTxdParent(index);
         return true;
     }
-    return g_loadTxd(index, stream);
+    return LoadObjectDictionary(index) || g_loadTxd(index, stream);
 }
 
 bool __cdecl StartLoadTxdHook(int32_t index, game::RwStream* stream) {
@@ -58,10 +88,17 @@ bool __cdecl StartLoadTxdHook(int32_t index, game::RwStream* stream) {
         g_awaitingFinish.insert(index);
         return true;
     }
+    if (LoadObjectDictionary(index)) {
+        g_objectAwaitingFinish.insert(index);
+        return true;
+    }
     return g_startLoadTxd(index, stream);
 }
 
 bool __cdecl FinishLoadTxdHook(int32_t index, game::RwStream* stream) {
+    if (g_objectAwaitingFinish.erase(index) != 0) {
+        return true;
+    }
     if (g_awaitingFinish.erase(index) != 0) {
         game::SetupTxdParent(index);
         return true;

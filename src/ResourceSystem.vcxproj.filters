@@ -13,6 +13,9 @@
     <Filter Include="model">
       <UniqueIdentifier>{B0904E1F-6965-5E94-94FC-55D79ECB1ED9}</UniqueIdentifier>
     </Filter>
+    <Filter Include="object">
+      <UniqueIdentifier>{5C1B7E4A-2D3F-4E8B-9A6C-0F1E2D3C4B5A}</UniqueIdentifier>
+    </Filter>
     <Filter Include="texture">
       <UniqueIdentifier>{30F4ED24-EF04-5891-84F6-1882FDA37AEC}</UniqueIdentifier>
     </Filter>
@@ -47,6 +50,9 @@
       <Filter>autotest</Filter>
     </ClCompile>
     <ClCompile Include="autotest\dump_text.cpp">
+      <Filter>autotest</Filter>
+    </ClCompile>
+    <ClCompile Include="autotest\object_dump.cpp">
       <Filter>autotest</Filter>
     </ClCompile>
     <ClCompile Include="autotest\txd_dump.cpp">
@@ -85,6 +91,9 @@
     <ClCompile Include="game\game_api.cpp">
       <Filter>game</Filter>
     </ClCompile>
+    <ClCompile Include="game\object_api.cpp">
+      <Filter>game</Filter>
+    </ClCompile>
     <ClCompile Include="game\rw_api.cpp">
       <Filter>game</Filter>
     </ClCompile>
@@ -115,6 +124,33 @@
     <ClCompile Include="model\transform.cpp">
       <Filter>model</Filter>
     </ClCompile>
+    <ClCompile Include="object\object_breakable.cpp">
+      <Filter>object</Filter>
+    </ClCompile>
+    <ClCompile Include="object\object_effects.cpp">
+      <Filter>object</Filter>
+    </ClCompile>
+    <ClCompile Include="object\object_geometry.cpp">
+      <Filter>object</Filter>
+    </ClCompile>
+    <ClCompile Include="object\object_hooks.cpp">
+      <Filter>object</Filter>
+    </ClCompile>
+    <ClCompile Include="object\object_loader.cpp">
+      <Filter>object</Filter>
+    </ClCompile>
+    <ClCompile Include="object\object_tree.cpp">
+      <Filter>object</Filter>
+    </ClCompile>
+    <ClCompile Include="object\object_txd.cpp">
+      <Filter>object</Filter>
+    </ClCompile>
+    <ClCompile Include="object\object_uv_animations.cpp">
+      <Filter>object</Filter>
+    </ClCompile>
+    <ClCompile Include="texture\dxt_compressor.cpp">
+      <Filter>texture</Filter>
+    </ClCompile>
     <ClCompile Include="texture\image.cpp">
       <Filter>texture</Filter>
     </ClCompile>
@@ -122,6 +158,9 @@
       <Filter>texture</Filter>
     </ClCompile>
     <ClCompile Include="texture\stb_image_impl.cpp">
+      <Filter>texture</Filter>
+    </ClCompile>
+    <ClCompile Include="texture\texture_native.cpp">
       <Filter>texture</Filter>
     </ClCompile>
     <ClCompile Include="texture\txd_builder.cpp">
@@ -166,6 +205,9 @@
     <ClCompile Include="vfs\manifest.cpp">
       <Filter>vfs</Filter>
     </ClCompile>
+    <ClCompile Include="vfs\object_index.cpp">
+      <Filter>vfs</Filter>
+    </ClCompile>
     <ClCompile Include="..\vendor\minhook\src\buffer.c">
       <Filter>vendor\minhook\src</Filter>
     </ClCompile>
@@ -192,6 +234,9 @@
       <Filter>autotest</Filter>
     </ClInclude>
     <ClInclude Include="autotest\dump_text.h">
+      <Filter>autotest</Filter>
+    </ClInclude>
+    <ClInclude Include="autotest\object_dump.h">
       <Filter>autotest</Filter>
     </ClInclude>
     <ClInclude Include="autotest\txd_dump.h">
@@ -233,6 +278,9 @@
     <ClInclude Include="game\game_api.h">
       <Filter>game</Filter>
     </ClInclude>
+    <ClInclude Include="game\object_api.h">
+      <Filter>game</Filter>
+    </ClInclude>
     <ClInclude Include="game\rw_api.h">
       <Filter>game</Filter>
     </ClInclude>
@@ -263,10 +311,40 @@
     <ClInclude Include="model\transform.h">
       <Filter>model</Filter>
     </ClInclude>
+    <ClInclude Include="object\object_breakable.h">
+      <Filter>object</Filter>
+    </ClInclude>
+    <ClInclude Include="object\object_effects.h">
+      <Filter>object</Filter>
+    </ClInclude>
+    <ClInclude Include="object\object_geometry.h">
+      <Filter>object</Filter>
+    </ClInclude>
+    <ClInclude Include="object\object_hooks.h">
+      <Filter>object</Filter>
+    </ClInclude>
+    <ClInclude Include="object\object_loader.h">
+      <Filter>object</Filter>
+    </ClInclude>
+    <ClInclude Include="object\object_tree.h">
+      <Filter>object</Filter>
+    </ClInclude>
+    <ClInclude Include="object\object_txd.h">
+      <Filter>object</Filter>
+    </ClInclude>
+    <ClInclude Include="object\object_uv_animations.h">
+      <Filter>object</Filter>
+    </ClInclude>
+    <ClInclude Include="texture\dxt_compressor.h">
+      <Filter>texture</Filter>
+    </ClInclude>
     <ClInclude Include="texture\image.h">
       <Filter>texture</Filter>
     </ClInclude>
     <ClInclude Include="texture\raster_builder.h">
+      <Filter>texture</Filter>
+    </ClInclude>
+    <ClInclude Include="texture\texture_native.h">
       <Filter>texture</Filter>
     </ClInclude>
     <ClInclude Include="texture\txd_builder.h">
@@ -309,6 +387,9 @@
       <Filter>vfs</Filter>
     </ClInclude>
     <ClInclude Include="vfs\manifest.h">
+      <Filter>vfs</Filter>
+    </ClInclude>
+    <ClInclude Include="vfs\object_index.h">
       <Filter>vfs</Filter>
     </ClInclude>
   </ItemGroup>

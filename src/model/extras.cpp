@@ -101,6 +101,7 @@ MeshExtras ParseMeshExtras(const char* json) {
     if (gtasa) {
         extras.normals = gtasa->BoolOr("normals", true);
         extras.lit = gtasa->BoolOr("lit", true);
+        extras.pipeline = gtasa->StringOr("pipeline", "");
     }
     return extras;
 }

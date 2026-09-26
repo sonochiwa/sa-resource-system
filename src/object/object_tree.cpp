@@ -1,0 +1,140 @@
+#include "object/object_tree.h"
+
+#include "core/log.h"
+
+namespace object {
+namespace {
+
+constexpr size_t kMaxFrameName = 23;
+
+struct WeaponRole {
+    const char* role;
+    const char* side;
+    const char* frame;
+};
+
+// Frames the engine finds by name on weapon clumps (format.md 6.3).
+constexpr WeaponRole kWeaponRoles[] = {
+    {"muzzleFlash", "", "gunflash"},
+    {"spinningBarrel", "", "minigun2"},
+    {"jetpackNozzle", "left", "jetball1"},
+    {"jetpackNozzle", "right", "jetball2"},
+};
+
+class Walker {
+public:
+    Walker(const model::GltfDocument& document, ModelKind kind, const std::string& modelName,
+           ObjectTree& tree)
+        : document_(document), kind_(kind), modelName_(modelName), tree_(tree) {}
+
+    void Walk(const cgltf_node* root) {
+        toRoot_ = model::InverseAffine(document_.World(root));
+        Visit(root, true, 0, -1);
+    }
+
+private:
+    model::Mat4 World(const cgltf_node* node) const {
+        return model::GltfToGta(model::Multiply(toRoot_, document_.World(node)));
+    }
+
+    bool IsData(const cgltf_node* node, const model::NodeExtras& extras, int owner) {
+        if (extras.collision) {
+            ++tree_.collisionNodes;
+            return true;
+        }
+        if (extras.effect || extras.corona) {
+            tree_.effects.push_back({node, World(node), owner});
+            return true;
+        }
+        if (extras.role == "breakable") {
+            tree_.breakables.push_back({node, World(node), owner});
+            return true;
+        }
+        return false;
+    }
+
+    std::string FrameName(const cgltf_node* node, const model::NodeExtras& extras, bool root) {
+        if (kind_ == ModelKind::kWeapon) {
+            if (root) {
+                return modelName_;
+            }
+            for (const WeaponRole& role : kWeaponRoles) {
+                if (extras.role == role.role && extras.side == role.side) {
+                    return role.frame;
+                }
+            }
+            if (!extras.role.empty() && extras.role != "root") {
+                core::Log("%s: weapon role %s %s has no frame; node name kept",
+                          modelName_.c_str(), extras.role.c_str(), extras.side.c_str());
+            }
+        }
+        const std::string name = model::StripBlenderSuffix(node->name ? node->name : "");
+        if (name.size() > kMaxFrameName) {
+            return "node" + std::to_string(cgltf_node_index(&document_.data(), node));
+        }
+        return name;
+    }
+
+    void Visit(const cgltf_node* node, bool root, int owner, int parentFrame) {
+        const model::NodeExtras& extras = document_.Node(node);
+        if (!root && IsData(node, extras, owner)) {
+            return;
+        }
+        int frame = parentFrame;
+        if (kind_ == ModelKind::kAtomic) {
+            owner = extras.state == "damaged" ? 1 : owner;
+            if (node->mesh) {
+                tree_.meshes.push_back({node, World(node), owner});
+            }
+        } else {
+            const bool isFrame = kind_ == ModelKind::kClump || root || extras.present || node->mesh;
+            if (isFrame) {
+                frame = static_cast<int>(tree_.frames.size());
+                tree_.frames.push_back(
+                    {node, FrameName(node, extras, root), root ? -1 : parentFrame, World(node)});
+            }
+            if (node->mesh) {
+                tree_.meshes.push_back({node, World(node), frame});
+            }
+        }
+        for (cgltf_size i = 0; i < node->children_count; ++i) {
+            Visit(node->children[i], false, owner, frame);
+        }
+    }
+
+    const model::GltfDocument& document_;
+    ModelKind kind_;
+    const std::string& modelName_;
+    ObjectTree& tree_;
+    model::Mat4 toRoot_ = model::Identity();
+};
+
+}  // namespace
+
+bool BuildObjectTree(const model::GltfDocument& document, ModelKind kind,
+                     const std::string& modelName, ObjectTree& tree, std::string& error) {
+    const cgltf_data& data = document.data();
+    const cgltf_node* root = nullptr;
+    for (cgltf_size i = 0; i < data.nodes_count; ++i) {
+        if (document.Node(&data.nodes[i]).role != "root") {
+            continue;
+        }
+        if (root) {
+            error = "more than one node has role root";
+            return false;
+        }
+        root = &data.nodes[i];
+    }
+    if (!root) {
+        error = "no node has role root";
+        return false;
+    }
+    if (document.Node(root).formatVersion != 1) {
+        error = "the root node has no formatVersion 1";
+        return false;
+    }
+    Walker(document, kind, modelName, tree).Walk(root);
+    return true;
+}
+
+}  // namespace object

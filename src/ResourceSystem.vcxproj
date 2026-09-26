@@ -92,6 +92,7 @@
     <ClCompile Include="autotest\clump_dump.cpp" />
     <ClCompile Include="autotest\collision_dump.cpp" />
     <ClCompile Include="autotest\dump_text.cpp" />
+    <ClCompile Include="autotest\object_dump.cpp" />
     <ClCompile Include="autotest\txd_dump.cpp" />
     <ClCompile Include="autotest\vehicle_dump.cpp" />
     <ClCompile Include="autotest\watchdog.cpp" />
@@ -104,6 +105,7 @@
     <ClCompile Include="game\executable_check.cpp" />
     <ClCompile Include="game\frontend.cpp" />
     <ClCompile Include="game\game_api.cpp" />
+    <ClCompile Include="game\object_api.cpp" />
     <ClCompile Include="game\rw_api.cpp" />
     <ClCompile Include="model\cgltf_impl.cpp">
       <WarningLevel>Level3</WarningLevel>
@@ -119,6 +121,15 @@
     <ClCompile Include="model\material_builder.cpp" />
     <ClCompile Include="model\mesh_data.cpp" />
     <ClCompile Include="model\transform.cpp" />
+    <ClCompile Include="object\object_breakable.cpp" />
+    <ClCompile Include="object\object_effects.cpp" />
+    <ClCompile Include="object\object_geometry.cpp" />
+    <ClCompile Include="object\object_hooks.cpp" />
+    <ClCompile Include="object\object_loader.cpp" />
+    <ClCompile Include="object\object_tree.cpp" />
+    <ClCompile Include="object\object_txd.cpp" />
+    <ClCompile Include="object\object_uv_animations.cpp" />
+    <ClCompile Include="texture\dxt_compressor.cpp" />
     <ClCompile Include="texture\image.cpp" />
     <ClCompile Include="texture\raster_builder.cpp" />
     <ClCompile Include="texture\stb_image_impl.cpp">
@@ -127,6 +138,7 @@
       <PreprocessorDefinitions>STB_IMAGE_IMPLEMENTATION;STBI_ONLY_PNG;STBI_ONLY_JPEG;STBI_NO_STDIO;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ObjectFileName>$(IntDir)stb_%(Filename).obj</ObjectFileName>
     </ClCompile>
+    <ClCompile Include="texture\texture_native.cpp" />
     <ClCompile Include="texture\txd_builder.cpp" />
     <ClCompile Include="vehicle\frame_names.cpp" />
     <ClCompile Include="vehicle\hierarchy_plan.cpp" />
@@ -141,6 +153,7 @@
     <ClCompile Include="vehicle\vehicle_tree.cpp" />
     <ClCompile Include="vfs\content_index.cpp" />
     <ClCompile Include="vfs\manifest.cpp" />
+    <ClCompile Include="vfs\object_index.cpp" />
     <ClCompile Include="..\vendor\minhook\src\buffer.c">
       <WarningLevel>Level3</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
@@ -169,6 +182,7 @@
     <ClInclude Include="autotest\clump_dump.h" />
     <ClInclude Include="autotest\collision_dump.h" />
     <ClInclude Include="autotest\dump_text.h" />
+    <ClInclude Include="autotest\object_dump.h" />
     <ClInclude Include="autotest\txd_dump.h" />
     <ClInclude Include="autotest\vehicle_dump.h" />
     <ClInclude Include="autotest\watchdog.h" />
@@ -182,6 +196,7 @@
     <ClInclude Include="game\executable_check.h" />
     <ClInclude Include="game\frontend.h" />
     <ClInclude Include="game\game_api.h" />
+    <ClInclude Include="game\object_api.h" />
     <ClInclude Include="game\rw_api.h" />
     <ClInclude Include="game\rw_types.h" />
     <ClInclude Include="model\clump_builder.h" />
@@ -192,8 +207,18 @@
     <ClInclude Include="model\material_builder.h" />
     <ClInclude Include="model\mesh_data.h" />
     <ClInclude Include="model\transform.h" />
+    <ClInclude Include="object\object_breakable.h" />
+    <ClInclude Include="object\object_effects.h" />
+    <ClInclude Include="object\object_geometry.h" />
+    <ClInclude Include="object\object_hooks.h" />
+    <ClInclude Include="object\object_loader.h" />
+    <ClInclude Include="object\object_tree.h" />
+    <ClInclude Include="object\object_txd.h" />
+    <ClInclude Include="object\object_uv_animations.h" />
+    <ClInclude Include="texture\dxt_compressor.h" />
     <ClInclude Include="texture\image.h" />
     <ClInclude Include="texture\raster_builder.h" />
+    <ClInclude Include="texture\texture_native.h" />
     <ClInclude Include="texture\txd_builder.h" />
     <ClInclude Include="vehicle\frame_names.h" />
     <ClInclude Include="vehicle\hierarchy_plan.h" />
@@ -208,6 +233,7 @@
     <ClInclude Include="vehicle\vehicle_tree.h" />
     <ClInclude Include="vfs\content_index.h" />
     <ClInclude Include="vfs\manifest.h" />
+    <ClInclude Include="vfs\object_index.h" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="ResourceSystem.rc" />

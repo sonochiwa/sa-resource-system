@@ -1,5 +1,6 @@
 #include "autotest/autotest.h"
 
+#include "autotest/object_dump.h"
 #include "autotest/vehicle_dump.h"
 #include "autotest/watchdog.h"
 #include "core/file.h"
@@ -10,6 +11,8 @@
 #include "game/addresses.h"
 #include "game/frontend.h"
 #include "game/game_api.h"
+#include "game/object_api.h"
+#include "object/object_loader.h"
 #include "vehicle/vehicle_loader.h"
 
 #include <windows.h>
@@ -97,9 +100,38 @@ void Release(int32_t modelId) {
     }
 }
 
+// World objects and weapons: load, dump and release the model and its TXD.
+void TestObject(int32_t modelId) {
+    const DWORD start = GetTickCount();
+    game::RequestModel(modelId, game::kStreamingGameRequired);
+    game::LoadAllRequestedModels(false);
+    DumpObjectModel(modelId, object::LoadedFromAsset(modelId) ? "glb" : "dff");
+    void* modelInfo = game::ModelInfo(modelId);
+    game::SetModelIsDeletable(modelId);
+    if (game::ModelRefCount(modelInfo) == 0) {
+        const int32_t txd = game::ModelTxdIndex(modelInfo);
+        game::RemoveModel(modelId);
+        if (game::TxdDictionary(txd) && game::TxdRefCount(txd) == 0) {
+            game::RemoveModel(game::kTxdStreamingBase + txd);
+        }
+    }
+    core::Log("autotest: model %d done in %lu ms", modelId, GetTickCount() - start);
+}
+
+bool IsObjectModel(void* modelInfo) {
+    const uint8_t type = game::ModelType(modelInfo);
+    return type == game::kModelInfoTypeAtomic || type == game::kModelInfoTypeTime ||
+           type == game::kModelInfoTypeWeapon || type == game::kModelInfoTypeClump;
+}
+
 void TestModel(int32_t modelId) {
     void* modelInfo = game::ModelInfo(modelId);
     if (!modelInfo || !game::IsVehicleModel(modelInfo)) {
+        static const bool objectSites = game::VerifyObjectSites();
+        if (modelInfo && objectSites && IsObjectModel(modelInfo)) {
+            TestObject(modelId);
+            return;
+        }
         core::Log("autotest: model %d is not a vehicle, skipped", modelId);
         return;
     }

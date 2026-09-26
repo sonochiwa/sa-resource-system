@@ -1,0 +1,103 @@
+#include "object/object_uv_animations.h"
+
+#include "core/json.h"
+#include "core/log.h"
+#include "game/object_api.h"
+#include "game/rw_api.h"
+
+#include <cstring>
+#include <string>
+#include <vector>
+
+namespace object {
+namespace {
+
+// RtAnimAnimation stream: version, interpolator type (rpUVANIMPARAMKEYFRAME),
+// then the UV animation custom data and key frames.
+constexpr uint32_t kAnimationVersion = 0x100;
+constexpr uint32_t kParamKeyFrames = 0x1C1;
+constexpr size_t kNameSize = 32;
+constexpr size_t kChannelMapSize = 8;
+constexpr size_t kKeyValues = 6;
+constexpr size_t kMaxSlots = 8;
+// rpMATFXEFFECTUVTRANSFORM.
+constexpr int32_t kMatFxUvTransform = 5;
+
+template <typename T>
+void Append(std::vector<uint8_t>& out, const T& value) {
+    const auto* bytes = reinterpret_cast<const uint8_t*>(&value);
+    out.insert(out.end(), bytes, bytes + sizeof(T));
+}
+
+std::vector<uint8_t> AnimationStream(const core::JsonValue& animation) {
+    const core::JsonValue* keys = animation.Find("keys");
+    const size_t count = keys ? keys->Items().size() : 0;
+    if (count == 0) {
+        return {};
+    }
+    size_t nodes = 0;
+    while (nodes < count && keys->Items()[nodes].NumberOr("time", 0.0) == 0.0) {
+        ++nodes;
+    }
+    nodes = nodes == 0 ? 1 : nodes;
+    const double last = keys->Items()[count - 1].NumberOr("time", 0.0);
+    std::vector<uint8_t> out;
+    Append(out, kAnimationVersion);
+    Append(out, kParamKeyFrames);
+    Append(out, static_cast<int32_t>(count));
+    Append(out, int32_t{0});
+    Append(out, static_cast<float>(animation.NumberOr("duration", last)));
+    Append(out, int32_t{0});
+    char name[kNameSize] = {};
+    std::strncpy(name, animation.StringOr("name", "").c_str(), kNameSize - 1);
+    Append(out, name);
+    const uint32_t channels[kChannelMapSize] = {};
+    Append(out, channels);
+    for (size_t i = 0; i < count; ++i) {
+        const core::JsonValue& key = keys->Items()[i];
+        Append(out, static_cast<float>(key.NumberOr("time", 0.0)));
+        const core::JsonValue* uv = key.Find("uv");
+        for (size_t v = 0; v < kKeyValues; ++v) {
+            const bool present = uv && v < uv->Items().size();
+            Append(out, static_cast<float>(present ? uv->Items()[v].AsNumber(0.0) : 0.0));
+        }
+        Append(out, static_cast<int32_t>(i >= nodes ? i - nodes : 0));
+    }
+    return out;
+}
+
+}  // namespace
+
+bool AttachUvAnimations(const cgltf_material* material, game::RpMaterial* target) {
+    const char* json = material ? material->extras.data : nullptr;
+    core::JsonValue root;
+    std::string error;
+    if (!json || !core::ParseJson(json, std::strlen(json), root, error)) {
+        return false;
+    }
+    const core::JsonValue* gtasa = root.Find("gtasa");
+    const core::JsonValue* animations = gtasa ? gtasa->Find("uvAnimations") : nullptr;
+    bool attached = false;
+    for (size_t slot = 0; animations && slot < animations->Items().size() && slot < kMaxSlots;
+         ++slot) {
+        const std::vector<uint8_t> stream = AnimationStream(animations->Items()[slot]);
+        void* animation = stream.empty()
+                              ? nullptr
+                              : game::ReadUvAnimation(stream.data(),
+                                                      static_cast<uint32_t>(stream.size()));
+        if (!animation) {
+            core::Log("material %s: UV animation %u cannot be read",
+                      material->name ? material->name : "", static_cast<unsigned>(slot));
+            continue;
+        }
+        game::SetMaterialUvAnimation(target, animation, static_cast<uint32_t>(slot));
+        game::ReleaseUvAnimation(animation);
+        attached = true;
+    }
+    if (attached) {
+        game::RpMatFXMaterialSetEffects(target, kMatFxUvTransform);
+    }
+    return attached;
+}
+
+}  // namespace object

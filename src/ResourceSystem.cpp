@@ -12,14 +12,26 @@
 // and lamp materials marked with the stock magic colours. Only the collision
 // chunk of the DFF is still read. CVehicleModelInfo::SetClump then processes
 // the clump exactly as it would a DFF.
+//
+// World objects and weapons follow the same pattern. A texture dictionary
+// slot whose models all have assets is loaded from a TXD file written in
+// memory from their glb images, so the game's own reader builds it. An objs
+// or tobj model is read into a temporary clump whose atomics go to the model
+// info through the game's SetRelatedModelInfoCB, as LoadAtomicFile does; anim
+// and hier models and weapons get their frame tree and SetClump. 2dfx,
+// breakable fragments, night colours, pipelines and UV animations are fed
+// through the plugins' stream readers. Collision still comes from the COL
+// archives and the engine's shared weapon and bounding-box models.
 
 #include "autotest/autotest.h"
 #include "core/hook.h"
 #include "core/log.h"
 #include "core/module.h"
 #include "game/executable_check.h"
+#include "object/object_hooks.h"
 #include "vehicle/streaming_hooks.h"
 #include "vfs/content_index.h"
+#include "vfs/object_index.h"
 
 #include <windows.h>
 
@@ -42,6 +54,10 @@ DWORD WINAPI Initialize(LPVOID) {
     } else {
         vfs::ScanBaseContent(core::GameDirectory());
         queued = vehicle::CreateStreamingHooks();
+        if (object::CreateObjectHooks()) {
+            vfs::ScanObjectContent(core::GameDirectory());
+            queued = true;
+        }
     }
     if constexpr (core::kDebugBuild) {
         queued = autotest::CreateAutotestHooks() || queued;
