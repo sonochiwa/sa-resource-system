@@ -124,6 +124,9 @@
     <ClCompile Include="model\transform.cpp">
       <Filter>model</Filter>
     </ClCompile>
+    <ClCompile Include="model\uv_animations.cpp">
+      <Filter>model</Filter>
+    </ClCompile>
     <ClCompile Include="object\object_breakable.cpp">
       <Filter>object</Filter>
     </ClCompile>
@@ -145,22 +148,25 @@
     <ClCompile Include="object\object_txd.cpp">
       <Filter>object</Filter>
     </ClCompile>
-    <ClCompile Include="object\object_uv_animations.cpp">
-      <Filter>object</Filter>
+    <ClCompile Include="texture\bcn_encoder.cpp">
+      <Filter>texture</Filter>
     </ClCompile>
-    <ClCompile Include="texture\dxt_compressor.cpp">
+    <ClCompile Include="texture\cache_key.cpp">
+      <Filter>texture</Filter>
+    </ClCompile>
+    <ClCompile Include="texture\dds_file.cpp">
       <Filter>texture</Filter>
     </ClCompile>
     <ClCompile Include="texture\image.cpp">
       <Filter>texture</Filter>
     </ClCompile>
-    <ClCompile Include="texture\raster_builder.cpp">
+    <ClCompile Include="texture\native_txd.cpp">
       <Filter>texture</Filter>
     </ClCompile>
     <ClCompile Include="texture\stb_image_impl.cpp">
       <Filter>texture</Filter>
     </ClCompile>
-    <ClCompile Include="texture\texture_native.cpp">
+    <ClCompile Include="texture\texture_cache.cpp">
       <Filter>texture</Filter>
     </ClCompile>
     <ClCompile Include="texture\txd_builder.cpp">
@@ -311,6 +317,9 @@
     <ClInclude Include="model\transform.h">
       <Filter>model</Filter>
     </ClInclude>
+    <ClInclude Include="model\uv_animations.h">
+      <Filter>model</Filter>
+    </ClInclude>
     <ClInclude Include="object\object_breakable.h">
       <Filter>object</Filter>
     </ClInclude>
@@ -332,19 +341,22 @@
     <ClInclude Include="object\object_txd.h">
       <Filter>object</Filter>
     </ClInclude>
-    <ClInclude Include="object\object_uv_animations.h">
-      <Filter>object</Filter>
+    <ClInclude Include="texture\bcn_encoder.h">
+      <Filter>texture</Filter>
     </ClInclude>
-    <ClInclude Include="texture\dxt_compressor.h">
+    <ClInclude Include="texture\cache_key.h">
+      <Filter>texture</Filter>
+    </ClInclude>
+    <ClInclude Include="texture\dds_file.h">
       <Filter>texture</Filter>
     </ClInclude>
     <ClInclude Include="texture\image.h">
       <Filter>texture</Filter>
     </ClInclude>
-    <ClInclude Include="texture\raster_builder.h">
+    <ClInclude Include="texture\native_txd.h">
       <Filter>texture</Filter>
     </ClInclude>
-    <ClInclude Include="texture\texture_native.h">
+    <ClInclude Include="texture\texture_cache.h">
       <Filter>texture</Filter>
     </ClInclude>
     <ClInclude Include="texture\txd_builder.h">

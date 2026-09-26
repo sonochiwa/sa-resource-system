@@ -42,18 +42,9 @@ RwTexture* RpMatFXMaterialGetEnvMapTexture(const RpMaterial* material);
 float RpMatFXMaterialGetEnvMapCoefficient(const RpMaterial* material);
 
 RwTexture* RwTextureRead(const char* name, const char* maskName);
-RwTexture* RwTextureCreate(RwRaster* raster);
 int32_t RwTextureDestroy(RwTexture* texture);
-RwTexture* RwTextureSetName(RwTexture* texture, const char* name);
-RwTexDictionary* RwTexDictionaryCreate();
-int32_t RwTexDictionaryDestroy(RwTexDictionary* dictionary);
-RwTexture* RwTexDictionaryAddTexture(RwTexDictionary* dictionary, RwTexture* texture);
 RwTexture* RwTexDictionaryFindNamedTexture(RwTexDictionary* dictionary, const char* name);
 
-RwRaster* RwRasterCreate(int32_t width, int32_t height, int32_t depth, int32_t flags);
-int32_t RwRasterDestroy(RwRaster* raster);
-uint8_t* RwRasterLock(RwRaster* raster, uint8_t level, int32_t lockMode);
-RwRaster* RwRasterUnlock(RwRaster* raster);
 int32_t RwRasterGetNumLevels(RwRaster* raster);
 
 RwStream* RwStreamOpen(int32_t type, int32_t accessType, const void* data);

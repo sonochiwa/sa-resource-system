@@ -2,6 +2,7 @@
 
 #include "converter/ascii_text.h"
 #include "converter/convert/handling_manifest.h"
+#include "converter/convert/loose_textures.h"
 #include "converter/json_writer.h"
 
 #include <algorithm>
@@ -154,7 +155,8 @@ void WriteColorsAndUpgrades(JsonWriter& json, const VehicleDefinition& vehicle,
 }
 
 bool BuildVehicleManifest(const VehicleDefinition& vehicle, const HandlingDefinition& handling,
-                          VehicleClass vehicleClass, std::string& text,
+                          VehicleClass vehicleClass,
+                          const std::vector<const TextureImage*>& looseTextures, std::string& text,
                           std::vector<std::string>& notes, std::string& error) {
     JsonWriter json;
     json.BeginObject();
@@ -181,6 +183,7 @@ bool BuildVehicleManifest(const VehicleDefinition& vehicle, const HandlingDefini
     if (!WriteHandlingManifest(json, handling, error)) {
         return false;
     }
+    WriteLooseTextureSettings(json, looseTextures);
     json.EndObject();
     text = json.Text();
     return true;

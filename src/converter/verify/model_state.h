@@ -33,8 +33,6 @@ struct VertexState {
 struct MaterialState {
     std::array<uint8_t, 4> colour{};
     std::string texture;
-    // The filter and addressing the loader gives the texture (format.md 3.8).
-    uint32_t textureFilter = 0;
     float ambient = 1.0f;
     float diffuse = 1.0f;
     float specular = 1.0f;
@@ -67,9 +65,13 @@ struct GeometryState {
 
 struct TextureState {
     std::string name;
-    // A glTF sampler exists only for textures that materials sample.
-    bool sampled = false;
+    // The model's own dictionary holds the texture; vehicle.txd textures are
+    // loaded by the game.
+    bool own = false;
+    // Runtime filter and addressing, RenderWare raster format and mip levels.
     uint32_t filterAddressing = 0;
+    uint32_t rasterFormat = 0;
+    size_t levels = 0;
     bool alpha = false;
     uint32_t width = 0;
     uint32_t height = 0;
@@ -128,6 +130,8 @@ struct ModelState {
     std::vector<FrameState> frames;
     std::vector<GeometryState> geometries;
     std::vector<TextureState> textures;
+    // Model dictionary textures no material names (loose PNG files in the glb).
+    std::vector<TextureState> looseTextures;
     CollisionState collision;
     std::vector<LightState> lights;
     // First textures of the paintjob dictionaries, in the engine's order.
@@ -139,11 +143,6 @@ std::string MaterialKey(const MaterialState& material);
 
 // The derived modulate flag: some material colour is not opaque white.
 bool NeedsModulate(const std::vector<MaterialState>& materials);
-
-// The RW filter and addressing the loader sets: point filtering becomes
-// MIPNEAREST, linear LINEARMIPLINEAR (mipmaps on), addressing 0 is wrap and 4
-// (border) clamp.
-uint32_t LoaderFilterFromRw(uint32_t filterAddressing);
 
 // Frame names compare as the engine's frame search does.
 bool SameName(const std::string& a, const std::string& b);

@@ -2,10 +2,13 @@
 
 #include "converter/ascii_text.h"
 #include "converter/convert/dff_model.h"
+#include "converter/convert/loose_textures.h"
 #include "converter/convert/material_builder.h"
 #include "converter/convert/object_manifest.h"
 #include "converter/convert/object_scene.h"
 #include "converter/convert/texture_binder.h"
+#include "converter/convert/texture_cache_seed.h"
+#include "converter/convert/vehicle_converter.h"
 #include "converter/file_io.h"
 #include "converter/gltf/glb_writer.h"
 
@@ -16,7 +19,6 @@ namespace convert {
 
 namespace {
 
-constexpr const char* kBaseContent = "content/base";
 constexpr const char* kGenerator = "ResourceConverter";
 constexpr const char* kIconSuffix = "icon";
 constexpr const char* kCrosshairSuffix = "crosshair";
@@ -153,10 +155,10 @@ bool ReferencedTextures(ObjectContext& context, const ModelDefinition& definitio
 
 namespace {
 
-// Weapon TXD textures the HUD looks up by name (<model>icon, <model>crosshair).
-bool WriteHudTextures(ObjectContext& context, const ModelDefinition& definition,
-                      const std::filesystem::path& directory, ObjectConversion& result,
-                      std::string& error) {
+// Weapon TXD textures the HUD looks up by name (<model>icon, <model>crosshair),
+// written as loose PNGs beside the glb.
+bool HudTextures(ObjectContext& context, const ModelDefinition& definition,
+                 std::vector<const TextureImage*>& textures, std::string& error) {
     const std::vector<std::string>* names = context.textures.NamesOf(definition.txd);
     if (definition.kind != ObjectKind::Weapon || names == nullptr) {
         return true;
@@ -168,13 +170,10 @@ bool WriteHudTextures(ObjectContext& context, const ModelDefinition& definition,
         }
         const TextureImage* image = context.textures.Image(context.archives, context.session,
                                                            definition.txd, name, error);
-        std::vector<uint8_t> png;
-        if (image == nullptr || !EncodePng(*image, png, error) ||
-            !WriteFileBytes(directory / std::filesystem::u8path(name + ".png"), png.data(),
-                            png.size(), error)) {
+        if (image == nullptr) {
             return false;
         }
-        ++result.looseTextures;
+        textures.push_back(image);
     }
     return true;
 }
@@ -196,7 +195,7 @@ bool IsConverted(const ObjectContext& context, const ModelDefinition* definition
 
 std::filesystem::path ObjectAssetDirectory(const std::filesystem::path& outDir,
                                            const ModelDefinition& definition) {
-    return outDir / std::filesystem::u8path(kBaseContent) /
+    return outDir / std::filesystem::u8path(kBaseContentDir) /
            std::filesystem::u8path(ObjectAssetPath(definition));
 }
 
@@ -254,7 +253,8 @@ bool ConvertObject(ObjectContext& context, const ModelDefinition& definition,
     gltf::Document document;
     document.generator = kGenerator;
     ModelTextures textures(context, definition);
-    TextureBinder binder(document, textures.shared, textures.own, std::string());
+    const std::filesystem::path cache = context.outDir / kTextureCacheDir;
+    TextureBinder binder(document, textures.shared, textures.own, std::string(), cache);
     if (!textures.Collect(binder, result, error)) {
         return false;
     }
@@ -270,10 +270,6 @@ bool ConvertObject(ObjectContext& context, const ModelDefinition& definition,
                                     result.notes, error);
     if (!built) {
         return false;
-    }
-    if (materials.DroppedReflections() > 0) {
-        result.notes.push_back(std::to_string(materials.DroppedReflections()) +
-                               " reflection material plugins without an environment map dropped");
     }
     uint32_t flags = definition.flags;
     if (IsAtomicKind(definition.kind) && (flags & kIdeFlagDamageable) != 0 &&
@@ -294,15 +290,20 @@ bool ConvertObject(ObjectContext& context, const ModelDefinition& definition,
         (lod != nullptr && !IsConverted(context, lod))) {
         result.notes.push_back("timePair or lod model is not converted; not written");
     }
+    std::vector<const TextureImage*> hud;
+    if (!HudTextures(context, definition, hud, error)) {
+        return false;
+    }
+    result.looseTextures = hud.size();
     const std::string manifest = BuildObjectManifest(
         definition, flags,
         IsConverted(context, partner) ? ObjectAssetPath(*partner) : std::string(),
-        IsConverted(context, lod) ? ObjectAssetPath(*lod) : std::string(), result.notes);
+        IsConverted(context, lod) ? ObjectAssetPath(*lod) : std::string(), hud, result.notes);
     const std::filesystem::path directory = ObjectAssetDirectory(context.outDir, definition);
     result.glb = directory / std::filesystem::u8path(definition.name + ".glb");
     return MakeDirectories(directory, error) && gltf::WriteGlb(document, result.glb, error) &&
            WriteFileText(directory / "asset.json", manifest, error) &&
-           WriteHudTextures(context, definition, directory, result, error);
+           WriteLooseTextures(hud, directory, cache, error);
 }
 
 bool WriteSharedTextures(ObjectContext& context, const std::string& txd, size_t& written,
@@ -311,9 +312,9 @@ bool WriteSharedTextures(ObjectContext& context, const std::string& txd, size_t&
     if (names.empty()) {
         return true;
     }
-    const std::filesystem::path directory = context.outDir / std::filesystem::u8path(kBaseContent) /
-                                            std::filesystem::u8path(kSharedTexturesDir) /
-                                            std::filesystem::u8path(txd);
+    const std::filesystem::path directory =
+        context.outDir / std::filesystem::u8path(kBaseContentDir) /
+        std::filesystem::u8path(kSharedTexturesDir) / std::filesystem::u8path(txd);
     if (!MakeDirectories(directory, error)) {
         return false;
     }
@@ -323,7 +324,8 @@ bool WriteSharedTextures(ObjectContext& context, const std::string& txd, size_t&
         std::vector<uint8_t> png;
         if (image == nullptr || !EncodePng(*image, png, error) ||
             !WriteFileBytes(directory / std::filesystem::u8path(name + ".png"), png.data(),
-                            png.size(), error)) {
+                            png.size(), error) ||
+            !SeedTextureCache(*image, png, context.outDir / kTextureCacheDir, error)) {
             return false;
         }
         ++written;

@@ -16,8 +16,10 @@ namespace verify {
 // damaged atomic, in root space; for clump models turns every node into a
 // frame named after its role or its node name; reads 2dfx, breakable,
 // collision, UV animation and tag layer data. Problems are loader-level
-// errors found on the way.
+// errors found on the way. Textures take their rasters from textureCache as
+// the loader does.
 bool BuildObjectGlbState(const gltf::LoadedGlb& glb, const std::filesystem::path& glbPath,
+                         const std::filesystem::path& textureCache,
                          const convert::ModelDefinition& definition, ObjectState& state,
                          std::vector<std::string>& problems, std::string& error);
 

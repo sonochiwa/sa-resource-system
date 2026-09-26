@@ -5,6 +5,7 @@
 #include "converter/convert/object_scene.h"
 #include "converter/convert/transform.h"
 #include "converter/verify/object_effect_keys.h"
+#include "converter/verify/reference_state.h"
 
 #include <cmath>
 #include <map>
@@ -24,7 +25,6 @@ MaterialState DescribeMaterial(const convert::SourceMaterial& source) {
     MaterialState material;
     material.colour = {source.colour.r, source.colour.g, source.colour.b, source.colour.a};
     material.texture = source.textured ? source.texture : std::string();
-    material.textureFilter = source.textured ? LoaderFilterFromRw(source.filterAddressing) : 0;
     material.ambient = source.ambient;
     material.diffuse = source.diffuse;
     material.specular = source.specular;
@@ -36,7 +36,7 @@ MaterialState DescribeMaterial(const convert::SourceMaterial& source) {
             material.envFramebufferAlpha = slot.frameBufferAlpha != 0;
         }
     }
-    material.reflection = material.envMap && source.hasReflection;
+    material.reflection = source.hasReflection;
     if (material.reflection) {
         const formats::ReflectionMaterial& r = source.reflection;
         material.reflectionValues = {r.scaleX, r.scaleY, r.offsetX, r.offsetY, r.shininess};
@@ -92,7 +92,6 @@ GeometryState DescribeGeometry(const convert::SourceGeometry& source,
         // A texture no dictionary holds reads as none, in the game and in the glb.
         if (material.texture.empty() || textures.Find(material.texture) == nullptr) {
             material.texture.clear();
-            material.textureFilter = 0;
         }
         geometry.materials.push_back(material);
     }
@@ -150,12 +149,8 @@ void DescribeTextures(const std::vector<GeometryState>& geometries,
                       const convert::TextureDictionary& textures,
                       std::vector<TextureState>& out) {
     std::set<std::string> names;
-    std::map<std::string, uint32_t> sampled;
     for (const GeometryState& geometry : geometries) {
         for (const MaterialState& material : geometry.materials) {
-            if (!material.texture.empty()) {
-                sampled.emplace(ToLowerAscii(material.texture), material.textureFilter);
-            }
             for (const std::string* name :
                  {&material.texture, &material.envTexture, &material.specularTexture}) {
                 if (!name->empty()) {
@@ -169,10 +164,7 @@ void DescribeTextures(const std::vector<GeometryState>& geometries,
         if (image == nullptr) {
             continue;
         }
-        const auto filter = sampled.find(name);
-        out.push_back(TextureState{image->name, filter != sampled.end(),
-                                   filter != sampled.end() ? filter->second : 0, image->hasAlpha,
-                                   image->width, image->height, image->rgba});
+        out.push_back(DescribeTexture(*image));
     }
 }
 
@@ -192,7 +184,6 @@ GeometryState FragmentMaterials(const formats::Breakable& breakable,
         const convert::TextureImage* image = textures.Find(source.texture);
         if (image != nullptr) {
             material.texture = source.texture;
-            material.textureFilter = LoaderFilterFromRw(image->filterAddressing);
         }
         geometry.materials.push_back(material);
     }

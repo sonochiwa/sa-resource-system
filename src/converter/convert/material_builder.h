@@ -23,14 +23,13 @@ public:
 
     bool MaterialFor(const SourceMaterial& material, const std::string& where, int& index,
                      std::string& error);
-    // Reflection Material plugins on materials without an environment map;
-    // the format keeps reflection values only inside envMap.
-    size_t DroppedReflections() const { return droppedReflections; }
     // glTF materials whose texture is a paintjob placeholder (remap), with the
-    // DFF texture's filter and addressing.
-    const std::map<int, uint32_t>& RemapMaterials() const { return remapMaterials; }
-    // A copy of a material with its base colour texture replaced, for a paintjob variant.
-    int PaintjobCopy(int material, int texture, bool textureAlpha, const std::string& variant);
+    // DFF material they came from.
+    const std::map<int, SourceMaterial>& RemapMaterials() const { return remapMaterials; }
+    // A copy of a remap material with its base colour texture and hint replaced,
+    // for a paintjob variant; -1 on failure.
+    int PaintjobCopy(int material, int texture, const TextureImage& paintjob,
+                     const std::string& variant, std::string& error);
     // World objects: magic colours and texture names mean nothing, so no
     // paint, light, plate, remap or dirt keys are derived.
     void DisableVehicleConventions() { vehicleConventions = false; }
@@ -41,12 +40,13 @@ public:
 
 private:
     bool BuildExtras(const SourceMaterial& material, const std::string& where,
-                     std::string& extras, std::string& error);
+                     const TextureImage* paintjob, std::string& extras, std::string& error);
     bool WriteEnvMap(JsonWriter& json, const SourceMaterial& material, const std::string& where,
                      std::string& error);
     bool WriteSpecular(JsonWriter& json, const SourceMaterial& material, const std::string& where,
                        std::string& error);
-    void WriteTextureHints(JsonWriter& json, const SourceMaterial& material);
+    void WriteTextureHints(JsonWriter& json, const SourceMaterial& material,
+                           const TextureImage* paintjob);
     void NoteOtherEffects(const SourceMaterial& material, const std::string& where);
     void WriteUvAnimations(JsonWriter& json, const SourceMaterial& material,
                            const std::string& where);
@@ -57,8 +57,7 @@ private:
     std::vector<std::string>& notes;
     std::map<std::string, int> byContent;
     std::map<std::string, int> nameUses;
-    std::map<int, uint32_t> remapMaterials;
-    size_t droppedReflections = 0;
+    std::map<int, SourceMaterial> remapMaterials;
     bool vehicleConventions = true;
     const std::vector<formats::UvAnimation>* uvAnimations = nullptr;
 };

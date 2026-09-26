@@ -279,81 +279,6 @@ private:
     std::map<std::string, bool> emptyGeometries;
 };
 
-// Texture references in material extras (env map, specular) that name a
-// shared file by uri, by texture name.
-std::map<std::string, std::string> ExtrasUris(const cgltf_data* data) {
-    std::map<std::string, std::string> uris;
-    for (size_t i = 0; i < data->materials_count; ++i) {
-        JsonValue storage;
-        const JsonValue* gtasa = ReadGtasaExtras(data->materials[i].extras, storage);
-        for (const char* key : {"envMap", "specular"}) {
-            const JsonValue* slot = gtasa != nullptr ? gtasa->Find(key) : nullptr;
-            const std::string reference = slot != nullptr ? slot->StringOr("texture", "") : "";
-            if (reference.find('/') != std::string::npos) {
-                uris.emplace(ToLowerAscii(TextureRefName(reference)), reference);
-            }
-        }
-    }
-    return uris;
-}
-
-// Every texture the materials name, as the loader's dictionary holds it:
-// pixels from the embedded image or the uri file, sampler of the first
-// material texture that samples it.
-void ReadObjectTextures(const gltf::LoadedGlb& glb, const std::filesystem::path& glbPath,
-                        const std::vector<GeometryState>& geometries,
-                        std::vector<TextureState>& textures, std::vector<std::string>& problems) {
-    const cgltf_data* data = glb.Data();
-    std::map<std::string, const cgltf_image*> images;
-    for (size_t i = 0; i < data->images_count; ++i) {
-        images.emplace(ToLowerAscii(ImageTextureName(&data->images[i])), &data->images[i]);
-    }
-    const std::map<std::string, std::string> uris = ExtrasUris(data);
-    std::map<std::string, std::string> names;
-    std::map<std::string, uint32_t> sampled;
-    for (const GeometryState& geometry : geometries) {
-        for (const MaterialState& material : geometry.materials) {
-            if (!material.texture.empty()) {
-                sampled.emplace(ToLowerAscii(material.texture), material.textureFilter);
-            }
-            for (const std::string* name :
-                 {&material.texture, &material.envTexture, &material.specularTexture}) {
-                if (!name->empty()) {
-                    names.emplace(ToLowerAscii(*name), *name);
-                }
-            }
-        }
-    }
-    for (const auto& [key, name] : names) {
-        TextureState texture;
-        texture.name = name;
-        const auto filter = sampled.find(key);
-        texture.sampled = filter != sampled.end();
-        texture.filterAddressing = texture.sampled ? filter->second : 0;
-        const auto image = images.find(key);
-        const auto uri = uris.find(key);
-        std::vector<uint8_t> png;
-        std::string error;
-        bool read = false;
-        if (image != images.end() && image->second->buffer_view != nullptr) {
-            png = glb.ImageBytes(static_cast<size_t>(image->second - data->images));
-            read = true;
-        } else {
-            const std::string file = image != images.end() && image->second->uri != nullptr
-                                         ? std::string(image->second->uri)
-                                         : (uri != uris.end() ? uri->second : std::string());
-            read = !file.empty() &&
-                   ReadFileBytes(glbPath.parent_path() / std::filesystem::u8path(file), png, error);
-        }
-        if (!read || !convert::DecodePng(png, texture.width, texture.height, texture.rgba,
-                                         texture.alpha, error)) {
-            problems.push_back("texture " + name + ": " +
-                               (error.empty() ? std::string("no image or uri") : error));
-        }
-        textures.push_back(std::move(texture));
-    }
-}
-
 const cgltf_node* FindRoot(const cgltf_data* data, std::string& error) {
     const cgltf_node* root = nullptr;
     for (size_t i = 0; i < data->nodes_count; ++i) {
@@ -380,6 +305,7 @@ const cgltf_node* FindRoot(const cgltf_data* data, std::string& error) {
 }
 
 bool BuildObjectGlbState(const gltf::LoadedGlb& glb, const std::filesystem::path& glbPath,
+                         const std::filesystem::path& textureCache,
                          const convert::ModelDefinition& definition, ObjectState& state,
                          std::vector<std::string>& problems, std::string& error) {
     const cgltf_node* root = FindRoot(glb.Data(), error);
@@ -395,7 +321,7 @@ bool BuildObjectGlbState(const gltf::LoadedGlb& glb, const std::filesystem::path
     walker.Finish();
     std::vector<GeometryState> all = state.model.geometries;
     all.insert(all.end(), walker.fragments.begin(), walker.fragments.end());
-    ReadObjectTextures(glb, glbPath, all, state.model.textures, problems);
+    ReadTextures(glb, glbPath, textureCache, all, state.model.textures, problems);
     return true;
 }
 

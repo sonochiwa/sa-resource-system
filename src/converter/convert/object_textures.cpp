@@ -155,14 +155,6 @@ std::vector<std::string> ObjectTextures::SharedOf(const std::string& txd) const 
     return names;
 }
 
-std::vector<std::string> ObjectTextures::UsedDictionaries() const {
-    std::set<std::string> used;
-    for (const auto& [key, use] : uses) {
-        used.insert(use.txd);
-    }
-    return std::vector<std::string>(used.begin(), used.end());
-}
-
 const std::vector<std::string>* ObjectTextures::NamesOf(const std::string& txd) const {
     const auto found = dictionaries.find(txd);
     return found != dictionaries.end() ? &found->second : nullptr;

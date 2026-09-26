@@ -1,8 +1,6 @@
 #pragma once
 
-#include "game/rw_types.h"
 #include "model/gltf_document.h"
-#include "texture/image.h"
 
 #include <functional>
 #include <string>
@@ -32,20 +30,29 @@ struct DictionarySource {
     std::vector<TextureCopy> copies;
 };
 
-// Builds a model's texture dictionary (format.md 10): the glb's images,
-// embedded or by uri, under their names, the copies, and the loose PNG files
-// of the glb's directory. Raster alpha comes from the image; filter,
-// addressing and mipmaps from the first material that uses the image.
-game::RwTexDictionary* BuildDictionary(const model::GltfDocument& document,
-                                       const DictionarySource& source);
+// Builds a model's texture dictionary as a TXD file (format.md 10): the glb's
+// images, embedded or by uri, under their names, the copies, and the loose
+// PNG files of the glb's directory. Raster format and mip levels follow the
+// texture hints through the texture cache; filter and addressing come from
+// the sampler of the first material that uses the image. Empty on failure.
+std::vector<uint8_t> BuildDictionary(const model::GltfDocument& document,
+                                     const DictionarySource& source);
+
+// One glb of a dictionary that several fill.
+struct DictionaryPart {
+    const model::GltfDocument* document;
+    DictionarySource source;
+};
+
+// A dictionary several glbs share, as world objects share the engine's TXDs:
+// each glb's images, the environment and specular textures its materials
+// name by uri, and its loose PNG files. The first glb to add a name wins.
+// Empty without parts or on failure.
+std::vector<uint8_t> BuildSharedDictionary(const std::vector<DictionaryPart>& parts);
 
 // A dictionary with a single image under its name (a paintjob TXD).
-game::RwTexDictionary* BuildImageDictionary(const cgltf_image& image,
-                                            const DictionarySource& source);
-
-// Decodes one image of the glb, embedded or by uri; false when it cannot be read.
-bool ReadImage(const cgltf_image& image, const DictionarySource& source, RgbaImage& decoded);
-// Decodes a file named by a uri relative to the glb.
-bool ReadUri(const char* uri, const DictionarySource& source, RgbaImage& decoded);
+std::vector<uint8_t> BuildImageDictionary(const model::GltfDocument& document,
+                                          const cgltf_image& image,
+                                          const DictionarySource& source);
 
 }  // namespace texture

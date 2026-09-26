@@ -42,8 +42,6 @@ public:
     bool IsShared(const Resolved& texture) const;
     // Every shared texture of one dictionary.
     std::vector<std::string> SharedOf(const std::string& txd) const;
-    // Every dictionary that holds a texture of a converted model.
-    std::vector<std::string> UsedDictionaries() const;
     const std::vector<std::string>* NamesOf(const std::string& txd) const;
 
     // The decoded texture; dictionaries stay cached while they are used.

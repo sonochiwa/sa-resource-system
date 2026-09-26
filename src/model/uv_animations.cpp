@@ -1,4 +1,4 @@
-#include "object/object_uv_animations.h"
+#include "model/uv_animations.h"
 
 #include "core/json.h"
 #include "core/log.h"
@@ -9,7 +9,7 @@
 #include <string>
 #include <vector>
 
-namespace object {
+namespace model {
 namespace {
 
 // RtAnimAnimation stream: version, interpolator type (rpUVANIMPARAMKEYFRAME),
@@ -100,4 +100,4 @@ bool AttachUvAnimations(const cgltf_material* material, game::RpMaterial* target
     return attached;
 }
 
-}  // namespace object
+}  // namespace model

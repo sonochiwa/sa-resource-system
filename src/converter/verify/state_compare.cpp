@@ -85,41 +85,60 @@ bool SamePixels(const TextureState& a, const TextureState& b) {
     return true;
 }
 
-void CompareTextures(const ModelState& reference, const ModelState& converted,
+// The runtime state the loader must reproduce for a texture of the model's
+// own dictionaries: filter and addressing, raster format and mip levels.
+void CompareRaster(const std::string& what, const TextureState& texture,
+                   const TextureState& other, CompareReport& report) {
+    if (texture.filterAddressing != other.filterAddressing) {
+        report.differences.push_back(what + ": filter and addressing " +
+                                     FormatHex(texture.filterAddressing, 4) + " in the TXD, " +
+                                     FormatHex(other.filterAddressing, 4) + " from the glb");
+    }
+    const uint32_t format = texture.rasterFormat >> 8 & 0xFF;
+    const uint32_t otherFormat = other.rasterFormat >> 8 & 0xFF;
+    if (format != otherFormat || texture.levels != other.levels) {
+        report.differences.push_back(what + ": raster format " + FormatHex(format, 2) + " with " +
+                                     std::to_string(texture.levels) + " levels in the TXD, " +
+                                     FormatHex(otherFormat, 2) + " with " +
+                                     std::to_string(other.levels) + " from the glb");
+    }
+}
+
+void CompareTextures(const std::vector<TextureState>& reference,
+                     const std::vector<TextureState>& converted, const char* kind,
                      CompareReport& report) {
     std::map<std::string, const TextureState*> byName;
-    for (const TextureState& texture : converted.textures) {
+    for (const TextureState& texture : converted) {
         byName[ToLowerAscii(texture.name)] = &texture;
     }
-    for (const TextureState& texture : reference.textures) {
+    const std::string what = kind;
+    for (const TextureState& texture : reference) {
         const auto found = byName.find(ToLowerAscii(texture.name));
         if (found == byName.end()) {
-            report.differences.push_back("texture " + texture.name + " missing from the glb");
+            report.differences.push_back(what + " " + texture.name + " missing from the glb");
             continue;
         }
         const TextureState& other = *found->second;
         byName.erase(found);
-        if (texture.sampled && other.sampled &&
-            texture.filterAddressing != other.filterAddressing) {
-            report.differences.push_back("texture " + texture.name +
-                                         ": loader filter and addressing " +
-                                         FormatHex(texture.filterAddressing, 4) +
-                                         " from the DFF, " + FormatHex(other.filterAddressing, 4) +
-                                         " from the glb sampler");
+        if (texture.own != other.own) {
+            report.differences.push_back(what + " " + texture.name +
+                                         ": vehicle.txd on one side only");
+        } else if (texture.own) {
+            CompareRaster(what + " " + texture.name, texture, other, report);
         }
         if (texture.alpha != other.alpha) {
-            report.differences.push_back("texture " + texture.name + ": alpha channel differs");
+            report.differences.push_back(what + " " + texture.name + ": alpha channel differs");
         }
         if (!SamePixels(texture, other)) {
-            report.differences.push_back("texture " + texture.name + ": pixels differ");
+            report.differences.push_back(what + " " + texture.name + ": pixels differ");
         }
     }
     for (const auto& [name, texture] : byName) {
-        report.differences.push_back("texture " + texture->name + " only in the glb");
+        report.differences.push_back(what + " " + texture->name + " only in the glb");
     }
-    report.summary.push_back("textures: " + std::to_string(reference.textures.size()) + " -> " +
-                             std::to_string(converted.textures.size()) +
-                             ", names, samplers, alpha and pixels");
+    report.summary.push_back(what + "s: " + std::to_string(reference.size()) + " -> " +
+                             std::to_string(converted.size()) +
+                             ", names, filters, rasters, alpha and pixels");
 }
 
 std::vector<std::string> ShapeKeys(const std::vector<ShapeState>& shapes) {
@@ -171,6 +190,7 @@ void ComparePaintjobs(const ModelState& reference, const ModelState& converted,
             report.differences.push_back("paintjob " + std::to_string(i + 1) + ": texture " +
                                          a.name + " differs from variant texture " + b.name);
         }
+        CompareRaster("paintjob " + std::to_string(i + 1), a, b, report);
     }
     report.summary.push_back("paintjobs: " + std::to_string(reference.paintjobs.size()) + " -> " +
                              std::to_string(converted.paintjobs.size()));
@@ -232,7 +252,8 @@ std::vector<std::string> LightKeys(const std::vector<LightState>& lights) {
 void CompareStates(const ModelState& reference, const ModelState& converted,
                    CompareReport& report) {
     CompareFrames(reference, converted, report);
-    CompareTextures(reference, converted, report);
+    CompareTextures(reference.textures, converted.textures, "texture", report);
+    CompareTextures(reference.looseTextures, converted.looseTextures, "loose texture", report);
     ComparePaintjobs(reference, converted, report);
     CompareCollision(reference.collision, converted.collision, report);
     if (LightKeys(reference.lights) != LightKeys(converted.lights)) {

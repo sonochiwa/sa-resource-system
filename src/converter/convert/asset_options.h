@@ -1,7 +1,6 @@
 #pragma once
 
-#include "converter/convert/game_files.h"
-
+#include <cstdint>
 #include <filesystem>
 #include <string>
 #include <vector>
@@ -9,15 +8,30 @@
 namespace convert {
 
 // Command line of convert and verify: <gameDir> <outDir>, then options.
+// --asset <category> selects every asset of a category, --asset
+// <category>/<name> one asset; the options may name several categories.
 struct AssetOptions {
     std::filesystem::path gameDir;
     std::filesystem::path outDir;
-    // Vehicle model names from --asset vehicles/<name>; empty means all vehicles.
+    // Vehicle model names from --asset vehicles/<name>.
     std::vector<std::string> vehicles;
+    // --asset vehicles: every vehicle.
+    bool allVehicles = false;
     // Animation library names from --asset anims/<name>.
     std::vector<std::string> animations;
     // --asset anims: every animation library.
     bool allAnimations = false;
+    // World object and weapon model names from --asset objects/<name> and
+    // --asset weapons/<name>.
+    std::vector<std::string> objects;
+    std::vector<std::string> weapons;
+    // --asset objects and --asset weapons: every one of them.
+    bool allObjects = false;
+    bool allWeapons = false;
+    // --shard <i>/<n>: objects and weapons of every n-th texture dictionary,
+    // starting at the i-th, so n processes can share the work.
+    uint32_t shard = 0;
+    uint32_t shards = 1;
     // At least one --asset was given; without one every asset is selected.
     bool assetsGiven = false;
     bool verify = false;
@@ -30,10 +44,10 @@ struct AssetOptions {
 bool ParseAssetOptions(const std::vector<std::wstring>& args, bool allowVerify, bool allowGlb,
                        AssetOptions& options, std::string& error);
 
-// Fills options.vehicles with every vehicle when no --asset was given.
-bool ResolveVehicleList(const GameFiles& files, AssetOptions& options, std::string& error);
-
-// True when the options select any animation library.
+// True when the options select any vehicle or animation library.
+bool SelectsVehicles(const AssetOptions& options);
 bool SelectsAnimations(const AssetOptions& options);
+// True when the options select any world object or weapon.
+bool SelectsObjects(const AssetOptions& options);
 
 }

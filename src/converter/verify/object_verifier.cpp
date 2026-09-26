@@ -4,6 +4,7 @@
 #include "converter/convert/colour_space.h"
 #include "converter/convert/object_manifest.h"
 #include "converter/convert/object_scene.h"
+#include "converter/convert/vehicle_converter.h"
 #include "converter/file_io.h"
 #include "converter/gltf/glb_reader.h"
 #include "converter/json_reader.h"
@@ -182,7 +183,8 @@ bool VerifyObject(convert::ObjectContext& context, const convert::ModelDefinitio
         convert::LoadSourceModel(context.session, dff, model, error) &&
         convert::ReferencedTextures(context, definition, textures, error) &&
         glb.Load(glbPath, error) &&
-        BuildObjectGlbState(glb, glbPath, definition, converted, problems, error) &&
+        BuildObjectGlbState(glb, glbPath, context.outDir / convert::kTextureCacheDir, definition,
+                            converted, problems, error) &&
         LoadManifest(directory / "asset.json", manifest, error);
     if (!loaded) {
         std::printf("  FAILED: %s\n", error.c_str());

@@ -30,7 +30,8 @@ struct MeshData {
     std::vector<Color> colors;
     std::vector<Color> nightColors;
     std::vector<Triangle> triangles;
-    // glTF materials in first-use order; nullptr stands for "no material".
+    // The glTF material of each primitive, in order; nullptr stands for "no
+    // material".
     std::vector<const cgltf_material*> materials;
     bool normalsWanted = true;
     bool lit = true;

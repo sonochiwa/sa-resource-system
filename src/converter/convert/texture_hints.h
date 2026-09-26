@@ -15,7 +15,8 @@ std::string HintRasterFormat(const std::string& direct3dFormat);
 // compression that keeps the vanilla raster: bc1/bc2/bc3 for DXT1/3/5, else none.
 const char* HintCompression(const std::string& direct3dFormat);
 
-// Writes {"compression": ..., "rasterFormat": ...} as the field `slot`.
+// Writes {"compression": ..., "rasterFormat": ..., "mipmaps": ...} as the field
+// `slot`, so the loader builds the raster the vanilla TXD has.
 void WriteTextureHint(JsonWriter& json, const char* slot, const TextureImage& texture);
 
 }

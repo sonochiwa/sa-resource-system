@@ -111,11 +111,10 @@ void AppendVertices(const PrimitiveInputs& inputs, const Mat4& bake, size_t base
     }
 }
 
+// Every primitive is a material slot of its own, as every RW material of a
+// geometry is a primitive in the converted glb, even when two share one glTF
+// material.
 uint32_t MaterialSlot(const cgltf_material* material, MeshData& out) {
-    const auto found = std::find(out.materials.begin(), out.materials.end(), material);
-    if (found != out.materials.end()) {
-        return static_cast<uint32_t>(found - out.materials.begin());
-    }
     out.materials.push_back(material);
     return static_cast<uint32_t>(out.materials.size() - 1);
 }

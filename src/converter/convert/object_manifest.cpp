@@ -1,6 +1,7 @@
 #include "converter/convert/object_manifest.h"
 
 #include "converter/ascii_text.h"
+#include "converter/convert/loose_textures.h"
 #include "converter/json_writer.h"
 
 namespace convert {
@@ -89,12 +90,14 @@ std::vector<std::string> ObjectFlagNames(const ModelDefinition& definition, uint
 
 std::string BuildObjectManifest(const ModelDefinition& definition, uint32_t flags,
                                 const std::string& timePair, const std::string& lod,
+                                const std::vector<const TextureImage*>& looseTextures,
                                 std::vector<std::string>& notes) {
     JsonWriter json;
     json.BeginObject();
     json.IntField("formatVersion", kFormatVersion);
     json.StringField("type", ObjectKindName(definition.kind));
     json.IntField("legacyId", definition.id);
+    json.StringField("textureDictionary", definition.txd);
     if (definition.kind != ObjectKind::Clump) {
         json.FloatField("drawDistance", definition.drawDistance);
     }
@@ -124,6 +127,9 @@ std::string BuildObjectManifest(const ModelDefinition& definition, uint32_t flag
     }
     if (!lod.empty()) {
         json.StringField("lod", lod);
+    }
+    if (!looseTextures.empty()) {
+        WriteLooseTextureSettings(json, looseTextures);
     }
     json.EndObject();
     return json.Text() + "\n";

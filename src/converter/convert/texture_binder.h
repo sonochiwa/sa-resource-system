@@ -3,39 +3,45 @@
 #include "converter/convert/texture_library.h"
 #include "converter/gltf/gltf_document.h"
 
+#include <filesystem>
 #include <map>
 #include <string>
+#include <vector>
 
 namespace convert {
 
 // Resolves material texture names the way the game does for vehicles
 // (vehicle.txd first, then the model's own dictionary) and adds the glTF
 // images, samplers and textures they need. Shared textures are referenced by
-// URI; the model's own textures are embedded as PNG.
+// URI; the model's own textures are embedded as PNG and their DXT rasters
+// seed the texture cache. A texture samples as its TXD entry says: the
+// engine keeps the TXD's filter and addressing, not the DFF's.
 class TextureBinder {
 public:
     TextureBinder(gltf::Document& target, const TextureDictionary& sharedTextures,
-                  const TextureDictionary& modelTextures, std::string sharedUri);
+                  const TextureDictionary& modelTextures, std::string sharedUri,
+                  std::filesystem::path textureCache);
 
     const TextureImage* Resolve(const std::string& name) const;
     bool IsShared(const std::string& name) const;
-    // glTF texture index for a base colour texture sampled with the DFF
-    // texture's filter and addressing, or -1 when neither dictionary has the name.
-    int TextureFor(const std::string& name, uint32_t filterAddressing, std::string& error);
+    // glTF texture index for a base colour texture, or -1 when neither
+    // dictionary has the name.
+    int TextureFor(const std::string& name, std::string& error);
     // A texture of an image from outside both dictionaries (a paintjob), embedded.
-    int EmbeddedTexture(const TextureImage& texture, uint32_t filterAddressing,
-                        std::string& error);
+    int EmbeddedTexture(const TextureImage& texture, std::string& error);
     // Value for a textureRef in extras: the relative URI of a shared texture,
     // or the name of an embedded image (added even when no material samples it).
     bool ReferenceFor(const std::string& name, std::string& reference, std::string& error);
     // The URI of one shared texture, replacing the common prefix (object
     // textures are shared from the folder of the dictionary that held them).
     void SetSharedUri(const std::string& name, const std::string& uri);
+    // The model dictionary's textures that no image of the glb embeds: glTF
+    // carries images only through materials.
+    std::vector<const TextureImage*> UnusedModelTextures() const;
 
 private:
     int ImageFor(const TextureImage& texture, bool shared, std::string& error);
-    int TextureOf(const TextureImage& texture, bool isShared, uint32_t filterAddressing,
-                  std::string& error);
+    int TextureOf(const TextureImage& texture, bool isShared, std::string& error);
     int SamplerFor(uint32_t filterAddressing);
     std::string SharedUri(const TextureImage& texture) const;
 
@@ -43,13 +49,15 @@ private:
     const TextureDictionary& shared;
     const TextureDictionary& model;
     std::string sharedUriPrefix;
+    std::filesystem::path cacheDirectory;
     std::map<std::string, int> images;
     std::map<std::string, int> textures;
     std::map<std::string, int> samplers;
     std::map<std::string, std::string> sharedUris;
 };
 
-// glTF sampler of a RenderWare filter mode and addressing word (format.md 3.8).
+// glTF sampler of a RenderWare filter mode and addressing word (format.md 3.8):
+// minFilter names the filter mode one to one.
 gltf::Sampler SamplerFromRw(uint32_t filterAddressing);
 
 }

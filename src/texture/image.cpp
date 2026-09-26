@@ -31,6 +31,36 @@ bool DecodeImage(const uint8_t* data, size_t size, RgbaImage& image) {
     return true;
 }
 
+bool PeekAlpha(const uint8_t* data, size_t size, bool& alpha) {
+    static constexpr uint8_t kPngSignature[8] = {0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'};
+    constexpr size_t kColourTypeOffset = 25;
+    constexpr uint8_t kGreyAlpha = 4;
+    constexpr uint8_t kRgba = 6;
+    constexpr size_t kChunkOverhead = 12;
+    if (size >= 2 && data[0] == 0xFF && data[1] == 0xD8) {
+        alpha = false;
+        return true;
+    }
+    if (size <= kColourTypeOffset || std::memcmp(data, kPngSignature, sizeof(kPngSignature)) != 0) {
+        return false;
+    }
+    const uint8_t colourType = data[kColourTypeOffset];
+    alpha = colourType == kGreyAlpha || colourType == kRgba;
+    // A tRNS chunk before the image data gives the other colour types alpha.
+    for (size_t offset = sizeof(kPngSignature); !alpha && offset + kChunkOverhead <= size;) {
+        const size_t length = static_cast<size_t>(data[offset]) << 24 |
+                              static_cast<size_t>(data[offset + 1]) << 16 |
+                              static_cast<size_t>(data[offset + 2]) << 8 | data[offset + 3];
+        const char* type = reinterpret_cast<const char*>(data + offset + 4);
+        if (std::memcmp(type, "IDAT", 4) == 0 || length > size - offset - kChunkOverhead) {
+            break;
+        }
+        alpha = std::memcmp(type, "tRNS", 4) == 0;
+        offset += length + kChunkOverhead;
+    }
+    return true;
+}
+
 RgbaImage HalfSize(const RgbaImage& image) {
     RgbaImage half;
     half.width = std::max(1, image.width / 2);

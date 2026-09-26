@@ -1,4 +1,4 @@
-// ResourceConverter is the offline tool of Resource System. It has five
+// ResourceConverter is the offline tool of Resource System. It has three
 // commands.
 //
 // inspect measures the game's legacy assets: DFF models and TXD texture
@@ -17,23 +17,21 @@
 // plugin chunks encoded, an asset.json built from the IDE, handling, carcols
 // and carmods lines, and vehicle.txd as shared PNG files. It also writes every
 // IFP the game loads as an animation library: the stock ped skeleton read from
-// male01 and one glTF animation per clip, keyed as the engine plays it.
+// male01 and one glTF animation per clip, keyed as the engine plays it. The
+// world objects (objs, tobj, anim, hier) and weapons of every IDE file become
+// a glb each with its atomic or frame tree, 2dfx, breakable fragments, UV
+// animations and the collision the engine binds from the COL archives, an
+// asset.json from the IDE line and the IPL LOD links, and shared PNGs for
+// every texture two or more models use; --shard splits that work between
+// processes by texture dictionary.
 //
 // verify reads a converted glb back with cgltf, regenerates the vanilla frame
 // names, material colours and texture names the loader would produce, and
 // compares them, the geometry and the collision with the original DFF. For
-// animation libraries it compares every clip, bone and key with the IFP.
-//
-// convert-objects writes the world objects (objs, tobj, anim, hier) and the
-// weapons of every IDE file: a glb per model with its atomic or frame tree,
-// 2dfx, breakable fragments, UV animations and the collision the engine binds
-// from the COL archives, an asset.json from the IDE line and the IPL LOD
-// links, and every texture two or more models use as a shared PNG. Processes
-// can split the work by texture dictionary with --shard. verify-objects reads
-// the result back and compares it with the DFF, COL, TXD and IDE data.
+// animation libraries it compares every clip, bone and key with the IFP; for
+// objects and weapons also the 2dfx, breakable data and the IDE fields.
 
 #include "converter/convert/convert_command.h"
-#include "converter/convert/object_command.h"
 #include "converter/inspect.h"
 #include "converter/verify/verify_command.h"
 
@@ -66,16 +64,11 @@ void PrintUsage() {
     std::fprintf(stderr,
                  "Usage:\n"
                  "  ResourceConverter inspect <gameDir> <outDir>\n"
-                 "  ResourceConverter convert <gameDir> <outDir> "
-                 "[--asset vehicles/<name> | anims | anims/<name>]... "
-                 "[--verify]\n"
-                 "  ResourceConverter verify <gameDir> <outDir> "
-                 "[--asset vehicles/<name> | anims | anims/<name>]... "
-                 "[--glb <file>]\n"
-                 "  ResourceConverter convert-objects <gameDir> <outDir> [--shard <i>/<n>] "
-                 "[--model <name>]... [--verify]\n"
-                 "  ResourceConverter verify-objects <gameDir> <outDir> [--shard <i>/<n>] "
-                 "[--model <name>]... [--glb <file>]\n");
+                 "  ResourceConverter convert <gameDir> <outDir> [--asset <selection>]... "
+                 "[--shard <i>/<n>] [--verify]\n"
+                 "  ResourceConverter verify <gameDir> <outDir> [--asset <selection>]... "
+                 "[--shard <i>/<n>] [--glb <file>]\n"
+                 "  <selection>: vehicles | anims | objects | weapons, or <category>/<name>\n");
 }
 
 }
@@ -94,12 +87,6 @@ int wmain(int argc, wchar_t* argv[]) {
     }
     if (command == L"verify") {
         return RunVerify(args);
-    }
-    if (command == L"convert-objects") {
-        return RunConvertObjects(args);
-    }
-    if (command == L"verify-objects") {
-        return RunVerifyObjects(args);
     }
     PrintUsage();
     return 2;

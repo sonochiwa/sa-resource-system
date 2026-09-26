@@ -28,6 +28,13 @@ struct SpecularStream {
 };
 static_assert(sizeof(SpecularStream) == 28);
 
+void AttachReflection(game::RpMaterial* material, const float (&scale)[2],
+                      const float (&transScale)[2], float shininess) {
+    const ReflectionStream data = {
+        {scale[0], scale[1]}, {transScale[0], transScale[1]}, shininess, 0};
+    game::ReadReflectionPlugin(material, &data, sizeof(data));
+}
+
 void AttachEnvMap(game::RpMaterial* material, const MaterialSpec& spec) {
     game::RwTexture* texture = nullptr;
     if (!spec.envTexture.empty()) {
@@ -48,11 +55,7 @@ void AttachEnvMap(game::RpMaterial* material, const MaterialSpec& spec) {
         game::RpMatFXMaterialSetEnvMapFrameBufferAlpha(material, env.frameBufferAlpha ? 1 : 0);
         game::RpMatFXMaterialSetEnvMapCoefficient(material, env.coefficient);
     }
-    const ReflectionStream data = {{env.scale[0], env.scale[1]},
-                                   {env.transScale[0], env.transScale[1]},
-                                   env.shininess,
-                                   0};
-    game::ReadReflectionPlugin(material, &data, sizeof(data));
+    AttachReflection(material, env.scale, env.transScale, env.shininess);
 }
 
 void AttachSpecular(game::RpMaterial* material, const SpecularExtras& specular) {
@@ -84,6 +87,7 @@ MaterialSpec DescribeMaterial(const GltfDocument& document, const cgltf_material
     }
     spec.surface = {extras.ambient, extras.specular, extras.diffuse};
     spec.envMap = extras.envMap;
+    spec.reflection = extras.reflection;
     spec.envTexture = TextureRefName(extras.envMap.texture);
     spec.specular = extras.specularMap;
     if (extras.uvAnimations) {
@@ -112,6 +116,9 @@ game::RpMaterial* CreateMaterial(const MaterialSpec& spec) {
     }
     if (spec.envMap.present) {
         AttachEnvMap(material, spec);
+    } else if (spec.reflection.present) {
+        const ReflectionExtras& reflection = spec.reflection;
+        AttachReflection(material, reflection.scale, reflection.transScale, reflection.shininess);
     }
     if (spec.specular.present) {
         AttachSpecular(material, spec.specular);

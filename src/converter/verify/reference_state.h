@@ -22,4 +22,8 @@ void BuildReferenceState(const convert::SourceModel& model,
                          const convert::TextureDictionary& modelTextures, ModelState& state,
                          std::vector<std::string>& explanations);
 
+// A vanilla TXD texture as the engine holds it: the TXD's filter and
+// addressing, raster format and mip levels, alpha and pixels.
+TextureState DescribeTexture(const convert::TextureImage& image);
+
 }
