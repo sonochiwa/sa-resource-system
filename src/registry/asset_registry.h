@@ -37,6 +37,7 @@ private:
                    std::vector<std::string>& notes);
     void Finish(std::vector<Candidate>& candidates, vfs::IndexCache& cache,
                 std::vector<std::string>& notes);
+    void ResolveHandlingNames(std::vector<std::string>& notes);
     void Index();
 
     std::vector<Asset> assets_;

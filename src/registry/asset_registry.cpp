@@ -55,6 +55,7 @@ void AssetRegistry::Build(vfs::FileIndex& index, vfs::IndexCache& cache, IdTable
     AssignIds(candidates, ids, notes);
     Finish(candidates, cache, notes);
     Index();
+    ResolveHandlingNames(notes);
 }
 
 void AssetRegistry::SelectSources(vfs::FileIndex& index, vfs::IndexCache& cache,
@@ -260,6 +261,40 @@ void AssetRegistry::Index() {
     }
 }
 
+// handling.cfg keeps its vanilla lines (format.md 14.2), so a new vehicle can
+// only name a line some vehicle with a vanilla ID names. A new vehicle naming
+// another one takes its basedOn parent's line, which it then shares.
+void AssetRegistry::ResolveHandlingNames(std::vector<std::string>& notes) {
+    std::set<std::string> known;
+    for (const Asset& asset : assets_) {
+        if (asset.type == AssetType::kVehicle && !asset.newId) {
+            known.insert(asset.handlingName);
+        }
+    }
+    for (Asset& asset : assets_) {
+        if (asset.type != AssetType::kVehicle || !asset.newId ||
+            known.count(asset.handlingName) != 0) {
+            continue;
+        }
+        const Asset* parent = FindById(asset.parentId);
+        const size_t start = asset.ideTail.find(' ') + 1;
+        const size_t end = asset.ideTail.find(' ', start);
+        if (!parent || parent->type != AssetType::kVehicle || start == 0 ||
+            end == std::string::npos) {
+            notes.push_back("error: " + Describe(asset) + ": handling " + asset.handlingName +
+                            " is no handling.cfg line and there is no basedOn vehicle; the "
+                            "asset is absent");
+            asset.ids.clear();
+            continue;
+        }
+        notes.push_back("warning: " + Describe(asset) + ": handling " + asset.handlingName +
+                        " is no handling.cfg line; it uses " + parent->handlingName +
+                        " of its basedOn parent");
+        asset.ideTail.replace(start, end - start, parent->handlingName);
+        asset.handlingName = parent->handlingName;
+    }
+    Index();
+}
 const Asset* AssetRegistry::FindById(int32_t id) const {
     auto found = byId_.find(id);
     return found != byId_.end() ? &assets_[found->second] : nullptr;

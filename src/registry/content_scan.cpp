@@ -17,6 +17,7 @@ namespace registry {
 namespace {
 
 std::atomic<const Content*> g_content = nullptr;
+std::atomic<const Content*> g_active = nullptr;
 std::atomic<uint32_t> g_servedTypes = 0;
 
 HANDLE ReadyEvent() {
@@ -77,14 +78,18 @@ void ScanContent(const std::wstring& gameDirectory) {
     SetEvent(ReadyEvent());
 }
 
-const Content* WaitForContent(uint32_t timeoutMilliseconds) {
-    if (const Content* content = g_content.load()) {
-        return content;
-    }
+const Content* ActivateContent(uint32_t timeoutMilliseconds) {
     if (WaitForSingleObject(ReadyEvent(), timeoutMilliseconds) != WAIT_OBJECT_0) {
+        core::Log("registry: the content scan did not finish in time; the game loads its "
+                  "own files");
         return nullptr;
     }
-    return g_content.load();
+    g_active = g_content.load();
+    return g_active.load();
+}
+
+const Content* ActiveContent() {
+    return g_active.load();
 }
 
 const Content* ReadyContent() {
@@ -100,7 +105,7 @@ bool IsServed(AssetType type) {
 }
 
 const Asset* ServedAsset(int32_t modelId) {
-    const Content* content = g_content.load();
+    const Content* content = g_active.load();
     const Asset* asset = content ? content->assets.FindById(modelId) : nullptr;
     return asset && IsServed(asset->type) ? asset : nullptr;
 }

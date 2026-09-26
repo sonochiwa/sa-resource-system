@@ -4,22 +4,41 @@
 // folder instead, and turns them back into the RenderWare objects the engine
 // expects, so the rest of the game runs unchanged.
 //
-// This stage covers vehicles of the automobile class. When the streaming code
-// converts a vehicle's TXD, the dictionary is built from the images of the
-// asset's glb; when it converts the DFF, the clump is built from the glb with
-// the game's own RenderWare functions: frames named after the roles in the
-// node extras, geometry baked into the frames the engine expects, and paint
-// and lamp materials marked with the stock magic colours. Only the collision
-// chunk of the DFF is still read. CVehicleModelInfo::SetClump then processes
-// the clump exactly as it would a DFF.
+// Content lives in a layered virtual file system: content\base, then every
+// mod folder or zip under mods\, where a mod replaces a whole asset or adds
+// a new one. The scan of the layers builds the asset registry: each
+// asset.json becomes the IDE line the game's own loader parses, and a new
+// asset gets a model ID that mods\ids.json keeps. When the game loads its
+// level, those lines replace the IDE lines of the models they cover, new
+// models get their model infos in plugin memory, gta.dat comes from the
+// virtual file system, and after the IMG directories are read every
+// resource the content provides is rebound to a virtual image whose reads
+// CdStreamRead sends to the resource's own file.
+//
+// Vehicles are built from their glb: when the streaming code converts a
+// vehicle's TXD, the dictionary is built from the images of the asset's glb;
+// when it converts the DFF, the clump is built from the glb with the game's
+// own RenderWare functions: frames named after the roles in the node extras,
+// geometry baked into the frames the engine expects, and paint and lamp
+// materials marked with the stock magic colours. CVehicleModelInfo::SetClump
+// then processes the clump exactly as it would a DFF.
 
 #include "autotest/autotest.h"
+#include "autotest/content_test.h"
 #include "core/hook.h"
 #include "core/log.h"
 #include "core/module.h"
+#include "game/addresses.h"
 #include "game/executable_check.h"
+#include "game/loader_addresses.h"
+#include "limits/kill_counter.h"
+#include "limits/model_infos.h"
+#include "limits/vehicle_tables.h"
+#include "registry/content_scan.h"
+#include "registry/level_hooks.h"
+#include "registry/model_feed.h"
 #include "vehicle/streaming_hooks.h"
-#include "vfs/content_index.h"
+#include "vfs/streaming_binding.h"
 
 #include <windows.h>
 
@@ -28,6 +47,26 @@ namespace {
 // Debug builds only: set to 1 to leave vanilla loading in place, so the
 // autotest dumps the DFF models for comparison.
 constexpr wchar_t kVanillaSwitch[] = L"RESOURCESYSTEM_VANILLA";
+
+// The level hooks must be live before CGame::Initialise (game state 8) runs
+// LoadLevel; the hooks are installed before the content scan starts, so
+// only a thread starved until the player starts a game arrives too late.
+bool CreateContentHooks() {
+    const int32_t state = *reinterpret_cast<const int32_t*>(game::kGameState);
+    if (state >= game::kGameStateLoadingStarted) {
+        core::Log("game state %d: the level is already loading; content loading is inactive",
+                  state);
+        return false;
+    }
+    const bool ownedModels = limits::CreateModelInfoHooks();
+    if (!registry::CreateLevelHooks()) {
+        return ownedModels;
+    }
+    registry::CreateModelFeedHooks(&limits::ClaimModelInfo, &limits::ExtendVehicleTables);
+    vfs::CreateStreamingHooks();
+    limits::CreateKillCounterPatches();
+    return true;
+}
 
 DWORD WINAPI Initialize(LPVOID) {
     const bool vanilla = core::kDebugBuild && core::EnvironmentFlag(kVanillaSwitch);
@@ -40,14 +79,20 @@ DWORD WINAPI Initialize(LPVOID) {
     if (vanilla) {
         core::Log("%ls is set: models load from the IMG archives", kVanillaSwitch);
     } else {
-        vfs::ScanBaseContent(core::GameDirectory());
-        queued = vehicle::CreateStreamingHooks();
+        queued = CreateContentHooks();
+        if (vehicle::CreateStreamingHooks()) {
+            registry::SetServed(registry::AssetType::kVehicle);
+            queued = true;
+        }
     }
     if constexpr (core::kDebugBuild) {
-        queued = autotest::CreateAutotestHooks() || queued;
+        queued = autotest::CreateContentTestHooks() || autotest::CreateAutotestHooks() || queued;
     }
     if (queued) {
         core::ApplyQueuedHooks();
+    }
+    if (!vanilla) {
+        registry::ScanContent(core::GameDirectory());
     }
     return 0;
 }

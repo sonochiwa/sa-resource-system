@@ -24,11 +24,16 @@ struct Content {
 // initialization thread after the hooks are live.
 void ScanContent(const std::wstring& gameDirectory);
 
-// Blocks until the scan finished; nullptr when it did not finish within the
-// timeout, in which case the caller keeps the game's own loading.
-const Content* WaitForContent(uint32_t timeoutMilliseconds);
+// Called once when the game starts loading its level: blocks until the scan
+// finished and makes the content active for every hook. nullptr when it did
+// not finish within the timeout; the game then loads as if the plugin had no
+// content, consistently for the whole session.
+const Content* ActivateContent(uint32_t timeoutMilliseconds);
 
-// The content when the scan has finished, else nullptr. Never blocks.
+// The active content, or nullptr before activation or after a timeout.
+const Content* ActiveContent();
+
+// The content when the scan has finished, active or not. Never blocks.
 const Content* ReadyContent();
 
 // Asset types whose models a runtime loader in this build can build.
@@ -37,7 +42,7 @@ const Content* ReadyContent();
 void SetServed(AssetType type);
 bool IsServed(AssetType type);
 
-// A served asset that owns the model ID, or nullptr.
+// A served asset of the active content that owns the model ID, or nullptr.
 const Asset* ServedAsset(int32_t modelId);
 
 }  // namespace registry
