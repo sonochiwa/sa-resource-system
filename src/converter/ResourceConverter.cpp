@@ -15,11 +15,14 @@
 // convert writes vanilla vehicles in the new format: a glTF binary per model
 // whose extras.gtasa carry what DFF frame names, magic material colours and
 // plugin chunks encoded, an asset.json built from the IDE, handling, carcols
-// and carmods lines, and vehicle.txd as shared PNG files.
+// and carmods lines, and vehicle.txd as shared PNG files. It also writes every
+// IFP the game loads as an animation library: the stock ped skeleton read from
+// male01 and one glTF animation per clip, keyed as the engine plays it.
 //
 // verify reads a converted glb back with cgltf, regenerates the vanilla frame
 // names, material colours and texture names the loader would produce, and
-// compares them, the geometry and the collision with the original DFF.
+// compares them, the geometry and the collision with the original DFF. For
+// animation libraries it compares every clip, bone and key with the IFP.
 
 #include "converter/convert/convert_command.h"
 #include "converter/inspect.h"
@@ -54,9 +57,11 @@ void PrintUsage() {
     std::fprintf(stderr,
                  "Usage:\n"
                  "  ResourceConverter inspect <gameDir> <outDir>\n"
-                 "  ResourceConverter convert <gameDir> <outDir> [--asset vehicles/<name>]... "
+                 "  ResourceConverter convert <gameDir> <outDir> "
+                 "[--asset vehicles/<name> | anims | anims/<name>]... "
                  "[--verify]\n"
-                 "  ResourceConverter verify <gameDir> <outDir> [--asset vehicles/<name>]... "
+                 "  ResourceConverter verify <gameDir> <outDir> "
+                 "[--asset vehicles/<name> | anims | anims/<name>]... "
                  "[--glb <file>]\n");
 }
 

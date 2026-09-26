@@ -92,6 +92,12 @@
     <ClCompile Include="asset_inventory.cpp" />
     <ClCompile Include="clump_validation.cpp" />
     <ClCompile Include="collision_validation.cpp" />
+    <ClCompile Include="convert\anim_command.cpp" />
+    <ClCompile Include="convert\anim_document.cpp" />
+    <ClCompile Include="convert\anim_keys.cpp" />
+    <ClCompile Include="convert\anim_library.cpp" />
+    <ClCompile Include="convert\anim_skeleton.cpp" />
+    <ClCompile Include="convert\anim_sources.cpp" />
     <ClCompile Include="convert\asset_options.cpp" />
     <ClCompile Include="convert\collision_builder.cpp" />
     <ClCompile Include="convert\convert_command.cpp" />
@@ -158,6 +164,7 @@
     <ClCompile Include="rw_ids.cpp" />
     <ClCompile Include="rw_scan.cpp" />
     <ClCompile Include="texture_usage.cpp" />
+    <ClCompile Include="verify\anim_verifier.cpp" />
     <ClCompile Include="verify\geometry_compare.cpp" />
     <ClCompile Include="verify\glb_collision.cpp" />
     <ClCompile Include="verify\glb_geometry.cpp" />
@@ -452,6 +459,12 @@
     <ClInclude Include="binary.h" />
     <ClInclude Include="clump_validation.h" />
     <ClInclude Include="collision_validation.h" />
+    <ClInclude Include="convert\anim_command.h" />
+    <ClInclude Include="convert\anim_document.h" />
+    <ClInclude Include="convert\anim_keys.h" />
+    <ClInclude Include="convert\anim_library.h" />
+    <ClInclude Include="convert\anim_skeleton.h" />
+    <ClInclude Include="convert\anim_sources.h" />
     <ClInclude Include="convert\asset_options.h" />
     <ClInclude Include="convert\collision_builder.h" />
     <ClInclude Include="convert\convert_command.h" />
@@ -512,6 +525,7 @@
     <ClInclude Include="rw_ids.h" />
     <ClInclude Include="rw_scan.h" />
     <ClInclude Include="texture_usage.h" />
+    <ClInclude Include="verify\anim_verifier.h" />
     <ClInclude Include="verify\glb_parts.h" />
     <ClInclude Include="verify\glb_state.h" />
     <ClInclude Include="verify\loader_frames.h" />

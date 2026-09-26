@@ -21,6 +21,24 @@
     <ClCompile Include="asset_inventory.cpp" />
     <ClCompile Include="clump_validation.cpp" />
     <ClCompile Include="collision_validation.cpp" />
+    <ClCompile Include="convert\anim_command.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
+    <ClCompile Include="convert\anim_document.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
+    <ClCompile Include="convert\anim_keys.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
+    <ClCompile Include="convert\anim_library.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
+    <ClCompile Include="convert\anim_skeleton.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
+    <ClCompile Include="convert\anim_sources.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
     <ClCompile Include="convert\asset_options.cpp">
       <Filter>convert</Filter>
     </ClCompile>
@@ -160,6 +178,9 @@
     <ClCompile Include="rw_ids.cpp" />
     <ClCompile Include="rw_scan.cpp" />
     <ClCompile Include="texture_usage.cpp" />
+    <ClCompile Include="verify\anim_verifier.cpp">
+      <Filter>verify</Filter>
+    </ClCompile>
     <ClCompile Include="verify\geometry_compare.cpp">
       <Filter>verify</Filter>
     </ClCompile>
@@ -362,6 +383,24 @@
     <ClInclude Include="binary.h" />
     <ClInclude Include="clump_validation.h" />
     <ClInclude Include="collision_validation.h" />
+    <ClInclude Include="convert\anim_command.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\anim_document.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\anim_keys.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\anim_library.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\anim_skeleton.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\anim_sources.h">
+      <Filter>convert</Filter>
+    </ClInclude>
     <ClInclude Include="convert\asset_options.h">
       <Filter>convert</Filter>
     </ClInclude>
@@ -494,6 +533,9 @@
     <ClInclude Include="rw_ids.h" />
     <ClInclude Include="rw_scan.h" />
     <ClInclude Include="texture_usage.h" />
+    <ClInclude Include="verify\anim_verifier.h">
+      <Filter>verify</Filter>
+    </ClInclude>
     <ClInclude Include="verify\glb_parts.h">
       <Filter>verify</Filter>
     </ClInclude>
