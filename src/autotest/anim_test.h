@@ -5,7 +5,7 @@
 // frame of the new game every other registered block is requested, loaded
 // and released again, and every cutscene IFP of anim\cuts.img is loaded and
 // unloaded the way the cutscene manager does it; then the player is driven
-// for half a minute (walk, sprint, jump) with simulated pad input before the
+// for twenty seconds (walk, sprint, jump) with simulated pad input before the
 // game quits.
 namespace autotest {
 

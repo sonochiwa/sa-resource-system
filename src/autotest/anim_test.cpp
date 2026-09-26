@@ -17,6 +17,7 @@
 #include <windows.h>
 
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -29,6 +30,8 @@ struct Vector {
 };
 
 using FindPlayerCoorsFunction = Vector*(__cdecl*)(Vector*, int32_t);
+using FindPlayerPedFunction = uint8_t*(__cdecl*)(int32_t);
+using FirstAssociationFunction = uint8_t*(__cdecl*)(void*);
 using LoadAnimFileFunction = void(__cdecl*)(game::RwStream*, bool, const char (*)[32]);
 using GameFunction = void(__cdecl*)();
 
@@ -40,15 +43,17 @@ constexpr size_t kArchiveEntrySize = 32;
 constexpr size_t kArchiveNameOffset = 8;
 constexpr size_t kArchiveNameSize = 24;
 
-// Frames of driven play after the blocks are tested; the pad pattern
+// Driven play after the blocks are tested, in milliseconds (the frame rate
+// is not fixed), logged every second; the pad pattern
 // repeats every kCycle frames: turn, walk, then sprint, with a jump in each
 // half.
-constexpr int32_t kSmokeFrames = 1800;
+constexpr DWORD kSmokeMilliseconds = 20000;
+constexpr DWORD kLogMilliseconds = 1000;
 constexpr int32_t kCycle = 240;
 constexpr int32_t kSprintFrom = 120;
 constexpr int32_t kJumpEvery = 60;
 constexpr int32_t kJumpFrames = 4;
-constexpr int32_t kLogEvery = 60;
+constexpr int kMaxLoggedAnimations = 8;
 constexpr int16_t kStickForward = -128;
 constexpr int16_t kStickRight = 127;
 // Each cycle starts with a turn, so the walk does not stay against a wall.
@@ -56,11 +61,37 @@ constexpr int32_t kTurnFrames = 30;
 constexpr int16_t kButtonDown = 255;
 
 int32_t g_frame = -1;
+DWORD g_smokeStart = 0;
+DWORD g_lastLog = 0;
 bool g_canFindPlayer = false;
 
 template <typename T>
 T& At(uintptr_t address) {
     return *reinterpret_cast<T*>(address);
+}
+
+// The IDs and blend amounts of the animations playing on the player.
+std::string PlayerAnimations() {
+    const uint8_t* ped = reinterpret_cast<FindPlayerPedFunction>(game::kFindPlayerPed.address)(-1);
+    void* clump = ped ? At<void*>(reinterpret_cast<uintptr_t>(ped) + game::kEntityRwObject)
+                      : nullptr;
+    std::string text;
+    const uint8_t* association =
+        clump ? reinterpret_cast<FirstAssociationFunction>(
+                    game::kClumpFirstAssociation.address)(clump)
+              : nullptr;
+    for (int count = 0; association && count < kMaxLoggedAnimations; ++count) {
+        const auto base = reinterpret_cast<uintptr_t>(association);
+        char entry[32];
+        std::snprintf(entry, sizeof(entry), " %d(%.2f)",
+                      At<int16_t>(base + game::kAssociationAnimationId),
+                      At<float>(base + game::kAssociationBlendAmount));
+        text += entry;
+        const auto next = At<uintptr_t>(base + game::kAssociationLink);
+        association = next ? reinterpret_cast<const uint8_t*>(next - game::kAssociationLink)
+                           : nullptr;
+    }
+    return text.empty() ? " none" : text;
 }
 
 void LogPlayerPosition() {
@@ -69,8 +100,8 @@ void LogPlayerPosition() {
     }
     Vector position = {};
     reinterpret_cast<FindPlayerCoorsFunction>(game::kFindPlayerCoors.address)(&position, -1);
-    core::Log("autotest: frame %d player at %.2f %.2f %.2f", g_frame, position.x, position.y,
-              position.z);
+    core::Log("autotest: frame %d player at %.2f %.2f %.2f, animations%s", g_frame, position.x,
+              position.y, position.z, PlayerAnimations().c_str());
 }
 
 // Requests every registered block that is not loaded, one at a time, and
@@ -181,17 +212,23 @@ bool RunAnimationTestFrame() {
     ++g_frame;
     if (g_frame == 0) {
         StopWatchdog();
-        g_canFindPlayer = core::VerifyPattern(game::kFindPlayerCoors);
+        g_canFindPlayer = core::VerifyPattern(game::kFindPlayerCoors) &&
+                          core::VerifyPattern(game::kFindPlayerPed) &&
+                          core::VerifyPattern(game::kClumpFirstAssociation);
         TestBlocks();
         TestCutscenes();
-        core::Log("autotest: smoke test for %d frames", kSmokeFrames);
+        core::Log("autotest: smoke test for %lu ms", kSmokeMilliseconds);
         LogPlayerPosition();
+        g_smokeStart = GetTickCount();
+        g_lastLog = g_smokeStart;
         return false;
     }
-    if (g_frame % kLogEvery == 0) {
+    const DWORD now = GetTickCount();
+    if (now - g_lastLog >= kLogMilliseconds) {
         LogPlayerPosition();
+        g_lastLog = now;
     }
-    return g_frame >= kSmokeFrames;
+    return now - g_smokeStart >= kSmokeMilliseconds;
 }
 
 void DriveAnimationTestPad() {
