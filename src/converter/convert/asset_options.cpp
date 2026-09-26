@@ -1,48 +1,45 @@
 #include "converter/convert/asset_options.h"
 
 #include "converter/ascii_text.h"
-#include "converter/convert/vehicle_definition.h"
 #include "converter/file_io.h"
 
 namespace convert {
 
 namespace {
 
-constexpr const char* kVehicleCategory = "vehicles";
-constexpr const char* kAnimationCategory = "anims";
-constexpr const char* kPedCategory = "peds";
+// An asset category of --asset: the word that selects all of it and the
+// fields that record the selection.
+struct Category {
+    const char* name;
+    bool AssetOptions::*all;
+    std::vector<std::string> AssetOptions::*names;
+};
 
-// For "<category>/<name>" sets name (lower case) and returns true.
-bool AssetName(const std::string& path, const std::string& category, std::string& name) {
-    const std::string prefix = category + "/";
-    if (path.compare(0, prefix.size(), prefix) != 0 || path.size() == prefix.size() ||
-        path.find('/', prefix.size()) != std::string::npos) {
-        return false;
-    }
-    name = ToLowerAscii(path.substr(prefix.size()));
-    return true;
-}
+const Category kCategories[] = {
+    {"vehicles", &AssetOptions::allVehicles, &AssetOptions::vehicles},
+    {"anims", &AssetOptions::allAnimations, &AssetOptions::animations},
+    {"peds", &AssetOptions::allPeds, &AssetOptions::peds},
+};
 
 bool AddAsset(const std::string& path, AssetOptions& options, std::string& error) {
     options.assetsGiven = true;
-    std::string name;
-    if (path == kAnimationCategory) {
-        options.allAnimations = true;
-    } else if (path == kPedCategory) {
-        options.allPeds = true;
-    } else if (AssetName(path, kAnimationCategory, name)) {
-        options.animations.push_back(name);
-    } else if (AssetName(path, kPedCategory, name)) {
-        options.peds.push_back(name);
-    } else if (AssetName(path, kVehicleCategory, name)) {
-        options.vehicles.push_back(name);
-    } else {
-        error = "unsupported asset path '" + path +
-                "'; this build converts vehicles/<name>, anims, anims/<name>, peds and "
-                "peds/<name>";
-        return false;
+    std::string accepted;
+    for (const Category& category : kCategories) {
+        const std::string prefix = std::string(category.name) + "/";
+        if (path == category.name) {
+            options.*category.all = true;
+            return true;
+        }
+        if (path.compare(0, prefix.size(), prefix) == 0 && path.size() > prefix.size() &&
+            path.find('/', prefix.size()) == std::string::npos) {
+            (options.*category.names).push_back(ToLowerAscii(path.substr(prefix.size())));
+            return true;
+        }
+        accepted += (accepted.empty() ? "" : ", ") + std::string(category.name) + ", " +
+                    category.name + "/<name>";
     }
-    return true;
+    error = "unsupported asset path '" + path + "'; this build converts " + accepted;
+    return false;
 }
 
 }
@@ -71,17 +68,21 @@ bool ParseAssetOptions(const std::vector<std::wstring>& args, bool allowVerify, 
             return false;
         }
     }
-    const size_t named = options.vehicles.size() + options.animations.size() + options.peds.size();
-    if (!options.glbOverride.empty() &&
-        (named != 1 || options.allAnimations || options.allPeds)) {
-        error = "--glb needs exactly one --asset";
+    size_t named = 0;
+    bool wholeCategory = false;
+    for (const Category& category : kCategories) {
+        named += (options.*category.names).size();
+        wholeCategory = wholeCategory || options.*category.all;
+    }
+    if (!options.glbOverride.empty() && (named != 1 || wholeCategory)) {
+        error = "--glb needs exactly one --asset <category>/<name>";
         return false;
     }
     return true;
 }
 
-bool ResolveVehicleList(const GameFiles& files, AssetOptions& options, std::string& error) {
-    return options.assetsGiven || ListVehicleModels(files, options.vehicles, error);
+bool SelectsVehicles(const AssetOptions& options) {
+    return !options.assetsGiven || options.allVehicles || !options.vehicles.empty();
 }
 
 bool SelectsAnimations(const AssetOptions& options) {
@@ -90,10 +91,6 @@ bool SelectsAnimations(const AssetOptions& options) {
 
 bool SelectsPeds(const AssetOptions& options) {
     return !options.assetsGiven || options.allPeds || !options.peds.empty();
-}
-
-bool SelectsVehicles(const AssetOptions& options) {
-    return !options.assetsGiven || !options.vehicles.empty();
 }
 
 }

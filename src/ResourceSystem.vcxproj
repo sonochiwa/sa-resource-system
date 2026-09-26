@@ -59,6 +59,7 @@
       <AdditionalIncludeDirectories>$(SolutionDir)src;$(SolutionDir)vendor\minhook\include;$(SolutionDir)vendor\cgltf\include;$(SolutionDir)vendor\stb\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
+      <AdditionalDependencies>bcrypt.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <SubSystem>Windows</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
     </Link>
@@ -79,6 +80,7 @@
       <AdditionalIncludeDirectories>$(SolutionDir)src;$(SolutionDir)vendor\minhook\include;$(SolutionDir)vendor\cgltf\include;$(SolutionDir)vendor\stb\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
+      <AdditionalDependencies>bcrypt.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <SubSystem>Windows</SubSystem>
       <EnableCOMDATFolding>true</EnableCOMDATFolding>
       <OptimizeReferences>true</OptimizeReferences>
@@ -95,6 +97,7 @@
     <ClCompile Include="autotest\ped_dump.cpp" />
     <ClCompile Include="autotest\txd_dump.cpp" />
     <ClCompile Include="autotest\vehicle_dump.cpp" />
+    <ClCompile Include="autotest\watchdog.cpp" />
     <ClCompile Include="core\file.cpp" />
     <ClCompile Include="core\hook.cpp" />
     <ClCompile Include="core\json.cpp" />
@@ -124,14 +127,18 @@
     <ClCompile Include="ped\ped_skeleton.cpp" />
     <ClCompile Include="ped\skin_stream.cpp" />
     <ClCompile Include="streaming\streaming_hooks.cpp" />
+    <ClCompile Include="texture\bcn_encoder.cpp" />
+    <ClCompile Include="texture\cache_key.cpp" />
+    <ClCompile Include="texture\dds_file.cpp" />
     <ClCompile Include="texture\image.cpp" />
-    <ClCompile Include="texture\raster_builder.cpp" />
+    <ClCompile Include="texture\native_txd.cpp" />
     <ClCompile Include="texture\stb_image_impl.cpp">
       <WarningLevel>Level3</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
       <PreprocessorDefinitions>STB_IMAGE_IMPLEMENTATION;STBI_ONLY_PNG;STBI_ONLY_JPEG;STBI_NO_STDIO;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ObjectFileName>$(IntDir)stb_%(Filename).obj</ObjectFileName>
     </ClCompile>
+    <ClCompile Include="texture\texture_cache.cpp" />
     <ClCompile Include="texture\txd_builder.cpp" />
     <ClCompile Include="vehicle\frame_names.cpp" />
     <ClCompile Include="vehicle\hierarchy_plan.cpp" />
@@ -181,6 +188,7 @@
     <ClInclude Include="autotest\dump_text.h" />
     <ClInclude Include="autotest\txd_dump.h" />
     <ClInclude Include="autotest\vehicle_dump.h" />
+    <ClInclude Include="autotest\watchdog.h" />
     <ClInclude Include="core\file.h" />
     <ClInclude Include="core\hook.h" />
     <ClInclude Include="core\json.h" />
@@ -201,8 +209,12 @@
     <ClInclude Include="model\material_builder.h" />
     <ClInclude Include="model\mesh_data.h" />
     <ClInclude Include="model\transform.h" />
+    <ClInclude Include="texture\bcn_encoder.h" />
+    <ClInclude Include="texture\cache_key.h" />
+    <ClInclude Include="texture\dds_file.h" />
     <ClInclude Include="texture\image.h" />
-    <ClInclude Include="texture\raster_builder.h" />
+    <ClInclude Include="texture\native_txd.h" />
+    <ClInclude Include="texture\texture_cache.h" />
     <ClInclude Include="texture\txd_builder.h" />
     <ClInclude Include="vehicle\frame_names.h" />
     <ClInclude Include="vehicle\hierarchy_plan.h" />

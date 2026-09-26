@@ -1,5 +1,6 @@
 #pragma once
 
+#include "converter/formats/texture_native.h"
 #include "converter/librw_session.h"
 
 #include <cstdint>
@@ -21,6 +22,9 @@ struct TextureImage {
     std::string rasterFormat;
     // Filter mode (low byte) and U/V addressing (next two nibbles) of the TXD entry.
     uint32_t filterAddressing = 0;
+    // The Direct3D native texture as stored, when the TXD holds one.
+    bool hasNative = false;
+    formats::NativeTexture native;
 };
 
 struct TextureDictionary {

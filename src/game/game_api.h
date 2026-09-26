@@ -28,12 +28,11 @@ void SetRemapTxdSlot(void* modelInfo, size_t index, int16_t slot);
 // Replaces the model's colour combinations (at most eight) with palette
 // indices: primary, secondary, tertiary, quaternary.
 void SetVehicleColours(void* modelInfo, const uint8_t (*combinations)[4], size_t count);
+void SetVehicleDoorCount(void* modelInfo, uint8_t doors);
 
 // CTxdStore slots.
 RwTexDictionary* TxdDictionary(int32_t index);
 int16_t TxdRefCount(int32_t index);
-bool SetTxdDictionary(int32_t index, RwTexDictionary* dictionary);
-void SetupTxdParent(int32_t index);
 
 // Makes RwTextureRead look in vehicle.txd before the current dictionary,
 // as the game does while it reads a vehicle or an upgrade.
@@ -50,6 +49,7 @@ void ReadReflectionPlugin(RpMaterial* material, const void* data, uint32_t lengt
 void ReadSpecularPlugin(RpMaterial* material, const void* data, uint32_t length);
 void ReadNightColourPlugin(RpGeometry* geometry, const void* data, uint32_t length);
 void Read2dEffectPlugin(RpGeometry* geometry, const void* data, uint32_t length);
+uint32_t Geometry2dfxCount(const RpGeometry* geometry);
 
 // The vehicle.txd dictionary, or nullptr before the game loaded it.
 RwTexDictionary* VehicleTxd();
@@ -86,5 +86,12 @@ void ReadSkinPlugin(RpGeometry* geometry, const void* data, uint32_t length);
 // A frame's HAnim bone ID (-1 without one) and the hierarchy it carries.
 int32_t FrameBoneId(const RwFrame* frame);
 RpHAnimHierarchy* FrameHierarchy(const RwFrame* frame);
+
+// Debug autotest only (the sites are verified there): locks a raster level
+// for reading, with the level's size in the raster fields, and the
+// D3DFORMAT of the raster.
+uint8_t* LockRasterForRead(RwRaster* raster, int32_t level);
+void UnlockRaster(RwRaster* raster);
+uint32_t RasterDirect3DFormat(const RwRaster* raster);
 
 }  // namespace game

@@ -3,8 +3,11 @@
 #include "game/game_api.h"
 #include "game/rw_api.h"
 
+#include <windows.h>
+
 #include <algorithm>
 #include <cstddef>
+#include <string>
 #include <vector>
 
 namespace autotest {
@@ -28,17 +31,46 @@ game::RwV3d Subtract(const game::RwV3d& a, const game::RwV3d& b) {
     return {a.x - b.x, a.y - b.y, a.z - b.z};
 }
 
-void AddCorner(const game::RpGeometry* geometry, uint16_t index, CornerSums& sums) {
-    const game::RwV3d& p = geometry->morphTarget[0].verts[index];
+game::RwV3d Rotate(const game::RwMatrix& m, const game::RwV3d& v) {
+    return {m.right.x * v.x + m.up.x * v.y + m.at.x * v.z,
+            m.right.y * v.x + m.up.y * v.y + m.at.y * v.z,
+            m.right.z * v.x + m.up.z * v.y + m.at.z * v.z};
+}
+
+game::RwV3d Place(const game::RwMatrix& m, const game::RwV3d& v) {
+    const game::RwV3d r = Rotate(m, v);
+    return {r.x + m.pos.x, r.y + m.pos.y, r.z + m.pos.z};
+}
+
+game::RwMatrix Compose(const game::RwMatrix& parent, const game::RwMatrix& local) {
+    game::RwMatrix result = local;
+    result.right = Rotate(parent, local.right);
+    result.up = Rotate(parent, local.up);
+    result.at = Rotate(parent, local.at);
+    result.pos = Place(parent, local.pos);
+    return result;
+}
+
+game::RwMatrix IdentityMatrix() {
+    game::RwMatrix m = {};
+    m.right.x = m.up.y = m.at.z = 1.0f;
+    return m;
+}
+
+// Positions and normals in model space, so atomics compare wherever their frame sits.
+void AddCorner(const game::RpGeometry* geometry, const game::RwMatrix& world, uint16_t index,
+               CornerSums& sums) {
+    const game::RwV3d p = Place(world, geometry->morphTarget[0].verts[index]);
     const double values[3] = {p.x, p.y, p.z};
     for (int i = 0; i < 3; ++i) {
         sums.position[i] += values[i];
         sums.cross[i] += values[i] * values[(i + 1) % 3];
     }
     if (const game::RwV3d* normals = geometry->morphTarget[0].normals) {
-        sums.normal[0] += normals[index].x;
-        sums.normal[1] += normals[index].y;
-        sums.normal[2] += normals[index].z;
+        const game::RwV3d n = Rotate(world, normals[index]);
+        sums.normal[0] += n.x;
+        sums.normal[1] += n.y;
+        sums.normal[2] += n.z;
     }
     for (int set = 0; set < geometry->numTexCoordSets && set < 2; ++set) {
         sums.uv[set][0] += geometry->texCoords[set][index].u;
@@ -86,12 +118,12 @@ std::string Averages(const double* values, int count, size_t divisor) {
     return text + ")";
 }
 
-std::string CornerLine(const game::RpGeometry* geometry) {
+std::string CornerLine(const game::RpGeometry* geometry, const game::RwMatrix& world) {
     CornerSums sums;
     for (int32_t i = 0; i < geometry->numTriangles; ++i) {
         const game::RpTriangle& triangle = geometry->triangles[i];
         for (const uint16_t corner : triangle.vertIndex) {
-            AddCorner(geometry, corner, sums);
+            AddCorner(geometry, world, corner, sums);
         }
         AddWinding(geometry, triangle, sums);
     }
@@ -132,13 +164,16 @@ std::string MaterialLine(const game::RpMaterial* material, int32_t triangles) {
     return line;
 }
 
-Lines GeometryBlock(const game::RpGeometry* geometry) {
+Lines GeometryBlock(const game::RpGeometry* geometry, const game::RwMatrix& world) {
     const game::RwSphere& sphere = geometry->morphTarget[0].boundingSphere;
     Lines lines = {Format("  geometry flags=0x%08X verts=%d tris=%d uvsets=%d materials=%d",
                           geometry->flags, geometry->numVertices, geometry->numTriangles,
                           geometry->numTexCoordSets, geometry->matList.numMaterials) +
                    " sphere=" + Vector(sphere.center) + " r=" + Number(sphere.radius)};
-    lines.push_back(CornerLine(geometry));
+    if (const uint32_t effects = game::Geometry2dfxCount(geometry)) {
+        lines.back() += Format(" 2dfx=%u", effects);
+    }
+    lines.push_back(CornerLine(geometry, world));
     std::vector<int32_t> perMaterial(static_cast<size_t>(geometry->matList.numMaterials), 0);
     for (int32_t i = 0; i < geometry->numTriangles; ++i) {
         const uint16_t slot = geometry->triangles[i].matIndex;
@@ -161,28 +196,40 @@ std::string MatrixText(const game::RwMatrix& m) {
            " at=" + Vector(m.at);
 }
 
-}  // namespace
+// A render callback of gta_sa.exe as its address; one of another module as
+// module+offset, since modules load at other addresses in every run.
+std::string CallbackText(const void* callback) {
+    HMODULE module = nullptr;
+    wchar_t path[MAX_PATH] = {};
+    if (!callback ||
+        !GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                                GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                            static_cast<LPCWSTR>(callback), &module) ||
+        module == GetModuleHandleW(nullptr) || !GetModuleFileNameW(module, path, MAX_PATH)) {
+        return Format("0x%08X", reinterpret_cast<uintptr_t>(callback));
+    }
+    std::wstring name = path;
+    name = name.substr(name.find_last_of(L'\\') + 1);
+    std::replace(name.begin(), name.end(), L' ', L'_');
+    return Format("%ls+0x%X", name.c_str(),
+                  static_cast<unsigned>(reinterpret_cast<uintptr_t>(callback) -
+                                        reinterpret_cast<uintptr_t>(module)));
+}
 
-Lines AtomicBlock(const game::RpAtomic* atomic) {
-    Lines lines = {Format("atomic flags=0x%02X vis=0x%04X render=0x%08X pipe=0x%08X",
-                          atomic->object.flags, game::AtomicVisibilityFlags(atomic),
-                          reinterpret_cast<uintptr_t>(atomic->renderCallBack),
-                          reinterpret_cast<uintptr_t>(atomic->pipeline))};
+Lines AtomicLines(const game::RpAtomic* atomic, const game::RwMatrix& world) {
+    Lines lines = {Format("atomic flags=0x%02X vis=0x%04X render=", atomic->object.flags,
+                          game::AtomicVisibilityFlags(atomic)) +
+                   CallbackText(reinterpret_cast<const void*>(atomic->renderCallBack)) +
+                   Format(" pipe=0x%08X", reinterpret_cast<uintptr_t>(atomic->pipeline))};
     if (atomic->geometry) {
-        const Lines geometry = GeometryBlock(atomic->geometry);
+        const Lines geometry = GeometryBlock(atomic->geometry, world);
         lines.insert(lines.end(), geometry.begin(), geometry.end());
     }
     return lines;
 }
 
-Lines DetachedAtomicBlock(const game::RpAtomic* atomic) {
-    const auto* frame = static_cast<const game::RwFrame*>(atomic->object.parent);
-    Lines lines = {frame ? "frame" + MatrixText(frame->modelling) : "no frame"};
-    Indent(lines, AtomicBlock(atomic), "  ");
-    return lines;
-}
-
-Lines FrameBlock(game::RwFrame* frame) {
+Lines FrameTree(game::RwFrame* frame, const game::RwMatrix& parentWorld) {
+    const game::RwMatrix world = Compose(parentWorld, frame->modelling);
     Lines lines = {Format("frame %s id=%d", game::FrameName(frame),
                           game::FrameHierarchyId(frame)) +
                    MatrixText(frame->modelling)};
@@ -192,16 +239,30 @@ Lines FrameBlock(game::RwFrame* frame) {
         const auto* atomic = reinterpret_cast<const game::RpAtomic*>(
             reinterpret_cast<const uint8_t*>(link) - offsetof(game::RpAtomic, inFrameList));
         if (atomic->object.type == kObjectTypeAtomic) {
-            children.push_back(AtomicBlock(atomic));
+            children.push_back(AtomicLines(atomic, world));
         }
     }
     for (game::RwFrame* child = frame->child; child; child = child->next) {
-        children.push_back(FrameBlock(child));
+        children.push_back(FrameTree(child, world));
     }
     std::sort(children.begin(), children.end());
     for (const Lines& child : children) {
         Indent(lines, child, "  ");
     }
+    return lines;
+}
+
+}  // namespace
+
+Lines FrameBlock(game::RwFrame* root) {
+    return FrameTree(root, IdentityMatrix());
+}
+
+Lines DetachedAtomicBlock(const game::RpAtomic* atomic) {
+    const auto* frame = static_cast<const game::RwFrame*>(atomic->object.parent);
+    const game::RwMatrix world = frame ? frame->modelling : IdentityMatrix();
+    Lines lines = {frame ? "frame" + MatrixText(frame->modelling) : "no frame"};
+    Indent(lines, AtomicLines(atomic, world), "  ");
     return lines;
 }
 

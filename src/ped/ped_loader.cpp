@@ -29,6 +29,7 @@ game::RpGeometry* BuildGeometry(const model::GltfDocument& document, const Skele
     if (!model::AppendMesh(document, plan.meshNode->mesh, model::Identity(), mesh, error)) {
         return nullptr;
     }
+    model::WeldVertices(mesh);
     std::vector<uint8_t> skin;
     if (!SkinStream(mesh, plan.boneOfJoint, plan.inverseBinds, skin, error)) {
         return nullptr;
@@ -98,7 +99,7 @@ bool LoadClump(game::RwStream* stream, int32_t modelId) {
     return true;
 }
 
-game::RwTexDictionary* BuildTxd(int32_t txdIndex) {
+std::vector<uint8_t> BuildTxd(int32_t txdIndex) {
     for (const vfs::PedAsset& asset : vfs::Peds()) {
         void* modelInfo = game::ModelInfo(asset.legacyId);
         if (!modelInfo || !game::IsPedModel(modelInfo) ||
@@ -109,7 +110,7 @@ game::RwTexDictionary* BuildTxd(int32_t txdIndex) {
         std::string error;
         if (!document.Load(asset.glbPath, error)) {
             core::Log("%s: %s; loading the TXD instead", asset.modelName.c_str(), error.c_str());
-            return nullptr;
+            return {};
         }
         texture::DictionarySource source;
         source.glbDirectory = asset.directory;
@@ -119,7 +120,7 @@ game::RwTexDictionary* BuildTxd(int32_t txdIndex) {
                   txdIndex);
         return texture::BuildDictionary(document, source);
     }
-    return nullptr;
+    return {};
 }
 
 bool LoadedFromAsset(int32_t modelId) {

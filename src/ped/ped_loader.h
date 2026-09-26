@@ -3,6 +3,7 @@
 #include "game/rw_types.h"
 
 #include <cstdint>
+#include <vector>
 
 namespace ped {
 
@@ -13,9 +14,9 @@ namespace ped {
 // caller can load the DFF as usual.
 bool LoadClump(game::RwStream* stream, int32_t modelId);
 
-// The texture dictionary of a ped asset's TXD slot, built from the glb's
-// images and the loose PNG files beside it, or nullptr.
-game::RwTexDictionary* BuildTxd(int32_t txdIndex);
+// The TXD file of a ped asset's TXD slot, built from the glb's images and the
+// loose PNG files beside it; empty for other slots and on failure.
+std::vector<uint8_t> BuildTxd(int32_t txdIndex);
 
 // True when the model was last built from its content asset.
 bool LoadedFromAsset(int32_t modelId);

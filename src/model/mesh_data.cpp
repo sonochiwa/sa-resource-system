@@ -140,11 +140,10 @@ void AppendVertices(const PrimitiveInputs& inputs, const Mat4& bake, size_t base
     }
 }
 
+// Every primitive is a material slot of its own, as every RW material of a
+// geometry is a primitive in the converted glb, even when two share one glTF
+// material.
 uint32_t MaterialSlot(const cgltf_material* material, MeshData& out) {
-    const auto found = std::find(out.materials.begin(), out.materials.end(), material);
-    if (found != out.materials.end()) {
-        return static_cast<uint32_t>(found - out.materials.begin());
-    }
     out.materials.push_back(material);
     return static_cast<uint32_t>(out.materials.size() - 1);
 }
@@ -263,6 +262,66 @@ bool AppendMesh(const GltfDocument& document, const cgltf_mesh* mesh, const Mat4
         PadTo(out.weights, count, kFirstJointOnly);
     }
     return true;
+}
+
+namespace {
+
+template <typename T>
+void AppendBytes(std::string& key, const std::vector<T>& values, size_t index, size_t width) {
+    if (!values.empty()) {
+        key.append(reinterpret_cast<const char*>(&values[index * width]), sizeof(T) * width);
+    }
+}
+
+template <typename T>
+void Compact(std::vector<T>& values, const std::vector<uint32_t>& kept, size_t width) {
+    if (values.empty()) {
+        return;
+    }
+    std::vector<T> result;
+    result.reserve(kept.size() * width);
+    for (const uint32_t index : kept) {
+        result.insert(result.end(), values.begin() + index * width,
+                      values.begin() + (index + 1) * width);
+    }
+    values.swap(result);
+}
+
+}  // namespace
+
+void WeldVertices(MeshData& mesh) {
+    std::map<std::string, uint32_t> seen;
+    std::vector<uint32_t> remap(mesh.positions.size());
+    std::vector<uint32_t> kept;
+    for (size_t i = 0; i < mesh.positions.size(); ++i) {
+        std::string key;
+        AppendBytes(key, mesh.positions, i, 1);
+        AppendBytes(key, mesh.normals, i, 1);
+        AppendBytes(key, mesh.uv0, i, 2);
+        AppendBytes(key, mesh.uv1, i, 2);
+        AppendBytes(key, mesh.colors, i, 1);
+        AppendBytes(key, mesh.nightColors, i, 1);
+        AppendBytes(key, mesh.joints, i, 1);
+        AppendBytes(key, mesh.weights, i, 1);
+        const auto inserted = seen.emplace(key, static_cast<uint32_t>(kept.size()));
+        if (inserted.second) {
+            kept.push_back(static_cast<uint32_t>(i));
+        }
+        remap[i] = inserted.first->second;
+    }
+    for (Triangle& triangle : mesh.triangles) {
+        for (uint32_t& vertex : triangle.vertices) {
+            vertex = remap[vertex];
+        }
+    }
+    Compact(mesh.positions, kept, 1);
+    Compact(mesh.normals, kept, 1);
+    Compact(mesh.uv0, kept, 2);
+    Compact(mesh.uv1, kept, 2);
+    Compact(mesh.colors, kept, 1);
+    Compact(mesh.nightColors, kept, 1);
+    Compact(mesh.joints, kept, 1);
+    Compact(mesh.weights, kept, 1);
 }
 
 }  // namespace model

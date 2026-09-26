@@ -19,6 +19,10 @@ struct RgbaImage {
 // Decodes a PNG (8 or 16 bit, any colour type) or baseline JPEG.
 bool DecodeImage(const uint8_t* data, size_t size, RgbaImage& image);
 
+// Tells from the headers of a PNG or JPEG file, without decoding it, whether
+// a raster built from it has alpha. False for other files.
+bool PeekAlpha(const uint8_t* data, size_t size, bool& alpha);
+
 // Box-filters the image to half size, at least 1x1.
 RgbaImage HalfSize(const RgbaImage& image);
 

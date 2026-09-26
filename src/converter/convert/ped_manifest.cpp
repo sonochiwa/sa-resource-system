@@ -1,6 +1,7 @@
 #include "converter/convert/ped_manifest.h"
 
 #include "converter/ascii_text.h"
+#include "converter/convert/loose_textures.h"
 #include "converter/json_writer.h"
 
 #include <iterator>
@@ -59,7 +60,9 @@ bool IsVoiceName(const std::string& name) {
 
 }
 
-bool BuildPedManifest(const PedDefinition& definition, std::string& manifest, std::string& error) {
+bool BuildPedManifest(const PedDefinition& definition,
+                      const std::vector<const TextureImage*>& looseTextures, std::string& manifest,
+                      std::string& error) {
     if ((definition.flags & ~kBuysDrugs) != 0) {
         error = "flags " + FormatHex(definition.flags, 4) + " have bits without a name";
         return false;
@@ -98,17 +101,19 @@ bool BuildPedManifest(const PedDefinition& definition, std::string& manifest, st
     json.StringField("min", definition.voiceMin);
     json.StringField("max", definition.voiceMax);
     json.EndObject();
+    WriteLooseTextureSettings(json, looseTextures);
     json.EndObject();
     manifest = json.Text();
     return true;
 }
 
-std::string BuildLoadedByNameManifest() {
+std::string BuildLoadedByNameManifest(const std::vector<const TextureImage*>& looseTextures) {
     JsonWriter json;
     json.BeginObject();
     json.IntField("formatVersion", 1);
     json.StringField("type", "ped");
     json.BoolField("loadedByName", true);
+    WriteLooseTextureSettings(json, looseTextures);
     json.EndObject();
     return json.Text();
 }

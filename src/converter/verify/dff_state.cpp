@@ -3,7 +3,6 @@
 #include "converter/ascii_text.h"
 #include "converter/convert/mesh_builder.h"
 
-#include <map>
 #include <set>
 
 namespace verify {
@@ -20,7 +19,6 @@ MaterialState DescribeMaterial(const convert::SourceMaterial& source) {
     MaterialState material;
     material.colour = {source.colour.r, source.colour.g, source.colour.b, source.colour.a};
     material.texture = source.textured ? source.texture : std::string();
-    material.textureFilter = source.textured ? LoaderFilterFromRw(source.filterAddressing) : 0;
     material.ambient = source.ambient;
     material.diffuse = source.diffuse;
     material.specular = source.specular;
@@ -32,8 +30,7 @@ MaterialState DescribeMaterial(const convert::SourceMaterial& source) {
             material.envFramebufferAlpha = slot.frameBufferAlpha != 0;
         }
     }
-    // The format keeps reflection values only inside envMap.
-    material.reflection = material.envMap && source.hasReflection;
+    material.reflection = source.hasReflection;
     if (material.reflection) {
         const formats::ReflectionMaterial& r = source.reflection;
         material.reflectionValues = {r.scaleX, r.scaleY, r.offsetX, r.offsetY, r.shininess};
@@ -100,13 +97,8 @@ void DescribeTextures(const std::vector<GeometryState>& geometries,
                       const convert::TextureDictionary& modelTextures,
                       std::vector<TextureState>& textures) {
     std::set<std::string> names;
-    // The first material that samples a texture sets its filter.
-    std::map<std::string, uint32_t> sampled;
     for (const GeometryState& geometry : geometries) {
         for (const MaterialState& material : geometry.materials) {
-            if (!material.texture.empty()) {
-                sampled.emplace(ToLowerAscii(material.texture), material.textureFilter);
-            }
             for (const std::string* name :
                  {&material.texture, &material.envTexture, &material.specularTexture}) {
                 if (!name->empty()) {
@@ -116,17 +108,48 @@ void DescribeTextures(const std::vector<GeometryState>& geometries,
         }
     }
     for (const std::string& name : names) {
-        const convert::TextureImage* image = shared.Find(name);
-        image = image != nullptr ? image : modelTextures.Find(name);
-        if (image == nullptr) {
-            continue;
+        const convert::TextureImage* sharedImage = shared.Find(name);
+        const convert::TextureImage* image =
+            sharedImage != nullptr ? sharedImage : modelTextures.Find(name);
+        if (image != nullptr) {
+            textures.push_back(DescribeTexture(*image));
+            textures.back().own = sharedImage == nullptr;
         }
-        const auto filter = sampled.find(name);
-        textures.push_back(TextureState{image->name, filter != sampled.end(),
-                                        filter != sampled.end() ? filter->second : 0,
-                                        image->hasAlpha, image->width, image->height,
-                                        image->rgba});
     }
+}
+
+// The model dictionary's textures that no material resolves to (vehicle.txd
+// comes first): the converter keeps them as loose PNG files.
+void DescribeLooseTextures(const std::vector<TextureState>& used,
+                           const convert::TextureDictionary& modelTextures,
+                           std::vector<TextureState>& loose) {
+    std::set<std::string> names;
+    for (const TextureState& texture : used) {
+        if (texture.own) {
+            names.insert(ToLowerAscii(texture.name));
+        }
+    }
+    for (const convert::TextureImage& image : modelTextures.textures) {
+        if (names.count(ToLowerAscii(image.name)) == 0) {
+            loose.push_back(DescribeTexture(image));
+        }
+    }
+}
+
+// The runtime raster of a TXD texture; without a Direct3D native texture
+// nothing is known about it.
+TextureState DescribeTexture(const convert::TextureImage& image) {
+    TextureState texture;
+    texture.name = image.name;
+    texture.own = true;
+    texture.filterAddressing = image.filterAddressing & 0xFFFF;
+    texture.rasterFormat = image.hasNative ? image.native.rasterFormat : 0;
+    texture.levels = image.hasNative ? image.native.levels.size() : 0;
+    texture.alpha = image.hasAlpha;
+    texture.width = image.width;
+    texture.height = image.height;
+    texture.rgba = image.rgba;
+    return texture;
 }
 
 }

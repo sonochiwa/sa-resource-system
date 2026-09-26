@@ -128,51 +128,13 @@ RwTexture* RwTextureRead(const char* name, const char* maskName) {
     return At<RwTexture*(const char*, const char*)>(kRwTextureRead)(name, maskName);
 }
 
-RwTexture* RwTextureCreate(RwRaster* raster) {
-    return At<RwTexture*(RwRaster*)>(kRwTextureCreate)(raster);
-}
-
 int32_t RwTextureDestroy(RwTexture* texture) {
     return At<int32_t(RwTexture*)>(kRwTextureDestroy)(texture);
-}
-
-RwTexture* RwTextureSetName(RwTexture* texture, const char* name) {
-    return At<RwTexture*(RwTexture*, const char*)>(kRwTextureSetName)(texture, name);
-}
-
-RwTexDictionary* RwTexDictionaryCreate() {
-    return At<RwTexDictionary*()>(kRwTexDictionaryCreate)();
-}
-
-int32_t RwTexDictionaryDestroy(RwTexDictionary* dictionary) {
-    return At<int32_t(RwTexDictionary*)>(kRwTexDictionaryDestroy)(dictionary);
-}
-
-RwTexture* RwTexDictionaryAddTexture(RwTexDictionary* dictionary, RwTexture* texture) {
-    return At<RwTexture*(RwTexDictionary*, RwTexture*)>(kRwTexDictionaryAddTexture)(dictionary,
-                                                                                   texture);
 }
 
 RwTexture* RwTexDictionaryFindNamedTexture(RwTexDictionary* dictionary, const char* name) {
     return At<RwTexture*(RwTexDictionary*, const char*)>(kRwTexDictionaryFindNamedTexture)(
         dictionary, name);
-}
-
-RwRaster* RwRasterCreate(int32_t width, int32_t height, int32_t depth, int32_t flags) {
-    return At<RwRaster*(int32_t, int32_t, int32_t, int32_t)>(kRwRasterCreate)(width, height,
-                                                                              depth, flags);
-}
-
-int32_t RwRasterDestroy(RwRaster* raster) {
-    return At<int32_t(RwRaster*)>(kRwRasterDestroy)(raster);
-}
-
-uint8_t* RwRasterLock(RwRaster* raster, uint8_t level, int32_t lockMode) {
-    return At<uint8_t*(RwRaster*, uint8_t, int32_t)>(kRwRasterLock)(raster, level, lockMode);
-}
-
-RwRaster* RwRasterUnlock(RwRaster* raster) {
-    return At<RwRaster*(RwRaster*)>(kRwRasterUnlock)(raster);
 }
 
 int32_t RwRasterGetNumLevels(RwRaster* raster) {

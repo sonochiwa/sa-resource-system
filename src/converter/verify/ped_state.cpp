@@ -74,25 +74,6 @@ void DropMissingTextures(const convert::TextureDictionary& modelTextures, Geomet
             explanations.push_back("material texture " + material.texture +
                                    " is not in the TXD; the game loads the material without it");
             material.texture.clear();
-            material.textureFilter = 0;
-        }
-    }
-}
-
-void AddReferenceTextures(const convert::TextureDictionary& modelTextures, PedState& state,
-                          std::vector<std::string>& explanations) {
-    const convert::TextureDictionary noShared;
-    DescribeTextures(state.model.geometries, noShared, modelTextures, state.model.textures);
-    for (const convert::TextureImage& image : modelTextures.textures) {
-        const bool named = std::any_of(
-            state.model.textures.begin(), state.model.textures.end(),
-            [&](const TextureState& texture) { return SameName(texture.name, image.name); });
-        if (!named) {
-            explanations.push_back("texture " + image.name +
-                                   ": no material samples it; kept as a loose PNG with the "
-                                   "loader's default filter");
-            state.model.textures.push_back(TextureState{image.name, false, 0, image.hasAlpha,
-                                                        image.width, image.height, image.rgba});
         }
     }
 }
@@ -224,33 +205,6 @@ void ReadInverseBinds(const cgltf_skin& skin, const std::vector<int32_t>& boneId
     }
 }
 
-void AddLooseTextures(const std::filesystem::path& glbPath, PedState& state,
-                      std::vector<std::string>& problems) {
-    std::error_code code;
-    for (const auto& entry : std::filesystem::directory_iterator(glbPath.parent_path(), code)) {
-        if (ToLowerAscii(PathToUtf8(entry.path().extension())) != ".png") {
-            continue;
-        }
-        TextureState texture;
-        texture.name = PathToUtf8(entry.path().stem());
-        const bool named = std::any_of(
-            state.model.textures.begin(), state.model.textures.end(),
-            [&](const TextureState& other) { return SameName(other.name, texture.name); });
-        std::vector<uint8_t> png;
-        std::string error;
-        if (named) {
-            continue;
-        }
-        if (!ReadFileBytes(entry.path(), png, error) ||
-            !convert::DecodePng(png, texture.width, texture.height, texture.rgba, texture.alpha,
-                                error)) {
-            problems.push_back("loose texture " + texture.name + ": " + error);
-            continue;
-        }
-        state.model.textures.push_back(texture);
-    }
-}
-
 }
 
 void BuildPedReference(const convert::SourceModel& model,
@@ -276,7 +230,9 @@ void BuildPedReference(const convert::SourceModel& model,
     RemapBones(geometry, stockOf);
     DropMissingTextures(modelTextures, geometry, explanations);
     state.model.geometries.push_back(std::move(geometry));
-    AddReferenceTextures(modelTextures, state, explanations);
+    const convert::TextureDictionary noShared;
+    DescribeTextures(state.model.geometries, noShared, modelTextures, state.model.textures);
+    DescribeLooseTextures(state.model.textures, modelTextures, state.model.looseTextures);
     const formats::Skin& skin = model.geometries[0].skin;
     for (const convert::StockBone& bone : convert::kStockBones) {
         state.boneIds.push_back(bone.boneId);
@@ -289,7 +245,8 @@ void BuildPedReference(const convert::SourceModel& model,
 }
 
 bool BuildPedGlbState(const gltf::LoadedGlb& glb, const std::filesystem::path& glbPath,
-                      PedState& state, std::vector<std::string>& problems, std::string& error) {
+                      const std::filesystem::path& textureCache, PedState& state,
+                      std::vector<std::string>& problems, std::string& error) {
     const cgltf_data* data = glb.Data();
     const cgltf_node* root = FindRoot(data, error);
     const cgltf_node* meshNode = root != nullptr ? FindSkinnedMesh(data, error) : nullptr;
@@ -314,8 +271,9 @@ bool BuildPedGlbState(const gltf::LoadedGlb& glb, const std::filesystem::path& g
     JsonValue storage;
     state.model.geometries.push_back(ReadGeometry(
         meshNode->mesh, ReadGtasaExtras(meshNode->mesh->extras, storage), problems, boneOfJoint));
-    ReadTextures(glb, glbPath, state.model.geometries, state.model.textures, problems);
-    AddLooseTextures(glbPath, state, problems);
+    ReadTextures(glb, glbPath, textureCache, state.model.geometries, state.model.textures,
+                 problems);
+    ReadLooseTextures(glbPath.parent_path(), textureCache, state.model.looseTextures, problems);
     ReadInverseBinds(skin, boneIds, state);
     return true;
 }

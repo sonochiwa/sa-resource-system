@@ -67,13 +67,16 @@ bool BuildPaintjobs(GameFiles& files, LibrwSession& session, const std::string& 
         const int variant = static_cast<int>(document.variants.size());
         document.variants.push_back(txds[k]);
         std::map<int, int> copies;
-        for (const auto& [material, filterAddressing] : materials.RemapMaterials()) {
-            const int texture = textures.EmbeddedTexture(paintjob, filterAddressing, error);
-            if (texture < 0) {
+        for (const auto& remap : materials.RemapMaterials()) {
+            const int material = remap.first;
+            const int texture = textures.EmbeddedTexture(paintjob, error);
+            const int copy = texture < 0 ? -1
+                                         : materials.PaintjobCopy(material, texture, paintjob,
+                                                                  txds[k], error);
+            if (copy < 0) {
                 return false;
             }
-            copies[material] =
-                materials.PaintjobCopy(material, texture, paintjob.hasAlpha, txds[k]);
+            copies[material] = copy;
         }
         MapVariant(document, variant, copies);
     }

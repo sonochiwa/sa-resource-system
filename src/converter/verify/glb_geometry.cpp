@@ -131,6 +131,13 @@ std::array<float, 2> ReadVec2(const JsonValue* value, std::array<float, 2> fallb
     return {static_cast<float>(value->items[0].number), static_cast<float>(value->items[1].number)};
 }
 
+void ReadReflection(const JsonValue& value, MaterialState& material) {
+    const std::array<float, 2> scale = ReadVec2(value.Find("scale"), {1.0f, 1.0f});
+    const std::array<float, 2> offset = ReadVec2(value.Find("transScale"), {1.0f, 1.0f});
+    material.reflectionValues = {scale[0], scale[1], offset[0], offset[1],
+                                 static_cast<float>(value.NumberOr("shininess", 0.0))};
+}
+
 void ReadEnvMap(const JsonValue& env, MaterialState& material) {
     material.envMap = true;
     material.envTexture = TextureRefName(env.StringOr("texture", ""));
@@ -139,10 +146,7 @@ void ReadEnvMap(const JsonValue& env, MaterialState& material) {
     material.reflection = env.Find("scale") != nullptr || env.Find("transScale") != nullptr ||
                           env.Find("shininess") != nullptr;
     if (material.reflection) {
-        const std::array<float, 2> scale = ReadVec2(env.Find("scale"), {1.0f, 1.0f});
-        const std::array<float, 2> offset = ReadVec2(env.Find("transScale"), {1.0f, 1.0f});
-        material.reflectionValues = {scale[0], scale[1], offset[0], offset[1],
-                                     static_cast<float>(env.NumberOr("shininess", 0.0))};
+        ReadReflection(env, material);
     }
 }
 
@@ -159,6 +163,9 @@ void ApplyGtasa(const JsonValue& gtasa, MaterialState& material) {
     }
     if (const JsonValue* env = gtasa.Find("envMap")) {
         ReadEnvMap(*env, material);
+    } else if (const JsonValue* reflection = gtasa.Find("reflection")) {
+        material.reflection = true;
+        ReadReflection(*reflection, material);
     }
     if (const JsonValue* specular = gtasa.Find("specular")) {
         material.specularMaterial = true;
@@ -179,7 +186,6 @@ MaterialState ReadMaterial(const cgltf_material* source) {
     const cgltf_texture* texture = source->pbr_metallic_roughness.base_color_texture.texture;
     if (texture != nullptr && texture->image != nullptr) {
         material.texture = ImageTextureName(texture->image);
-        material.textureFilter = LoaderFilter(texture->sampler);
     }
     JsonValue storage;
     if (const JsonValue* gtasa = ReadGtasaExtras(source->extras, storage)) {

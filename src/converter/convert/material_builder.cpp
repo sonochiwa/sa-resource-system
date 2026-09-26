@@ -83,6 +83,12 @@ void WriteVec2(JsonWriter& json, const char* key, float x, float y) {
     json.EndArray();
 }
 
+void WriteReflection(JsonWriter& json, const formats::ReflectionMaterial& reflection) {
+    WriteVec2(json, "scale", reflection.scaleX, reflection.scaleY);
+    WriteVec2(json, "transScale", reflection.offsetX, reflection.offsetY);
+    json.FloatField("shininess", reflection.shininess);
+}
+
 }
 
 MaterialBuilder::MaterialBuilder(gltf::Document& target, TextureBinder& binder,
@@ -98,7 +104,13 @@ bool MaterialBuilder::WriteEnvMap(JsonWriter& json, const SourceMaterial& materi
                                   const std::string& where, std::string& error) {
     const formats::MaterialEffectSlot* env = EnvSlot(material);
     if (env == nullptr) {
-        droppedReflections += material.hasReflection ? 1 : 0;
+        // The Reflection Material plugin without an environment map: the
+        // engine reads nothing of it, but the vanilla values are kept.
+        if (material.hasReflection) {
+            json.BeginObjectField("reflection");
+            WriteReflection(json, material.reflection);
+            json.EndObject();
+        }
         return true;
     }
     json.BeginObjectField("envMap");
@@ -116,9 +128,7 @@ bool MaterialBuilder::WriteEnvMap(JsonWriter& json, const SourceMaterial& materi
     json.FloatField("coefficient", env->coefficient);
     json.BoolField("framebufferAlpha", env->frameBufferAlpha != 0);
     if (material.hasReflection) {
-        WriteVec2(json, "scale", material.reflection.scaleX, material.reflection.scaleY);
-        WriteVec2(json, "transScale", material.reflection.offsetX, material.reflection.offsetY);
-        json.FloatField("shininess", material.reflection.shininess);
+        WriteReflection(json, material.reflection);
     }
     json.EndObject();
     return true;
@@ -145,11 +155,14 @@ bool MaterialBuilder::WriteSpecular(JsonWriter& json, const SourceMaterial& mate
     return true;
 }
 
-// Hints per texture slot, from the vanilla raster each slot resolves to.
-void MaterialBuilder::WriteTextureHints(JsonWriter& json, const SourceMaterial& material) {
+// Hints per texture slot, from the vanilla raster each slot resolves to; a
+// paintjob copy takes the base colour hint of its paintjob texture.
+void MaterialBuilder::WriteTextureHints(JsonWriter& json, const SourceMaterial& material,
+                                        const TextureImage* paintjob) {
     const formats::MaterialEffectSlot* env = EnvSlot(material);
-    const TextureImage* baseColor = material.textured ? textures.Resolve(material.texture)
-                                                       : nullptr;
+    const TextureImage* baseColor = paintjob != nullptr ? paintjob
+                                    : material.textured ? textures.Resolve(material.texture)
+                                                        : nullptr;
     const TextureImage* envMap =
         env != nullptr && env->hasTexture[0] ? textures.Resolve(env->textures[0]) : nullptr;
     const TextureImage* specular =
@@ -183,7 +196,8 @@ void MaterialBuilder::NoteOtherEffects(const SourceMaterial& material, const std
 }
 
 bool MaterialBuilder::BuildExtras(const SourceMaterial& material, const std::string& where,
-                                  std::string& extras, std::string& error) {
+                                  const TextureImage* paintjob, std::string& extras,
+                                  std::string& error) {
     const Semantics semantics = MaterialSemantics(material);
     JsonWriter json(true);
     json.BeginObject();
@@ -203,7 +217,7 @@ bool MaterialBuilder::BuildExtras(const SourceMaterial& material, const std::str
         !WriteSpecular(json, material, where, error)) {
         return false;
     }
-    WriteTextureHints(json, material);
+    WriteTextureHints(json, material, paintjob);
     NoteOtherEffects(material, where);
     json.EndObject();
     json.EndObject();
@@ -225,8 +239,7 @@ bool MaterialBuilder::MaterialFor(const SourceMaterial& material, const std::str
     bool textureAlpha = false;
     if (material.textured) {
         std::string textureError;
-        result.baseColorTexture =
-            textures.TextureFor(material.texture, material.filterAddressing, textureError);
+        result.baseColorTexture = textures.TextureFor(material.texture, textureError);
         if (!textureError.empty()) {
             error = where + ": " + textureError;
             return false;
@@ -238,8 +251,19 @@ bool MaterialBuilder::MaterialFor(const SourceMaterial& material, const std::str
             textureAlpha = textures.Resolve(material.texture)->hasAlpha;
         }
     }
+    // Lamp lenses carry the lit texture as emissive for editors; the engine
+    // swaps in its own vehiclelightson128 (format.md 5.5).
+    if (semantics.light != nullptr) {
+        std::string textureError;
+        result.emissiveTexture = textures.TextureFor(kLightsOnTexture, textureError);
+        result.emissiveTexCoord = result.baseColorTexCoord;
+        if (!textureError.empty()) {
+            error = where + ": " + textureError;
+            return false;
+        }
+    }
     result.alphaMode = c.a < 255 || textureAlpha ? gltf::AlphaMode::Blend : gltf::AlphaMode::Opaque;
-    if (!BuildExtras(material, where, result.extras, error)) {
+    if (!BuildExtras(material, where, nullptr, result.extras, error)) {
         return false;
     }
     char colour[16];
@@ -252,8 +276,7 @@ bool MaterialBuilder::MaterialFor(const SourceMaterial& material, const std::str
         return true;
     }
     if (material.textured && IsRemapTexture(material.texture)) {
-        remapMaterials.emplace(static_cast<int>(document.materials.size()),
-                               material.filterAddressing);
+        remapMaterials.emplace(static_cast<int>(document.materials.size()), material);
     }
     result.name = UniqueName(DisplayName(material, semantics));
     document.materials.push_back(result);
@@ -262,13 +285,17 @@ bool MaterialBuilder::MaterialFor(const SourceMaterial& material, const std::str
     return true;
 }
 
-int MaterialBuilder::PaintjobCopy(int material, int texture, bool textureAlpha,
-                                  const std::string& variant) {
+int MaterialBuilder::PaintjobCopy(int material, int texture, const TextureImage& paintjob,
+                                  const std::string& variant, std::string& error) {
     gltf::Material copy = document.materials[static_cast<size_t>(material)];
     copy.name = UniqueName(copy.name + " " + variant);
     copy.baseColorTexture = texture;
-    if (textureAlpha) {
+    if (paintjob.hasAlpha) {
         copy.alphaMode = gltf::AlphaMode::Blend;
+    }
+    if (!BuildExtras(remapMaterials.at(material), "paintjob " + variant, &paintjob, copy.extras,
+                     error)) {
+        return -1;
     }
     document.materials.push_back(copy);
     return static_cast<int>(document.materials.size() - 1);

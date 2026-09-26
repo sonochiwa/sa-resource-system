@@ -263,15 +263,6 @@ constexpr int32_t kMatFxEnvMap = 2;
 constexpr int32_t kSkinTypeGeneric = 1;
 constexpr int32_t kSkinTypeMatFx = 2;
 
-// rwRASTERTYPETEXTURE, rwRASTERFORMAT8888, rwRASTERFORMAT888 and
-// rwRASTERFORMATMIPMAP; rwRASTERLOCKWRITE and rwRASTERLOCKNOFETCH.
-constexpr int32_t kRasterTypeTexture = 0x04;
-constexpr int32_t kRasterFormat8888 = 0x0500;
-constexpr int32_t kRasterFormat888 = 0x0600;
-constexpr int32_t kRasterFormatMipmap = 0x8000;
-constexpr int32_t kRasterLockWrite = 0x01;
-constexpr int32_t kRasterLockNoFetch = 0x04;
-
 // RwTextureFilterMode and RwTextureAddressMode, packed into filterAddressing
 // as filter | addressU << 8 | addressV << 12.
 constexpr uint32_t kFilterNearest = 1;

@@ -312,8 +312,8 @@ Table<UpgradeMountEntry> UpgradeMounts(VehicleClass vehicleClass) {
 }
 
 bool HasExtras(VehicleClass vehicleClass) {
-    return vehicleClass != VehicleClass::kBoat && vehicleClass != VehicleClass::kTrain &&
-           vehicleClass != VehicleClass::kRcHeli && vehicleClass != VehicleClass::kRcPlane;
+    return vehicleClass != VehicleClass::kTrain && vehicleClass != VehicleClass::kRcHeli &&
+           vehicleClass != VehicleClass::kRcPlane;
 }
 
 bool ExtrasUnderRoot(VehicleClass vehicleClass) {

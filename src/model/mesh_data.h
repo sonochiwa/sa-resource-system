@@ -34,7 +34,8 @@ struct MeshData {
     std::vector<std::array<uint8_t, 4>> joints;
     std::vector<std::array<float, 4>> weights;
     std::vector<Triangle> triangles;
-    // glTF materials in first-use order; nullptr stands for "no material".
+    // The glTF material of each primitive, in order; nullptr stands for "no
+    // material".
     std::vector<const cgltf_material*> materials;
     bool normalsWanted = true;
     bool lit = true;
@@ -44,5 +45,9 @@ struct MeshData {
 // from the mesh node's space into the frame's space).
 bool AppendMesh(const GltfDocument& document, const cgltf_mesh* mesh, const Mat4& bake,
                 MeshData& out, std::string& error);
+
+// Merges vertices whose every attribute is identical (format.md 3.5: the
+// converter copies vertices that glTF tools would drop) and remaps triangles.
+void WeldVertices(MeshData& mesh);
 
 }  // namespace model

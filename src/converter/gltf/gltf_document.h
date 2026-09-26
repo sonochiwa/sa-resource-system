@@ -72,6 +72,9 @@ struct Material {
     std::array<float, 4> baseColor{1.0f, 1.0f, 1.0f, 1.0f};
     int baseColorTexture = -1;
     int baseColorTexCoord = 0;
+    // Written with emissive factor 1 when set.
+    int emissiveTexture = -1;
+    int emissiveTexCoord = 0;
     AlphaMode alphaMode = AlphaMode::Opaque;
     std::string extras;
 };

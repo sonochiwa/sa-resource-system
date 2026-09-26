@@ -4,11 +4,13 @@
 #include "converter/convert/colour_space.h"
 #include "converter/convert/dff_model.h"
 #include "converter/convert/frame_plan.h"
+#include "converter/convert/vehicle_command.h"
 #include "converter/convert/vehicle_converter.h"
 #include "converter/convert/vehicle_definition.h"
 #include "converter/file_io.h"
 #include "converter/gltf/glb_reader.h"
 #include "converter/json_reader.h"
+#include "converter/verify/dff_state.h"
 #include "converter/verify/glb_state.h"
 #include "converter/verify/reference_state.h"
 #include "converter/verify/state_compare.h"
@@ -74,8 +76,7 @@ bool BuildReference(convert::GameFiles& files, LibrwSession& session,
         }
         if (!paintjob.textures.empty() && state.paintjobs.size() < kMaxPaintjobs) {
             const convert::TextureImage& image = paintjob.textures.front();
-            state.paintjobs.push_back(TextureState{image.name, true, 0, image.hasAlpha, image.width,
-                                                   image.height, image.rgba});
+            state.paintjobs.push_back(DescribeTexture(image));
         }
     }
     return true;
@@ -123,7 +124,8 @@ bool VerifyVehicle(convert::GameFiles& files, LibrwSession& session,
         BuildReference(files, session, shared, definition, vehicleClass, reference,
                        report.explained, error) &&
         glb.Load(glbPath, error) &&
-        BuildGlbState(glb, glbPath, vehicleClass, model, converted, problems, error);
+        BuildGlbState(glb, glbPath, outDir / convert::kTextureCacheDir, vehicleClass, model,
+                      converted, problems, error);
     if (!loaded) {
         std::printf("  FAILED: %s\n", error.c_str());
         return false;
@@ -135,6 +137,29 @@ bool VerifyVehicle(convert::GameFiles& files, LibrwSession& session,
     }
     Print(report, problems);
     return report.differences.empty() && problems.empty();
+}
+
+int VerifyVehicleAssets(const convert::AssetOptions& options) {
+    convert::GameFiles files;
+    LibrwSession session;
+    convert::TextureDictionary shared;
+    std::vector<std::string> models;
+    std::string error;
+    if (!files.Open(options.gameDir, error) ||
+        !convert::SelectVehicles(files, options, models, error) || !session.Start(error) ||
+        !convert::LoadSharedVehicleTextures(files, session, shared, error)) {
+        // The librw session redirects stderr to capture its messages.
+        std::printf("error: %s\n", error.c_str());
+        return 1;
+    }
+    int failures = 0;
+    for (const std::string& vehicle : models) {
+        if (!VerifyVehicle(files, session, shared, vehicle, options.outDir, options.glbOverride)) {
+            ++failures;
+        }
+    }
+    std::printf("%zu vehicle(s) verified, %d with differences\n", models.size(), failures);
+    return failures;
 }
 
 }

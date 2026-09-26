@@ -5,14 +5,13 @@
 
 namespace autotest {
 
-// The frame tree below a frame: names, hierarchy IDs and matrices, then the
-// atomics of each frame. Children are sorted, so creation order does not show.
-Lines FrameBlock(game::RwFrame* frame);
-
-// An atomic's flags, render callback and pipeline, its geometry's flags and
-// counts, averages over the triangle corners (independent of how vertices
-// are shared) and its materials with their triangle counts.
-Lines AtomicBlock(const game::RpAtomic* atomic);
+// The frame tree below the clump root: names, hierarchy IDs and matrices,
+// then the atomics of each frame: flags, render callback and pipeline, the
+// geometry's flags and counts, averages over the triangle corners in model
+// space (independent of vertex sharing and of the frame the atomic sits on)
+// and the materials with their triangle counts. Children are sorted, so
+// creation order does not show.
+Lines FrameBlock(game::RwFrame* root);
 
 // The frame matrix of an atomic followed by its block, for atomics kept
 // outside the frame tree (vehicle extras).

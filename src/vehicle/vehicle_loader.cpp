@@ -46,6 +46,7 @@ bool BuildAtomic(const model::GltfDocument& document, const AtomicPlan& plan,
             return false;
         }
     }
+    model::WeldVertices(mesh);
     std::vector<model::MaterialSpec> materials;
     bool matFx = false;
     for (const cgltf_material* material : mesh.materials) {
@@ -160,13 +161,13 @@ texture::DictionarySource SourceOf(const vfs::VehicleAsset& asset) {
     return source;
 }
 
-game::RwTexDictionary* PaintjobDictionary(const vfs::VehicleAsset& asset,
-                                          const model::GltfDocument& document, size_t index) {
+std::vector<uint8_t> PaintjobDictionary(const vfs::VehicleAsset& asset,
+                                        const model::GltfDocument& document, size_t index) {
     const std::vector<const cgltf_image*> images = PaintjobImages(document);
     if (index >= images.size() || !images[index]) {
-        return nullptr;
+        return {};
     }
-    return texture::BuildImageDictionary(*images[index], SourceOf(asset));
+    return texture::BuildImageDictionary(document, *images[index], SourceOf(asset));
 }
 
 }  // namespace
@@ -194,6 +195,9 @@ bool LoadClump(game::RwStream* stream, int32_t modelId) {
     ApplyColours(*asset, modelInfo);
     AssignPaintjobSlots(modelInfo, PaintjobImages(document).size(), asset->modelName.c_str());
     game::SetModelClump(modelInfo, clump);
+    if (modelId == game::kJourneyModelId) {
+        game::SetVehicleDoorCount(modelInfo, game::kJourneyDoors);
+    }
     g_loadedFromAsset.insert(modelId);
     core::Log("%s: model %d loaded from %s", asset->modelName.c_str(), modelId,
               core::Narrow(asset->glbPath).c_str());
@@ -204,7 +208,7 @@ bool LoadedFromAsset(int32_t modelId) {
     return g_loadedFromAsset.count(modelId) != 0;
 }
 
-game::RwTexDictionary* BuildTxd(int32_t txdIndex) {
+std::vector<uint8_t> BuildTxd(int32_t txdIndex) {
     for (const vfs::VehicleAsset& asset : vfs::Vehicles()) {
         VehicleClass vehicleClass = VehicleClass::kAutomobile;
         void* modelInfo = game::ModelInfo(asset.legacyId);
@@ -223,18 +227,19 @@ game::RwTexDictionary* BuildTxd(int32_t txdIndex) {
         std::string error;
         if (!document.Load(asset.glbPath, error)) {
             core::Log("%s: %s; loading the TXD instead", asset.modelName.c_str(), error.c_str());
-            return nullptr;
+            return {};
         }
         if (!own) {
             return PaintjobDictionary(asset, document, paintjob);
         }
         texture::DictionarySource source = SourceOf(asset);
+        source.excluded = PaintjobImages(document);
         source.copies = ConventionCopies(document, source.providedElsewhere);
         core::Log("%s: texture dictionary %d built from the asset", asset.modelName.c_str(),
                   txdIndex);
         return texture::BuildDictionary(document, source);
     }
-    return nullptr;
+    return {};
 }
 
 }  // namespace vehicle

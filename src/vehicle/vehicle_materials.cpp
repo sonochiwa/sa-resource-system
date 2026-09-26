@@ -122,6 +122,13 @@ std::vector<texture::TextureCopy> ConventionCopies(
     const cgltf_data& data = document.data();
     std::vector<texture::TextureCopy> copies;
     std::set<std::string> names;
+    // Paintjob variant materials bind their textures from the paintjob TXDs.
+    std::set<const cgltf_material*> used;
+    for (cgltf_size m = 0; m < data.meshes_count; ++m) {
+        for (cgltf_size p = 0; p < data.meshes[m].primitives_count; ++p) {
+            used.insert(data.meshes[m].primitives[p].material);
+        }
+    }
     const auto add = [&](const cgltf_image* image, const std::string& uri,
                          const std::string& original, const std::string& name) {
         if (name.empty() || _stricmp(name.c_str(), original.c_str()) == 0 ||
@@ -131,6 +138,9 @@ std::vector<texture::TextureCopy> ConventionCopies(
         copies.push_back({image, image ? std::string() : uri, name});
     };
     for (cgltf_size i = 0; i < data.materials_count; ++i) {
+        if (used.count(&data.materials[i]) == 0) {
+            continue;
+        }
         const model::MaterialExtras& extras = document.Material(&data.materials[i]);
         const cgltf_texture* texture =
             data.materials[i].pbr_metallic_roughness.base_color_texture.texture;

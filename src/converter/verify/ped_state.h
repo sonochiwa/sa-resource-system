@@ -29,7 +29,7 @@ struct PedState {
 
 // The vanilla ped. Explanations list what the loader writes differently:
 // joint names other than the stock ones, a joint order other than the stock
-// one, TXD textures no material samples.
+// one.
 void BuildPedReference(const convert::SourceModel& model,
                        const convert::PedSkeletonFrames& skeleton,
                        const convert::TextureDictionary& modelTextures, PedState& state,
@@ -37,9 +37,10 @@ void BuildPedReference(const convert::SourceModel& model,
 
 // Reads a ped glb the way the loader does: the root by role, joints by
 // boneId, frames relative to the root, the skinned mesh's atomic on its
-// nearest frame ancestor (the clump root when it has none), and the loose
-// PNG files of the glb's directory.
+// nearest frame ancestor (the clump root when it has none), the textures with
+// rasters from the texture cache, and the loose PNG files beside the glb.
 bool BuildPedGlbState(const gltf::LoadedGlb& glb, const std::filesystem::path& glbPath,
-                      PedState& state, std::vector<std::string>& problems, std::string& error);
+                      const std::filesystem::path& textureCache, PedState& state,
+                      std::vector<std::string>& problems, std::string& error);
 
 }

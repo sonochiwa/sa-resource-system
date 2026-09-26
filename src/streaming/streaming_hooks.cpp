@@ -11,6 +11,7 @@
 
 #include <iterator>
 #include <set>
+#include <vector>
 
 namespace streaming {
 namespace {
@@ -23,23 +24,32 @@ LoadTxdFn g_loadTxd = nullptr;
 LoadTxdFn g_startLoadTxd = nullptr;
 LoadTxdFn g_finishLoadTxd = nullptr;
 
-// Slots whose dictionary was built in StartLoadTxd; the streaming code still
+// Slots whose dictionary was loaded in StartLoadTxd; the streaming code still
 // calls FinishLoadTxd for them with the second half of the TXD file.
 std::set<int32_t> g_awaitingFinish;
 
+// Runs the game's own CTxdStore::LoadTxd over the TXD file built from the
+// asset, so the dictionary and its parent link are set up as for a TXD from
+// the IMG archives.
 bool InstallDictionary(int32_t index) {
-    game::RwTexDictionary* dictionary = vehicle::BuildTxd(index);
-    if (!dictionary) {
-        dictionary = ped::BuildTxd(index);
+    std::vector<uint8_t> file = vehicle::BuildTxd(index);
+    if (file.empty()) {
+        file = ped::BuildTxd(index);
     }
-    if (!dictionary) {
+    if (file.empty()) {
         return false;
     }
-    if (!game::SetTxdDictionary(index, dictionary)) {
-        game::RwTexDictionaryDestroy(dictionary);
+    game::RwMemory memory = {file.data(), static_cast<uint32_t>(file.size())};
+    game::RwStream* stream = game::RwStreamOpen(game::kStreamMemory, game::kStreamRead, &memory);
+    if (!stream) {
         return false;
     }
-    return true;
+    const bool loaded = g_loadTxd(index, stream);
+    game::RwStreamClose(stream, &memory);
+    if (!loaded) {
+        core::Log("TXD %d: the built dictionary does not load; reading the archive", index);
+    }
+    return loaded;
 }
 
 bool __cdecl LoadClumpFileHook(game::RwStream* stream, uint32_t modelId) {
@@ -51,11 +61,7 @@ bool __cdecl LoadClumpFileHook(game::RwStream* stream, uint32_t modelId) {
 }
 
 bool __cdecl LoadTxdHook(int32_t index, game::RwStream* stream) {
-    if (InstallDictionary(index)) {
-        game::SetupTxdParent(index);
-        return true;
-    }
-    return g_loadTxd(index, stream);
+    return InstallDictionary(index) || g_loadTxd(index, stream);
 }
 
 bool __cdecl StartLoadTxdHook(int32_t index, game::RwStream* stream) {
@@ -67,11 +73,7 @@ bool __cdecl StartLoadTxdHook(int32_t index, game::RwStream* stream) {
 }
 
 bool __cdecl FinishLoadTxdHook(int32_t index, game::RwStream* stream) {
-    if (g_awaitingFinish.erase(index) != 0) {
-        game::SetupTxdParent(index);
-        return true;
-    }
-    return g_finishLoadTxd(index, stream);
+    return g_awaitingFinish.erase(index) != 0 || g_finishLoadTxd(index, stream);
 }
 
 struct HookEntry {

@@ -2,6 +2,7 @@
 
 #include "autotest/ped_dump.h"
 #include "autotest/vehicle_dump.h"
+#include "autotest/watchdog.h"
 #include "core/file.h"
 #include "core/hook.h"
 #include "core/log.h"
@@ -143,6 +144,7 @@ void TestModel(int32_t modelId) {
 // it spawns vehicles, so every model is dumped as it loaded.
 void RunAll() {
     g_done = true;
+    StopWatchdog();
     const std::vector<int32_t> models = ReadModelList(g_listSource);
     core::Log("autotest: %u models", static_cast<unsigned>(models.size()));
     for (const int32_t modelId : models) {
@@ -178,7 +180,16 @@ LONG CALLBACK LogAccessViolation(EXCEPTION_POINTERS* exception) {
     return EXCEPTION_CONTINUE_SEARCH;
 }
 
+// Each game state the skip passes through is logged once, so a run that does
+// not reach the game shows where it stopped.
 void __cdecl UpdatePadsHook() {
+    static int32_t lastState = -1;
+    SetMainThread(GetCurrentThreadId());
+    const int32_t state = game::GameState();
+    if (state != lastState) {
+        core::Log("autotest: CPad::UpdatePads in game state %d", state);
+        lastState = state;
+    }
     game::SkipToNewGame();
     g_updatePads();
 }
@@ -218,6 +229,7 @@ bool CreateAutotestHooks() {
         core::RemoveHook(game::kUpdatePads);
         return false;
     }
+    StartWatchdog();
     return true;
 }
 
