@@ -1,5 +1,6 @@
 #include "autotest/autotest.h"
 
+#include "autotest/texture_set_dump.h"
 #include "autotest/vehicle_dump.h"
 #include "autotest/watchdog.h"
 #include "core/file.h"
@@ -120,10 +121,15 @@ void TestModel(int32_t modelId) {
 void RunAll() {
     g_done = true;
     StopWatchdog();
-    const std::vector<int32_t> models = ReadModelList(g_listSource);
-    core::Log("autotest: %u models", static_cast<unsigned>(models.size()));
-    for (const int32_t modelId : models) {
-        TestModel(modelId);
+    if (g_listSource == kTextureSetsTest) {
+        core::Log("autotest: texture sets");
+        DumpTextureSets();
+    } else {
+        const std::vector<int32_t> models = ReadModelList(g_listSource);
+        core::Log("autotest: %u models", static_cast<unsigned>(models.size()));
+        for (const int32_t modelId : models) {
+            TestModel(modelId);
+        }
     }
     core::Log("autotest: finished");
     game::RequestQuit();

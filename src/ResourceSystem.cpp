@@ -22,6 +22,14 @@
 // geometry baked into the frames the engine expects, and paint and lamp
 // materials marked with the stock magic colours. CVehicleModelInfo::SetClump
 // then processes the clump exactly as it would a DFF.
+//
+// The model-less texture dictionaries (fonts, HUD, menus, loading screens,
+// radar tiles, particles, effects, grass, script sprites) are PNG folders
+// with a textureSet manifest naming the vanilla TXD. When the game loads such
+// a TXD by path, or streams a radar tile, the dictionary is built from the
+// folder of the highest layer instead. The fonts and the HUD load while
+// RenderWare starts, so these hooks go live with the others and the folder
+// scan runs before the registry scan.
 
 #include "autotest/autotest.h"
 #include "autotest/content_test.h"
@@ -37,6 +45,8 @@
 #include "registry/content_scan.h"
 #include "registry/level_hooks.h"
 #include "registry/model_feed.h"
+#include "ui/dictionary_hooks.h"
+#include "ui/texture_sets.h"
 #include "vehicle/streaming_hooks.h"
 #include "vfs/streaming_binding.h"
 
@@ -80,6 +90,7 @@ DWORD WINAPI Initialize(LPVOID) {
         core::Log("%ls is set: models load from the IMG archives", kVanillaSwitch);
     } else {
         queued = CreateContentHooks();
+        queued = ui::CreateDictionaryHooks() || queued;
         if (vehicle::CreateStreamingHooks()) {
             registry::SetServed(registry::AssetType::kVehicle);
             queued = true;
@@ -92,6 +103,7 @@ DWORD WINAPI Initialize(LPVOID) {
         core::ApplyQueuedHooks();
     }
     if (!vanilla) {
+        ui::ScanTextureSets(core::GameDirectory());
         registry::ScanContent(core::GameDirectory());
     }
     return 0;

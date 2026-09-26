@@ -96,6 +96,7 @@
     <ClCompile Include="autotest\content_test.cpp" />
     <ClCompile Include="autotest\dump_text.cpp" />
     <ClCompile Include="autotest\txd_dump.cpp" />
+    <ClCompile Include="autotest\texture_set_dump.cpp" />
     <ClCompile Include="autotest\vehicle_dump.cpp" />
     <ClCompile Include="autotest\watchdog.cpp" />
     <ClCompile Include="core\code_patch.cpp" />
@@ -153,6 +154,9 @@
     </ClCompile>
     <ClCompile Include="texture\texture_cache.cpp" />
     <ClCompile Include="texture\txd_builder.cpp" />
+    <ClCompile Include="ui\dictionary_hooks.cpp" />
+    <ClCompile Include="ui\set_dictionary.cpp" />
+    <ClCompile Include="ui\texture_sets.cpp" />
     <ClCompile Include="vehicle\frame_names.cpp" />
     <ClCompile Include="vehicle\hierarchy_plan.cpp" />
     <ClCompile Include="vehicle\paintjobs.cpp" />
@@ -210,6 +214,7 @@
     <ClInclude Include="autotest\content_test.h" />
     <ClInclude Include="autotest\dump_text.h" />
     <ClInclude Include="autotest\txd_dump.h" />
+    <ClInclude Include="autotest\texture_set_dump.h" />
     <ClInclude Include="autotest\vehicle_dump.h" />
     <ClInclude Include="autotest\watchdog.h" />
     <ClInclude Include="core\code_patch.h" />
@@ -229,6 +234,7 @@
     <ClInclude Include="game\rw_api.h" />
     <ClInclude Include="game\rw_types.h" />
     <ClInclude Include="game\test_addresses.h" />
+    <ClInclude Include="game\ui_addresses.h" />
     <ClInclude Include="limits\kill_counter.h" />
     <ClInclude Include="limits\model_infos.h" />
     <ClInclude Include="limits\vehicle_tables.h" />
@@ -260,6 +266,9 @@
     <ClInclude Include="texture\native_txd.h" />
     <ClInclude Include="texture\texture_cache.h" />
     <ClInclude Include="texture\txd_builder.h" />
+    <ClInclude Include="ui\dictionary_hooks.h" />
+    <ClInclude Include="ui\set_dictionary.h" />
+    <ClInclude Include="ui\texture_sets.h" />
     <ClInclude Include="vehicle\frame_names.h" />
     <ClInclude Include="vehicle\hierarchy_plan.h" />
     <ClInclude Include="vehicle\paintjobs.h" />

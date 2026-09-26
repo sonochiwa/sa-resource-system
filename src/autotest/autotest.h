@@ -4,7 +4,8 @@
 // environment variable RESOURCESYSTEM_AUTOTEST names a text file of model IDs
 // (one per line, # starts a comment) or is "all-vehicles", the game skips the
 // movies and the main menu, starts a new game, and in its first frame loads,
-// dumps and releases every listed model, then quits.
+// dumps and releases every listed model, then quits. "texture-sets" dumps the
+// model-less texture dictionaries instead (texture_set_dump.h).
 namespace autotest {
 
 // True when the variable is set; the hooks are then queued and become live

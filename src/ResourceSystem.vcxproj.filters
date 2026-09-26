@@ -22,6 +22,9 @@
     <Filter Include="texture">
       <UniqueIdentifier>{30F4ED24-EF04-5891-84F6-1882FDA37AEC}</UniqueIdentifier>
     </Filter>
+    <Filter Include="ui">
+      <UniqueIdentifier>{6B1E2C4D-7A93-4F0E-9C58-3D2A61B8E7F4}</UniqueIdentifier>
+    </Filter>
     <Filter Include="vehicle">
       <UniqueIdentifier>{37923878-330E-5CF9-86F2-D5F362D8DC73}</UniqueIdentifier>
     </Filter>
@@ -62,6 +65,9 @@
       <Filter>autotest</Filter>
     </ClCompile>
     <ClCompile Include="autotest\dump_text.cpp">
+      <Filter>autotest</Filter>
+    </ClCompile>
+    <ClCompile Include="autotest\texture_set_dump.cpp">
       <Filter>autotest</Filter>
     </ClCompile>
     <ClCompile Include="autotest\txd_dump.cpp">
@@ -208,6 +214,15 @@
     <ClCompile Include="texture\txd_builder.cpp">
       <Filter>texture</Filter>
     </ClCompile>
+    <ClCompile Include="ui\dictionary_hooks.cpp">
+      <Filter>ui</Filter>
+    </ClCompile>
+    <ClCompile Include="ui\set_dictionary.cpp">
+      <Filter>ui</Filter>
+    </ClCompile>
+    <ClCompile Include="ui\texture_sets.cpp">
+      <Filter>ui</Filter>
+    </ClCompile>
     <ClCompile Include="vehicle\frame_names.cpp">
       <Filter>vehicle</Filter>
     </ClCompile>
@@ -308,6 +323,9 @@
     <ClInclude Include="autotest\dump_text.h">
       <Filter>autotest</Filter>
     </ClInclude>
+    <ClInclude Include="autotest\texture_set_dump.h">
+      <Filter>autotest</Filter>
+    </ClInclude>
     <ClInclude Include="autotest\txd_dump.h">
       <Filter>autotest</Filter>
     </ClInclude>
@@ -363,6 +381,9 @@
       <Filter>game</Filter>
     </ClInclude>
     <ClInclude Include="game\rw_types.h">
+      <Filter>game</Filter>
+    </ClInclude>
+    <ClInclude Include="game\ui_addresses.h">
       <Filter>game</Filter>
     </ClInclude>
     <ClInclude Include="game\test_addresses.h">
@@ -460,6 +481,15 @@
     </ClInclude>
     <ClInclude Include="texture\txd_builder.h">
       <Filter>texture</Filter>
+    </ClInclude>
+    <ClInclude Include="ui\dictionary_hooks.h">
+      <Filter>ui</Filter>
+    </ClInclude>
+    <ClInclude Include="ui\set_dictionary.h">
+      <Filter>ui</Filter>
+    </ClInclude>
+    <ClInclude Include="ui\texture_sets.h">
+      <Filter>ui</Filter>
     </ClInclude>
     <ClInclude Include="vehicle\frame_names.h">
       <Filter>vehicle</Filter>
