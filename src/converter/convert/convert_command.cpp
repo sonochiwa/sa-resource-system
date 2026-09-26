@@ -1,5 +1,6 @@
 #include "converter/convert/convert_command.h"
 
+#include "converter/convert/anim_command.h"
 #include "converter/convert/asset_options.h"
 #include "converter/convert/vehicle_converter.h"
 #include "converter/file_io.h"
@@ -22,6 +23,11 @@ int RunConvert(const std::vector<std::wstring>& args) {
     std::string error;
     if (!convert::ParseAssetOptions(args, true, false, options, error)) {
         return Fail(error);
+    }
+    const int animationFailures =
+        convert::SelectsAnimations(options) ? convert::ConvertAnimationAssets(options) : 0;
+    if (options.assetsGiven && options.vehicles.empty()) {
+        return animationFailures == 0 ? 0 : 1;
     }
     convert::GameFiles files;
     LibrwSession session;
@@ -52,5 +58,5 @@ int RunConvert(const std::vector<std::wstring>& args) {
         }
     }
     std::printf("%zu vehicle(s), %d failed\n", options.vehicles.size(), failures);
-    return failures == 0 ? 0 : 1;
+    return failures == 0 && animationFailures == 0 ? 0 : 1;
 }
