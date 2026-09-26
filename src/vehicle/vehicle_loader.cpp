@@ -13,11 +13,14 @@
 #include "vehicle/vehicle_materials.h"
 #include "vfs/content_index.h"
 
+#include <set>
 #include <string>
 #include <vector>
 
 namespace vehicle {
 namespace {
+
+std::set<int32_t> g_loadedFromAsset;
 
 // eVehicleType VEHICLE_TYPE_AUTOMOBILE, the only class this stage builds.
 constexpr int32_t kVehicleTypeAutomobile = 0;
@@ -111,6 +114,7 @@ game::RpClump* ClumpFromAsset(const vfs::VehicleAsset& asset, std::string& error
 }  // namespace
 
 bool LoadClump(game::RwStream* stream, int32_t modelId) {
+    g_loadedFromAsset.erase(modelId);
     const vfs::VehicleAsset* asset = vfs::FindVehicle(modelId);
     void* modelInfo = asset ? SupportedModelInfo(*asset) : nullptr;
     if (!modelInfo) {
@@ -134,9 +138,14 @@ bool LoadClump(game::RwStream* stream, int32_t modelId) {
         return false;
     }
     game::SetModelClump(modelInfo, clump);
+    g_loadedFromAsset.insert(modelId);
     core::Log("%s: model %d loaded from %s", asset->modelName.c_str(), modelId,
               core::Narrow(asset->glbPath).c_str());
     return true;
+}
+
+bool LoadedFromAsset(int32_t modelId) {
+    return g_loadedFromAsset.count(modelId) != 0;
 }
 
 game::RwTexDictionary* BuildTxd(int32_t txdIndex) {

@@ -143,6 +143,11 @@ RwTexture* RwTexDictionaryAddTexture(RwTexDictionary* dictionary, RwTexture* tex
                                                                                    texture);
 }
 
+RwTexture* RwTexDictionaryFindNamedTexture(RwTexDictionary* dictionary, const char* name) {
+    return At<RwTexture*(RwTexDictionary*, const char*)>(kRwTexDictionaryFindNamedTexture)(
+        dictionary, name);
+}
+
 RwRaster* RwRasterCreate(int32_t width, int32_t height, int32_t depth, int32_t flags) {
     return At<RwRaster*(int32_t, int32_t, int32_t, int32_t)>(kRwRasterCreate)(width, height,
                                                                               depth, flags);

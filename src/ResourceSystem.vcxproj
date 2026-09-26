@@ -88,6 +88,12 @@
 
   <ItemGroup>
     <ClCompile Include="ResourceSystem.cpp" />
+    <ClCompile Include="autotest\autotest.cpp" />
+    <ClCompile Include="autotest\clump_dump.cpp" />
+    <ClCompile Include="autotest\collision_dump.cpp" />
+    <ClCompile Include="autotest\dump_text.cpp" />
+    <ClCompile Include="autotest\txd_dump.cpp" />
+    <ClCompile Include="autotest\vehicle_dump.cpp" />
     <ClCompile Include="core\file.cpp" />
     <ClCompile Include="core\hook.cpp" />
     <ClCompile Include="core\json.cpp" />
@@ -96,6 +102,7 @@
     <ClCompile Include="core\patch.cpp" />
     <ClCompile Include="game\dff_collision.cpp" />
     <ClCompile Include="game\executable_check.cpp" />
+    <ClCompile Include="game\frontend.cpp" />
     <ClCompile Include="game\game_api.cpp" />
     <ClCompile Include="game\rw_api.cpp" />
     <ClCompile Include="model\cgltf_impl.cpp">
@@ -111,8 +118,6 @@
     <ClCompile Include="model\material_builder.cpp" />
     <ClCompile Include="model\mesh_data.cpp" />
     <ClCompile Include="model\transform.cpp" />
-    <ClCompile Include="selftest\clump_dump.cpp" />
-    <ClCompile Include="selftest\self_test.cpp" />
     <ClCompile Include="texture\image.cpp" />
     <ClCompile Include="texture\raster_builder.cpp" />
     <ClCompile Include="texture\stb_image_impl.cpp">
@@ -154,6 +159,12 @@
   <ItemGroup>
     <ClInclude Include="resource.h" />
     <ClInclude Include="version.h" />
+    <ClInclude Include="autotest\autotest.h" />
+    <ClInclude Include="autotest\clump_dump.h" />
+    <ClInclude Include="autotest\collision_dump.h" />
+    <ClInclude Include="autotest\dump_text.h" />
+    <ClInclude Include="autotest\txd_dump.h" />
+    <ClInclude Include="autotest\vehicle_dump.h" />
     <ClInclude Include="core\file.h" />
     <ClInclude Include="core\hook.h" />
     <ClInclude Include="core\json.h" />
@@ -163,6 +174,7 @@
     <ClInclude Include="game\addresses.h" />
     <ClInclude Include="game\dff_collision.h" />
     <ClInclude Include="game\executable_check.h" />
+    <ClInclude Include="game\frontend.h" />
     <ClInclude Include="game\game_api.h" />
     <ClInclude Include="game\rw_api.h" />
     <ClInclude Include="game\rw_types.h" />
@@ -173,8 +185,6 @@
     <ClInclude Include="model\material_builder.h" />
     <ClInclude Include="model\mesh_data.h" />
     <ClInclude Include="model\transform.h" />
-    <ClInclude Include="selftest\clump_dump.h" />
-    <ClInclude Include="selftest\self_test.h" />
     <ClInclude Include="texture\image.h" />
     <ClInclude Include="texture\raster_builder.h" />
     <ClInclude Include="texture\txd_builder.h" />

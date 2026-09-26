@@ -13,10 +13,17 @@ bool IsVehicleModel(void* modelInfo);
 int16_t ModelTxdIndex(void* modelInfo);
 int32_t VehicleType(void* modelInfo);
 RpClump* ModelClump(void* modelInfo);
+uint16_t ModelRefCount(void* modelInfo);
+// The CColModel of the model, or nullptr.
+const uint8_t* ModelColModel(void* modelInfo);
+uint8_t Model2dfxCount(void* modelInfo);
+// CBaseModelInfo::Get2dEffect; Debug autotest only (its site is verified there).
+const uint8_t* Model2dEffect(void* modelInfo, int32_t index);
 void SetModelClump(void* modelInfo, RpClump* clump);
 
 // CTxdStore slots.
 RwTexDictionary* TxdDictionary(int32_t index);
+int16_t TxdRefCount(int32_t index);
 bool SetTxdDictionary(int32_t index, RwTexDictionary* dictionary);
 void SetupTxdParent(int32_t index);
 
@@ -25,15 +32,19 @@ void SetupTxdParent(int32_t index);
 void UseCommonVehicleTexDictionary();
 void StopUsingCommonVehicleTexDictionary();
 
-// Reads the collision chunk of a vehicle DFF into the model info the way the
-// clump plugin does during RpClumpStreamRead.
-void ReadVehicleCollision(void* modelInfo, RwStream* stream, uint32_t length);
+// Builds the model's CColModel from a whole COL file in memory, the way the
+// collision plugin does while RpClumpStreamRead reads a vehicle DFF.
+void ReadVehicleCollision(void* modelInfo, const void* data, uint32_t length);
 
 // Feed plugin data through the plugins' own stream readers, so the data is
 // allocated from the pools the game frees it to.
 void ReadReflectionPlugin(RpMaterial* material, const void* data, uint32_t length);
 void ReadSpecularPlugin(RpMaterial* material, const void* data, uint32_t length);
 void ReadNightColourPlugin(RpGeometry* geometry, const void* data, uint32_t length);
+void Read2dEffectPlugin(RpGeometry* geometry, const void* data, uint32_t length);
+
+// The vehicle.txd dictionary, or nullptr before the game loaded it.
+RwTexDictionary* VehicleTxd();
 
 void SetFrameName(RwFrame* frame, const char* name);
 const char* FrameName(const RwFrame* frame);
@@ -53,5 +64,7 @@ bool MaterialSpecular(const RpMaterial* material, float& specularity, const RwTe
 void RequestModel(int32_t modelId, int32_t flags);
 void LoadAllRequestedModels(bool onlyPriority);
 void SetModelIsDeletable(int32_t modelId);
+// Debug autotest only (its site is verified there).
+void RemoveModel(int32_t modelId);
 
 }  // namespace game

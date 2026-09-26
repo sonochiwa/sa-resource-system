@@ -69,6 +69,7 @@ inline constexpr core::CodeSite kRwFunctions[] = {
     Site("RwTexDictionaryCreate", 0x7F3600, "\xA1\x24\x7B\xC9\x00\x8B\x0D\x4C"),
     Site("RwTexDictionaryDestroy", 0x7F36A0, "\xA1\x4C\x7B\xC9\x00\x8B\x0D\x24"),
     Site("RwTexDictionaryAddTexture", 0x7F3980, "\x8B\x44\x24\x08\x8B\x48\x04\x85"),
+    Site("RwTexDictionaryFindNamedTexture", 0x7F39F0, "\x8B\x44\x24\x04\x53\x83\xC0\x08"),
     Site("RwRasterCreate", 0x7FB230, "\xA1\x24\x7B\xC9\x00\x8B\x0D\xD8"),
     Site("RwRasterDestroy", 0x7FB020, "\x56\x8B\x74\x24\x08\x56\x68\x18"),
     Site("RwRasterLock", 0x7FB2D0, "\x8B\x44\x24\x08\x8B\x54\x24\x0C"),
@@ -111,6 +112,13 @@ inline constexpr core::CodeSite kGameFunctions[] = {
     // CCustomCarEnvMapPipeline::GetFxEnvShininess: mov ecx,[ms_envMapPluginOffset]
     Site("CCustomCarEnvMapPipeline::GetFxEnvShininess", 0x5D8AD0,
          "\x8B\x44\x24\x04\x8B\x0D\xC4\x12\x8D\x00"),
+    // Geometry plugin 0x253F2F8 (2dfx) reader: mov eax,[C2dEffect::ms_nTxdSlot]
+    Site("Rwt2dEffectPluginDataChunkReadCallBack", 0x6F9FD0,
+         "\xA1\x48\x49\x8D\x00\x81\xEC\x7C\x01\x00\x00"),
+    // RpGeometryGet2dFxCount: mov ecx,[g2dEffectPluginOffset]
+    Site("RpGeometryGet2dFxCount", 0x4C4340, "\x8B\x44\x24\x04\x8B\x0D\xE0\xA1\xC3\x00"),
+    // CVehicleModelInfo::FindTextureCB: mov eax,[vehicleTxd]
+    Site("CVehicleModelInfo::FindTextureCB", 0x4C7510, "\xA1\x88\xE6\xB4\x00\x83\xEC\x20"),
 };
 
 // Indices into the tables above, in the same order.
@@ -123,9 +131,10 @@ enum RwFunction : size_t {
     kRpMatFXMaterialSetupEnvMap, kRpMatFXAtomicEnableEffects, kRpMatFXMaterialGetEffects,
     kRpMatFXMaterialGetEnvMapTexture, kRpMatFXMaterialGetEnvMapCoefficient, kRwTextureRead,
     kRwTextureCreate, kRwTextureDestroy, kRwTextureSetName, kRwTexDictionaryCreate,
-    kRwTexDictionaryDestroy, kRwTexDictionaryAddTexture, kRwRasterCreate, kRwRasterDestroy,
-    kRwRasterLock, kRwRasterUnlock, kRwRasterGetNumLevels, kRwStreamOpen, kRwStreamClose,
-    kRwStreamFindChunk, kRwStreamReadChunkHeaderInfo, kRwStreamSkip, kRwFunctionCount,
+    kRwTexDictionaryDestroy, kRwTexDictionaryAddTexture, kRwTexDictionaryFindNamedTexture,
+    kRwRasterCreate, kRwRasterDestroy, kRwRasterLock, kRwRasterUnlock, kRwRasterGetNumLevels,
+    kRwStreamOpen, kRwStreamClose, kRwStreamFindChunk, kRwStreamReadChunkHeaderInfo,
+    kRwStreamSkip, kRwFunctionCount,
 };
 static_assert(kRwFunctionCount == sizeof(kRwFunctions) / sizeof(kRwFunctions[0]));
 
@@ -134,7 +143,8 @@ enum GameFunction : size_t {
     kCollisionSetModelInfo, kClumpCollisionStreamRead, kEnvMatStreamRead, kSpecMatStreamRead,
     kExtraVertColourStreamRead, kSetupTxdParent, kRequestModel, kLoadAllRequestedModels,
     kSetModelIsDeletable, kSetFrameNodeName, kGetAtomicId, kGetFrameHierarchyId,
-    kGetFxEnvShininess, kGameFunctionCount,
+    kGetFxEnvShininess, k2dEffectStreamRead, kGet2dFxCount, kFindVehicleTexture,
+    kGameFunctionCount,
 };
 static_assert(kGameFunctionCount == sizeof(kGameFunctions) / sizeof(kGameFunctions[0]));
 
@@ -153,10 +163,18 @@ constexpr uintptr_t kEnvMapPluginOffset = 0x8D12C4;
 constexpr uintptr_t kSpecMapPluginOffset = 0x8D12CC;
 // CCustomBuildingDNPipeline::ms_extraVertColourPluginOffset, read by its stream reader.
 constexpr uintptr_t kNightColourPluginOffset = 0x8D12BC;
+// C2dEffect::g2dEffectPluginOffset, read by RpGeometryGet2dFxCount.
+constexpr uintptr_t k2dEffectPluginOffset = 0xC3A1E0;
+// vehicleTxd, the vehicle.txd dictionary, read by CVehicleModelInfo::FindTextureCB.
+constexpr uintptr_t kVehicleTxd = 0xB4E688;
 
-// CBaseModelInfo: int16 m_nTxdIndex, RwObject* m_pRwObject, and the vtable
-// slots GetModelType() and CClumpModelInfo::SetClump(RpClump*).
+// CBaseModelInfo: uint16 m_nRefCount, int16 m_nTxdIndex, uint8 m_n2dfxCount,
+// CColModel* m_pColModel, RwObject* m_pRwObject, and the vtable slots
+// GetModelType() and CClumpModelInfo::SetClump(RpClump*).
+constexpr size_t kModelInfoRefCount = 0x08;
 constexpr size_t kModelInfoTxdIndex = 0x0A;
+constexpr size_t kModelInfo2dfxCount = 0x0D;
+constexpr size_t kModelInfoColModel = 0x14;
 constexpr size_t kModelInfoRwObject = 0x1C;
 constexpr size_t kModelInfoGetModelType = 0x10;
 constexpr size_t kModelInfoSetClump = 0x40;
@@ -168,20 +186,70 @@ constexpr uint8_t kModelInfoTypeVehicle = 6;
 constexpr size_t kVehicleType = 0x3C;
 constexpr size_t kVehicleNumDoors = 0x4C;
 constexpr size_t kVehicleStructure = 0x5C;
+// CVehicleModelInfo: uint8 m_anPrimaryColors[8] followed by the secondary,
+// tertiary and quaternary arrays, uint8 m_nNumColorVariations and int16
+// m_anRemapTxds[4] (TXD slots of the paintjobs, -1 when unused).
+constexpr size_t kVehicleColours = 0x2B0;
+constexpr size_t kVehicleColourSlots = 8;
+constexpr size_t kVehicleNumColours = 0x2D0;
+constexpr size_t kVehicleRemapTxds = 0x2FA;
+constexpr size_t kVehicleRemapCount = 4;
 
 // CVehicleStructure: CVector m_avDummyPos[15] at 0, UpgradePosnDesc
-// m_aUpgrades[18] of 0x20 bytes, uint8 m_nNumExtras and uint32
-// m_nMaskComponentsDamagable.
+// m_aUpgrades[18] of 0x20 bytes, RpAtomic* m_apExtras[6], uint8
+// m_nNumExtras and uint32 m_nMaskComponentsDamagable.
 constexpr size_t kStructDummyCount = 15;
 constexpr size_t kStructUpgrades = 0xB4;
 constexpr size_t kStructUpgradeCount = 18;
-// UpgradePosnDesc: CVector m_vPosition at 0, int32 m_nParentComponentId.
+// UpgradePosnDesc: CVector m_vPosition at 0, CQuaternion m_qRotation at 0xC,
+// int32 m_nParentComponentId.
 constexpr size_t kUpgradeSize = 0x20;
+constexpr size_t kUpgradeRotation = 0x0C;
 constexpr size_t kUpgradeParent = 0x1C;
+constexpr size_t kStructExtras = 0x2F4;
 constexpr size_t kStructNumExtras = 0x30C;
 constexpr size_t kStructDamageableMask = 0x310;
 
 // eStreamingFlags::STREAMING_GAME_REQUIRED.
 constexpr int32_t kStreamingGameRequired = 0x2;
+// Streaming IDs of texture dictionaries start after the model IDs.
+constexpr int32_t kTxdStreamingBase = 20000;
+// The collision plugin reads a whole COL chunk into PC_Scratch (16 KB).
+constexpr uint32_t kCollisionScratchSize = 16384;
+
+// Debug autotest only; verified when the autotest starts.
+// CPad::UpdatePads(): push esi; push edi; jmp. Hooked, and called by
+// FrontendIdle right before it reads m_bActivateMenuNextFrame.
+inline constexpr auto kUpdatePads = Site("CPad::UpdatePads", 0x541DD0,
+                                         "\x56\x57\xE9\x36\x1A\xEC\xFF");
+inline constexpr core::CodeSite kAutotestSites[] = {
+    // WinMain's game state switch: mov eax,[gGameState]; cmp eax,9
+    Site("WinMain game state switch", 0x748A93, "\xA1\xC0\xD4\xC8\x00\x83\xF8\x09"),
+    // FrontendIdle: mov al,[FrontEndMenuManager.m_bActivateMenuNextFrame];
+    // test al,al; jz; mov [FrontEndMenuManager.m_bMenuActive],1
+    Site("FrontendIdle menu activation", 0x53E790,
+         "\xA0\x7B\x67\xBA\x00\x84\xC0\x74\x07\xC6\x05\xA4\x67\xBA\x00\x01"),
+    // FrontendIdle: mov eax,[RsGlobal.quit]
+    Site("FrontendIdle quit check", 0x53E7AA, "\xA1\x50\x70\xC1\x00"),
+    Site("CStreaming::RemoveModel", 0x4089A0, "\x56\x8B\x74\x24\x08\x57\x8D\x3C\xB6"),
+    Site("CBaseModelInfo::Get2dEffect", 0x4C4C70, "\x53\x55\x8B\xD9\x8B\x03\x0F\xB6\x6B\x0D"),
+};
+enum AutotestSite : size_t {
+    kGameStateSwitch, kMenuActivation, kQuitCheck, kRemoveModel, kGet2dEffect,
+    kAutotestSiteCount,
+};
+static_assert(kAutotestSiteCount == sizeof(kAutotestSites) / sizeof(kAutotestSites[0]));
+// gGameState and its values eGameState 1-4 (logo and intro movies), 5
+// (GAME_STATE_FRONTEND_LOADING) and 7 (GAME_STATE_FRONTEND_IDLE).
+constexpr uintptr_t kGameState = 0xC8D4C0;
+constexpr int32_t kGameStateMoviesFirst = 1;
+constexpr int32_t kGameStateMoviesLast = 4;
+constexpr int32_t kGameStateFrontendLoading = 5;
+constexpr int32_t kGameStateFrontendIdle = 7;
+// FrontEndMenuManager.m_bActivateMenuNextFrame and m_bMenuActive.
+constexpr uintptr_t kMenuActivateNextFrame = 0xBA677B;
+constexpr uintptr_t kMenuActive = 0xBA67A4;
+// RsGlobal.quit: the main loop ends and the game shuts down.
+constexpr uintptr_t kRsGlobalQuit = 0xC17050;
 
 }  // namespace game

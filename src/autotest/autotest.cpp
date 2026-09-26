@@ -1,0 +1,165 @@
+#include "autotest/autotest.h"
+
+#include "autotest/vehicle_dump.h"
+#include "core/file.h"
+#include "core/hook.h"
+#include "core/log.h"
+#include "core/module.h"
+#include "game/addresses.h"
+#include "game/frontend.h"
+#include "game/game_api.h"
+#include "vehicle/vehicle_loader.h"
+
+#include <windows.h>
+
+#include <algorithm>
+#include <cstdlib>
+#include <string>
+#include <vector>
+
+namespace autotest {
+namespace {
+
+constexpr wchar_t kVariable[] = L"RESOURCESYSTEM_AUTOTEST";
+constexpr wchar_t kAllVehicles[] = L"all-vehicles";
+// The vehicle IDs of vehicles.ide.
+constexpr int32_t kFirstVehicleId = 400;
+constexpr int32_t kLastVehicleId = 611;
+
+using GameFunction = void(__cdecl*)();
+
+GameFunction g_updatePads = nullptr;
+GameFunction g_gameProcess = nullptr;
+std::wstring g_listSource;
+bool g_done = false;
+
+std::wstring ReadVariable() {
+    wchar_t value[MAX_PATH] = {};
+    const DWORD length = GetEnvironmentVariableW(kVariable, value, MAX_PATH);
+    return length > 0 && length < MAX_PATH ? std::wstring(value, length) : std::wstring();
+}
+
+std::vector<int32_t> AllVehicles() {
+    std::vector<int32_t> models;
+    for (int32_t id = kFirstVehicleId; id <= kLastVehicleId; ++id) {
+        void* modelInfo = game::ModelInfo(id);
+        if (modelInfo && game::IsVehicleModel(modelInfo)) {
+            models.push_back(id);
+        }
+    }
+    return models;
+}
+
+std::vector<int32_t> ReadModelList(const std::wstring& source) {
+    if (source == kAllVehicles) {
+        return AllVehicles();
+    }
+    std::vector<uint8_t> bytes;
+    if (!core::ReadWholeFile(source, bytes)) {
+        core::Log("autotest: cannot read %s", core::Narrow(source).c_str());
+        return {};
+    }
+    std::vector<int32_t> models;
+    const std::string text(bytes.begin(), bytes.end());
+    size_t start = 0;
+    while (start < text.size()) {
+        size_t end = text.find('\n', start);
+        end = end == std::string::npos ? text.size() : end;
+        std::string line = text.substr(start, end - start);
+        line.erase(std::min(line.find('#'), line.size()));
+        char* parsed = nullptr;
+        const long id = std::strtol(line.c_str(), &parsed, 10);
+        if (parsed != line.c_str()) {
+            models.push_back(static_cast<int32_t>(id));
+        }
+        start = end + 1;
+    }
+    return models;
+}
+
+void Release(int32_t modelId) {
+    void* modelInfo = game::ModelInfo(modelId);
+    game::SetModelIsDeletable(modelId);
+    if (!modelInfo || game::ModelRefCount(modelInfo) != 0) {
+        return;
+    }
+    const int32_t txd = game::ModelTxdIndex(modelInfo);
+    game::RemoveModel(modelId);
+    for (const int32_t slot : RemapTxdSlots(modelId)) {
+        if (game::TxdDictionary(slot) && game::TxdRefCount(slot) == 0) {
+            game::RemoveModel(game::kTxdStreamingBase + slot);
+        }
+    }
+    if (game::TxdDictionary(txd) && game::TxdRefCount(txd) == 0) {
+        game::RemoveModel(game::kTxdStreamingBase + txd);
+    }
+}
+
+void TestModel(int32_t modelId) {
+    void* modelInfo = game::ModelInfo(modelId);
+    if (!modelInfo || !game::IsVehicleModel(modelInfo)) {
+        core::Log("autotest: model %d is not a vehicle, skipped", modelId);
+        return;
+    }
+    const DWORD start = GetTickCount();
+    game::RequestModel(modelId, game::kStreamingGameRequired);
+    game::LoadAllRequestedModels(false);
+    for (const int32_t slot : RemapTxdSlots(modelId)) {
+        game::RequestModel(game::kTxdStreamingBase + slot, game::kStreamingGameRequired);
+    }
+    game::LoadAllRequestedModels(false);
+    DumpVehicleModel(modelId, vehicle::LoadedFromAsset(modelId) ? "glb" : "dff");
+    Release(modelId);
+    core::Log("autotest: model %d done in %lu ms", modelId, GetTickCount() - start);
+}
+
+// Runs at the start of the first frame of the new game, before anything in
+// it spawns vehicles, so every model is dumped as it loaded.
+void RunAll() {
+    g_done = true;
+    const std::vector<int32_t> models = ReadModelList(g_listSource);
+    core::Log("autotest: %u models", static_cast<unsigned>(models.size()));
+    for (const int32_t modelId : models) {
+        TestModel(modelId);
+    }
+    core::Log("autotest: finished");
+    game::RequestQuit();
+}
+
+void __cdecl UpdatePadsHook() {
+    game::SkipToNewGame();
+    g_updatePads();
+}
+
+void __cdecl GameProcessHook() {
+    if (!g_done) {
+        RunAll();
+    }
+    g_gameProcess();
+}
+
+}  // namespace
+
+bool CreateAutotestHooks() {
+    g_listSource = ReadVariable();
+    if (g_listSource.empty()) {
+        return false;
+    }
+    core::Log("autotest: %ls=%s", kVariable, core::Narrow(g_listSource).c_str());
+    if (!game::VerifyAutotestSites()) {
+        core::Log("autotest: unexpected code, not started");
+        return false;
+    }
+    if (!core::CreateHook(game::kUpdatePads, reinterpret_cast<void*>(&UpdatePadsHook),
+                          reinterpret_cast<void**>(&g_updatePads))) {
+        return false;
+    }
+    if (!core::CreateHook(game::kGameProcess, reinterpret_cast<void*>(&GameProcessHook),
+                          reinterpret_cast<void**>(&g_gameProcess))) {
+        core::RemoveHook(game::kUpdatePads);
+        return false;
+    }
+    return true;
+}
+
+}  // namespace autotest

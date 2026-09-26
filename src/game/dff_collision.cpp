@@ -19,8 +19,9 @@ bool ReadFromExtension(RwStream* stream, uint32_t length, void* modelInfo) {
         }
         consumed += kChunkHeaderSize;
         if (header.type == kChunkCollisionPlugin) {
-            ReadVehicleCollision(modelInfo, stream, header.length);
-            return true;
+            ReadVehicleCollision(modelInfo, stream->memoryBlock + stream->memoryPosition,
+                                 header.length);
+            return RwStreamSkip(stream, header.length) != nullptr;
         }
         if (header.length > length - consumed || !RwStreamSkip(stream, header.length)) {
             return false;

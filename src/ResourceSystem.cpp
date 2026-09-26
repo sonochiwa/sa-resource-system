@@ -13,11 +13,11 @@
 // chunk of the DFF is still read. CVehicleModelInfo::SetClump then processes
 // the clump exactly as it would a DFF.
 
+#include "autotest/autotest.h"
 #include "core/hook.h"
 #include "core/log.h"
 #include "core/module.h"
 #include "game/executable_check.h"
-#include "selftest/self_test.h"
 #include "vehicle/streaming_hooks.h"
 #include "vfs/content_index.h"
 
@@ -26,7 +26,7 @@
 namespace {
 
 // Debug builds only: set to 1 to leave vanilla loading in place, so the
-// self-test dumps the DFF model for comparison.
+// autotest dumps the DFF models for comparison.
 constexpr wchar_t kVanillaSwitch[] = L"RESOURCESYSTEM_VANILLA";
 
 DWORD WINAPI Initialize(LPVOID) {
@@ -44,7 +44,7 @@ DWORD WINAPI Initialize(LPVOID) {
         queued = vehicle::CreateStreamingHooks();
     }
     if constexpr (core::kDebugBuild) {
-        queued = selftest::CreateSelfTestHook() || queued;
+        queued = autotest::CreateAutotestHooks() || queued;
     }
     if (queued) {
         core::ApplyQueuedHooks();

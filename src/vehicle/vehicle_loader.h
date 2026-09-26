@@ -17,4 +17,7 @@ bool LoadClump(game::RwStream* stream, int32_t modelId);
 // built from the asset's images, or nullptr.
 game::RwTexDictionary* BuildTxd(int32_t txdIndex);
 
+// True when the model was last built from its content asset.
+bool LoadedFromAsset(int32_t modelId);
+
 }  // namespace vehicle

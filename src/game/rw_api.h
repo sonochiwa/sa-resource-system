@@ -46,6 +46,7 @@ RwTexture* RwTextureSetName(RwTexture* texture, const char* name);
 RwTexDictionary* RwTexDictionaryCreate();
 int32_t RwTexDictionaryDestroy(RwTexDictionary* dictionary);
 RwTexture* RwTexDictionaryAddTexture(RwTexDictionary* dictionary, RwTexture* texture);
+RwTexture* RwTexDictionaryFindNamedTexture(RwTexDictionary* dictionary, const char* name);
 
 RwRaster* RwRasterCreate(int32_t width, int32_t height, int32_t depth, int32_t flags);
 int32_t RwRasterDestroy(RwRaster* raster);

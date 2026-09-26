@@ -52,7 +52,8 @@ TxdDef* TxdSlot(int32_t index) {
     return reinterpret_cast<TxdDef*>(pool->objects) + index;
 }
 
-// Runs a plugin stream reader over a memory stream holding `data`.
+// Runs a plugin stream reader over a memory stream holding `data`. A zero
+// offsetGlobal stands for a plugin that keeps no data in the object.
 void ReadPlugin(GameFunction reader, void* object, uintptr_t offsetGlobal, const void* data,
                 uint32_t length) {
     RwMemory memory = {static_cast<const uint8_t*>(data), length};
@@ -60,8 +61,9 @@ void ReadPlugin(GameFunction reader, void* object, uintptr_t offsetGlobal, const
     if (!stream) {
         return;
     }
-    At<PluginStreamRead>(reader)(stream, static_cast<int32_t>(length), object,
-                                 Global(offsetGlobal), 4);
+    const int32_t offset = offsetGlobal != 0 ? Global(offsetGlobal) : 0;
+    At<PluginStreamRead>(reader)(stream, static_cast<int32_t>(length), object, offset,
+                                 offsetGlobal != 0 ? 4 : 0);
     RwStreamClose(stream, &memory);
 }
 
@@ -93,6 +95,23 @@ RpClump* ModelClump(void* modelInfo) {
     return Field<RpClump*>(modelInfo, kModelInfoRwObject);
 }
 
+uint16_t ModelRefCount(void* modelInfo) {
+    return Field<uint16_t>(modelInfo, kModelInfoRefCount);
+}
+
+const uint8_t* ModelColModel(void* modelInfo) {
+    return Field<const uint8_t*>(modelInfo, kModelInfoColModel);
+}
+
+uint8_t Model2dfxCount(void* modelInfo) {
+    return Field<uint8_t>(modelInfo, kModelInfo2dfxCount);
+}
+
+const uint8_t* Model2dEffect(void* modelInfo, int32_t index) {
+    using Get2dEffect = const uint8_t*(__thiscall*)(void*, int32_t);
+    return reinterpret_cast<Get2dEffect>(kAutotestSites[kGet2dEffect].address)(modelInfo, index);
+}
+
 void SetModelClump(void* modelInfo, RpClump* clump) {
     using SetClump = void(__thiscall*)(void*, RpClump*);
     const uintptr_t vtable = Field<uintptr_t>(modelInfo, 0);
@@ -103,6 +122,11 @@ void SetModelClump(void* modelInfo, RpClump* clump) {
 RwTexDictionary* TxdDictionary(int32_t index) {
     const TxdDef* slot = TxdSlot(index);
     return slot ? slot->dictionary : nullptr;
+}
+
+int16_t TxdRefCount(int32_t index) {
+    const TxdDef* slot = TxdSlot(index);
+    return slot ? slot->refs : 0;
 }
 
 bool SetTxdDictionary(int32_t index, RwTexDictionary* dictionary) {
@@ -126,10 +150,9 @@ void StopUsingCommonVehicleTexDictionary() {
     At<void()>(kStopUsingCommonVehicleTexDictionary)();
 }
 
-void ReadVehicleCollision(void* modelInfo, RwStream* stream, uint32_t length) {
+void ReadVehicleCollision(void* modelInfo, const void* data, uint32_t length) {
     At<void(void*)>(kCollisionSetModelInfo)(modelInfo);
-    At<PluginStreamRead>(kClumpCollisionStreamRead)(stream, static_cast<int32_t>(length),
-                                                    nullptr, 0, 0);
+    ReadPlugin(kClumpCollisionStreamRead, nullptr, 0, data, length);
     At<void(void*)>(kCollisionSetModelInfo)(nullptr);
 }
 
@@ -143,6 +166,14 @@ void ReadSpecularPlugin(RpMaterial* material, const void* data, uint32_t length)
 
 void ReadNightColourPlugin(RpGeometry* geometry, const void* data, uint32_t length) {
     ReadPlugin(kExtraVertColourStreamRead, geometry, kNightColourPluginOffset, data, length);
+}
+
+void Read2dEffectPlugin(RpGeometry* geometry, const void* data, uint32_t length) {
+    ReadPlugin(k2dEffectStreamRead, geometry, k2dEffectPluginOffset, data, length);
+}
+
+RwTexDictionary* VehicleTxd() {
+    return *reinterpret_cast<RwTexDictionary* const*>(kVehicleTxd);
 }
 
 void SetFrameName(RwFrame* frame, const char* name) {
@@ -200,6 +231,10 @@ void LoadAllRequestedModels(bool onlyPriority) {
 
 void SetModelIsDeletable(int32_t modelId) {
     At<void(int32_t)>(kSetModelIsDeletable)(modelId);
+}
+
+void RemoveModel(int32_t modelId) {
+    reinterpret_cast<void(__cdecl*)(int32_t)>(kAutotestSites[kRemoveModel].address)(modelId);
 }
 
 }  // namespace game
