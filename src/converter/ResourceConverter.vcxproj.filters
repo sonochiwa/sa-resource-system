@@ -178,6 +178,9 @@
     <ClCompile Include="rw_ids.cpp" />
     <ClCompile Include="rw_scan.cpp" />
     <ClCompile Include="texture_usage.cpp" />
+    <ClCompile Include="verify\anim_key_compare.cpp">
+      <Filter>verify</Filter>
+    </ClCompile>
     <ClCompile Include="verify\anim_verifier.cpp">
       <Filter>verify</Filter>
     </ClCompile>
@@ -533,6 +536,9 @@
     <ClInclude Include="rw_ids.h" />
     <ClInclude Include="rw_scan.h" />
     <ClInclude Include="texture_usage.h" />
+    <ClInclude Include="verify\anim_key_compare.h">
+      <Filter>verify</Filter>
+    </ClInclude>
     <ClInclude Include="verify\anim_verifier.h">
       <Filter>verify</Filter>
     </ClInclude>

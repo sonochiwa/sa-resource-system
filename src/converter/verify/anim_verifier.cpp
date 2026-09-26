@@ -8,6 +8,7 @@
 #include "converter/formats/ifp.h"
 #include "converter/gltf/glb_reader.h"
 #include "converter/json_reader.h"
+#include "converter/verify/anim_key_compare.h"
 
 #pragma warning(push, 3)
 #include <cgltf.h>
@@ -15,7 +16,6 @@
 
 #include <algorithm>
 #include <array>
-#include <cmath>
 #include <cstddef>
 #include <cstdio>
 #include <map>
@@ -26,60 +26,10 @@ namespace verify {
 
 namespace {
 
-constexpr double kRotationTolerance = 1e-4;
-constexpr double kVectorTolerance = 1e-4;
-// Examples printed per kind of difference.
-constexpr size_t kReportedExamples = 3;
-
 struct NodeBinding {
     int32_t boneId = -1;
     // Lower case, without the ".NNN" suffix Blender adds to duplicate names.
     std::string name;
-};
-
-struct Report {
-    size_t clips = 0;
-    size_t channels = 0;
-    size_t keys = 0;
-    size_t droppedKeys = 0;
-    size_t raisedTimes = 0;
-    size_t shiftedSequences = 0;
-    size_t addedChannels = 0;
-    size_t supersededSequences = 0;
-    size_t expandedSingleKeys = 0;
-    double maxTime = 0.0;
-    double maxRaise = 0.0;
-    double maxRotation = 0.0;
-    double maxVector = 0.0;
-    size_t problemCount = 0;
-    // Unexplained differences by kind: count and the first examples.
-    std::map<std::string, std::pair<size_t, std::vector<std::string>>> problems;
-
-    void Problem(const std::string& kind, const std::string& text) {
-        auto& entry = problems[kind];
-        if (entry.second.size() < kReportedExamples) {
-            entry.second.push_back(text);
-        }
-        ++entry.first;
-        ++problemCount;
-    }
-};
-
-std::string Number(double value) {
-    char buffer[32];
-    std::snprintf(buffer, sizeof(buffer), "%g", value);
-    return buffer;
-}
-
-struct ExpectedKey {
-    float time = 0.0f;
-    const formats::IfpKeyFrame* frame = nullptr;
-};
-
-struct Channel {
-    std::vector<float> times;
-    std::vector<float> values;
-    size_t components = 0;
 };
 
 std::string BaseName(const char* name) {
@@ -137,176 +87,34 @@ bool IsSuperseded(const formats::IfpClip& clip, size_t index) {
     return false;
 }
 
-std::vector<ExpectedKey> ExpectedKeys(const formats::IfpSequence& sequence, Report& report) {
-    std::vector<ExpectedKey> keys;
-    float first = 0.0f;
-    for (const formats::IfpKeyFrame& frame : sequence.frames) {
-        if (!convert::IsPlayableKey(frame, sequence)) {
-            ++report.droppedKeys;
-            continue;
-        }
-        const bool isFirst = keys.empty();
-        if (isFirst) {
-            first = frame.time;
-            report.shiftedSequences += first != 0.0f ? 1 : 0;
-        }
-        bool raised = false;
-        const float time = convert::PlaybackTime(frame.time, first, isFirst,
-                                                 isFirst ? 0.0f : keys.back().time, raised);
-        if (raised) {
-            ++report.raisedTimes;
-            report.maxRaise = std::max(report.maxRaise, static_cast<double>(time) -
-                                                            (frame.time - first));
-        }
-        keys.push_back({time, &frame});
-    }
-    return keys;
-}
 
-Channel ReadChannel(const cgltf_animation_channel& channel) {
-    Channel result;
+ChannelKeys ReadChannel(const cgltf_animation_channel& channel) {
+    ChannelKeys result;
     size_t components = 0;
     result.times = gltf::ReadFloats(channel.sampler->input, components);
     result.values = gltf::ReadFloats(channel.sampler->output, result.components);
     return result;
 }
 
-double Length(const double* q) {
-    return std::sqrt(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]);
+// The node's rest value of a path in glTF axes; four floats cover every path.
+std::array<float, 4> RestValue(const cgltf_node& node, KeyPath path) {
+    if (path == KeyPath::Rotation) {
+        return node.has_rotation
+                   ? std::array<float, 4>{node.rotation[0], node.rotation[1], node.rotation[2],
+                                          node.rotation[3]}
+                   : std::array<float, 4>{0.0f, 0.0f, 0.0f, 1.0f};
+    }
+    if (path == KeyPath::Translation) {
+        return node.has_translation ? std::array<float, 4>{node.translation[0],
+                                                           node.translation[1],
+                                                           node.translation[2], 0.0f}
+                                    : std::array<float, 4>{};
+    }
+    return node.has_scale
+               ? std::array<float, 4>{node.scale[0], node.scale[1], node.scale[2], 0.0f}
+               : std::array<float, 4>{1.0f, 1.0f, 1.0f, 0.0f};
 }
 
-// Largest component difference of two rotations, q and -q being the same rotation.
-double RotationDifference(const formats::Quat& a, const formats::Quat& b) {
-    double qa[4] = {a.x, a.y, a.z, a.w};
-    double qb[4] = {b.x, b.y, b.z, b.w};
-    const double la = Length(qa);
-    const double lb = Length(qb);
-    double same = 0.0;
-    double opposite = 0.0;
-    for (int i = 0; i < 4; ++i) {
-        same = std::max(same, std::fabs(qa[i] / la - qb[i] / lb));
-        opposite = std::max(opposite, std::fabs(qa[i] / la + qb[i] / lb));
-    }
-    return std::min(same, opposite);
-}
-
-double VectorDifference(const formats::Vec3& a, const formats::Vec3& b) {
-    return std::max({std::fabs(static_cast<double>(a.x) - b.x),
-                     std::fabs(static_cast<double>(a.y) - b.y),
-                     std::fabs(static_cast<double>(a.z) - b.z)});
-}
-
-// Blender writes a constant channel with the rest value for every bone of an action.
-bool IsRestChannel(const Channel& channel, const cgltf_animation_channel& source) {
-    const cgltf_node& node = *source.target_node;
-    for (size_t i = 0; i + channel.components <= channel.values.size();
-         i += channel.components) {
-        const float* value = channel.values.data() + i;
-        double difference = 0.0;
-        if (source.target_path == cgltf_animation_path_type_rotation) {
-            const float identity[4] = {0.0f, 0.0f, 0.0f, 1.0f};
-            const float* rest = node.has_rotation ? node.rotation : identity;
-            difference = RotationDifference(convert::RotationFromGltf(value),
-                                            convert::RotationFromGltf(rest));
-        } else if (source.target_path == cgltf_animation_path_type_translation) {
-            const float zero[3] = {0.0f, 0.0f, 0.0f};
-            const float* rest = node.has_translation ? node.translation : zero;
-            difference = VectorDifference(convert::TranslationFromGltf(value),
-                                          convert::TranslationFromGltf(rest));
-        } else if (source.target_path == cgltf_animation_path_type_scale) {
-            const float one[3] = {1.0f, 1.0f, 1.0f};
-            const float* rest = node.has_scale ? node.scale : one;
-            difference = VectorDifference(convert::ScaleFromGltf(value),
-                                          convert::ScaleFromGltf(rest));
-        } else {
-            return false;
-        }
-        if (difference > kVectorTolerance) {
-            return false;
-        }
-    }
-    return true;
-}
-
-struct ChannelCheck {
-    const formats::IfpSequence* sequence = nullptr;
-    const std::vector<ExpectedKey>* expected = nullptr;
-    bool anpk = false;
-    std::string label;
-};
-
-double KeyDifference(const ChannelCheck& check, cgltf_animation_path_type path,
-                     const float* value, const formats::IfpKeyFrame& frame) {
-    if (path == cgltf_animation_path_type_rotation) {
-        return RotationDifference(convert::RotationFromGltf(value),
-                                  convert::EngineRotation(frame.rotation, check.anpk));
-    }
-    if (path == cgltf_animation_path_type_translation) {
-        return VectorDifference(convert::TranslationFromGltf(value), frame.translation);
-    }
-    const formats::Vec3 one{1.0f, 1.0f, 1.0f};
-    return VectorDifference(convert::ScaleFromGltf(value),
-                            check.sequence->hasScale ? frame.scale : one);
-}
-
-double& LargestDifference(Report& report, cgltf_animation_path_type path) {
-    return path == cgltf_animation_path_type_rotation ? report.maxRotation : report.maxVector;
-}
-
-// Blender writes a one-key channel as several keys of that value.
-bool IsExpandedSingleKey(const ChannelCheck& check, cgltf_animation_path_type path,
-                         const Channel& channel, Report& report) {
-    const std::vector<ExpectedKey>& expected = *check.expected;
-    if (expected.size() != 1 || channel.times.size() < 2) {
-        return false;
-    }
-    double largest = 0.0;
-    for (size_t i = 0; i < channel.times.size(); ++i) {
-        largest = std::max(largest, KeyDifference(check, path,
-                                                  channel.values.data() + i * channel.components,
-                                                  *expected[0].frame));
-    }
-    if (largest > kVectorTolerance || channel.times[0] != expected[0].time) {
-        return false;
-    }
-    LargestDifference(report, path) = std::max(LargestDifference(report, path), largest);
-    ++report.expandedSingleKeys;
-    return true;
-}
-
-void CompareChannel(const ChannelCheck& check, cgltf_animation_path_type path,
-                    const Channel& channel, Report& report) {
-    const std::vector<ExpectedKey>& expected = *check.expected;
-    if (path == cgltf_animation_path_type_rotation) {
-        report.keys += expected.size();
-    }
-    if (IsExpandedSingleKey(check, path, channel, report)) {
-        return;
-    }
-    if (channel.times.size() != expected.size()) {
-        report.Problem("key count", check.label + ": " + std::to_string(channel.times.size()) +
-                                        " keys, the IFP plays " + std::to_string(expected.size()));
-        return;
-    }
-    const double tolerance =
-        path == cgltf_animation_path_type_rotation ? kRotationTolerance : kVectorTolerance;
-    for (size_t i = 0; i < expected.size(); ++i) {
-        const double timeDifference =
-            std::fabs(static_cast<double>(channel.times[i]) - expected[i].time);
-        report.maxTime = std::max(report.maxTime, timeDifference);
-        if (timeDifference != 0.0) {
-            report.Problem("key time", check.label + ": key " + std::to_string(i) +
-                                           " time differs by " + Number(timeDifference) + " s");
-        }
-        const double difference = KeyDifference(
-            check, path, channel.values.data() + i * channel.components, *expected[i].frame);
-        LargestDifference(report, path) = std::max(LargestDifference(report, path), difference);
-        if (difference > tolerance) {
-            report.Problem("key value", check.label + ": key " + std::to_string(i) +
-                                            " differs by " + Number(difference));
-        }
-    }
-}
 bool HasNonUnitScale(const formats::IfpSequence& sequence) {
     return sequence.hasScale &&
            std::any_of(sequence.frames.begin(), sequence.frames.end(), [](const auto& frame) {
@@ -340,7 +148,7 @@ struct ClipContext {
 };
 
 void VerifyClip(const formats::IfpClip& clip, const cgltf_animation& animation,
-                const ClipContext& context, Report& report) {
+                const ClipContext& context, AnimationReport& report) {
     static const char* const kPathNames[] = {"rotation", "translation", "scale"};
     std::vector<std::vector<ExpectedKey>> expected(clip.sequences.size());
     for (size_t s = 0; s < clip.sequences.size(); ++s) {
@@ -359,12 +167,14 @@ void VerifyClip(const formats::IfpClip& clip, const cgltf_animation& animation,
         const int s = FindSequence(clip, (*context.bindings)[nodeIndex]);
         const std::string label = clip.name + "/" + (*context.bindings)[nodeIndex].name + " " +
                                   (slot >= 0 ? kPathNames[slot] : "weights");
-        const Channel channel = ReadChannel(source);
+        const ChannelKeys channel = ReadChannel(source);
         if (source.sampler->interpolation != cgltf_interpolation_type_linear) {
             report.Problem("interpolation", label + ": interpolation is not LINEAR");
         }
         if (s < 0 || slot < 0 || !ExpectsPath(clip.sequences[static_cast<size_t>(s)], slot)) {
-            if (slot >= 0 && IsRestChannel(channel, source)) {
+            const KeyPath path = static_cast<KeyPath>(slot);
+            if (slot >= 0 &&
+                IsRestChannel(channel, path, RestValue(*source.target_node, path).data())) {
                 ++report.addedChannels;
             } else {
                 report.Problem("channel without sequence",
@@ -383,7 +193,7 @@ void VerifyClip(const formats::IfpClip& clip, const cgltf_animation& animation,
         check.expected = &expected[index];
         check.anpk = context.anpk;
         check.label = label;
-        CompareChannel(check, source.target_path, channel, report);
+        CompareChannel(check, static_cast<KeyPath>(slot), channel, report);
     }
     for (size_t s = 0; s < clip.sequences.size(); ++s) {
         for (int slot = 0; slot < 3 && !expected[s].empty(); ++slot) {
@@ -409,7 +219,7 @@ bool HasPlayableKey(const formats::IfpClip& clip) {
 }
 
 void VerifyManifest(const std::filesystem::path& path, convert::AnimationOrigin origin,
-                    Report& report) {
+                    AnimationReport& report) {
     std::vector<uint8_t> bytes;
     std::string error;
     JsonValue manifest;
@@ -424,11 +234,13 @@ void VerifyManifest(const std::filesystem::path& path, convert::AnimationOrigin 
         manifest.NumberOr("formatVersion", 0.0) != 1.0 ||
         manifest.BoolOr("preload", false) != preload ||
         manifest.BoolOr("cutscene", false) != cutscene) {
-        report.Problem("manifest", "asset.json: type, formatVersion, preload or cutscene is wrong");
+        report.Problem("manifest",
+                       "asset.json: type, formatVersion, preload or cutscene is wrong");
     }
 }
 
-void VerifyDocument(const cgltf_data& data, const formats::IfpFile& ifp, Report& report) {
+void VerifyDocument(const cgltf_data& data, const formats::IfpFile& ifp,
+                    AnimationReport& report) {
     std::vector<NodeBinding> bindings;
     for (size_t i = 0; i < data.nodes_count; ++i) {
         bindings.push_back(ReadBinding(data.nodes[i]));
@@ -461,7 +273,7 @@ void VerifyDocument(const cgltf_data& data, const formats::IfpFile& ifp, Report&
     }
 }
 
-void PrintReport(const std::string& label, const Report& report) {
+void PrintReport(const std::string& label, const AnimationReport& report) {
     std::printf("%s: verified %zu clips, %zu channels, %zu keys; largest difference: time %g s, "
                 "rotation %g, translation or scale %g m; explained: %zu unplayable keys dropped, "
                 "%zu times raised by up to %g s, %zu sequences shifted, "
@@ -505,7 +317,7 @@ bool VerifyAnimationLibrary(convert::AnimationFiles& files,
                     status.message.c_str());
         return false;
     }
-    Report report;
+    AnimationReport report;
     if (glbOverride.empty()) {
         VerifyManifest(directory / "asset.json", source.origin, report);
     }
