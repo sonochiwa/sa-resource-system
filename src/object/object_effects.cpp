@@ -322,8 +322,14 @@ bool AppendEffect(const core::JsonValue& effect, const float* position, uint32_t
         }
         const int palette = IndexOf(kPaletteNames, effect.StringOr("palette", "white"), 0);
         r.flags = static_cast<uint16_t>((count & 3) | chars << 2 | palette << 4);
-        for (size_t i = 0; i < count && i < 4; ++i) {
-            CopyName(r.text[i], lines->Items()[i].AsString(""));
+        for (size_t i = 0; i < 4; ++i) {
+            // Unused lines hold underscores in the vanilla files; the sign
+            // shows only the flags' line count.
+            if (i < count) {
+                CopyName(r.text[i], lines->Items()[i].AsString(""));
+            } else {
+                std::memset(r.text[i], '_', sizeof(r.text[i]));
+            }
         }
         Append(payload, r);
     } else if (name == "triggerPoint") {
