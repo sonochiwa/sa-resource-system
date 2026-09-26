@@ -218,7 +218,16 @@ void WriteClip(const Clip& clip, Writer& writer) {
 
 }  // namespace
 
-std::vector<uint8_t> WriteAnp3(const Library& library) {
+bool WriteAnp3(const Library& library, std::vector<uint8_t>& out, std::string& error) {
+    for (const Clip& clip : library.clips) {
+        for (const Sequence& sequence : clip.sequences) {
+            if (sequence.name.size() >= kNameSize) {
+                error = clip.name + ": node name " + sequence.name +
+                        " is longer than 23 characters";
+                return false;
+            }
+        }
+    }
     Writer writer;
     writer.Raw("ANP3", 4);
     writer.U32(0);
@@ -229,7 +238,8 @@ std::vector<uint8_t> WriteAnp3(const Library& library) {
     }
     const uint32_t size = static_cast<uint32_t>(writer.out.size() - 8);
     std::memcpy(writer.out.data() + 4, &size, sizeof(size));
-    return std::move(writer.out);
+    out = std::move(writer.out);
+    return true;
 }
 
 }  // namespace anim

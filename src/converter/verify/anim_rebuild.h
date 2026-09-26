@@ -8,12 +8,13 @@
 
 namespace verify {
 
-// Rebuilds the ANP3 package the plugin hands the game from the glb and
-// compares it with the IFP field by field: clips, sequence bindings and
-// frame types, and every stored key value bit for bit. Prints one summary
-// line and the first differences of each kind. Returns false when the
-// rebuild fails or an ANP3 IFP is not reproduced exactly.
-bool CheckRebuild(const std::string& label, const std::string& blockName,
+// Rebuilds the package the plugin hands the game from the glb (ANPK for a
+// cutscene, else ANP3) and compares what the game makes of it with what it
+// makes of the IFP: clips, sequence bindings and frame types, and every key
+// value bit for bit. Prints one summary line and the first differences of
+// each kind. Returns false when the rebuild fails or a difference is left
+// that the conversion does not explain.
+bool CheckRebuild(const std::string& label, const std::string& blockName, bool cutscene,
                   const std::vector<uint8_t>& glb, const formats::IfpFile& ifp);
 
 }

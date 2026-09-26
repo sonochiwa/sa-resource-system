@@ -12,8 +12,9 @@
 namespace anim {
 namespace {
 
-// The engine keeps clip and sequence names in 24 bytes.
+// The engine keeps clip names in 24 bytes; ANPK sequence names take 28.
 constexpr size_t kMaxName = 23;
+constexpr size_t kMaxSequenceName = 27;
 // CAnimBlendSequence::m_FramesNum is 16 bits.
 constexpr size_t kMaxKeys = 65535;
 
@@ -116,8 +117,8 @@ void BindSequence(const cgltf_node& node, Sequence& sequence) {
 
 bool ReadSequence(const NodeChannels& group, Sequence& sequence, std::string& error) {
     BindSequence(*group.node, sequence);
-    if (sequence.name.size() > kMaxName) {
-        error = "node name " + sequence.name + " is longer than 23 characters";
+    if (sequence.name.size() > kMaxSequenceName) {
+        error = "node name " + sequence.name + " is longer than 27 characters";
         return false;
     }
     ChannelKeys rotation;

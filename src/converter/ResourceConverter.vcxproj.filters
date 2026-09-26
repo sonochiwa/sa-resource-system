@@ -217,6 +217,9 @@
     <ClCompile Include="..\anim\anp3_writer.cpp">
       <Filter>anim</Filter>
     </ClCompile>
+    <ClCompile Include="..\anim\anpk_writer.cpp">
+      <Filter>anim</Filter>
+    </ClCompile>
     <ClCompile Include="..\anim\channel_keys.cpp">
       <Filter>anim</Filter>
     </ClCompile>
@@ -624,6 +627,9 @@
       <Filter>verify</Filter>
     </ClInclude>
     <ClInclude Include="..\anim\anp3_writer.h">
+      <Filter>anim</Filter>
+    </ClInclude>
+    <ClInclude Include="..\anim\anpk_writer.h">
       <Filter>anim</Filter>
     </ClInclude>
     <ClInclude Include="..\anim\channel_keys.h">

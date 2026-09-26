@@ -1,6 +1,7 @@
 #include "converter/verify/anim_rebuild.h"
 
 #include "anim/anp3_writer.h"
+#include "anim/anpk_writer.h"
 #include "anim/library.h"
 #include "converter/ascii_text.h"
 #include "converter/convert/anim_keys.h"
@@ -167,15 +168,42 @@ const char* RotationDifference(const formats::Quat& q, const formats::Quat& b, b
     return SameDirection(q, b) ? "explained: grid point of the same direction" : "rotation";
 }
 
+// The keys the converter carried: every key, or only the playable ones when
+// that is what the rebuild holds.
+std::vector<const formats::IfpKeyFrame*> CarriedKeys(const formats::IfpSequence& vanilla,
+                                                     size_t rebuiltCount, Differences& out,
+                                                     const std::string& label) {
+    std::vector<const formats::IfpKeyFrame*> keys;
+    for (const formats::IfpKeyFrame& frame : vanilla.frames) {
+        keys.push_back(&frame);
+    }
+    if (keys.size() == rebuiltCount) {
+        return keys;
+    }
+    keys.clear();
+    for (const formats::IfpKeyFrame& frame : vanilla.frames) {
+        if (convert::IsPlayableKey(frame, vanilla)) {
+            keys.push_back(&frame);
+        }
+    }
+    if (keys.size() == rebuiltCount) {
+        out.Add("explained: unplayable keys dropped", label);
+        return keys;
+    }
+    out.Add("key count", label + ": " + std::to_string(rebuiltCount) + " keys, " +
+                             std::to_string(vanilla.frames.size()) + " in the IFP");
+    return {};
+}
+
 void CompareKeys(const std::string& label, const formats::IfpSequence& vanilla,
                  const formats::IfpSequence& rebuilt, bool anpk, Differences& out) {
-    if (vanilla.frames.size() != rebuilt.frames.size()) {
-        out.Add("key count", label + ": " + std::to_string(rebuilt.frames.size()) + " keys, " +
-                                 std::to_string(vanilla.frames.size()) + " in the IFP");
-        return;
-    }
-    for (size_t i = 0; i < vanilla.frames.size(); ++i) {
-        const formats::IfpKeyFrame a = EngineFrame(vanilla.frames[i], anpk, rebuilt.compressed);
+    const std::vector<const formats::IfpKeyFrame*> keys =
+        CarriedKeys(vanilla, rebuilt.frames.size(), out, label);
+    float previous = 0.0f;
+    for (size_t i = 0; i < keys.size(); ++i) {
+        bool repeated = false;
+        previous = convert::PlaybackTime(keys[i]->time, keys[0]->time, i == 0, previous, repeated);
+        const formats::IfpKeyFrame a = EngineFrame(*keys[i], anpk, rebuilt.compressed);
         const formats::IfpKeyFrame& b = rebuilt.frames[i];
         const std::string where = label + " key " + std::to_string(i);
         ++out.keys;
@@ -183,14 +211,13 @@ void CompareKeys(const std::string& label, const formats::IfpSequence& vanilla,
         if (const char* kind = RotationDifference(q, b.rotation, anpk, rebuilt.compressed)) {
             out.Add(kind, where + Pair(q, b));
         }
-        const bool repeated = i > 0 && vanilla.frames[i].time <= vanilla.frames[i - 1].time;
-        const bool restored = !rebuilt.compressed && vanilla.frames[0].time != 0.0f &&
+        const bool restored = !rebuilt.compressed && keys[0]->time != 0.0f &&
                               std::fabs(a.time - b.time) <= kFloatTolerance;
         if (!Equal(a.time, b.time)) {
             out.Add(repeated   ? "explained: repeated or backward time raised by the converter"
                     : restored ? "explained: float time shifted and restored"
-                               : "time", where + ": " + std::to_string(b.time) + " != " +
-                                std::to_string(a.time));
+                               : "time",
+                    where + ": " + std::to_string(b.time) + " != " + std::to_string(a.time));
         }
         if (vanilla.hasTranslation &&
             (!Equal(a.translation.x, b.translation.x) || !Equal(a.translation.y, b.translation.y) ||
@@ -226,8 +253,14 @@ void CompareClip(const formats::IfpClip& vanilla, const formats::IfpClip& rebuil
             // A bone tag overwrites the low half of the name hash, and the
             // engine never reads the rest, so a tagged sequence keeps the name
             // of the glb node.
-            out.Add(sequence.boneTag != -1 ? "explained: tagged sequence name" : "sequence name",
-                    label + " is " + match.name);
+            const char* kind = "sequence name";
+            if (sequence.boneTag != -1) {
+                kind = "explained: tagged sequence name";
+            } else if (ToLowerAscii(match.name) == ToLowerAscii(sequence.name)) {
+                // The game binds by the upper-case hash of the name.
+                kind = "explained: sequence name case";
+            }
+            out.Add(kind, label + " is " + match.name);
         }
         if (!anpk && match.frameType != sequence.frameType) {
             out.Add("frame type", label + ": " + std::to_string(match.frameType) + " != " +
@@ -240,23 +273,46 @@ void CompareClip(const formats::IfpClip& vanilla, const formats::IfpClip& rebuil
     }
 }
 
+// The package the plugin hands the game: ANPK floats for a cutscene, whose
+// compression the cutscene decides, else ANP3. An ANPK rebuild is read back
+// with the rotations the game uses, so it compares with the IFP in floats.
+bool Rebuild(anim::Library& library, bool cutscene, formats::IfpFile& rebuilt,
+             std::string& error) {
+    std::vector<uint8_t> bytes;
+    const bool written = cutscene ? anim::WriteAnpk(library, bytes, error)
+                                  : anim::WriteAnp3(library, bytes, error);
+    if (!written) {
+        return false;
+    }
+    const formats::ParseStatus status = formats::ParseIfp({bytes.data(), bytes.size()}, rebuilt);
+    if (!status.Ok()) {
+        error = "the written package does not parse: " + status.message;
+        return false;
+    }
+    for (formats::IfpClip& clip : rebuilt.clips) {
+        for (formats::IfpSequence& sequence : clip.sequences) {
+            for (formats::IfpKeyFrame& frame : sequence.frames) {
+                frame.rotation = convert::EngineRotation(frame.rotation, cutscene);
+            }
+        }
+    }
+    return true;
+}
+
 }  // namespace
 
-bool CheckRebuild(const std::string& label, const std::string& blockName,
+bool CheckRebuild(const std::string& label, const std::string& blockName, bool cutscene,
                   const std::vector<uint8_t>& glb, const formats::IfpFile& ifp) {
     anim::Library library;
+    formats::IfpFile rebuilt;
     std::string error;
     if (!anim::ReadLibrary(glb.data(), glb.size(), library, error)) {
         std::printf("%s: rebuild FAILED: %s\n", label.c_str(), error.c_str());
         return false;
     }
-    library.name = blockName;
-    const std::vector<uint8_t> bytes = anim::WriteAnp3(library);
-    formats::IfpFile rebuilt;
-    const formats::ParseStatus status = formats::ParseIfp({bytes.data(), bytes.size()}, rebuilt);
-    if (!status.Ok()) {
-        std::printf("%s: rebuild FAILED: the written ANP3 does not parse: %s\n", label.c_str(),
-                    status.message.c_str());
+    library.name = cutscene ? ifp.blockName : blockName;
+    if (!Rebuild(library, cutscene, rebuilt, error)) {
+        std::printf("%s: rebuild FAILED: %s\n", label.c_str(), error.c_str());
         return false;
     }
     const bool anpk = ifp.format == "ANPK";
@@ -278,8 +334,7 @@ bool CheckRebuild(const std::string& label, const std::string& blockName,
         CompareClip(clip, *found->second, anpk, differences);
     }
     std::printf("%s: rebuild %zu keys, %zu unexplained differences\n", label.c_str(),
-                differences.keys,
-                differences.count);
+                differences.keys, differences.count);
     for (const auto& [kind, entry] : differences.kinds) {
         std::printf("  rebuild %s: %zu", kind.c_str(), entry.first);
         for (const std::string& example : entry.second) {
@@ -287,7 +342,7 @@ bool CheckRebuild(const std::string& label, const std::string& blockName,
         }
         std::printf("\n");
     }
-    return anpk || differences.count == 0;
+    return differences.count == 0;
 }
 
 }

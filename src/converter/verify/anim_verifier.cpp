@@ -326,7 +326,9 @@ bool VerifyAnimationLibrary(convert::AnimationFiles& files,
     PrintReport(label, report);
     std::vector<uint8_t> glbBytes;
     const bool rebuilt = ReadFileBytes(path, glbBytes, error) &&
-                         CheckRebuild(label, source.name, glbBytes, ifp);
+                         CheckRebuild(label, source.name,
+                                      source.origin == convert::AnimationOrigin::Cutscene,
+                                      glbBytes, ifp);
     return report.problemCount == 0 && rebuilt;
 }
 

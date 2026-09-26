@@ -136,6 +136,7 @@
     <ClCompile Include="file_io.cpp" />
     <ClCompile Include="format_stats.cpp" />
     <ClCompile Include="..\anim\anp3_writer.cpp" />
+    <ClCompile Include="..\anim\anpk_writer.cpp" />
     <ClCompile Include="..\anim\channel_keys.cpp" />
     <ClCompile Include="..\anim\library.cpp" />
     <ClCompile Include="..\core\json.cpp" />
@@ -520,6 +521,7 @@
     <ClInclude Include="file_io.h" />
     <ClInclude Include="format_stats.h" />
     <ClInclude Include="..\anim\anp3_writer.h" />
+    <ClInclude Include="..\anim\anpk_writer.h" />
     <ClInclude Include="..\anim\channel_keys.h" />
     <ClInclude Include="..\anim\library.h" />
     <ClInclude Include="..\core\json.h" />
