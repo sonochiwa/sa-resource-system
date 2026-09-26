@@ -104,6 +104,7 @@
     <ClCompile Include="convert\collision_builder.cpp" />
     <ClCompile Include="convert\colour_space.cpp" />
     <ClCompile Include="convert\convert_command.cpp" />
+    <ClCompile Include="convert\data_converter.cpp" />
     <ClCompile Include="convert\dff_model.cpp" />
     <ClCompile Include="convert\dff_plugins.cpp" />
     <ClCompile Include="convert\effect_builder.cpp" />
@@ -111,6 +112,7 @@
     <ClCompile Include="convert\game_files.cpp" />
     <ClCompile Include="convert\handling_definition.cpp" />
     <ClCompile Include="convert\handling_manifest.cpp" />
+    <ClCompile Include="convert\level_file.cpp" />
     <ClCompile Include="convert\loose_textures.cpp" />
     <ClCompile Include="convert\material_builder.cpp" />
     <ClCompile Include="convert\material_semantics.cpp" />
@@ -481,6 +483,7 @@
     <ClInclude Include="convert\collision_builder.h" />
     <ClInclude Include="convert\colour_space.h" />
     <ClInclude Include="convert\convert_command.h" />
+    <ClInclude Include="convert\data_converter.h" />
     <ClInclude Include="convert\dff_model.h" />
     <ClInclude Include="convert\dff_plugins.h" />
     <ClInclude Include="convert\effect_builder.h" />
@@ -488,6 +491,7 @@
     <ClInclude Include="convert\game_files.h" />
     <ClInclude Include="convert\handling_definition.h" />
     <ClInclude Include="convert\handling_manifest.h" />
+    <ClInclude Include="convert\level_file.h" />
     <ClInclude Include="convert\loose_textures.h" />
     <ClInclude Include="convert\material_builder.h" />
     <ClInclude Include="convert\material_semantics.h" />

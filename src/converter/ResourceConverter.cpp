@@ -1,4 +1,4 @@
-// ResourceConverter is the offline tool of Resource System. It has three
+// ResourceConverter is the offline tool of Resource System. It has four
 // commands.
 //
 // inspect measures the game's legacy assets: DFF models and TXD texture
@@ -23,8 +23,14 @@
 // names, material colours and texture names the loader would produce, and
 // compares them, the geometry and the collision with the original DFF. For
 // animation libraries it compares every clip, bone and key with the IFP.
+//
+// convert-data copies the map, path node, car recording and script files the
+// game loads from data\gta.dat or streams from IMG archives unchanged into the
+// folder layout of the virtual file system, rewrites gta.dat to name them by
+// logical path, and records the order the game registers the streamed ones in.
 
 #include "converter/convert/convert_command.h"
+#include "converter/convert/data_converter.h"
 #include "converter/inspect.h"
 #include "converter/verify/verify_command.h"
 
@@ -62,7 +68,8 @@ void PrintUsage() {
                  "[--verify]\n"
                  "  ResourceConverter verify <gameDir> <outDir> "
                  "[--asset vehicles | vehicles/<name> | anims | anims/<name>]... "
-                 "[--glb <file>]\n");
+                 "[--glb <file>]\n"
+                 "  ResourceConverter convert-data <gameDir> <outDir>\n");
 }
 
 }
@@ -75,6 +82,9 @@ int wmain(int argc, wchar_t* argv[]) {
     const std::wstring_view command = argc > 1 ? argv[1] : L"";
     if (argc == 4 && command == L"inspect") {
         return RunInspect(argv[2], argv[3]);
+    }
+    if (argc == 4 && command == L"convert-data") {
+        return RunConvertData(argv[2], argv[3]);
     }
     if (command == L"convert") {
         return RunConvert(args);
