@@ -3,8 +3,11 @@
 #include "game/game_api.h"
 #include "game/rw_api.h"
 
+#include <windows.h>
+
 #include <algorithm>
 #include <cstddef>
+#include <string>
 #include <vector>
 
 namespace autotest {
@@ -193,11 +196,31 @@ std::string MatrixText(const game::RwMatrix& m) {
            " at=" + Vector(m.at);
 }
 
+// A render callback of gta_sa.exe as its address; one of another module as
+// module+offset, since modules load at other addresses in every run.
+std::string CallbackText(const void* callback) {
+    HMODULE module = nullptr;
+    wchar_t path[MAX_PATH] = {};
+    if (!callback ||
+        !GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                                GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                            static_cast<LPCWSTR>(callback), &module) ||
+        module == GetModuleHandleW(nullptr) || !GetModuleFileNameW(module, path, MAX_PATH)) {
+        return Format("0x%08X", reinterpret_cast<uintptr_t>(callback));
+    }
+    std::wstring name = path;
+    name = name.substr(name.find_last_of(L'\\') + 1);
+    std::replace(name.begin(), name.end(), L' ', L'_');
+    return Format("%ls+0x%X", name.c_str(),
+                  static_cast<unsigned>(reinterpret_cast<uintptr_t>(callback) -
+                                        reinterpret_cast<uintptr_t>(module)));
+}
+
 Lines AtomicLines(const game::RpAtomic* atomic, const game::RwMatrix& world) {
-    Lines lines = {Format("atomic flags=0x%02X vis=0x%04X render=0x%08X pipe=0x%08X",
-                          atomic->object.flags, game::AtomicVisibilityFlags(atomic),
-                          reinterpret_cast<uintptr_t>(atomic->renderCallBack),
-                          reinterpret_cast<uintptr_t>(atomic->pipeline))};
+    Lines lines = {Format("atomic flags=0x%02X vis=0x%04X render=", atomic->object.flags,
+                          game::AtomicVisibilityFlags(atomic)) +
+                   CallbackText(reinterpret_cast<const void*>(atomic->renderCallBack)) +
+                   Format(" pipe=0x%08X", reinterpret_cast<uintptr_t>(atomic->pipeline))};
     if (atomic->geometry) {
         const Lines geometry = GeometryBlock(atomic->geometry, world);
         lines.insert(lines.end(), geometry.begin(), geometry.end());

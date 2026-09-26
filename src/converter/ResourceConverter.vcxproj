@@ -151,6 +151,7 @@
       <WarningLevel>Level3</WarningLevel>
       <PreprocessorDefinitions>CGLTF_IMPLEMENTATION;CGLTF_WRITE_IMPLEMENTATION;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
+    <ClCompile Include="gltf\glb_container.cpp" />
     <ClCompile Include="gltf\glb_reader.cpp" />
     <ClCompile Include="gltf\glb_writer.cpp" />
     <ClCompile Include="gltf\gltf_document.cpp" />
@@ -525,6 +526,7 @@
     <ClInclude Include="formats\rw_chunk.h" />
     <ClInclude Include="formats\texture_native.h" />
     <ClInclude Include="formats\uv_anim_dictionary.h" />
+    <ClInclude Include="gltf\glb_container.h" />
     <ClInclude Include="gltf\glb_reader.h" />
     <ClInclude Include="gltf\glb_writer.h" />
     <ClInclude Include="gltf\gltf_document.h" />

@@ -210,7 +210,9 @@ bool ReadImageFile(const cgltf_image& image, const DictionarySource& source,
 class Builder {
 public:
     Builder(const model::GltfDocument& document, const DictionarySource& source)
-        : document_(document), source_(source), uses_(CollectUses(document)) {}
+        : document_(document), source_(source), uses_(CollectUses(document)) {
+        QueryPerformanceCounter(&start_);
+    }
 
     void AddImages() {
         const cgltf_data& data = document_.data();
@@ -252,7 +254,7 @@ public:
         core::JsonValue manifest;
         std::vector<uint8_t> text;
         std::string error;
-        if (!names.empty() && core::ReadWholeFile(directory + L"\asset.json", text) &&
+        if (!names.empty() && core::ReadWholeFile(directory + L"\\asset.json", text) &&
             !core::ParseJson(reinterpret_cast<const char*>(text.data()), text.size(), manifest,
                              error)) {
             core::Log("asset.json: %s", error.c_str());
@@ -269,10 +271,18 @@ public:
     }
 
     std::vector<uint8_t> Finish(const char* what) const {
-        core::Log("%s: %u textures, %d from the cache, %d compressed, %d uncompressed", what,
-                  static_cast<unsigned>(textures_.size()), counters_.hits, counters_.encoded,
-                  counters_.uncompressed);
-        return WriteTxd(textures_);
+        std::vector<uint8_t> file = WriteTxd(textures_);
+        LARGE_INTEGER end = {};
+        LARGE_INTEGER frequency = {};
+        QueryPerformanceCounter(&end);
+        QueryPerformanceFrequency(&frequency);
+        const double milliseconds =
+            1000.0 * static_cast<double>(end.QuadPart - start_.QuadPart) /
+            static_cast<double>(frequency.QuadPart);
+        core::Log("%s: %u textures, %d from the cache, %d compressed, %d uncompressed, %.1f ms",
+                  what, static_cast<unsigned>(textures_.size()), counters_.hits,
+                  counters_.encoded, counters_.uncompressed, milliseconds);
+        return file;
     }
 
 private:
@@ -318,6 +328,7 @@ private:
     std::set<std::string> names_;
     std::vector<NativeTexture> textures_;
     CacheCounters counters_;
+    LARGE_INTEGER start_ = {};
 };
 
 }  // namespace

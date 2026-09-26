@@ -1,6 +1,7 @@
 #include "converter/gltf/glb_writer.h"
 
 #include "converter/file_io.h"
+#include "converter/gltf/glb_container.h"
 
 #pragma warning(push, 3)
 #include <cgltf_write.h>
@@ -13,13 +14,6 @@
 namespace gltf {
 
 namespace {
-
-constexpr uint32_t kGlbMagic = 0x46546C67;
-constexpr uint32_t kGlbVersion = 2;
-constexpr uint32_t kChunkJson = 0x4E4F534A;
-constexpr uint32_t kChunkBinary = 0x004E4942;
-constexpr size_t kGlbHeaderSize = 12;
-constexpr size_t kChunkHeaderSize = 8;
 
 cgltf_component_type ToCgltf(ComponentType component) {
     switch (component) {
@@ -453,36 +447,6 @@ private:
     std::deque<std::string> strings;
 };
 
-void AppendU32(std::vector<uint8_t>& out, uint32_t value) {
-    const uint8_t* bytes = reinterpret_cast<const uint8_t*>(&value);
-    out.insert(out.end(), bytes, bytes + sizeof(value));
-}
-
-std::vector<uint8_t> BuildContainer(const std::string& json, const std::vector<uint8_t>& binary) {
-    const size_t jsonLength = (json.size() + 3) / 4 * 4;
-    const size_t binaryLength = (binary.size() + 3) / 4 * 4;
-    size_t total = kGlbHeaderSize + kChunkHeaderSize + jsonLength;
-    if (!binary.empty()) {
-        total += kChunkHeaderSize + binaryLength;
-    }
-    std::vector<uint8_t> out;
-    out.reserve(total);
-    AppendU32(out, kGlbMagic);
-    AppendU32(out, kGlbVersion);
-    AppendU32(out, static_cast<uint32_t>(total));
-    AppendU32(out, static_cast<uint32_t>(jsonLength));
-    AppendU32(out, kChunkJson);
-    out.insert(out.end(), json.begin(), json.end());
-    out.resize(out.size() + jsonLength - json.size(), ' ');
-    if (!binary.empty()) {
-        AppendU32(out, static_cast<uint32_t>(binaryLength));
-        AppendU32(out, kChunkBinary);
-        out.insert(out.end(), binary.begin(), binary.end());
-        out.resize(out.size() + binaryLength - binary.size(), 0);
-    }
-    return out;
-}
-
 }
 
 bool WriteGlb(const Document& document, const std::filesystem::path& path, std::string& error) {
@@ -499,7 +463,7 @@ bool WriteGlb(const Document& document, const std::filesystem::path& path, std::
     }
     // cgltf counts the terminating NUL, which is not part of the JSON chunk.
     json.resize(size - 1);
-    const std::vector<uint8_t> container = BuildContainer(json, document.binary);
+    const std::vector<uint8_t> container = BuildGlbContainer(json, document.binary);
     return WriteFileBytes(path, container.data(), container.size(), error);
 }
 
