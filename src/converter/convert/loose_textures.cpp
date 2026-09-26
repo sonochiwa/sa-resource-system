@@ -14,7 +14,8 @@ constexpr const char* kFilterNames[] = {"linear",     "nearest",          "linea
                                         "mipNearest", "mipLinear",        "linearMipNearest",
                                         "linearMipLinear"};
 
-// rwTEXTUREADDRESS* 1 wrap, 2 mirror, 3 clamp; border becomes clamp.
+}
+
 const char* WrapSettingName(uint32_t addressing) {
     switch (addressing) {
     case 2: return "mirror";
@@ -24,11 +25,8 @@ const char* WrapSettingName(uint32_t addressing) {
     }
 }
 
-// textureSettings filter names of the RenderWare filter modes; 0 is linear.
 const char* FilterSettingName(uint32_t filter) {
     return filter < std::size(kFilterNames) ? kFilterNames[filter] : "linear";
-}
-
 }
 
 bool WriteLooseTextures(const std::vector<const TextureImage*>& textures,

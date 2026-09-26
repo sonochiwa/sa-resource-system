@@ -115,6 +115,15 @@
     <ClCompile Include="convert\vehicle_command.cpp">
       <Filter>convert</Filter>
     </ClCompile>
+    <ClCompile Include="convert\ui_command.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
+    <ClCompile Include="convert\ui_sources.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
+    <ClCompile Include="convert\ui_texture_set.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
     <ClCompile Include="convert\vehicle_converter.cpp">
       <Filter>convert</Filter>
     </ClCompile>
@@ -213,6 +222,9 @@
       <Filter>verify</Filter>
     </ClCompile>
     <ClCompile Include="verify\anim_verifier.cpp">
+      <Filter>verify</Filter>
+    </ClCompile>
+    <ClCompile Include="verify\ui_verifier.cpp">
       <Filter>verify</Filter>
     </ClCompile>
     <ClCompile Include="verify\geometry_compare.cpp">
@@ -516,6 +528,15 @@
     <ClInclude Include="convert\vehicle_command.h">
       <Filter>convert</Filter>
     </ClInclude>
+    <ClInclude Include="convert\ui_command.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\ui_sources.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\ui_texture_set.h">
+      <Filter>convert</Filter>
+    </ClInclude>
     <ClInclude Include="convert\vehicle_converter.h">
       <Filter>convert</Filter>
     </ClInclude>
@@ -607,6 +628,9 @@
       <Filter>verify</Filter>
     </ClInclude>
     <ClInclude Include="verify\anim_verifier.h">
+      <Filter>verify</Filter>
+    </ClInclude>
+    <ClInclude Include="verify\ui_verifier.h">
       <Filter>verify</Filter>
     </ClInclude>
     <ClInclude Include="verify\glb_parts.h">

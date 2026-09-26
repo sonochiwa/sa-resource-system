@@ -18,6 +18,7 @@ struct Category {
 const Category kCategories[] = {
     {"vehicles", &AssetOptions::allVehicles, &AssetOptions::vehicles},
     {"anims", &AssetOptions::allAnimations, &AssetOptions::animations},
+    {"texturesets", &AssetOptions::allTextureSets, &AssetOptions::textureSets},
 };
 
 bool AddAsset(const std::string& path, AssetOptions& options, std::string& error) {
@@ -86,6 +87,10 @@ bool SelectsVehicles(const AssetOptions& options) {
 
 bool SelectsAnimations(const AssetOptions& options) {
     return !options.assetsGiven || options.allAnimations || !options.animations.empty();
+}
+
+bool SelectsTextureSets(const AssetOptions& options) {
+    return !options.assetsGiven || options.allTextureSets || !options.textureSets.empty();
 }
 
 }
