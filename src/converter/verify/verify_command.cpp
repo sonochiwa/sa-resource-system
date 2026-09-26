@@ -3,6 +3,7 @@
 #include "converter/convert/asset_options.h"
 #include "converter/verify/anim_verifier.h"
 #include "converter/verify/ped_verifier.h"
+#include "converter/verify/ui_verifier.h"
 #include "converter/verify/vehicle_verifier.h"
 
 #include <cstdio>
@@ -20,6 +21,7 @@ const AssetType kAssetTypes[] = {
     {convert::SelectsAnimations, verify::VerifyAnimationAssets},
     {convert::SelectsPeds, verify::VerifyPedAssets},
     {convert::SelectsVehicles, verify::VerifyVehicleAssets},
+    {convert::SelectsTextureSets, verify::VerifyTextureSetAssets},
 };
 
 }

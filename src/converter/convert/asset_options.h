@@ -24,6 +24,11 @@ struct AssetOptions {
     std::vector<std::string> peds;
     // --asset peds: every ped.
     bool allPeds = false;
+    // Texture set names from --asset texturesets/<name>: the folder name (hud,
+    // radar00, ld_beat, ...).
+    std::vector<std::string> textureSets;
+    // --asset texturesets: every model-less texture dictionary.
+    bool allTextureSets = false;
     // At least one --asset was given; without one every asset is selected.
     bool assetsGiven = false;
     bool verify = false;
@@ -36,9 +41,11 @@ struct AssetOptions {
 bool ParseAssetOptions(const std::vector<std::wstring>& args, bool allowVerify, bool allowGlb,
                        AssetOptions& options, std::string& error);
 
-// True when the options select any vehicle, animation library or ped.
+// True when the options select any vehicle, animation library, ped or texture
+// set.
 bool SelectsVehicles(const AssetOptions& options);
 bool SelectsAnimations(const AssetOptions& options);
 bool SelectsPeds(const AssetOptions& options);
+bool SelectsTextureSets(const AssetOptions& options);
 
 }

@@ -5,7 +5,8 @@
 // (one per line, # starts a comment) or is "all-vehicles" or "all-peds", the
 // game skips the movies and the main menu, starts a new game, and in its
 // first frame loads, dumps and releases every listed vehicle and ped, then
-// quits.
+// quits. "texture-sets" dumps the model-less texture dictionaries instead
+// (texture_set_dump.h).
 namespace autotest {
 
 // True when the variable is set; the hooks are then queued and become live

@@ -152,6 +152,7 @@ enum class AnimationPath {
 struct AnimationSampler {
     int input = -1;
     int output = -1;
+    std::string extras;
 };
 
 struct AnimationChannel {
@@ -164,6 +165,7 @@ struct Animation {
     std::string name;
     std::vector<AnimationSampler> samplers;
     std::vector<AnimationChannel> channels;
+    std::string extras;
 };
 
 class Document {

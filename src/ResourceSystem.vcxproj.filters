@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
+    <Filter Include="anim">
+      <UniqueIdentifier>{7B3E2C41-5A9D-4E18-9C06-2D8F4A6B1E53}</UniqueIdentifier>
+    </Filter>
     <Filter Include="autotest">
       <UniqueIdentifier>{2969F4B6-9880-5D73-922D-BAB6E6812E66}</UniqueIdentifier>
     </Filter>
@@ -27,6 +30,9 @@
     </Filter>
     <Filter Include="texture">
       <UniqueIdentifier>{30F4ED24-EF04-5891-84F6-1882FDA37AEC}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ui">
+      <UniqueIdentifier>{6B1E2C4D-7A93-4F0E-9C58-3D2A61B8E7F4}</UniqueIdentifier>
     </Filter>
     <Filter Include="vehicle">
       <UniqueIdentifier>{37923878-330E-5CF9-86F2-D5F362D8DC73}</UniqueIdentifier>
@@ -55,6 +61,30 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="ResourceSystem.cpp" />
+    <ClCompile Include="anim\anim_blocks.cpp">
+      <Filter>anim</Filter>
+    </ClCompile>
+    <ClCompile Include="anim\anp3_writer.cpp">
+      <Filter>anim</Filter>
+    </ClCompile>
+    <ClCompile Include="anim\anpk_writer.cpp">
+      <Filter>anim</Filter>
+    </ClCompile>
+    <ClCompile Include="anim\channel_keys.cpp">
+      <Filter>anim</Filter>
+    </ClCompile>
+    <ClCompile Include="anim\library.cpp">
+      <Filter>anim</Filter>
+    </ClCompile>
+    <ClCompile Include="anim\load_hook.cpp">
+      <Filter>anim</Filter>
+    </ClCompile>
+    <ClCompile Include="autotest\anim_dump.cpp">
+      <Filter>autotest</Filter>
+    </ClCompile>
+    <ClCompile Include="autotest\anim_test.cpp">
+      <Filter>autotest</Filter>
+    </ClCompile>
     <ClCompile Include="autotest\autotest.cpp">
       <Filter>autotest</Filter>
     </ClCompile>
@@ -71,6 +101,9 @@
       <Filter>autotest</Filter>
     </ClCompile>
     <ClCompile Include="autotest\ped_dump.cpp">
+      <Filter>autotest</Filter>
+    </ClCompile>
+    <ClCompile Include="autotest\texture_set_dump.cpp">
       <Filter>autotest</Filter>
     </ClCompile>
     <ClCompile Include="autotest\txd_dump.cpp">
@@ -232,6 +265,15 @@
     <ClCompile Include="texture\txd_builder.cpp">
       <Filter>texture</Filter>
     </ClCompile>
+    <ClCompile Include="ui\dictionary_hooks.cpp">
+      <Filter>ui</Filter>
+    </ClCompile>
+    <ClCompile Include="ui\set_dictionary.cpp">
+      <Filter>ui</Filter>
+    </ClCompile>
+    <ClCompile Include="ui\texture_sets.cpp">
+      <Filter>ui</Filter>
+    </ClCompile>
     <ClCompile Include="vehicle\frame_names.cpp">
       <Filter>vehicle</Filter>
     </ClCompile>
@@ -332,6 +374,30 @@
       <Filter>streaming</Filter>
     </ClInclude>
     <ClInclude Include="version.h" />
+    <ClInclude Include="anim\anim_blocks.h">
+      <Filter>anim</Filter>
+    </ClInclude>
+    <ClInclude Include="anim\anp3_writer.h">
+      <Filter>anim</Filter>
+    </ClInclude>
+    <ClInclude Include="anim\anpk_writer.h">
+      <Filter>anim</Filter>
+    </ClInclude>
+    <ClInclude Include="anim\channel_keys.h">
+      <Filter>anim</Filter>
+    </ClInclude>
+    <ClInclude Include="anim\library.h">
+      <Filter>anim</Filter>
+    </ClInclude>
+    <ClInclude Include="anim\load_hook.h">
+      <Filter>anim</Filter>
+    </ClInclude>
+    <ClInclude Include="autotest\anim_dump.h">
+      <Filter>autotest</Filter>
+    </ClInclude>
+    <ClInclude Include="autotest\anim_test.h">
+      <Filter>autotest</Filter>
+    </ClInclude>
     <ClInclude Include="autotest\autotest.h">
       <Filter>autotest</Filter>
     </ClInclude>
@@ -345,6 +411,9 @@
       <Filter>autotest</Filter>
     </ClInclude>
     <ClInclude Include="autotest\dump_text.h">
+      <Filter>autotest</Filter>
+    </ClInclude>
+    <ClInclude Include="autotest\texture_set_dump.h">
       <Filter>autotest</Filter>
     </ClInclude>
     <ClInclude Include="autotest\txd_dump.h">
@@ -383,6 +452,9 @@
     <ClInclude Include="game\addresses.h">
       <Filter>game</Filter>
     </ClInclude>
+    <ClInclude Include="game\anim_addresses.h">
+      <Filter>game</Filter>
+    </ClInclude>
     <ClInclude Include="game\executable_check.h">
       <Filter>game</Filter>
     </ClInclude>
@@ -402,6 +474,9 @@
       <Filter>game</Filter>
     </ClInclude>
     <ClInclude Include="game\rw_types.h">
+      <Filter>game</Filter>
+    </ClInclude>
+    <ClInclude Include="game\ui_addresses.h">
       <Filter>game</Filter>
     </ClInclude>
     <ClInclude Include="game\test_addresses.h">
@@ -499,6 +574,15 @@
     </ClInclude>
     <ClInclude Include="texture\txd_builder.h">
       <Filter>texture</Filter>
+    </ClInclude>
+    <ClInclude Include="ui\dictionary_hooks.h">
+      <Filter>ui</Filter>
+    </ClInclude>
+    <ClInclude Include="ui\set_dictionary.h">
+      <Filter>ui</Filter>
+    </ClInclude>
+    <ClInclude Include="ui\texture_sets.h">
+      <Filter>ui</Filter>
     </ClInclude>
     <ClInclude Include="vehicle\frame_names.h">
       <Filter>vehicle</Filter>

@@ -90,6 +90,14 @@
 
   <ItemGroup>
     <ClCompile Include="ResourceSystem.cpp" />
+    <ClCompile Include="anim\anim_blocks.cpp" />
+    <ClCompile Include="anim\anp3_writer.cpp" />
+    <ClCompile Include="anim\anpk_writer.cpp" />
+    <ClCompile Include="anim\channel_keys.cpp" />
+    <ClCompile Include="anim\library.cpp" />
+    <ClCompile Include="anim\load_hook.cpp" />
+    <ClCompile Include="autotest\anim_dump.cpp" />
+    <ClCompile Include="autotest\anim_test.cpp" />
     <ClCompile Include="autotest\autotest.cpp" />
     <ClCompile Include="autotest\clump_dump.cpp" />
     <ClCompile Include="autotest\collision_dump.cpp" />
@@ -97,6 +105,7 @@
     <ClCompile Include="autotest\dump_text.cpp" />
     <ClCompile Include="autotest\ped_dump.cpp" />
     <ClCompile Include="autotest\txd_dump.cpp" />
+    <ClCompile Include="autotest\texture_set_dump.cpp" />
     <ClCompile Include="autotest\vehicle_dump.cpp" />
     <ClCompile Include="autotest\watchdog.cpp" />
     <ClCompile Include="core\code_patch.cpp" />
@@ -159,6 +168,9 @@
     </ClCompile>
     <ClCompile Include="texture\texture_cache.cpp" />
     <ClCompile Include="texture\txd_builder.cpp" />
+    <ClCompile Include="ui\dictionary_hooks.cpp" />
+    <ClCompile Include="ui\set_dictionary.cpp" />
+    <ClCompile Include="ui\texture_sets.cpp" />
     <ClCompile Include="vehicle\frame_names.cpp" />
     <ClCompile Include="vehicle\hierarchy_plan.cpp" />
     <ClCompile Include="vehicle\paintjobs.cpp" />
@@ -215,12 +227,21 @@
     <ClInclude Include="resource.h" />
     <ClInclude Include="streaming\streaming_hooks.h" />
     <ClInclude Include="version.h" />
+    <ClInclude Include="anim\anim_blocks.h" />
+    <ClInclude Include="anim\anp3_writer.h" />
+    <ClInclude Include="anim\anpk_writer.h" />
+    <ClInclude Include="anim\channel_keys.h" />
+    <ClInclude Include="anim\library.h" />
+    <ClInclude Include="anim\load_hook.h" />
+    <ClInclude Include="autotest\anim_dump.h" />
+    <ClInclude Include="autotest\anim_test.h" />
     <ClInclude Include="autotest\autotest.h" />
     <ClInclude Include="autotest\clump_dump.h" />
     <ClInclude Include="autotest\collision_dump.h" />
     <ClInclude Include="autotest\content_test.h" />
     <ClInclude Include="autotest\dump_text.h" />
     <ClInclude Include="autotest\txd_dump.h" />
+    <ClInclude Include="autotest\texture_set_dump.h" />
     <ClInclude Include="autotest\vehicle_dump.h" />
     <ClInclude Include="autotest\watchdog.h" />
     <ClInclude Include="core\code_patch.h" />
@@ -232,6 +253,7 @@
     <ClInclude Include="core\patch.h" />
     <ClInclude Include="core\pattern_hook.h" />
     <ClInclude Include="game\addresses.h" />
+    <ClInclude Include="game\anim_addresses.h" />
     <ClInclude Include="game\executable_check.h" />
     <ClInclude Include="game\frontend.h" />
     <ClInclude Include="game\game_api.h" />
@@ -240,6 +262,7 @@
     <ClInclude Include="game\rw_api.h" />
     <ClInclude Include="game\rw_types.h" />
     <ClInclude Include="game\test_addresses.h" />
+    <ClInclude Include="game\ui_addresses.h" />
     <ClInclude Include="limits\kill_counter.h" />
     <ClInclude Include="limits\model_infos.h" />
     <ClInclude Include="limits\vehicle_tables.h" />
@@ -271,6 +294,9 @@
     <ClInclude Include="texture\native_txd.h" />
     <ClInclude Include="texture\texture_cache.h" />
     <ClInclude Include="texture\txd_builder.h" />
+    <ClInclude Include="ui\dictionary_hooks.h" />
+    <ClInclude Include="ui\set_dictionary.h" />
+    <ClInclude Include="ui\texture_sets.h" />
     <ClInclude Include="vehicle\frame_names.h" />
     <ClInclude Include="vehicle\hierarchy_plan.h" />
     <ClInclude Include="vehicle\paintjobs.h" />

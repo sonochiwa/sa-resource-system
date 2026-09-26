@@ -10,7 +10,11 @@ namespace convert {
 
 namespace {
 
+constexpr uint32_t kPlatformDirect3D8 = 8;
 constexpr uint32_t kPlatformDirect3D9 = 9;
+constexpr uint8_t kDirect3D8Dxt1 = 1;
+constexpr uint8_t kDirect3D8Dxt3 = 3;
+constexpr uint8_t kDirect3D8Dxt5 = 5;
 constexpr uint32_t kFourCcDxt1 = 0x31545844;
 constexpr uint32_t kFourCcDxt3 = 0x33545844;
 constexpr uint32_t kFourCcDxt5 = 0x35545844;
@@ -25,16 +29,31 @@ int LevelSize(int size, size_t level) {
 
 bool NativeBlockImage(const TextureImage& texture, texture::BlockImage& image) {
     const formats::NativeTexture& native = texture.native;
-    if (!texture.hasNative || native.platform != kPlatformDirect3D9 || native.levels.empty()) {
+    if (!texture.hasNative || native.levels.empty()) {
         return false;
     }
-    switch (native.direct3dFormat) {
-    case kFourCcDxt1: image.format = texture::BlockFormat::kBc1; break;
-    case kFourCcDxt3: image.format = texture::BlockFormat::kBc2; break;
-    case kFourCcDxt5: image.format = texture::BlockFormat::kBc3; break;
-    default: return false;
+    if (native.platform == kPlatformDirect3D9) {
+        switch (native.direct3dFormat) {
+        case kFourCcDxt1: image.format = texture::BlockFormat::kBc1; break;
+        case kFourCcDxt3: image.format = texture::BlockFormat::kBc2; break;
+        case kFourCcDxt5: image.format = texture::BlockFormat::kBc3; break;
+        default: return false;
+        }
+        image.alpha =
+            image.format == texture::BlockFormat::kBc1 && (native.flags & kFlagAlpha) != 0;
+    } else if (native.platform == kPlatformDirect3D8) {
+        // Direct3D 8 natives store the DXT number in the flags byte and the
+        // alpha flag in place of the Direct3D 9 format.
+        switch (native.flags) {
+        case kDirect3D8Dxt1: image.format = texture::BlockFormat::kBc1; break;
+        case kDirect3D8Dxt3: image.format = texture::BlockFormat::kBc2; break;
+        case kDirect3D8Dxt5: image.format = texture::BlockFormat::kBc3; break;
+        default: return false;
+        }
+        image.alpha = image.format == texture::BlockFormat::kBc1 && native.direct3dFormat != 0;
+    } else {
+        return false;
     }
-    image.alpha = image.format == texture::BlockFormat::kBc1 && (native.flags & kFlagAlpha) != 0;
     image.width = native.width;
     image.height = native.height;
     image.levels = native.levels;

@@ -20,12 +20,17 @@
 // male01 and one glTF animation per clip, keyed as the engine plays it. Peds
 // become a skinned mesh on joints that carry their bone IDs, with the DFF's
 // weights and inverse bind matrices, and an asset.json from the peds.ide line.
+// Every model-less texture dictionary (HUD, fonts, menus, loading screens,
+// radar tiles, particles, effects, grass, script sprites) becomes a folder of
+// PNG files with a textureSet manifest.
 //
 // verify reads a converted glb back with cgltf, regenerates the vanilla frame
 // names, material colours and texture names the loader would produce, and
 // compares them, the geometry and the collision with the original DFF. For
 // animation libraries it compares every clip, bone and key with the IFP; for
-// peds the skeleton, the skin weights and the inverse bind matrices.
+// peds the skeleton, the skin weights and the inverse bind matrices. For
+// texture sets it compares the dictionary the loader builds from the PNG
+// files, the manifest and the texture cache with the TXD.
 //
 // convert-data copies the map, path node, collision, car recording and script
 // files the game loads from data\gta.dat or streams from IMG archives unchanged
@@ -69,12 +74,10 @@ void PrintUsage() {
                  "  ResourceConverter inspect <gameDir> <outDir>\n"
                  "  ResourceConverter convert <gameDir> <outDir> "
                  "[--asset vehicles | vehicles/<name> | anims | anims/<name> | peds | "
-                 "peds/<name>]... "
-                 "[--verify]\n"
+                 "peds/<name> | texturesets | texturesets/<name>]... [--verify]\n"
                  "  ResourceConverter verify <gameDir> <outDir> "
                  "[--asset vehicles | vehicles/<name> | anims | anims/<name> | peds | "
-                 "peds/<name>]... "
-                 "[--glb <file>]\n"
+                 "peds/<name> | texturesets | texturesets/<name>]... [--glb <file>]\n"
                  "  ResourceConverter convert-data <gameDir> <outDir>\n");
 }
 

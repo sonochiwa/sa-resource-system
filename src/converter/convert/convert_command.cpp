@@ -3,6 +3,7 @@
 #include "converter/convert/anim_command.h"
 #include "converter/convert/asset_options.h"
 #include "converter/convert/ped_command.h"
+#include "converter/convert/ui_command.h"
 #include "converter/convert/vehicle_command.h"
 
 #include <cstdio>
@@ -20,6 +21,7 @@ const AssetType kAssetTypes[] = {
     {convert::SelectsAnimations, convert::ConvertAnimationAssets},
     {convert::SelectsPeds, convert::ConvertPedAssets},
     {convert::SelectsVehicles, convert::ConvertVehicleAssets},
+    {convert::SelectsTextureSets, convert::ConvertTextureSetAssets},
 };
 
 }

@@ -55,11 +55,7 @@ uint64_t RasterDataHash(game::RwRaster* raster) {
 
 }  // namespace
 
-Lines DictionaryBlock(const char* label, int32_t txdIndex) {
-    game::RwTexDictionary* dictionary = game::TxdDictionary(txdIndex);
-    if (!dictionary) {
-        return {Format("%s %d: not loaded", label, txdIndex)};
-    }
+Lines TextureLines(const game::RwTexDictionary* dictionary) {
     Lines textures;
     const game::RwLLLink* end = &dictionary->texturesInDict.link;
     for (const game::RwLLLink* link = end->next; link != end; link = link->next) {
@@ -80,6 +76,15 @@ Lines DictionaryBlock(const char* label, int32_t txdIndex) {
         textures.push_back(line);
     }
     std::sort(textures.begin(), textures.end());
+    return textures;
+}
+
+Lines DictionaryBlock(const char* label, int32_t txdIndex) {
+    game::RwTexDictionary* dictionary = game::TxdDictionary(txdIndex);
+    if (!dictionary) {
+        return {Format("%s %d: not loaded", label, txdIndex)};
+    }
+    const Lines textures = TextureLines(dictionary);
     Lines lines = {Format("%s %d: %u textures", label, txdIndex,
                           static_cast<unsigned>(textures.size()))};
     lines.insert(lines.end(), textures.begin(), textures.end());

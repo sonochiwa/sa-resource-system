@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
+    <Filter Include="anim" />
+    <Filter Include="core" />
     <Filter Include="convert" />
     <Filter Include="formats" />
     <Filter Include="gltf" />
@@ -139,6 +141,15 @@
     <ClCompile Include="convert\vehicle_command.cpp">
       <Filter>convert</Filter>
     </ClCompile>
+    <ClCompile Include="convert\ui_command.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
+    <ClCompile Include="convert\ui_sources.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
+    <ClCompile Include="convert\ui_texture_set.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
     <ClCompile Include="convert\vehicle_converter.cpp">
       <Filter>convert</Filter>
     </ClCompile>
@@ -239,10 +250,40 @@
     <ClCompile Include="verify\anim_key_compare.cpp">
       <Filter>verify</Filter>
     </ClCompile>
+    <ClCompile Include="..\anim\anp3_writer.cpp">
+      <Filter>anim</Filter>
+    </ClCompile>
+    <ClCompile Include="..\anim\anpk_writer.cpp">
+      <Filter>anim</Filter>
+    </ClCompile>
+    <ClCompile Include="..\anim\channel_keys.cpp">
+      <Filter>anim</Filter>
+    </ClCompile>
+    <ClCompile Include="..\anim\library.cpp">
+      <Filter>anim</Filter>
+    </ClCompile>
+    <ClCompile Include="..\core\json.cpp">
+      <Filter>core</Filter>
+    </ClCompile>
+    <ClCompile Include="verify\anim_rebuild.cpp">
+      <Filter>verify</Filter>
+    </ClCompile>
     <ClCompile Include="verify\anim_verifier.cpp">
       <Filter>verify</Filter>
     </ClCompile>
     <ClCompile Include="verify\dff_state.cpp">
+      <Filter>verify</Filter>
+    </ClCompile>
+    <ClCompile Include="verify\ped_compare.cpp">
+      <Filter>verify</Filter>
+    </ClCompile>
+    <ClCompile Include="verify\ped_state.cpp">
+      <Filter>verify</Filter>
+    </ClCompile>
+    <ClCompile Include="verify\ped_verifier.cpp">
+      <Filter>verify</Filter>
+    </ClCompile>
+    <ClCompile Include="verify\ui_verifier.cpp">
       <Filter>verify</Filter>
     </ClCompile>
     <ClCompile Include="verify\geometry_compare.cpp">
@@ -264,15 +305,6 @@
       <Filter>verify</Filter>
     </ClCompile>
     <ClCompile Include="verify\model_state.cpp">
-      <Filter>verify</Filter>
-    </ClCompile>
-    <ClCompile Include="verify\ped_compare.cpp">
-      <Filter>verify</Filter>
-    </ClCompile>
-    <ClCompile Include="verify\ped_state.cpp">
-      <Filter>verify</Filter>
-    </ClCompile>
-    <ClCompile Include="verify\ped_verifier.cpp">
       <Filter>verify</Filter>
     </ClCompile>
     <ClCompile Include="verify\reference_state.cpp">
@@ -582,6 +614,15 @@
     <ClInclude Include="convert\vehicle_command.h">
       <Filter>convert</Filter>
     </ClInclude>
+    <ClInclude Include="convert\ui_command.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\ui_sources.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\ui_texture_set.h">
+      <Filter>convert</Filter>
+    </ClInclude>
     <ClInclude Include="convert\vehicle_converter.h">
       <Filter>convert</Filter>
     </ClInclude>
@@ -675,10 +716,40 @@
     <ClInclude Include="verify\anim_key_compare.h">
       <Filter>verify</Filter>
     </ClInclude>
+    <ClInclude Include="..\anim\anp3_writer.h">
+      <Filter>anim</Filter>
+    </ClInclude>
+    <ClInclude Include="..\anim\anpk_writer.h">
+      <Filter>anim</Filter>
+    </ClInclude>
+    <ClInclude Include="..\anim\channel_keys.h">
+      <Filter>anim</Filter>
+    </ClInclude>
+    <ClInclude Include="..\anim\library.h">
+      <Filter>anim</Filter>
+    </ClInclude>
+    <ClInclude Include="..\core\json.h">
+      <Filter>core</Filter>
+    </ClInclude>
+    <ClInclude Include="verify\anim_rebuild.h">
+      <Filter>verify</Filter>
+    </ClInclude>
     <ClInclude Include="verify\anim_verifier.h">
       <Filter>verify</Filter>
     </ClInclude>
     <ClInclude Include="verify\dff_state.h">
+      <Filter>verify</Filter>
+    </ClInclude>
+    <ClInclude Include="verify\ped_compare.h">
+      <Filter>verify</Filter>
+    </ClInclude>
+    <ClInclude Include="verify\ped_state.h">
+      <Filter>verify</Filter>
+    </ClInclude>
+    <ClInclude Include="verify\ped_verifier.h">
+      <Filter>verify</Filter>
+    </ClInclude>
+    <ClInclude Include="verify\ui_verifier.h">
       <Filter>verify</Filter>
     </ClInclude>
     <ClInclude Include="verify\glb_parts.h">
@@ -691,15 +762,6 @@
       <Filter>verify</Filter>
     </ClInclude>
     <ClInclude Include="verify\model_state.h">
-      <Filter>verify</Filter>
-    </ClInclude>
-    <ClInclude Include="verify\ped_compare.h">
-      <Filter>verify</Filter>
-    </ClInclude>
-    <ClInclude Include="verify\ped_state.h">
-      <Filter>verify</Filter>
-    </ClInclude>
-    <ClInclude Include="verify\ped_verifier.h">
       <Filter>verify</Filter>
     </ClInclude>
     <ClInclude Include="verify\reference_state.h">

@@ -385,6 +385,7 @@ private:
             const Animation& source = document.animations[i];
             cgltf_animation& target = animations[i];
             target.name = Name(source.name);
+            target.extras = Extras(source.extras);
             target.samplers = animationSamplers.data() + nextSampler;
             target.samplers_count = source.samplers.size();
             for (const AnimationSampler& sampler : source.samplers) {
@@ -392,6 +393,7 @@ private:
                 out.input = &accessors[static_cast<size_t>(sampler.input)];
                 out.output = &accessors[static_cast<size_t>(sampler.output)];
                 out.interpolation = cgltf_interpolation_type_linear;
+                out.extras = Extras(sampler.extras);
             }
             target.channels = animationChannels.data() + nextChannel;
             target.channels_count = source.channels.size();

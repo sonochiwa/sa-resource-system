@@ -10,8 +10,8 @@
 
 namespace convert {
 
-// The DXT raster of a Direct3D 9 native texture as a cache entry; false for
-// other rasters.
+// The DXT raster of a Direct3D 8 or 9 native texture as a cache entry; false
+// for other rasters.
 bool NativeBlockImage(const TextureImage& texture, texture::BlockImage& image);
 
 // Seeds the texture cache (format.md 10.3) with the vanilla raster of a DXT
