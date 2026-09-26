@@ -13,10 +13,10 @@ std::vector<VehicleAsset> g_vehicles;
 std::map<int32_t, size_t> g_byId;
 std::wstring g_contentRoot;
 
-// Builds the list once the scan has finished; the vehicle loader only runs
-// after LoadLevel waited for it.
+// Builds the list once LoadLevel has activated the content; the vehicle
+// loader only runs after that.
 void Publish() {
-    const registry::Content* content = registry::ReadyContent();
+    const registry::Content* content = registry::ActiveContent();
     if (!content) {
         return;
     }
