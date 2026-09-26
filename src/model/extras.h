@@ -39,6 +39,9 @@ struct EnvMapExtras {
     std::string texture;
     float coefficient = 1.0f;
     bool frameBufferAlpha = false;
+    // The extras carry Reflection Material values; without them the engine
+    // keeps the plugin's defaults, as for a DFF material without its chunk.
+    bool reflection = false;
     float scale[2] = {1.0f, 1.0f};
     float transScale[2] = {1.0f, 1.0f};
     float shininess = 0.0f;

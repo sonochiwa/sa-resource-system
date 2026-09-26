@@ -41,6 +41,7 @@ EnvMapExtras ParseEnvMap(const core::JsonValue* value) {
     env.mode = value->StringOr("mode", "camera");
     env.coefficient = static_cast<float>(value->NumberOr("coefficient", 1.0));
     env.frameBufferAlpha = value->BoolOr("framebufferAlpha", false);
+    env.reflection = value->Find("shininess") != nullptr;
     env.shininess = static_cast<float>(value->NumberOr("shininess", 0.0));
     ReadPair(*value, "scale", env.scale);
     ReadPair(*value, "transScale", env.transScale);
