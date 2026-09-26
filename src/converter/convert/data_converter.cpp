@@ -31,7 +31,7 @@ constexpr uint64_t kManifestVersion = 1;
 constexpr const char* kModelArchives[] = {"models/gta3.img", "models/gta_int.img"};
 
 // What CStreaming::LoadCdDirectory registers an IMG entry as.
-enum class Resource { None, StreamedIpl, Nodes, Recording, Script, Count };
+enum class Resource { None, StreamedIpl, Nodes, Collision, Recording, Script, Count };
 
 enum class ArchiveRole { Models, Recordings, Scripts };
 
@@ -152,7 +152,13 @@ Resource PlaceEntry(const ArchiveSource& source, const std::string& name,
             logical = PlaceStreamedIpl(source, name, stem, directories, output);
             return Resource::StreamedIpl;
         }
-        // Models, textures, collisions and animations belong to other commands.
+        // Map collision streams per COL archive through CColStore; the files
+        // are copied whole until the object converter compiles them from glbs.
+        if (extension == "col") {
+            logical = "collision/" + name;
+            return Resource::Collision;
+        }
+        // Models, textures and animations belong to other commands.
         if (extension != "dat") {
             return Resource::None;
         }
@@ -269,6 +275,7 @@ void PrintSummary(const convert::LevelPlan& plan, const std::string& iplSources,
     std::printf("maps: %zu binary IPL(s) (%s), %zu in %s\n", count(Resource::StreamedIpl),
                 iplSources.c_str(), output.unmatchedIpls, kStreamedDirectory);
     std::printf("paths: %zu node file(s)\n", count(Resource::Nodes));
+    std::printf("collision: %zu file(s)\n", count(Resource::Collision));
     std::printf("recordings: %zu file(s)\n", count(Resource::Recording));
     std::printf("scripts: %zu file(s)\n", count(Resource::Script));
     std::printf("%s: %zu resource(s)\n", kManifestOutput, output.resources.size());

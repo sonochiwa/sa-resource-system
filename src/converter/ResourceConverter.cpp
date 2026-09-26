@@ -24,10 +24,11 @@
 // compares them, the geometry and the collision with the original DFF. For
 // animation libraries it compares every clip, bone and key with the IFP.
 //
-// convert-data copies the map, path node, car recording and script files the
-// game loads from data\gta.dat or streams from IMG archives unchanged into the
-// folder layout of the virtual file system, rewrites gta.dat to name them by
-// logical path, and records the order the game registers the streamed ones in.
+// convert-data copies the map, path node, collision, car recording and script
+// files the game loads from data\gta.dat or streams from IMG archives unchanged
+// into the folder layout of the virtual file system, rewrites gta.dat to name
+// them by logical path, and records the order the game registers the streamed
+// ones in.
 
 #include "converter/convert/convert_command.h"
 #include "converter/convert/data_converter.h"
