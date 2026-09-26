@@ -1,0 +1,132 @@
+#include "converter/convert/object_manifest.h"
+
+#include "converter/ascii_text.h"
+#include "converter/json_writer.h"
+
+namespace convert {
+
+namespace {
+
+constexpr int kFormatVersion = 1;
+
+struct NamedFlag {
+    uint32_t bit;
+    const char* name;
+    // Read by SetBaseModelInfoFlags, so clump models read it too.
+    bool base;
+};
+
+// SetAtomicModelInfoFlags and SetBaseModelInfoFlags (asset.schema.json objectFlag).
+constexpr NamedFlag kFlags[] = {
+    {0x1, "road", false},
+    {0x4, "drawLast", true},
+    {0x8, "additive", true},
+    {0x40, "noZBufferWrite", true},
+    {0x80, "dontReceiveShadows", true},
+    {0x200, "glassType1", false},
+    {0x400, "glassType2", false},
+    {0x800, "garageDoor", false},
+    {0x1000, "damageable", false},
+    {0x2000, "tree", false},
+    {0x4000, "palm", false},
+    {0x8000, "doesNotCollideWithFlyer", false},
+    {0x80000, "specialUnknown", false},
+    {0x100000, "tag", false},
+    {0x200000, "disableBackfaceCulling", true},
+    {0x400000, "breakableStatue", false},
+};
+
+bool HasAnimationFile(const std::string& file) {
+    return !file.empty() && ToLowerAscii(file) != "null";
+}
+
+void WriteAnimationBlock(JsonWriter& json, const ModelDefinition& definition) {
+    if (HasAnimationFile(definition.animFile)) {
+        json.StringField("animationBlock", definition.animFile);
+    } else {
+        json.NullField("animationBlock");
+    }
+}
+
+void WriteFlags(JsonWriter& json, const std::vector<std::string>& names) {
+    if (names.empty()) {
+        return;
+    }
+    json.BeginArrayField("flags");
+    for (const std::string& name : names) {
+        json.String(name);
+    }
+    json.EndArray();
+}
+
+}
+
+std::string ObjectAssetPath(const ModelDefinition& definition) {
+    if (definition.kind == ObjectKind::Weapon) {
+        return "weapons/" + definition.name;
+    }
+    return "objects/" + definition.area + "/" + definition.name;
+}
+
+std::vector<std::string> ObjectFlagNames(const ModelDefinition& definition, uint32_t flags,
+                                         uint32_t& dropped) {
+    const bool atomic = definition.kind == ObjectKind::Object ||
+                        definition.kind == ObjectKind::TimedObject;
+    std::vector<std::string> names;
+    uint32_t known = 0;
+    for (const NamedFlag& flag : kFlags) {
+        if (!atomic && !flag.base) {
+            continue;
+        }
+        known |= flag.bit;
+        if ((flags & flag.bit) != 0) {
+            names.push_back(flag.name);
+        }
+    }
+    dropped = flags & ~known;
+    return names;
+}
+
+std::string BuildObjectManifest(const ModelDefinition& definition, uint32_t flags,
+                                const std::string& timePair, const std::string& lod,
+                                std::vector<std::string>& notes) {
+    JsonWriter json;
+    json.BeginObject();
+    json.IntField("formatVersion", kFormatVersion);
+    json.StringField("type", ObjectKindName(definition.kind));
+    json.IntField("legacyId", definition.id);
+    if (definition.kind != ObjectKind::Clump) {
+        json.FloatField("drawDistance", definition.drawDistance);
+    }
+    if (definition.legacyForm) {
+        notes.push_back("IDE line in the legacy mesh-count form; later draw distances dropped");
+    }
+    const bool hasFlags = definition.kind == ObjectKind::Object ||
+                          definition.kind == ObjectKind::TimedObject ||
+                          definition.kind == ObjectKind::AnimatedObject;
+    if (hasFlags) {
+        uint32_t dropped = 0;
+        WriteFlags(json, ObjectFlagNames(definition, flags, dropped));
+        if (dropped != 0) {
+            notes.push_back("IDE flag bits " + FormatHex(dropped, 8) +
+                            " have no reader for this model type or no name; dropped");
+        }
+    }
+    if (definition.kind == ObjectKind::TimedObject) {
+        json.IntField("timeOn", definition.timeOn);
+        json.IntField("timeOff", definition.timeOff);
+        if (!timePair.empty()) {
+            json.StringField("timePair", timePair);
+        }
+    }
+    if (definition.kind == ObjectKind::AnimatedObject || definition.kind == ObjectKind::Weapon) {
+        WriteAnimationBlock(json, definition);
+    }
+    if (!lod.empty()) {
+        json.StringField("lod", lod);
+    }
+    json.EndObject();
+    return json.Text() + "\n";
+}
+
+}

@@ -14,6 +14,7 @@ namespace {
 
 constexpr uint32_t kSlotEnvMap = 2;
 constexpr uint32_t kSlotNone = 0;
+constexpr uint32_t kSlotUvTransform = 5;
 
 struct Semantics {
     const char* paint = nullptr;
@@ -170,12 +171,61 @@ void MaterialBuilder::WriteTextureHints(JsonWriter& json, const SourceMaterial& 
     json.EndObject();
 }
 
+// Animations in slot order; the six stored key frame values are kept as the
+// uv array (format.md 4.5).
+void MaterialBuilder::WriteUvAnimations(JsonWriter& json, const SourceMaterial& material,
+                                        const std::string& where) {
+    if (material.uvAnimations.empty()) {
+        return;
+    }
+    json.BeginArrayField("uvAnimations");
+    for (size_t i = 0; i < material.uvAnimations.size(); ++i) {
+        const formats::UvAnimSlot& slot = material.uvAnimations[i];
+        if (slot.slot != i) {
+            notes.push_back(where + ": UV animation " + slot.name + " plays in slot " +
+                            std::to_string(slot.slot) + "; written as slot " + std::to_string(i));
+        }
+        const formats::UvAnimation* animation = nullptr;
+        for (size_t a = 0; uvAnimations != nullptr && a < uvAnimations->size(); ++a) {
+            if (ToLowerAscii((*uvAnimations)[a].name) == ToLowerAscii(slot.name)) {
+                animation = &(*uvAnimations)[a];
+                break;
+            }
+        }
+        if (animation == nullptr) {
+            notes.push_back(where + ": UV animation " + slot.name +
+                            " is not in the dictionary; dropped");
+            continue;
+        }
+        json.BeginObject();
+        json.StringField("name", animation->name);
+        json.FloatField("duration", animation->duration);
+        json.BeginArrayField("keys");
+        for (const formats::UvAnimKeyFrame& frame : animation->frames) {
+            json.BeginObject();
+            json.FloatField("time", frame.time);
+            json.BeginArrayField("uv");
+            for (float value : frame.uv) {
+                json.Float(value);
+            }
+            json.EndArray();
+            json.EndObject();
+        }
+        json.EndArray();
+        json.EndObject();
+    }
+    json.EndArray();
+}
+
 void MaterialBuilder::NoteOtherEffects(const SourceMaterial& material, const std::string& where) {
     if (!material.hasEffects) {
         return;
     }
     for (const formats::MaterialEffectSlot& slot : material.effects.slots) {
-        if (slot.type != kSlotNone && slot.type != kSlotEnvMap) {
+        // The UV transform effect plays the material's UV animations; the
+        // loader enables it for materials with uvAnimations.
+        const bool derived = slot.type == kSlotUvTransform && !material.uvAnimations.empty();
+        if (slot.type != kSlotNone && slot.type != kSlotEnvMap && !derived) {
             notes.push_back(where + ": MatFX " + formats::MaterialEffectName(slot.type) +
                             " is not converted");
         }
@@ -184,7 +234,7 @@ void MaterialBuilder::NoteOtherEffects(const SourceMaterial& material, const std
 
 bool MaterialBuilder::BuildExtras(const SourceMaterial& material, const std::string& where,
                                   std::string& extras, std::string& error) {
-    const Semantics semantics = MaterialSemantics(material);
+    const Semantics semantics = vehicleConventions ? MaterialSemantics(material) : Semantics{};
     JsonWriter json(true);
     json.BeginObject();
     json.BeginObjectField("gtasa");
@@ -193,7 +243,12 @@ bool MaterialBuilder::BuildExtras(const SourceMaterial& material, const std::str
     } else if (semantics.light != nullptr) {
         json.StringField("light", semantics.light);
     }
-    WriteTextureFlags(json, material);
+    if (vehicleConventions) {
+        WriteTextureFlags(json, material);
+    }
+    if (material.tagLayer) {
+        json.BoolField("tagLayer", true);
+    }
     json.BeginObjectField("surfaceProperties");
     json.FloatField("ambient", material.ambient);
     json.FloatField("diffuse", material.diffuse);
@@ -203,6 +258,7 @@ bool MaterialBuilder::BuildExtras(const SourceMaterial& material, const std::str
         !WriteSpecular(json, material, where, error)) {
         return false;
     }
+    WriteUvAnimations(json, material, where);
     WriteTextureHints(json, material);
     NoteOtherEffects(material, where);
     json.EndObject();
@@ -213,7 +269,7 @@ bool MaterialBuilder::BuildExtras(const SourceMaterial& material, const std::str
 
 bool MaterialBuilder::MaterialFor(const SourceMaterial& material, const std::string& where,
                                   int& index, std::string& error) {
-    const Semantics semantics = MaterialSemantics(material);
+    const Semantics semantics = vehicleConventions ? MaterialSemantics(material) : Semantics{};
     gltf::Material result;
     const formats::Rgba& c = material.colour;
     const bool magic = semantics.paint != nullptr || semantics.light != nullptr;

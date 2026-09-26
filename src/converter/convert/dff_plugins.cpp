@@ -83,6 +83,8 @@ bool ReadMaterialPlugins(const formats::PluginList& plugins, SourceMaterial& mat
         } else if (plugin.id == kPluginSpecularMaterial) {
             material.hasSpecularMaterial = true;
             status = formats::ParseSpecularMaterial(plugin.data, material.specularMaterial);
+        } else if (plugin.id == kPluginUvAnimation) {
+            status = formats::ParseUvAnimMaterial(plugin.data, material.uvAnimations);
         } else {
             NoteUnsupported(model, where, plugin.id);
         }

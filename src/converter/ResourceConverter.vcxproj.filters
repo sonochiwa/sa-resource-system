@@ -45,6 +45,9 @@
     <ClCompile Include="convert\collision_builder.cpp">
       <Filter>convert</Filter>
     </ClCompile>
+    <ClCompile Include="convert\collision_library.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
     <ClCompile Include="convert\colour_space.cpp">
       <Filter>convert</Filter>
     </ClCompile>
@@ -72,6 +75,9 @@
     <ClCompile Include="convert\handling_manifest.cpp">
       <Filter>convert</Filter>
     </ClCompile>
+    <ClCompile Include="convert\ipl_lods.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
     <ClCompile Include="convert\material_builder.cpp">
       <Filter>convert</Filter>
     </ClCompile>
@@ -79,6 +85,33 @@
       <Filter>convert</Filter>
     </ClCompile>
     <ClCompile Include="convert\mesh_builder.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
+    <ClCompile Include="convert\object_archives.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
+    <ClCompile Include="convert\object_breakable.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
+    <ClCompile Include="convert\object_catalog.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
+    <ClCompile Include="convert\object_command.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
+    <ClCompile Include="convert\object_converter.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
+    <ClCompile Include="convert\object_effects.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
+    <ClCompile Include="convert\object_manifest.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
+    <ClCompile Include="convert\object_scene.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
+    <ClCompile Include="convert\object_textures.cpp">
       <Filter>convert</Filter>
     </ClCompile>
     <ClCompile Include="convert\paintjob_builder.cpp">
@@ -154,6 +187,9 @@
     <ClCompile Include="formats\uv_anim_dictionary.cpp">
       <Filter>formats</Filter>
     </ClCompile>
+    <ClCompile Include="formats\uv_anim_material.cpp">
+      <Filter>formats</Filter>
+    </ClCompile>
     <ClCompile Include="gltf\cgltf_library.cpp">
       <Filter>gltf</Filter>
     </ClCompile>
@@ -212,6 +248,18 @@
       <Filter>verify</Filter>
     </ClCompile>
     <ClCompile Include="verify\model_state.cpp">
+      <Filter>verify</Filter>
+    </ClCompile>
+    <ClCompile Include="verify\object_effect_keys.cpp">
+      <Filter>verify</Filter>
+    </ClCompile>
+    <ClCompile Include="verify\object_glb.cpp">
+      <Filter>verify</Filter>
+    </ClCompile>
+    <ClCompile Include="verify\object_reference.cpp">
+      <Filter>verify</Filter>
+    </ClCompile>
+    <ClCompile Include="verify\object_verifier.cpp">
       <Filter>verify</Filter>
     </ClCompile>
     <ClCompile Include="verify\reference_state.cpp">
@@ -419,6 +467,9 @@
     <ClInclude Include="convert\collision_builder.h">
       <Filter>convert</Filter>
     </ClInclude>
+    <ClInclude Include="convert\collision_library.h">
+      <Filter>convert</Filter>
+    </ClInclude>
     <ClInclude Include="convert\colour_space.h">
       <Filter>convert</Filter>
     </ClInclude>
@@ -446,6 +497,9 @@
     <ClInclude Include="convert\handling_manifest.h">
       <Filter>convert</Filter>
     </ClInclude>
+    <ClInclude Include="convert\ipl_lods.h">
+      <Filter>convert</Filter>
+    </ClInclude>
     <ClInclude Include="convert\material_builder.h">
       <Filter>convert</Filter>
     </ClInclude>
@@ -453,6 +507,33 @@
       <Filter>convert</Filter>
     </ClInclude>
     <ClInclude Include="convert\mesh_builder.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\object_archives.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\object_breakable.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\object_catalog.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\object_command.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\object_converter.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\object_effects.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\object_manifest.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\object_scene.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\object_textures.h">
       <Filter>convert</Filter>
     </ClInclude>
     <ClInclude Include="convert\paintjob_builder.h">
@@ -525,6 +606,9 @@
     <ClInclude Include="formats\uv_anim_dictionary.h">
       <Filter>formats</Filter>
     </ClInclude>
+    <ClInclude Include="formats\uv_anim_material.h">
+      <Filter>formats</Filter>
+    </ClInclude>
     <ClInclude Include="gltf\glb_reader.h">
       <Filter>gltf</Filter>
     </ClInclude>
@@ -570,6 +654,21 @@
       <Filter>verify</Filter>
     </ClInclude>
     <ClInclude Include="verify\model_state.h">
+      <Filter>verify</Filter>
+    </ClInclude>
+    <ClInclude Include="verify\object_effect_keys.h">
+      <Filter>verify</Filter>
+    </ClInclude>
+    <ClInclude Include="verify\object_glb.h">
+      <Filter>verify</Filter>
+    </ClInclude>
+    <ClInclude Include="verify\object_reference.h">
+      <Filter>verify</Filter>
+    </ClInclude>
+    <ClInclude Include="verify\object_state.h">
+      <Filter>verify</Filter>
+    </ClInclude>
+    <ClInclude Include="verify\object_verifier.h">
       <Filter>verify</Filter>
     </ClInclude>
     <ClInclude Include="verify\reference_state.h">

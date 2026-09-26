@@ -100,6 +100,7 @@
     <ClCompile Include="convert\anim_sources.cpp" />
     <ClCompile Include="convert\asset_options.cpp" />
     <ClCompile Include="convert\collision_builder.cpp" />
+    <ClCompile Include="convert\collision_library.cpp" />
     <ClCompile Include="convert\colour_space.cpp" />
     <ClCompile Include="convert\convert_command.cpp" />
     <ClCompile Include="convert\dff_model.cpp" />
@@ -109,9 +110,19 @@
     <ClCompile Include="convert\game_files.cpp" />
     <ClCompile Include="convert\handling_definition.cpp" />
     <ClCompile Include="convert\handling_manifest.cpp" />
+    <ClCompile Include="convert\ipl_lods.cpp" />
     <ClCompile Include="convert\material_builder.cpp" />
     <ClCompile Include="convert\material_semantics.cpp" />
     <ClCompile Include="convert\mesh_builder.cpp" />
+    <ClCompile Include="convert\object_archives.cpp" />
+    <ClCompile Include="convert\object_breakable.cpp" />
+    <ClCompile Include="convert\object_catalog.cpp" />
+    <ClCompile Include="convert\object_command.cpp" />
+    <ClCompile Include="convert\object_converter.cpp" />
+    <ClCompile Include="convert\object_effects.cpp" />
+    <ClCompile Include="convert\object_manifest.cpp" />
+    <ClCompile Include="convert\object_scene.cpp" />
+    <ClCompile Include="convert\object_textures.cpp" />
     <ClCompile Include="convert\paintjob_builder.cpp" />
     <ClCompile Include="convert\surface_names.cpp" />
     <ClCompile Include="convert\texture_binder.cpp" />
@@ -139,6 +150,7 @@
     <ClCompile Include="formats\material_effects.cpp" />
     <ClCompile Include="formats\rw_chunk.cpp" />
     <ClCompile Include="formats\uv_anim_dictionary.cpp" />
+    <ClCompile Include="formats\uv_anim_material.cpp" />
     <ClCompile Include="gltf\cgltf_library.cpp">
       <WarningLevel>Level3</WarningLevel>
       <PreprocessorDefinitions>CGLTF_IMPLEMENTATION;CGLTF_WRITE_IMPLEMENTATION;%(PreprocessorDefinitions)</PreprocessorDefinitions>
@@ -176,6 +188,10 @@
     <ClCompile Include="verify\glb_textures.cpp" />
     <ClCompile Include="verify\loader_frames.cpp" />
     <ClCompile Include="verify\model_state.cpp" />
+    <ClCompile Include="verify\object_effect_keys.cpp" />
+    <ClCompile Include="verify\object_glb.cpp" />
+    <ClCompile Include="verify\object_reference.cpp" />
+    <ClCompile Include="verify\object_verifier.cpp" />
     <ClCompile Include="verify\reference_state.cpp" />
     <ClCompile Include="verify\state_compare.cpp" />
     <ClCompile Include="verify\vehicle_verifier.cpp" />
@@ -471,6 +487,7 @@
     <ClInclude Include="convert\anim_sources.h" />
     <ClInclude Include="convert\asset_options.h" />
     <ClInclude Include="convert\collision_builder.h" />
+    <ClInclude Include="convert\collision_library.h" />
     <ClInclude Include="convert\colour_space.h" />
     <ClInclude Include="convert\convert_command.h" />
     <ClInclude Include="convert\dff_model.h" />
@@ -480,9 +497,19 @@
     <ClInclude Include="convert\game_files.h" />
     <ClInclude Include="convert\handling_definition.h" />
     <ClInclude Include="convert\handling_manifest.h" />
+    <ClInclude Include="convert\ipl_lods.h" />
     <ClInclude Include="convert\material_builder.h" />
     <ClInclude Include="convert\material_semantics.h" />
     <ClInclude Include="convert\mesh_builder.h" />
+    <ClInclude Include="convert\object_archives.h" />
+    <ClInclude Include="convert\object_breakable.h" />
+    <ClInclude Include="convert\object_catalog.h" />
+    <ClInclude Include="convert\object_command.h" />
+    <ClInclude Include="convert\object_converter.h" />
+    <ClInclude Include="convert\object_effects.h" />
+    <ClInclude Include="convert\object_manifest.h" />
+    <ClInclude Include="convert\object_scene.h" />
+    <ClInclude Include="convert\object_textures.h" />
     <ClInclude Include="convert\paintjob_builder.h" />
     <ClInclude Include="convert\surface_names.h" />
     <ClInclude Include="convert\texture_binder.h" />
@@ -509,6 +536,7 @@
     <ClInclude Include="formats\material_effects.h" />
     <ClInclude Include="formats\rw_chunk.h" />
     <ClInclude Include="formats\uv_anim_dictionary.h" />
+    <ClInclude Include="formats\uv_anim_material.h" />
     <ClInclude Include="gltf\glb_reader.h" />
     <ClInclude Include="gltf\glb_writer.h" />
     <ClInclude Include="gltf\gltf_document.h" />
@@ -538,6 +566,11 @@
     <ClInclude Include="verify\glb_state.h" />
     <ClInclude Include="verify\loader_frames.h" />
     <ClInclude Include="verify\model_state.h" />
+    <ClInclude Include="verify\object_effect_keys.h" />
+    <ClInclude Include="verify\object_glb.h" />
+    <ClInclude Include="verify\object_reference.h" />
+    <ClInclude Include="verify\object_state.h" />
+    <ClInclude Include="verify\object_verifier.h" />
     <ClInclude Include="verify\reference_state.h" />
     <ClInclude Include="verify\state_compare.h" />
     <ClInclude Include="verify\vehicle_verifier.h" />

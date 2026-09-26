@@ -164,6 +164,14 @@ bool LoadSourceModel(LibrwSession& session, std::vector<uint8_t>& bytes, SourceM
     model.geometries.resize(clump.geometries.size());
     model.atomics.resize(clump.atomics.size());
     model.hasUvAnimations = dff.hasUvAnimations;
+    if (dff.hasUvAnimations) {
+        const formats::ParseStatus uvStatus =
+            formats::ParseUvAnimDictionary(dff.uvAnimations, model.uvAnimationDictionary);
+        if (!uvStatus.Ok()) {
+            error = "UV animation dictionary: " + uvStatus.message;
+            return false;
+        }
+    }
     model.lights = clump.lights;
     CopyContext copy{&clump, &model};
     const LibrwLoad load = session.VisitClump(bytes, VisitClump, &copy);

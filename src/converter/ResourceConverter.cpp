@@ -1,4 +1,4 @@
-// ResourceConverter is the offline tool of Resource System. It has three
+// ResourceConverter is the offline tool of Resource System. It has five
 // commands.
 //
 // inspect measures the game's legacy assets: DFF models and TXD texture
@@ -23,8 +23,17 @@
 // names, material colours and texture names the loader would produce, and
 // compares them, the geometry and the collision with the original DFF. For
 // animation libraries it compares every clip, bone and key with the IFP.
+//
+// convert-objects writes the world objects (objs, tobj, anim, hier) and the
+// weapons of every IDE file: a glb per model with its atomic or frame tree,
+// 2dfx, breakable fragments, UV animations and the collision the engine binds
+// from the COL archives, an asset.json from the IDE line and the IPL LOD
+// links, and every texture two or more models use as a shared PNG. Processes
+// can split the work by texture dictionary with --shard. verify-objects reads
+// the result back and compares it with the DFF, COL, TXD and IDE data.
 
 #include "converter/convert/convert_command.h"
+#include "converter/convert/object_command.h"
 #include "converter/inspect.h"
 #include "converter/verify/verify_command.h"
 
@@ -62,7 +71,11 @@ void PrintUsage() {
                  "[--verify]\n"
                  "  ResourceConverter verify <gameDir> <outDir> "
                  "[--asset vehicles/<name> | anims | anims/<name>]... "
-                 "[--glb <file>]\n");
+                 "[--glb <file>]\n"
+                 "  ResourceConverter convert-objects <gameDir> <outDir> [--shard <i>/<n>] "
+                 "[--model <name>]... [--verify]\n"
+                 "  ResourceConverter verify-objects <gameDir> <outDir> [--shard <i>/<n>] "
+                 "[--model <name>]... [--glb <file>]\n");
 }
 
 }
@@ -81,6 +94,12 @@ int wmain(int argc, wchar_t* argv[]) {
     }
     if (command == L"verify") {
         return RunVerify(args);
+    }
+    if (command == L"convert-objects") {
+        return RunConvertObjects(args);
+    }
+    if (command == L"verify-objects") {
+        return RunVerifyObjects(args);
     }
     PrintUsage();
     return 2;

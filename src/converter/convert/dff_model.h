@@ -5,6 +5,8 @@
 #include "converter/formats/effect2d.h"
 #include "converter/formats/gta_plugins.h"
 #include "converter/formats/material_effects.h"
+#include "converter/formats/uv_anim_dictionary.h"
+#include "converter/formats/uv_anim_material.h"
 #include "converter/librw_session.h"
 
 #include <array>
@@ -39,6 +41,10 @@ struct SourceMaterial {
     formats::ReflectionMaterial reflection;
     bool hasSpecularMaterial = false;
     formats::SpecularMaterial specularMaterial;
+    // UV Animation plugin: the animations the material plays, by slot.
+    std::vector<formats::UvAnimSlot> uvAnimations;
+    // Graffiti tag layer: the material of an IDE tag model at index 1.
+    bool tagLayer = false;
 };
 
 struct SourceTriangle {
@@ -76,6 +82,8 @@ struct SourceModel {
     bool hasCollision = false;
     formats::ColModel collision;
     bool hasUvAnimations = false;
+    // The UV Animation Dictionary in front of the clump.
+    std::vector<formats::UvAnimation> uvAnimationDictionary;
     uint32_t lights = 0;
     // Plugin chunks and structures the conversion does not carry, one line each.
     std::vector<std::string> unsupported;
