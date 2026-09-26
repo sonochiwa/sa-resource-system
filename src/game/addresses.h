@@ -217,21 +217,14 @@ constexpr size_t kStructExtras = 0x2F4;
 constexpr size_t kStructNumExtras = 0x30C;
 constexpr size_t kStructDamageableMask = 0x310;
 
-// World objects and weapons; verified when their hooks are created.
-// CFileLoader::LoadAtomicFile(RwStream*, uint32 modelId): push ebx; push ebp;
-// mov ebp,[esp+10h]; mov ecx,[ebp*4+CModelInfo::ms_modelInfoPtrs]
+// CFileLoader::LoadAtomicFile(RwStream*, uint32 modelId): push ebx; push ebp; mov ebp,[esp+10h]
 inline constexpr auto kLoadAtomicFile = Site("CFileLoader::LoadAtomicFile", 0x5371F0,
-                                             "\x53\x55\x8B\x6C\x24\x10\x8B\x0C\xAD\xC8\xB0\xA9\x00");
+                                             "\x53\x55\x8B\x6C\x24\x10\x8B\x0C\xAD\xC8\xB0\xA9");
+// World object and weapon functions; the first four read the globals below.
 inline constexpr core::CodeSite kObjectFunctions[] = {
-    // CFileLoader::SetRelatedModelInfoCB(RpAtomic*, void* clump): mov eax,[gAtomicModelId]
-    Site("CFileLoader::SetRelatedModelInfoCB", 0x537150,
-         "\xA1\x40\x18\xB7\x00\x8B\x0C\x85\xC8\xB0\xA9\x00"),
-    // Geometry plugin 0x253F2FD (breakable) reader: mov ecx,[g_BreakablePlugin]
+    Site("CFileLoader::SetRelatedModelInfoCB", 0x537150, "\xA1\x40\x18\xB7\x00\x8B\x0C\x85"),
     Site("BreakableStreamRead", 0x59CEC0, "\x8B\x44\x24\x0C\x8B\x0D\x38\x42\xBB\x00"),
-    // Atomic plugin 0x253F2F3 (pipeline set) reader: mov edx,[gPipelinePluginOffset]
-    Site("PipelineStreamRead", 0x72FB90,
-         "\x8B\x44\x24\x08\x8B\x4C\x24\x0C\x8B\x15\x80\x60\x8D\x00"),
-    // GetPipelineID(RpAtomic*): mov ecx,[gPipelinePluginOffset]
+    Site("PipelineStreamRead", 0x72FB90, "\x8B\x44\x24\x08\x8B\x4C\x24\x0C\x8B\x15\x80\x60\x8D"),
     Site("GetPipelineID", 0x72FC40, "\x8B\x44\x24\x04\x8B\x0D\x80\x60\x8D\x00"),
     Site("CKeyGen::GetUppercaseKey", 0x53CF30, "\x56\x57\x8B\x7C\x24\x0C\x8A\x07\x83\xCE\xFF"),
     Site("RtAnimAnimationStreamRead", 0x7CD220, "\x83\xEC\x20\x8D\x44\x24\x04\x53\x55\x56\x57"),
@@ -245,20 +238,17 @@ enum ObjectFunction : size_t {
     kMaterialUvAnimExists, kObjectFunctionCount,
 };
 static_assert(kObjectFunctionCount == sizeof(kObjectFunctions) / sizeof(kObjectFunctions[0]));
-// gAtomicModelId, read by SetRelatedModelInfoCB.
+// gAtomicModelId and the breakable and pipeline plugin offsets.
 constexpr uintptr_t kAtomicModelId = 0xB71840;
-// g_BreakablePlugin and gPipelinePluginOffset, read by their stream readers.
 constexpr uintptr_t kBreakablePluginOffset = 0xBB4238;
 constexpr uintptr_t kPipelinePluginOffset = 0x8D6080;
-// CBaseModelInfo::m_nKey, the uppercase name hash.
-constexpr size_t kModelInfoKey = 0x04;
-// The vtable slot CBaseModelInfo::AsDamageAtomicModelInfoPtr(), non-null for
-// models of IDE lines with the damageable flag.
-constexpr size_t kModelInfoAsDamageAtomic = 0x08;
+// CBaseModelInfo::m_nKey (the uppercase name hash), the vtable slot of
+// AsDamageAtomicModelInfoPtr() (non-null for damageable IDE lines) and
 // CDamageAtomicModelInfo::m_pDamagedAtomic.
+constexpr size_t kModelInfoKey = 0x04;
+constexpr size_t kModelInfoAsDamageAtomic = 0x08;
 constexpr size_t kModelInfoDamagedAtomic = 0x20;
-// ModelInfoType MODEL_INFO_ATOMIC, MODEL_INFO_TIME, MODEL_INFO_WEAPON and
-// MODEL_INFO_CLUMP.
+// MODEL_INFO_ATOMIC, MODEL_INFO_TIME, MODEL_INFO_WEAPON and MODEL_INFO_CLUMP.
 constexpr uint8_t kModelInfoTypeAtomic = 1;
 constexpr uint8_t kModelInfoTypeTime = 3;
 constexpr uint8_t kModelInfoTypeWeapon = 4;

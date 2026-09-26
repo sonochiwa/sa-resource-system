@@ -47,7 +47,7 @@ void ReadPlugin(ObjectFunction reader, void* object, uintptr_t offsetGlobal, con
 }  // namespace
 
 bool VerifyObjectSites() {
-    bool allMatch = core::VerifySite(kLoadAtomicFile);
+    bool allMatch = true;
     for (const core::CodeSite& site : kObjectFunctions) {
         allMatch = core::VerifySite(site) && allMatch;
     }

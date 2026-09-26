@@ -8,6 +8,8 @@
 // after VerifyObjectSites() succeeded, on the game thread.
 namespace game {
 
+// Checks the functions of kObjectFunctions; the hook site is checked by its
+// installer, since the autotest verifies again after the hook went live.
 bool VerifyObjectSites();
 
 // CBaseModelInfo::GetModelType(): 1 atomic, 3 time, 4 weapon, 5 clump, ...

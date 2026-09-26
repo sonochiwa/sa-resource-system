@@ -2,6 +2,7 @@
 
 #include "core/hook.h"
 #include "core/log.h"
+#include "core/patch.h"
 #include "game/addresses.h"
 #include "game/object_api.h"
 #include "game/rw_types.h"
@@ -26,7 +27,8 @@ bool __cdecl LoadAtomicFileHook(game::RwStream* stream, uint32_t modelId) {
 }  // namespace
 
 bool CreateObjectHooks() {
-    if (!game::VerifyObjectSites()) {
+    const bool hookSite = core::VerifySite(game::kLoadAtomicFile);
+    if (!game::VerifyObjectSites() || !hookSite) {
         core::Log("object hooks not installed: unexpected code");
         return false;
     }
