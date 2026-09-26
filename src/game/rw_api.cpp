@@ -98,6 +98,16 @@ RpMaterial* RpMatFXMaterialSetupEnvMap(RpMaterial* material, RwTexture* texture,
         kRpMatFXMaterialSetupEnvMap)(material, texture, frame, useFrameBufferAlpha, coefficient);
 }
 
+RpMaterial* RpMatFXMaterialSetEnvMapFrameBufferAlpha(RpMaterial* material, int32_t use) {
+    return At<RpMaterial*(RpMaterial*, int32_t)>(kRpMatFXMaterialSetEnvMapFrameBufferAlpha)(
+        material, use);
+}
+
+RpMaterial* RpMatFXMaterialSetEnvMapCoefficient(RpMaterial* material, float coefficient) {
+    return At<RpMaterial*(RpMaterial*, float)>(kRpMatFXMaterialSetEnvMapCoefficient)(
+        material, coefficient);
+}
+
 RpAtomic* RpMatFXAtomicEnableEffects(RpAtomic* atomic) {
     return At<RpAtomic*(RpAtomic*)>(kRpMatFXAtomicEnableEffects)(atomic);
 }

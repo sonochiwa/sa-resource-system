@@ -34,6 +34,8 @@ int32_t RpMaterialListAppendMaterial(RpMaterialList* list, RpMaterial* material)
 RpMaterial* RpMatFXMaterialSetEffects(RpMaterial* material, int32_t effects);
 RpMaterial* RpMatFXMaterialSetupEnvMap(RpMaterial* material, RwTexture* texture, RwFrame* frame,
                                        int32_t useFrameBufferAlpha, float coefficient);
+RpMaterial* RpMatFXMaterialSetEnvMapFrameBufferAlpha(RpMaterial* material, int32_t use);
+RpMaterial* RpMatFXMaterialSetEnvMapCoefficient(RpMaterial* material, float coefficient);
 RpAtomic* RpMatFXAtomicEnableEffects(RpAtomic* atomic);
 int32_t RpMatFXMaterialGetEffects(const RpMaterial* material);
 RwTexture* RpMatFXMaterialGetEnvMapTexture(const RpMaterial* material);

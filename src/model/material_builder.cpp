@@ -38,10 +38,15 @@ void AttachEnvMap(game::RpMaterial* material, const MaterialSpec& spec) {
     }
     const EnvMapExtras& env = spec.envMap;
     game::RpMatFXMaterialSetEffects(material, game::kMatFxEnvMap);
-    game::RpMatFXMaterialSetupEnvMap(material, texture, nullptr, env.frameBufferAlpha ? 1 : 0,
-                                     env.coefficient);
     if (texture) {
+        game::RpMatFXMaterialSetupEnvMap(material, texture, nullptr, env.frameBufferAlpha ? 1 : 0,
+                                         env.coefficient);
         game::RwTextureDestroy(texture);
+    } else {
+        // SetupEnvMap takes a reference on the texture and cannot take none;
+        // a DFF env map without texture only sets these two.
+        game::RpMatFXMaterialSetEnvMapFrameBufferAlpha(material, env.frameBufferAlpha ? 1 : 0);
+        game::RpMatFXMaterialSetEnvMapCoefficient(material, env.coefficient);
     }
     const ReflectionStream data = {{env.scale[0], env.scale[1]},
                                    {env.transScale[0], env.transScale[1]},
