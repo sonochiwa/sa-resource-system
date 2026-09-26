@@ -164,6 +164,7 @@ private:
         if (pivot != nullptr) {
             SetPivotRole(*pivot, plan.part);
             pivots[static_cast<size_t>(frame)] = pivot;
+            plan.mainWheel = pivot->mainWheel;
         } else if (dummy != nullptr) {
             plan.part.role = "dummy";
             plan.part.dummy = dummy->dummy;
@@ -283,6 +284,26 @@ std::vector<std::vector<int>> FrameChildren(const SourceModel& model) {
         const int parent = model.frames[i].parent;
         if (parent >= 0 && static_cast<size_t>(parent) < model.frames.size()) {
             children[static_cast<size_t>(parent)].push_back(static_cast<int>(i));
+        }
+    }
+    return children;
+}
+
+std::vector<std::vector<int>> NodeChildren(const SourceModel& model,
+                                           const std::vector<FramePlan>& plans) {
+    std::vector<std::vector<int>> children = FrameChildren(model);
+    const std::vector<int> atomics = FrameAtomics(model);
+    for (size_t pivot = 0; pivot < plans.size(); ++pivot) {
+        if (!plans[pivot].mainWheel) {
+            continue;
+        }
+        // PreprocessHierarchy descends through first children to the first
+        // frame with an atomic; RwFrameAddChild made the last child in stream
+        // order the first one.
+        for (size_t frame = pivot; atomics[frame] < 0 && !children[frame].empty();) {
+            std::vector<int>& list = children[frame];
+            std::rotate(list.begin(), list.end() - 1, list.end());
+            frame = static_cast<size_t>(list.front());
         }
     }
     return children;

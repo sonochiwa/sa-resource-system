@@ -22,6 +22,8 @@ struct FramePlan {
     // frame into the pivot and discards its transform, so the node is written
     // at identity.
     bool collapsed = false;
+    // The pivot of the main wheel, whose first atomic the engine clones.
+    bool mainWheel = false;
     // Frame of the nearest ancestor with a role (the part it belongs to), or -1.
     int partFrame = -1;
     // glTF node name: the vanilla name, without the suffixes that became
@@ -39,6 +41,13 @@ bool PlanFrames(const SourceModel& model, VehicleClass vehicleClass, const std::
 
 // Child frame indices of every frame, in stream order.
 std::vector<std::vector<int>> FrameChildren(const SourceModel& model);
+
+// Child frame indices in the order the converter writes their nodes: stream
+// order, except that below the main wheel pivot the branch that leads to the
+// atomic the engine clones comes first, so it is the part's first mesh in
+// node order (the loader's wheel template, format.md 5.1).
+std::vector<std::vector<int>> NodeChildren(const SourceModel& model,
+                                           const std::vector<FramePlan>& plans);
 
 // The atomic attached to each frame, or -1.
 std::vector<int> FrameAtomics(const SourceModel& model);

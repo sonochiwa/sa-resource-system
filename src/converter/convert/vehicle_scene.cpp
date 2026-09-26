@@ -79,11 +79,12 @@ public:
     SceneBuilder(const SourceModel& source, MaterialBuilder& builder, gltf::Document& target,
                  std::vector<std::string>& messages)
         : model(source), materials(builder), document(target), notes(messages),
-          children(FrameChildren(source)), atomics(FrameAtomics(source)),
+          atomics(FrameAtomics(source)),
           effectAtomic(EffectAtomic(source)) {}
 
     bool Build(const std::vector<FramePlan>& framePlans, std::string& error) {
         plans = &framePlans;
+        children = NodeChildren(model, framePlans);
         nodes.assign(model.frames.size(), -1);
         for (size_t i = 0; i < model.frames.size(); ++i) {
             if (framePlans[i].root) {

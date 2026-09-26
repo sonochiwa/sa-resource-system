@@ -43,10 +43,11 @@ struct LoaderFrames {
 
 // Applies the frame rules of the format (format.md 3.3, 3.4, 5.1): parts are
 // the role nodes with one key plus their role-less descendants; the pivot
-// becomes the part frame, member meshes merge by state, lod and render path
-// into canonical member frames at identity under it; role-less nodes with
-// extras.gtasa become frames named after them; dummies hang from their
-// nearest frame, upgrade mounts from their part, extras from the chassis.
+// becomes the part frame and every member mesh keeps its own atomic on its
+// own frame, at identity under the pivot in collapsed parts; the main
+// wheel's template goes to "wheel"; role-less nodes with extras.gtasa become
+// frames named after them; dummies hang from their nearest frame, upgrade
+// mounts from their part, extras from the chassis.
 LoaderFrames BuildLoaderFrames(const std::vector<TreeNode>& nodes,
                                const std::vector<GeometryState>& geometries,
                                convert::VehicleClass vehicleClass, const std::string& modelName,

@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <deque>
 #include <map>
 
 namespace verify {
@@ -27,9 +28,10 @@ std::string PointKey(const std::array<float, 3>& point) {
 
 void CompareFrames(const ModelState& reference, const ModelState& converted,
                    CompareReport& report) {
-    std::map<std::string, const FrameState*> byName;
+    // Frames of one name (vanilla duplicates) pair up in frame order.
+    std::map<std::string, std::deque<const FrameState*>> byName;
     for (const FrameState& frame : converted.frames) {
-        byName[ToLowerAscii(frame.name)] = &frame;
+        byName[ToLowerAscii(frame.name)].push_back(&frame);
     }
     size_t matched = 0;
     for (const FrameState& frame : reference.frames) {
@@ -38,8 +40,11 @@ void CompareFrames(const ModelState& reference, const ModelState& converted,
             report.differences.push_back("frame " + frame.name + " missing from the glb");
             continue;
         }
-        const FrameState& other = *found->second;
-        byName.erase(found);
+        const FrameState& other = *found->second.front();
+        found->second.pop_front();
+        if (found->second.empty()) {
+            byName.erase(found);
+        }
         ++matched;
         if (!SameName(frame.parent, other.parent)) {
             report.differences.push_back("frame " + frame.name + ": parent " + frame.parent +
@@ -57,8 +62,10 @@ void CompareFrames(const ModelState& reference, const ModelState& converted,
                             converted.geometries[static_cast<size_t>(other.geometry)], report);
         }
     }
-    for (const auto& [name, frame] : byName) {
-        report.differences.push_back("frame " + frame->name + " only in the glb");
+    for (const auto& [name, frames] : byName) {
+        for (const FrameState* frame : frames) {
+            report.differences.push_back("frame " + frame->name + " only in the glb");
+        }
     }
     report.summary.push_back("frames: " + std::to_string(reference.frames.size()) + " -> " +
                              std::to_string(converted.frames.size()) + ", " +

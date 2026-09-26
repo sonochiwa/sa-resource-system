@@ -241,7 +241,7 @@ void Explain(const convert::SourceModel& model, const std::vector<int>& treeInde
 }
 
 // The frames in the order the converter writes their nodes: depth first,
-// children in stream order, parents first.
+// parents first.
 void PreOrder(const std::vector<std::vector<int>>& children, int frame, std::vector<int>& order) {
     order.push_back(frame);
     for (int child : children[static_cast<size_t>(frame)]) {
@@ -261,7 +261,7 @@ void BuildReferenceState(const convert::SourceModel& model,
     std::vector<int> order;
     for (size_t i = 0; i < model.frames.size(); ++i) {
         if (plans[i].root) {
-            PreOrder(convert::FrameChildren(model), static_cast<int>(i), order);
+            PreOrder(convert::NodeChildren(model, plans), static_cast<int>(i), order);
         }
     }
     std::vector<int> treeIndex(model.frames.size(), -1);
