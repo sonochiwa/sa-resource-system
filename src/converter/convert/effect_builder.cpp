@@ -1,5 +1,6 @@
 #include "converter/convert/effect_builder.h"
 
+#include "converter/convert/colour_space.h"
 #include "converter/convert/transform.h"
 #include "converter/json_writer.h"
 
@@ -109,7 +110,9 @@ void BuildEffects(gltf::Document& document, const std::vector<formats::Effect2d>
         }
         gltf::Light khr;
         khr.name = "light " + std::to_string(document.lights.size());
-        khr.color = {light->colour.r / 255.0f, light->colour.g / 255.0f, light->colour.b / 255.0f};
+        khr.color = {static_cast<float>(ToLinear(light->colour.r)),
+                     static_cast<float>(ToLinear(light->colour.g)),
+                     static_cast<float>(ToLinear(light->colour.b))};
         khr.range = light->pointLightRange;
         document.lights.push_back(khr);
         gltf::Node node;

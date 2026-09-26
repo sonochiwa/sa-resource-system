@@ -40,12 +40,10 @@ bool WriteSurface(JsonWriter& json, const formats::ColSurface& surface, std::str
 }
 
 // Spheres and boxes store CColSurface: material, piece, lighting, and a
-// fourth byte the engine never reads.
-void NoteUnreadByte(const formats::ColSurface& surface, const std::string& what,
-                    std::vector<std::string>& notes) {
+// fourth byte no engine code is known to read, kept as `light` (default 0).
+void WriteSurfaceLight(JsonWriter& json, const formats::ColSurface& surface) {
     if (surface.light != 0) {
-        notes.push_back(what + ": unread surface byte " + std::to_string(surface.light) +
-                        " dropped");
+        json.UIntField("light", surface.light);
     }
 }
 
@@ -65,7 +63,7 @@ int AddShapeNode(gltf::Document& document, const std::string& name, const format
 }
 
 bool AddSpheres(gltf::Document& document, const formats::ColModel& collision,
-                std::vector<int>& nodes, std::vector<std::string>& notes, std::string& error) {
+                std::vector<int>& nodes, std::string& error) {
     for (size_t i = 0; i < collision.spheres.size(); ++i) {
         const formats::ColSphere& sphere = collision.spheres[i];
         JsonWriter json(true);
@@ -79,10 +77,10 @@ bool AddSpheres(gltf::Document& document, const formats::ColModel& collision,
         }
         WriteLighting(json, sphere.surface.brightness);
         json.UIntField("piece", sphere.surface.flag);
+        WriteSurfaceLight(json, sphere.surface);
         json.EndObject();
         json.EndObject();
         json.EndObject();
-        NoteUnreadByte(sphere.surface, "collision sphere " + std::to_string(i), notes);
         nodes.push_back(AddShapeNode(document, "collision sphere " + std::to_string(i),
                                      sphere.centre, json.Text()));
     }
@@ -90,7 +88,7 @@ bool AddSpheres(gltf::Document& document, const formats::ColModel& collision,
 }
 
 bool AddBoxes(gltf::Document& document, const formats::ColModel& collision,
-              std::vector<int>& nodes, std::vector<std::string>& notes, std::string& error) {
+              std::vector<int>& nodes, std::string& error) {
     for (size_t i = 0; i < collision.boxes.size(); ++i) {
         const formats::ColBox& box = collision.boxes[i];
         const formats::Vec3 centre{(box.min.x + box.max.x) * 0.5f, (box.min.y + box.max.y) * 0.5f,
@@ -108,10 +106,10 @@ bool AddBoxes(gltf::Document& document, const formats::ColModel& collision,
         }
         WriteLighting(json, box.surface.brightness);
         json.UIntField("piece", box.surface.flag);
+        WriteSurfaceLight(json, box.surface);
         json.EndObject();
         json.EndObject();
         json.EndObject();
-        NoteUnreadByte(box.surface, "collision box " + std::to_string(i), notes);
         nodes.push_back(
             AddShapeNode(document, "collision box " + std::to_string(i), centre, json.Text()));
     }
@@ -214,8 +212,8 @@ void WriteCollisionBounds(JsonWriter& json, const formats::ColModel& collision) 
 bool BuildCollision(gltf::Document& document, const formats::ColModel& collision, int rootNode,
                     std::vector<std::string>& notes, std::string& error) {
     std::vector<int> nodes;
-    if (!AddSpheres(document, collision, nodes, notes, error) ||
-        !AddBoxes(document, collision, nodes, notes, error)) {
+    if (!AddSpheres(document, collision, nodes, error) ||
+        !AddBoxes(document, collision, nodes, error)) {
         return false;
     }
     CollisionMaterials materials(document, collision.version);

@@ -191,6 +191,31 @@ void SetNodeTransform(const Matrix4& gltfMatrix, gltf::Node& node) {
     }
 }
 
+Matrix4 NodeMatrix(const gltf::Node& node) {
+    Matrix4 result;
+    if (node.hasMatrix) {
+        for (size_t i = 0; i < 16; ++i) {
+            result.m[i] = node.matrix[i];
+        }
+        return result;
+    }
+    const double x = node.rotation[0], y = node.rotation[1], z = node.rotation[2];
+    const double w = node.rotation[3];
+    const double rotation[3][3] = {
+        {1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)},
+        {2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)},
+        {2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)},
+    };
+    for (int row = 0; row < 3; ++row) {
+        for (int column = 0; column < 3; ++column) {
+            const double scale = node.scale[static_cast<size_t>(column)];
+            result.At(row, column) = rotation[row][column] * scale;
+        }
+        result.At(row, 3) = node.translation[static_cast<size_t>(row)];
+    }
+    return result;
+}
+
 bool IsIdentity(const Matrix4& matrix, double tolerance) {
     return MaxDifference(matrix, Matrix4{}) <= tolerance;
 }
@@ -200,6 +225,43 @@ double MaxDifference(const Matrix4& a, const Matrix4& b) {
     for (size_t i = 0; i < 16; ++i) {
         result = std::max(result, std::fabs(a.m[i] - b.m[i]));
     }
+    return result;
+}
+
+Matrix4 RigidPart(const Matrix4& matrix) {
+    double axes[3][3];
+    for (int column = 0; column < 3; ++column) {
+        for (int row = 0; row < 3; ++row) {
+            axes[column][row] = matrix.At(row, column);
+        }
+    }
+    const auto normalize = [](double* v, const double* fallback) {
+        const double length = std::sqrt(Dot(v, v));
+        for (int i = 0; i < 3; ++i) {
+            v[i] = length > 1e-12 ? v[i] / length : fallback[i];
+        }
+    };
+    const double unitX[3] = {1.0, 0.0, 0.0};
+    const double unitY[3] = {0.0, 1.0, 0.0};
+    normalize(axes[0], unitX);
+    const double along = Dot(axes[0], axes[1]);
+    for (int i = 0; i < 3; ++i) {
+        axes[1][i] -= axes[0][i] * along;
+    }
+    normalize(axes[1], unitY);
+    axes[2][0] = axes[0][1] * axes[1][2] - axes[0][2] * axes[1][1];
+    axes[2][1] = axes[0][2] * axes[1][0] - axes[0][0] * axes[1][2];
+    axes[2][2] = axes[0][0] * axes[1][1] - axes[0][1] * axes[1][0];
+    Matrix4 result = matrix;
+    for (int column = 0; column < 3; ++column) {
+        for (int row = 0; row < 3; ++row) {
+            result.At(row, column) = axes[column][row];
+        }
+    }
+    for (int column = 0; column < 3; ++column) {
+        result.At(3, column) = 0.0;
+    }
+    result.At(3, 3) = 1.0;
     return result;
 }
 

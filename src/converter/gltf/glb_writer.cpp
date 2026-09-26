@@ -83,6 +83,7 @@ public:
         FillAccessors();
         FillTextures();
         FillMaterials();
+        FillVariants();
         FillMeshes();
         FillLights();
         FillNodes();
@@ -203,18 +204,31 @@ private:
         data.materials_count = materials.size();
     }
 
+    void FillVariants() {
+        variants.resize(document.variants.size());
+        for (size_t i = 0; i < variants.size(); ++i) {
+            variants[i].name = Name(document.variants[i]);
+        }
+        data.variants = variants.data();
+        data.variants_count = variants.size();
+    }
+
     void FillMeshes() {
         meshes.resize(document.meshes.size());
         size_t primitiveCount = 0;
         size_t attributeCount = 0;
+        size_t mappingCount = 0;
         for (const Mesh& mesh : document.meshes) {
             primitiveCount += mesh.primitives.size();
             for (const Primitive& primitive : mesh.primitives) {
                 attributeCount += primitive.attributes.size();
+                mappingCount += primitive.variants.size();
             }
         }
         primitives.resize(primitiveCount);
         attributes.resize(attributeCount);
+        mappings.resize(mappingCount);
+        size_t nextMapping = 0;
         size_t nextPrimitive = 0;
         size_t nextAttribute = 0;
         for (size_t m = 0; m < meshes.size(); ++m) {
@@ -232,6 +246,13 @@ private:
                                       : nullptr;
                 target.attributes = attributes.data() + nextAttribute;
                 target.attributes_count = primitive.attributes.size();
+                target.mappings = mappings.data() + nextMapping;
+                target.mappings_count = primitive.variants.size();
+                for (const VariantMapping& mapping : primitive.variants) {
+                    cgltf_material_mapping& out = mappings[nextMapping++];
+                    out.variant = static_cast<cgltf_size>(mapping.variant);
+                    out.material = &materials[static_cast<size_t>(mapping.material)];
+                }
                 for (const Attribute& attribute : primitive.attributes) {
                     cgltf_attribute& out = attributes[nextAttribute++];
                     out.name = Name(attribute.name);
@@ -331,6 +352,8 @@ private:
     std::vector<cgltf_mesh> meshes;
     std::vector<cgltf_primitive> primitives;
     std::vector<cgltf_attribute> attributes;
+    std::vector<cgltf_material_variant> variants;
+    std::vector<cgltf_material_mapping> mappings;
     std::vector<cgltf_light> lights;
     std::vector<cgltf_node> nodes;
     std::vector<cgltf_node*> children;

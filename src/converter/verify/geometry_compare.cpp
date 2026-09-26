@@ -76,6 +76,7 @@ VertexCounts CountVertices(const GeometryState& geometry) {
 
 struct TriangleRecord {
     std::array<const VertexState*, 3> corners{};
+    std::string material;
     std::string bucket;
     bool matched = false;
 };
@@ -106,8 +107,9 @@ std::vector<TriangleRecord> Triangles(const GeometryState& geometry, size_t& deg
         }
         std::rotate(record.corners.begin(),
                     record.corners.begin() + static_cast<ptrdiff_t>(first), record.corners.end());
-        record.bucket =
+        record.material =
             MaterialKey(geometry.materials[static_cast<size_t>(geometry.triangleMaterials[t])]);
+        record.bucket = record.material;
         for (const VertexState* corner : record.corners) {
             record.bucket += "|" + PositionKey(corner->position);
         }
@@ -144,6 +146,23 @@ std::pair<size_t, size_t> MatchTriangles(std::vector<TriangleRecord>& left,
                     it->second->matched = true;
                     record.matched = true;
                 }
+            }
+        }
+    }
+    // Float drift can move a position across a rounding step (another
+    // bucket) or change which corner is the smallest (another rotation); the
+    // leftovers are paired within tolerance by material in any rotation.
+    for (TriangleRecord& record : right) {
+        for (TriangleRecord& other : left) {
+            TriangleRecord turned = record;
+            for (int turn = 0; turn < 3 && !record.matched; ++turn) {
+                if (!other.matched && other.material == record.material &&
+                    SameCorners(other, turned, false)) {
+                    other.matched = true;
+                    record.matched = true;
+                }
+                std::rotate(turned.corners.begin(), turned.corners.begin() + 1,
+                            turned.corners.end());
             }
         }
     }

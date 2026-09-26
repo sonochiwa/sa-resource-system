@@ -27,27 +27,15 @@ convert::PartRole ReadPart(const JsonValue* gtasa) {
     return part;
 }
 
-bool HasMeaning(const cgltf_node* node) {
-    JsonValue storage;
-    if (node->mesh != nullptr || ReadGtasaExtras(node->extras, storage) != nullptr) {
-        return true;
-    }
-    for (size_t i = 0; i < node->children_count; ++i) {
-        if (HasMeaning(node->children[i])) {
-            return true;
-        }
-    }
-    return false;
-}
-
 class Walker {
 public:
-    Walker(ModelState& target, std::vector<TreeNode>& treeNodes,
+    Walker(const cgltf_data* gltf, ModelState& target, std::vector<TreeNode>& treeNodes,
            std::vector<GeometryState>& rawGeometries, std::vector<std::string>& messages)
-        : state(target), tree(treeNodes), geometries(rawGeometries), problems(messages) {}
+        : data(gltf), state(target), tree(treeNodes), geometries(rawGeometries),
+          problems(messages) {}
 
-    // Nodes without GTA meaning have none below them either, so dropping one
-    // drops its subtree and no transform needs baking into descendants.
+    // Every node below the root except data nodes joins the tree; the frame
+    // rules decide which ones become frames and which only pass a transform.
     void Visit(const cgltf_node* node, int parent, const convert::Matrix4& toRoot, bool root) {
         JsonValue storage;
         const JsonValue* gtasa = ReadGtasaExtras(node->extras, storage);
@@ -56,12 +44,12 @@ public:
         if (gtasa != nullptr && ReadSpecialNode(node, *gtasa, nodeToRoot)) {
             return;
         }
-        if (!root && !HasMeaning(node)) {
-            return;
-        }
         TreeNode entry;
         entry.name = StripBlenderSuffix(node->name != nullptr ? node->name : "");
         entry.part = ReadPart(gtasa);
+        entry.renderPath = gtasa != nullptr ? gtasa->StringOr("renderPath", "") : "";
+        entry.gtasa = gtasa != nullptr;
+        entry.nodeIndex = static_cast<int>(node - data->nodes);
         entry.root = root;
         entry.parent = parent;
         entry.local = local;
@@ -97,6 +85,7 @@ private:
         return false;
     }
 
+    const cgltf_data* data;
     ModelState& state;
     std::vector<TreeNode>& tree;
     std::vector<GeometryState>& geometries;
@@ -140,11 +129,12 @@ bool BuildGlbState(const gltf::LoadedGlb& glb, const std::filesystem::path& glbP
     }
     std::vector<TreeNode> tree;
     std::vector<GeometryState> geometries;
-    Walker(state, tree, geometries, problems).Visit(root, -1, convert::Matrix4{}, true);
+    Walker(glb.Data(), state, tree, geometries, problems).Visit(root, -1, convert::Matrix4{}, true);
     LoaderFrames frames = BuildLoaderFrames(tree, geometries, vehicleClass, modelName, problems);
     state.frames = std::move(frames.frames);
     state.geometries = std::move(frames.geometries);
     ReadTextures(glb, glbPath, state.geometries, state.textures, problems);
+    ReadPaintjobs(glb, glbPath, state.paintjobs, problems);
     return true;
 }
 

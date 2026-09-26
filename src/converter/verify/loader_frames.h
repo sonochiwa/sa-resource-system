@@ -10,38 +10,43 @@
 namespace verify {
 
 // One node of a model tree before the loader's frame rules apply: a vanilla
-// frame, or a glb node with its extras.gtasa.
+// frame, or a glb node with its extras.gtasa. Data nodes (collision, 2dfx)
+// and transform-only nodes are not part of the tree.
 struct TreeNode {
-    // Vanilla frame name, or the glTF node name without Blender's ".001".
+    // Vanilla frame name without its convention suffixes, or the glTF node
+    // name without Blender's ".001".
     std::string name;
+    // Role fields and the node's own state and lod.
     convert::PartRole part;
+    std::string renderPath;
+    // The node carries an extras.gtasa object.
+    bool gtasa = false;
     bool root = false;
     int parent = -1;
     // Relative to the parent, GTA axes.
     convert::Matrix4 local;
     // Index into the raw geometry list, in this node's space; -1 for none.
     int geometry = -1;
+    // glTF node index, for node<N> and windscreen_n<N> names.
+    int nodeIndex = -1;
 };
 
 struct LoaderFrames {
     std::vector<FrameState> frames;
     std::vector<GeometryState> geometries;
-    // For every tree node, the frame it became or was merged into; empty
-    // when it produced no frame.
+    // For every tree node, the frame it became or whose atomic took its mesh;
+    // empty when it produced neither.
     std::vector<std::string> nodeFrames;
-    // For every tree node, why the rules dropped its mesh or renamed it; empty otherwise.
+    // For every tree node, why the rules dropped its mesh; empty otherwise.
     std::vector<std::string> nodeNotes;
 };
 
-// Applies the frame rules of the format (spec 3.3, 3.5, 5.1, 5.2): a part is
-// every node with one role, side, index and motion; its pivot frame gets the
-// table name and the nearest ancestor part (else the root) as parent; member
-// meshes merge per state and lod into the pivot frame or a child frame
-// <stem>_ok, _dam or _vlo with their transforms baked in; a wheel's or bike
-// chassis's own mesh goes to the "wheel"/"chassis" child frame, and meshes on
-// other wheels of classes with a main wheel are ignored; dummies hang from the
-// root, upgrade mounts from their part, extras from the chassis. A role-less
-// name the loader rewrites to node<N> is returned as "node<name>".
+// Applies the frame rules of the format (format.md 3.3, 3.4, 5.1): parts are
+// the role nodes with one key plus their role-less descendants; the pivot
+// becomes the part frame, member meshes merge by state, lod and render path
+// into canonical member frames at identity under it; role-less nodes with
+// extras.gtasa become frames named after them; dummies hang from their
+// nearest frame, upgrade mounts from their part, extras from the chassis.
 LoaderFrames BuildLoaderFrames(const std::vector<TreeNode>& nodes,
                                const std::vector<GeometryState>& geometries,
                                convert::VehicleClass vehicleClass, const std::string& modelName,

@@ -1,0 +1,21 @@
+#pragma once
+
+#include "converter/convert/texture_library.h"
+#include "converter/json_writer.h"
+
+#include <string>
+
+// Texture hints of format.md 10.2, written into material extras per texture
+// slot because Blender drops extras on images, textures and samplers.
+namespace convert {
+
+// rasterFormat vocabulary for a Direct3D format name (DXT1, A8R8G8B8, ...).
+std::string HintRasterFormat(const std::string& direct3dFormat);
+
+// compression that keeps the vanilla raster: bc1/bc2/bc3 for DXT1/3/5, else none.
+const char* HintCompression(const std::string& direct3dFormat);
+
+// Writes {"compression": ..., "rasterFormat": ...} as the field `slot`.
+void WriteTextureHint(JsonWriter& json, const char* slot, const TextureImage& texture);
+
+}

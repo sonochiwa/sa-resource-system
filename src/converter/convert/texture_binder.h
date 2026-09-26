@@ -19,15 +19,20 @@ public:
 
     const TextureImage* Resolve(const std::string& name) const;
     bool IsShared(const std::string& name) const;
-    // glTF texture index for a base colour texture, or -1 when neither
-    // dictionary has the name.
-    int TextureFor(const std::string& name, std::string& error);
+    // glTF texture index for a base colour texture sampled with the DFF
+    // texture's filter and addressing, or -1 when neither dictionary has the name.
+    int TextureFor(const std::string& name, uint32_t filterAddressing, std::string& error);
+    // A texture of an image from outside both dictionaries (a paintjob), embedded.
+    int EmbeddedTexture(const TextureImage& texture, uint32_t filterAddressing,
+                        std::string& error);
     // Value for a textureRef in extras: the relative URI of a shared texture,
     // or the name of an embedded image (added even when no material samples it).
     bool ReferenceFor(const std::string& name, std::string& reference, std::string& error);
 
 private:
     int ImageFor(const TextureImage& texture, bool shared, std::string& error);
+    int TextureOf(const TextureImage& texture, bool isShared, uint32_t filterAddressing,
+                  std::string& error);
     int SamplerFor(uint32_t filterAddressing);
 
     gltf::Document& document;
@@ -36,10 +41,10 @@ private:
     std::string sharedUriPrefix;
     std::map<std::string, int> images;
     std::map<std::string, int> textures;
-    std::map<uint32_t, int> samplers;
+    std::map<std::string, int> samplers;
 };
 
-// glTF sampler values for a RenderWare filter mode and addressing word.
+// glTF sampler of a RenderWare filter mode and addressing word (format.md 3.8).
 gltf::Sampler SamplerFromRw(uint32_t filterAddressing);
 
 }

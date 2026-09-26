@@ -88,17 +88,26 @@ int ExtraNumber(const std::string& frame);
 // windscreen_hi_ok: the stem that member frames extend with _ok, _dam, _vlo.
 std::string PivotStem(const PivotEntry& pivot);
 
-// The frame name the loader writes for a node with a role. For role nodes
-// with a state or lod, the stem of the pivot plus the suffix.
+// The frame name the loader writes for a role node: the pivot name of a
+// part (state and lod ignored), a dummy, an upgrade mount or an extra.
 bool FrameNameForRole(VehicleClass vehicleClass, const PartRole& part, std::string& name,
                       std::string& error);
 
-// "_ok", "_dam" or "_vlo" for a state or lod value.
-std::string StateSuffix(const PartRole& part);
+// "_ok" or "_dam" for the state, then "_vlo" for the lod.
+std::string StateSuffix(const std::string& state, const std::string& lod);
 
-// Whether the loader rewrites a node name without role to node<N> (spec 3.4):
-// too long for a frame name, holding a suffix or prefix the engine tests, or
-// equal to a name of the class tables.
-bool LoaderRewritesName(const std::string& name, VehicleClass vehicleClass);
+// The canonical frame of a part's member group (format.md 5.1): the pivot
+// itself, "wheel" or "chassis" for a group without state and lod, else the
+// pivot stem plus the suffixes; an alpha group gets the windscreen prefix,
+// or windscreen_n<pivotNode> plus the suffixes when that is too long.
+std::string MemberFrameName(const PivotEntry& pivot, const std::string& state,
+                            const std::string& lod, bool alpha, int pivotNode);
+
+// The frame name the loader writes for a role-less frame node (format.md
+// 3.4): the base name plus the suffixes, node<N> when the base holds a
+// convention the engine tests or the name is too long or a table name.
+std::string RolelessFrameName(const std::string& base, const std::string& state,
+                              const std::string& lod, bool alpha, int node,
+                              VehicleClass vehicleClass);
 
 }

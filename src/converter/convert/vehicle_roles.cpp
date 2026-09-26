@@ -31,14 +31,38 @@ constexpr ClassName kClassNames[] = {
 constexpr size_t kMaxFrameName = 23;
 constexpr const char* kDummySuffix = "_dummy";
 constexpr const char* kOkSuffix = "_ok";
+constexpr const char* kAlphaPrefix = "windscreen";
 
 bool EndsWith(const std::string& text, const std::string& suffix) {
     return text.size() >= suffix.size() &&
            text.compare(text.size() - suffix.size(), suffix.size(), suffix) == 0;
 }
 
+// strncmp as the engine tests prefixes: case-sensitive.
+bool StartsWith(const std::string& text, const std::string& prefix) {
+    return text.compare(0, prefix.size(), prefix) == 0;
+}
+
+// The windscreen prefix the default and heli render callbacks test.
+std::string AlphaFrameName(const std::string& name, const std::string& suffix, int node) {
+    if (StartsWith(name, kAlphaPrefix)) {
+        return name;
+    }
+    const std::string prefixed = std::string(kAlphaPrefix) + "_" + name;
+    return prefixed.size() <= kMaxFrameName
+               ? prefixed
+               : std::string(kAlphaPrefix) + "_n" + std::to_string(node) + suffix;
+}
+
 bool SameName(const char* tableName, const std::string& frame) {
     return ToLowerAscii(frame) == tableName;
+}
+
+bool IsClassTableName(const std::string& name, VehicleClass vehicleClass) {
+    return FindPivotByFrame(vehicleClass, name) != nullptr ||
+           FindDummyByFrame(vehicleClass, name) != nullptr ||
+           FindUpgradeMountByFrame(vehicleClass, name) != nullptr ||
+           (HasExtras(vehicleClass) && ExtraNumber(name) > 0);
 }
 
 }
@@ -131,17 +155,9 @@ std::string PivotStem(const PivotEntry& pivot) {
     return frame;
 }
 
-std::string StateSuffix(const PartRole& part) {
-    if (part.lod == "vlo") {
-        return "_vlo";
-    }
-    if (part.state == "ok") {
-        return "_ok";
-    }
-    if (part.state == "damaged") {
-        return "_dam";
-    }
-    return std::string();
+std::string StateSuffix(const std::string& state, const std::string& lod) {
+    std::string suffix = state == "ok" ? "_ok" : (state == "damaged" ? "_dam" : "");
+    return lod == "vlo" ? suffix + "_vlo" : suffix;
 }
 
 bool FrameNameForRole(VehicleClass vehicleClass, const PartRole& part, std::string& name,
@@ -181,31 +197,45 @@ bool FrameNameForRole(VehicleClass vehicleClass, const PartRole& part, std::stri
                 "' is not in the class table";
         return false;
     }
-    const std::string suffix = StateSuffix(part);
-    name = suffix.empty() ? std::string(pivot->frame) : PivotStem(*pivot) + suffix;
+    name = pivot->frame;
     return true;
 }
 
-bool LoaderRewritesName(const std::string& name, VehicleClass vehicleClass) {
-    static const char* const kReserved[] = {"_ok", "_dam", "_vlo", "_l0", "_L0", "_nt", "_dy"};
-    static const char* const kPrefixes[] = {"windscreen", "toprotor", "rearrotor", "remap"};
-    if (name.size() > kMaxFrameName) {
-        return true;
+std::string MemberFrameName(const PivotEntry& pivot, const std::string& state,
+                            const std::string& lod, bool alpha, int pivotNode) {
+    const std::string suffix = StateSuffix(state, lod);
+    std::string name;
+    if (suffix.empty()) {
+        const bool meshFrame = pivot.meshFrame != nullptr &&
+                               (pivot.mainWheel || std::string(pivot.role) == "chassis");
+        name = meshFrame ? pivot.meshFrame : pivot.frame;
+    } else if (state == "ok" && lod.empty() && EndsWith(pivot.frame, kOkSuffix)) {
+        name = pivot.frame;
+    } else {
+        name = PivotStem(pivot) + suffix;
     }
-    for (const char* reserved : kReserved) {
-        if (name.find(reserved) != std::string::npos) {
-            return true;
-        }
+    return alpha ? AlphaFrameName(name, suffix, pivotNode) : name;
+}
+
+std::string RolelessFrameName(const std::string& base, const std::string& state,
+                              const std::string& lod, bool alpha, int node,
+                              VehicleClass vehicleClass) {
+    static const char* const kReserved[] = {"_ok", "_dam", "_vlo", "_l0", "_L0", "_nt", "_dy"};
+    static const char* const kPrefixes[] = {"toprotor", "rearrotor", "remap"};
+    bool reserved = base.empty() || (!alpha && StartsWith(base, kAlphaPrefix));
+    for (const char* part : kReserved) {
+        reserved = reserved || base.find(part) != std::string::npos;
     }
     for (const char* prefix : kPrefixes) {
-        if (name.compare(0, std::string(prefix).size(), prefix) == 0) {
-            return true;
-        }
+        reserved = reserved || StartsWith(base, prefix);
     }
-    return FindPivotByFrame(vehicleClass, name) != nullptr ||
-           FindDummyByFrame(vehicleClass, name) != nullptr ||
-           FindUpgradeMountByFrame(vehicleClass, name) != nullptr ||
-           (HasExtras(vehicleClass) && ExtraNumber(name) > 0);
+    const std::string suffix = StateSuffix(state, lod);
+    const std::string numbered = "node" + std::to_string(node);
+    std::string name = (reserved ? numbered : base) + suffix;
+    if (name.size() > kMaxFrameName || IsClassTableName(name, vehicleClass)) {
+        name = numbered + suffix;
+    }
+    return alpha ? AlphaFrameName(name, suffix, node) : name;
 }
 
 }

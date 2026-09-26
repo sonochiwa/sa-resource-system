@@ -94,6 +94,7 @@
     <ClCompile Include="collision_validation.cpp" />
     <ClCompile Include="convert\asset_options.cpp" />
     <ClCompile Include="convert\collision_builder.cpp" />
+    <ClCompile Include="convert\colour_space.cpp" />
     <ClCompile Include="convert\convert_command.cpp" />
     <ClCompile Include="convert\dff_model.cpp" />
     <ClCompile Include="convert\dff_plugins.cpp" />
@@ -105,8 +106,10 @@
     <ClCompile Include="convert\material_builder.cpp" />
     <ClCompile Include="convert\material_semantics.cpp" />
     <ClCompile Include="convert\mesh_builder.cpp" />
+    <ClCompile Include="convert\paintjob_builder.cpp" />
     <ClCompile Include="convert\surface_names.cpp" />
     <ClCompile Include="convert\texture_binder.cpp" />
+    <ClCompile Include="convert\texture_hints.cpp" />
     <ClCompile Include="convert\texture_library.cpp" />
     <ClCompile Include="convert\transform.cpp" />
     <ClCompile Include="convert\vehicle_converter.cpp" />
@@ -454,6 +457,7 @@
     <ClInclude Include="collision_validation.h" />
     <ClInclude Include="convert\asset_options.h" />
     <ClInclude Include="convert\collision_builder.h" />
+    <ClInclude Include="convert\colour_space.h" />
     <ClInclude Include="convert\convert_command.h" />
     <ClInclude Include="convert\dff_model.h" />
     <ClInclude Include="convert\dff_plugins.h" />
@@ -465,8 +469,10 @@
     <ClInclude Include="convert\material_builder.h" />
     <ClInclude Include="convert\material_semantics.h" />
     <ClInclude Include="convert\mesh_builder.h" />
+    <ClInclude Include="convert\paintjob_builder.h" />
     <ClInclude Include="convert\surface_names.h" />
     <ClInclude Include="convert\texture_binder.h" />
+    <ClInclude Include="convert\texture_hints.h" />
     <ClInclude Include="convert\texture_library.h" />
     <ClInclude Include="convert\transform.h" />
     <ClInclude Include="convert\vehicle_converter.h" />

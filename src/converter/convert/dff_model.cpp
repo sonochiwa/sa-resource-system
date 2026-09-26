@@ -33,6 +33,7 @@ void CopyMaterial(const rw::Material* material, SourceMaterial& target) {
     if (material->texture != nullptr) {
         target.textured = true;
         target.texture = material->texture->name;
+        target.filterAddressing = material->texture->filterAddressing;
     }
 }
 

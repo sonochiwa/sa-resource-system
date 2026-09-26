@@ -4,6 +4,7 @@
 #include "converter/convert/dff_model.h"
 #include "converter/convert/handling_definition.h"
 #include "converter/convert/material_builder.h"
+#include "converter/convert/paintjob_builder.h"
 #include "converter/convert/texture_binder.h"
 #include "converter/convert/vehicle_definition.h"
 #include "converter/convert/vehicle_manifest.h"
@@ -19,8 +20,6 @@ namespace {
 
 constexpr const char* kSharedVehicleTxd = "models/generic/vehicle.txd";
 constexpr const char* kGenerator = "ResourceConverter";
-// The engine binds up to four paintjob TXDs named <model>1.txd ... <model>4.txd.
-constexpr int kMaxPaintjobs = 4;
 
 bool MakeDirectories(const std::filesystem::path& directory, std::string& error) {
     std::error_code code;
@@ -39,15 +38,6 @@ bool LoadModelTextures(GameFiles& files, LibrwSession& session, const std::strin
         return false;
     }
     return LoadTextureDictionary(session, bytes, txd, dictionary, error);
-}
-
-void NotePaintjobs(GameFiles& files, const std::string& model, std::vector<std::string>& notes) {
-    for (int i = 1; i <= kMaxPaintjobs; ++i) {
-        const std::string name = model + std::to_string(i) + ".txd";
-        if (files.HasImgEntry(name)) {
-            notes.push_back("paintjob " + name + " is not converted");
-        }
-    }
 }
 
 void NoteSource(const SourceModel& source, std::vector<std::string>& notes) {
@@ -112,12 +102,12 @@ bool ConvertVehicle(GameFiles& files, LibrwSession& session, const TextureDictio
         return false;
     }
     NoteSource(source, result.notes);
-    NotePaintjobs(files, name, result.notes);
     gltf::Document document;
     document.generator = kGenerator;
     TextureBinder binder(document, shared, modelTextures, kSharedVehicleTextureUri);
     MaterialBuilder materials(document, binder, result.notes);
-    if (!BuildVehicleScene(source, vehicleClass, name, materials, document, result.notes, error)) {
+    if (!BuildVehicleScene(source, vehicleClass, name, materials, document, result.notes, error) ||
+        !BuildPaintjobs(files, session, name, materials, binder, document, result.notes, error)) {
         return false;
     }
     if (materials.DroppedReflections() > 0) {

@@ -11,11 +11,11 @@ namespace convert {
 
 namespace {
 
-constexpr uint32_t kFlagStreamOutAfterOne = 0x1;
 constexpr uint32_t kNoExtra = 0xF;
 constexpr const char* kUpgradePathPrefix = "vehicles/upgrades/";
-constexpr int kPaletteSize = 128;
-constexpr size_t kMaxColorCombinations = 8;
+// carcols.dat colour indices are bytes; the palette holds 128 of them and
+// the engine reads eight combinations, but the format keeps them all.
+constexpr int kMaxColourIndex = 255;
 
 struct ClassMapping {
     const char* ide;
@@ -43,18 +43,9 @@ bool WriteVehicleClass(JsonWriter& json, const std::string& ideClass, std::strin
     return false;
 }
 
-// Only 0x1 has a name; the engine stores the rest in CVehicleModelInfo::m_nFlags
-// and never reads them (0x2 is marked "used by code internally").
-void WriteFlags(JsonWriter& json, uint32_t flags, std::vector<std::string>& notes) {
-    if ((flags & ~kFlagStreamOutAfterOne) != 0) {
-        notes.push_back("vehicles.ide flag bits " + FormatHex(flags & ~kFlagStreamOutAfterOne, 2) +
-                        " have no manifest field and no engine reader; dropped");
-    }
-    json.BeginArrayField("flags");
-    if ((flags & kFlagStreamOutAfterOne) != 0) {
-        json.String("streamOutAfterOneGenerated");
-    }
-    json.EndArray();
+// The vehicles.ide flag column as the raw integer (format.md 14.1).
+void WriteFlags(JsonWriter& json, uint32_t flags) {
+    json.UIntField("legacyFlags", flags);
 }
 
 // Rule A is bits 12-15 with its extras in bits 0-11, rule B bits 28-31 with
@@ -115,22 +106,18 @@ bool WriteWheels(JsonWriter& json, const VehicleDefinition& vehicle, VehicleClas
     return true;
 }
 
-// CVehicleModelInfo::LoadVehicleColours reads at most eight combinations, and
-// the colour table holds 128 entries.
+// Every combination with byte indices is kept; the loader uses the first eight.
 std::vector<std::vector<int>> UsableColors(const VehicleDefinition& vehicle,
                                            std::vector<std::string>& notes) {
     std::vector<std::vector<int>> colors;
     for (const std::vector<int>& combination : vehicle.colors) {
-        const bool inTable = std::all_of(combination.begin(), combination.end(), [](int colour) {
-            return colour >= 0 && colour < kPaletteSize;
+        const bool bytes = std::all_of(combination.begin(), combination.end(), [](int colour) {
+            return colour >= 0 && colour <= kMaxColourIndex;
         });
-        if (!inTable) {
-            notes.push_back("carcols.dat colour combination outside the 128-entry palette dropped");
-        } else if (colors.size() == kMaxColorCombinations) {
-            notes.push_back("carcols.dat colour combination beyond the eighth dropped; "
-                            "the engine reads eight");
-        } else {
+        if (bytes) {
             colors.push_back(combination);
+        } else {
+            notes.push_back("carcols.dat colour combination outside 0-255 dropped");
         }
     }
     return colors;
@@ -185,7 +172,7 @@ bool BuildVehicleManifest(const VehicleDefinition& vehicle, const HandlingDefini
         return false;
     }
     json.IntField("frequency", vehicle.frequency);
-    WriteFlags(json, vehicle.flags, notes);
+    WriteFlags(json, vehicle.flags);
     if (!WriteExtraRules(json, vehicle.compRules, error) ||
         !WriteWheels(json, vehicle, vehicleClass, error)) {
         return false;

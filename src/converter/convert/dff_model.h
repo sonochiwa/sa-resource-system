@@ -31,6 +31,8 @@ struct SourceMaterial {
     float diffuse = 1.0f;
     bool textured = false;
     std::string texture;
+    // The DFF texture struct: filter mode (bits 0-7), U and V addressing.
+    uint32_t filterAddressing = 0;
     bool hasEffects = false;
     formats::MaterialEffects effects;
     bool hasReflection = false;

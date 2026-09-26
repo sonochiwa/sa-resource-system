@@ -13,6 +13,7 @@ struct cgltf_image;
 struct cgltf_material;
 struct cgltf_mesh;
 struct cgltf_node;
+struct cgltf_sampler;
 
 namespace gltf {
 class LoadedGlb;
@@ -27,6 +28,9 @@ const JsonValue* ReadGtasaExtras(const cgltf_extras& extras, JsonValue& storage)
 // A name with Blender's ".001" duplicate suffix removed.
 std::string StripBlenderSuffix(const std::string& name);
 
+// The RW filter and addressing the loader sets for a texture's sampler.
+uint32_t LoaderFilter(const cgltf_sampler* sampler);
+
 // Texture name of an image: its name, else the file stem of its URI.
 std::string ImageTextureName(const cgltf_image* image);
 // Texture name of an extras textureRef (an image name or a relative URI).
@@ -39,6 +43,10 @@ GeometryState ReadGeometry(const cgltf_mesh* mesh, const JsonValue* gtasa,
 void ReadTextures(const gltf::LoadedGlb& glb, const std::filesystem::path& glbPath,
                   const std::vector<GeometryState>& geometries,
                   std::vector<TextureState>& textures, std::vector<std::string>& problems);
+
+// The paintjob texture of every KHR_materials_variants variant, in order.
+void ReadPaintjobs(const gltf::LoadedGlb& glb, const std::filesystem::path& glbPath,
+                   std::vector<TextureState>& paintjobs, std::vector<std::string>& problems);
 
 // Collision shapes, collision meshes and lights, with their transforms
 // relative to the model root.

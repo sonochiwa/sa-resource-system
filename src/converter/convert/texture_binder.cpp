@@ -9,24 +9,17 @@ namespace {
 constexpr int kNearest = 9728;
 constexpr int kLinear = 9729;
 constexpr int kNearestMipmapNearest = 9984;
-constexpr int kLinearMipmapNearest = 9985;
-constexpr int kNearestMipmapLinear = 9986;
 constexpr int kLinearMipmapLinear = 9987;
 constexpr int kRepeat = 10497;
 constexpr int kMirroredRepeat = 33648;
 constexpr int kClampToEdge = 33071;
 
-// rwFILTER* 1-6 as glTF min and mag filters.
-struct FilterPair {
-    int min;
-    int mag;
-};
-
-constexpr FilterPair kFilters[] = {
-    {kNearest, kNearest},               {kLinear, kLinear},
-    {kNearestMipmapNearest, kNearest},  {kNearestMipmapLinear, kNearest},
-    {kLinearMipmapNearest, kLinear},    {kLinearMipmapLinear, kLinear},
-};
+// rwFILTERNEAREST, MIPNEAREST and MIPLINEAR sample the texel point; the
+// others (and 0, no filter) filter linearly. Mipmaps are loader policy, so
+// minFilter always names a mipmap mode (format.md 3.8).
+bool IsPointFilter(uint32_t filter) {
+    return filter == 1 || filter == 3 || filter == 4;
+}
 
 // rwTEXTUREADDRESS* 1 wrap, 2 mirror, 3 clamp; 4 (border) has no glTF mode
 // and becomes clamp.
@@ -46,10 +39,9 @@ int WrapFromRw(uint32_t addressing) {
 
 gltf::Sampler SamplerFromRw(uint32_t filterAddressing) {
     gltf::Sampler sampler;
-    const uint32_t filter = filterAddressing & 0xFF;
-    const FilterPair pair = filter >= 1 && filter <= 6 ? kFilters[filter - 1] : kFilters[1];
-    sampler.minFilter = pair.min;
-    sampler.magFilter = pair.mag;
+    const bool point = IsPointFilter(filterAddressing & 0xFF);
+    sampler.magFilter = point ? kNearest : kLinear;
+    sampler.minFilter = point ? kNearestMipmapNearest : kLinearMipmapLinear;
     sampler.wrapS = WrapFromRw((filterAddressing >> 8) & 0xF);
     sampler.wrapT = WrapFromRw((filterAddressing >> 12) & 0xF);
     return sampler;
@@ -70,12 +62,15 @@ bool TextureBinder::IsShared(const std::string& name) const {
 }
 
 int TextureBinder::SamplerFor(uint32_t filterAddressing) {
-    const uint32_t key = filterAddressing & 0xFFFF;
+    const gltf::Sampler sampler = SamplerFromRw(filterAddressing);
+    const std::string key = std::to_string(sampler.magFilter) + "/" +
+                            std::to_string(sampler.minFilter) + "/" +
+                            std::to_string(sampler.wrapS) + "/" + std::to_string(sampler.wrapT);
     const auto found = samplers.find(key);
     if (found != samplers.end()) {
         return found->second;
     }
-    document.samplers.push_back(SamplerFromRw(key));
+    document.samplers.push_back(sampler);
     const int index = static_cast<int>(document.samplers.size() - 1);
     samplers.emplace(key, index);
     return index;
@@ -104,24 +99,33 @@ int TextureBinder::ImageFor(const TextureImage& texture, bool isShared, std::str
     return index;
 }
 
-int TextureBinder::TextureFor(const std::string& name, std::string& error) {
-    const TextureImage* texture = Resolve(name);
-    if (texture == nullptr) {
-        return -1;
-    }
-    const std::string key = ToLowerAscii(texture->name);
+int TextureBinder::TextureOf(const TextureImage& texture, bool isShared, uint32_t filterAddressing,
+                             std::string& error) {
+    const std::string key =
+        ToLowerAscii(texture.name) + "|" + std::to_string(filterAddressing & 0xFFFF);
     const auto found = textures.find(key);
     if (found != textures.end()) {
         return found->second;
     }
-    const int image = ImageFor(*texture, IsShared(name), error);
+    const int image = ImageFor(texture, isShared, error);
     if (image < 0) {
         return -1;
     }
-    document.textures.push_back(gltf::Texture{image, SamplerFor(texture->filterAddressing)});
+    document.textures.push_back(gltf::Texture{image, SamplerFor(filterAddressing)});
     const int index = static_cast<int>(document.textures.size() - 1);
     textures.emplace(key, index);
     return index;
+}
+
+int TextureBinder::TextureFor(const std::string& name, uint32_t filterAddressing,
+                              std::string& error) {
+    const TextureImage* texture = Resolve(name);
+    return texture != nullptr ? TextureOf(*texture, IsShared(name), filterAddressing, error) : -1;
+}
+
+int TextureBinder::EmbeddedTexture(const TextureImage& texture, uint32_t filterAddressing,
+                                   std::string& error) {
+    return TextureOf(texture, false, filterAddressing, error);
 }
 
 bool TextureBinder::ReferenceFor(const std::string& name, std::string& reference,

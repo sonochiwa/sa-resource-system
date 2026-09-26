@@ -22,13 +22,14 @@ MaterialState DescribeMaterial(const convert::SourceMaterial& source) {
     MaterialState material;
     material.colour = {source.colour.r, source.colour.g, source.colour.b, source.colour.a};
     material.texture = source.textured ? source.texture : std::string();
+    material.textureFilter = source.textured ? LoaderFilterFromRw(source.filterAddressing) : 0;
     material.ambient = source.ambient;
     material.diffuse = source.diffuse;
     material.specular = source.specular;
     for (const formats::MaterialEffectSlot& slot : source.effects.slots) {
-        if (source.hasEffects && slot.type == kSlotEnvMap && slot.hasTexture[0]) {
+        if (source.hasEffects && slot.type == kSlotEnvMap) {
             material.envMap = true;
-            material.envTexture = slot.textures[0];
+            material.envTexture = slot.hasTexture[0] ? slot.textures[0] : std::string();
             material.envCoefficient = slot.coefficient;
             material.envFramebufferAlpha = slot.frameBufferAlpha != 0;
         }
@@ -96,11 +97,12 @@ void DescribeTextures(const std::vector<GeometryState>& geometries,
                       const convert::TextureDictionary& modelTextures,
                       std::vector<TextureState>& textures) {
     std::set<std::string> names;
-    std::set<std::string> sampled;
+    // The first material that samples a texture sets its filter.
+    std::map<std::string, uint32_t> sampled;
     for (const GeometryState& geometry : geometries) {
         for (const MaterialState& material : geometry.materials) {
             if (!material.texture.empty()) {
-                sampled.insert(ToLowerAscii(material.texture));
+                sampled.emplace(ToLowerAscii(material.texture), material.textureFilter);
             }
             for (const std::string* name :
                  {&material.texture, &material.envTexture, &material.specularTexture}) {
@@ -116,9 +118,11 @@ void DescribeTextures(const std::vector<GeometryState>& geometries,
         if (image == nullptr) {
             continue;
         }
-        textures.push_back(TextureState{image->name, sampled.count(name) != 0,
-                                        image->filterAddressing, image->hasAlpha, image->width,
-                                        image->height, image->rgba});
+        const auto filter = sampled.find(name);
+        textures.push_back(TextureState{image->name, filter != sampled.end(),
+                                        filter != sampled.end() ? filter->second : 0,
+                                        image->hasAlpha, image->width, image->height,
+                                        image->rgba});
     }
 }
 
@@ -127,6 +131,7 @@ ShapeState DescribeShape(const formats::ColSurface& surface) {
     shape.surface = surface.material;
     shape.piece = surface.flag;
     shape.lighting = surface.brightness;
+    shape.light = surface.light;
     return shape;
 }
 
@@ -171,10 +176,14 @@ void DescribeCollision(const convert::SourceModel& model, CollisionState& collis
     DescribeFaces(col.shadowVertices, col.shadowFaces, col.version, collision.shadowFaces);
 }
 
+// The engine reads the 2dfx of the last atomic in stream order that has any.
 void DescribeLights(const convert::SourceModel& model, std::vector<LightState>& lights) {
-    for (const convert::SourceAtomic& atomic : model.atomics) {
+    for (size_t a = model.atomics.size(); a-- > 0;) {
         const convert::SourceGeometry& geometry =
-            model.geometries[static_cast<size_t>(atomic.geometry)];
+            model.geometries[static_cast<size_t>(model.atomics[a].geometry)];
+        if (geometry.effects.empty()) {
+            continue;
+        }
         for (const formats::Effect2d& effect : geometry.effects) {
             const auto* light = std::get_if<formats::LightEffect>(&effect.data);
             if (light == nullptr) {
@@ -196,35 +205,46 @@ void DescribeLights(const convert::SourceModel& model, std::vector<LightState>& 
             state.direction = {light->direction[0], light->direction[1], light->direction[2]};
             lights.push_back(state);
         }
+        return;
     }
 }
 
 // Explains every vanilla frame whose name or parent the frame rules change.
-void Explain(const convert::SourceModel& model, const LoaderFrames& frames,
-             const std::string& modelName, std::vector<std::string>& explanations) {
+void Explain(const convert::SourceModel& model, const std::vector<int>& treeIndex,
+             const LoaderFrames& frames, const std::string& modelName,
+             std::vector<std::string>& explanations) {
     std::map<std::string, std::string> parents;
     for (const FrameState& frame : frames.frames) {
         parents[ToLowerAscii(frame.name)] = frame.parent;
     }
     for (size_t i = 0; i < model.frames.size(); ++i) {
         const std::string& vanilla = model.frames[i].name;
-        const std::string& loader = frames.nodeFrames[i];
+        const size_t node = static_cast<size_t>(treeIndex[i]);
+        const std::string& loader = frames.nodeFrames[node];
         const int parent = model.frames[i].parent;
         const std::string vanillaParent =
             parent < 0 ? std::string() : model.frames[static_cast<size_t>(parent)].name;
-        if (!frames.nodeNotes[i].empty()) {
-            explanations.push_back("vanilla frame " + vanilla + ": " + frames.nodeNotes[i]);
+        if (!frames.nodeNotes[node].empty()) {
+            explanations.push_back("vanilla frame " + vanilla + ": " + frames.nodeNotes[node]);
         } else if (loader.empty()) {
-            explanations.push_back("vanilla frame " + vanilla +
-                                   " is a part member without a mesh; it has no frame");
+            explanations.push_back("vanilla frame " + vanilla + " produces no frame");
         } else if (!SameName(loader, vanilla) && !(parent < 0 && SameName(loader, modelName))) {
             explanations.push_back("vanilla frame " + vanilla + " becomes " + loader +
-                                   " (frame rules: member merge, extra order or role name)");
+                                   " (format.md 5.1: member frames, extra order, node<N>)");
         } else if (parent >= 0 && !SameName(parents[ToLowerAscii(loader)], vanillaParent)) {
             explanations.push_back("vanilla frame " + vanilla + ": parent " + vanillaParent +
                                    " becomes " + parents[ToLowerAscii(loader)] +
-                                   " (frame rules: parent is the nearest ancestor part)");
+                                   " (format.md 3.3 and 5.1: parent rules)");
         }
+    }
+}
+
+// The frames in the order the converter writes their nodes: depth first,
+// children in stream order, parents first.
+void PreOrder(const std::vector<std::vector<int>>& children, int frame, std::vector<int>& order) {
+    order.push_back(frame);
+    for (int child : children[static_cast<size_t>(frame)]) {
+        PreOrder(children, child, order);
     }
 }
 
@@ -237,19 +257,33 @@ void BuildReferenceState(const convert::SourceModel& model,
                          const convert::TextureDictionary& modelTextures, ModelState& state,
                          std::vector<std::string>& explanations) {
     const std::vector<int> atomics = convert::FrameAtomics(model);
+    std::vector<int> order;
+    for (size_t i = 0; i < model.frames.size(); ++i) {
+        if (plans[i].root) {
+            PreOrder(convert::FrameChildren(model), static_cast<int>(i), order);
+        }
+    }
+    std::vector<int> treeIndex(model.frames.size(), -1);
+    for (size_t n = 0; n < order.size(); ++n) {
+        treeIndex[static_cast<size_t>(order[n])] = static_cast<int>(n);
+    }
     std::vector<TreeNode> tree;
     std::vector<GeometryState> geometries;
-    for (size_t i = 0; i < model.frames.size(); ++i) {
+    for (const int i : order) {
+        const convert::FramePlan& plan = plans[static_cast<size_t>(i)];
         TreeNode node;
-        node.name = plans[i].nodeName;
-        node.part = plans[i].part;
-        node.root = plans[i].root;
-        node.parent = model.frames[i].parent;
-        if (!plans[i].root && !plans[i].collapsed) {
-            node.local = convert::FromRwFrame(model.frames[i].matrix);
-        }
-        if (atomics[i] >= 0) {
-            const convert::SourceAtomic& atomic = model.atomics[static_cast<size_t>(atomics[i])];
+        node.name = plan.nodeName;
+        node.part = plan.part;
+        node.renderPath = plan.renderPath;
+        node.gtasa = true;
+        node.root = plan.root;
+        const int parent = model.frames[static_cast<size_t>(i)].parent;
+        node.parent = parent < 0 ? -1 : treeIndex[static_cast<size_t>(parent)];
+        node.local = plan.local;
+        node.nodeIndex = static_cast<int>(tree.size());
+        if (atomics[static_cast<size_t>(i)] >= 0) {
+            const convert::SourceAtomic& atomic =
+                model.atomics[static_cast<size_t>(atomics[static_cast<size_t>(i)])];
             node.geometry = static_cast<int>(geometries.size());
             geometries.push_back(DescribeGeometry(
                 model.geometries[static_cast<size_t>(atomic.geometry)], atomic));
@@ -261,7 +295,7 @@ void BuildReferenceState(const convert::SourceModel& model,
     for (const std::string& problem : problems) {
         explanations.push_back("vanilla structure: " + problem);
     }
-    Explain(model, frames, modelName, explanations);
+    Explain(model, treeIndex, frames, modelName, explanations);
     state.frames = std::move(frames.frames);
     state.geometries = std::move(frames.geometries);
     DescribeTextures(state.geometries, shared, modelTextures, state.textures);

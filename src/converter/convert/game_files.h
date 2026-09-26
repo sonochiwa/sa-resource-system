@@ -24,6 +24,11 @@ public:
     bool ReadLooseLines(const std::string& relative, std::vector<std::string>& lines,
                         std::string& error) const;
 
+    // Paintjob TXDs of a model: IMG entries named <model><digits>.txd, in
+    // directory order, which is the order the game assigns them
+    // (CVehicleModelInfo::AssignRemapTxd).
+    std::vector<std::string> PaintjobTxds(const std::string& model) const;
+
 private:
     std::filesystem::path root;
     ImgArchive archive;

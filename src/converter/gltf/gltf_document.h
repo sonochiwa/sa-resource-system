@@ -80,10 +80,17 @@ struct Attribute {
     int accessor = -1;
 };
 
+// KHR_materials_variants: the material a primitive uses under a variant.
+struct VariantMapping {
+    int variant = -1;
+    int material = -1;
+};
+
 struct Primitive {
     std::vector<Attribute> attributes;
     int indices = -1;
     int material = -1;
+    std::vector<VariantMapping> variants;
 };
 
 struct Mesh {
@@ -129,6 +136,7 @@ public:
     // Tightly packed floats; bounds are written for POSITION accessors.
     int AddFloatAccessor(const std::vector<float>& values, AccessorType type, bool bounds);
     int AddByteAccessor(const std::vector<uint8_t>& values, AccessorType type, bool normalized);
+    int AddShortAccessor(const std::vector<uint16_t>& values, AccessorType type, bool normalized);
     // Unsigned short indices when every vertex index fits, else unsigned int.
     int AddIndexAccessor(const std::vector<uint32_t>& indices, size_t vertexCount);
     int AddNode(Node node);
@@ -146,6 +154,8 @@ public:
     std::vector<Mesh> meshes;
     std::vector<Light> lights;
     std::vector<Node> nodes;
+    // KHR_materials_variants variant names.
+    std::vector<std::string> variants;
 };
 
 size_t ComponentCount(AccessorType type);

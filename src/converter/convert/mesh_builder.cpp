@@ -1,5 +1,6 @@
 #include "converter/convert/mesh_builder.h"
 
+#include "converter/convert/colour_space.h"
 #include "converter/convert/transform.h"
 #include "converter/json_writer.h"
 
@@ -10,13 +11,17 @@ namespace convert {
 
 namespace {
 
-std::vector<uint8_t> ColourBytes(const std::vector<formats::Rgba>& colours) {
-    std::vector<uint8_t> bytes;
-    bytes.reserve(colours.size() * 4);
+// Vertex colours as normalized u16: RGB linear (format.md 3.7), alpha b x 257.
+std::vector<uint16_t> ColourShorts(const std::vector<formats::Rgba>& colours) {
+    constexpr uint16_t kAlphaScale = 257;
+    std::vector<uint16_t> values;
+    values.reserve(colours.size() * 4);
     for (const formats::Rgba& colour : colours) {
-        bytes.insert(bytes.end(), {colour.r, colour.g, colour.b, colour.a});
+        values.insert(values.end(), {ToLinearU16(colour.r), ToLinearU16(colour.g),
+                                     ToLinearU16(colour.b),
+                                     static_cast<uint16_t>(colour.a * kAlphaScale)});
     }
-    return bytes;
+    return values;
 }
 
 std::vector<float> Vectors(const std::vector<formats::Vec3>& vectors) {
@@ -54,13 +59,14 @@ std::vector<gltf::Attribute> BuildAttributes(gltf::Document& document,
                               document.AddFloatAccessor(values, gltf::AccessorType::Vec2, false)});
     }
     if ((geometry.format & kGeometryPrelit) != 0 && geometry.prelight.size() == count) {
-        attributes.push_back({"COLOR_0", document.AddByteAccessor(ColourBytes(geometry.prelight),
-                                                                  gltf::AccessorType::Vec4, true)});
+        const int colours = document.AddShortAccessor(ColourShorts(geometry.prelight),
+                                                      gltf::AccessorType::Vec4, true);
+        attributes.push_back({"COLOR_0", colours});
     }
     if (geometry.night.present && geometry.night.colours.size() == count) {
         attributes.push_back(
-            {"_NIGHT_COLOR", document.AddByteAccessor(ColourBytes(geometry.night.colours),
-                                                      gltf::AccessorType::Vec4, true)});
+            {"_NIGHT_COLOR", document.AddShortAccessor(ColourShorts(geometry.night.colours),
+                                                       gltf::AccessorType::Vec4, true)});
     }
     return attributes;
 }

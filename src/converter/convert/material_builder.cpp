@@ -1,7 +1,9 @@
 #include "converter/convert/material_builder.h"
 
 #include "converter/ascii_text.h"
+#include "converter/convert/colour_space.h"
 #include "converter/convert/material_semantics.h"
+#include "converter/convert/texture_hints.h"
 #include "converter/json_writer.h"
 
 #include <cstdio>
@@ -99,20 +101,20 @@ bool MaterialBuilder::WriteEnvMap(JsonWriter& json, const SourceMaterial& materi
         droppedReflections += material.hasReflection ? 1 : 0;
         return true;
     }
-    if (!env->hasTexture[0]) {
-        notes.push_back(where + ": environment map without a texture is not converted");
-        return true;
-    }
-    std::string reference;
-    if (!textures.ReferenceFor(env->textures[0], reference, error)) {
-        error = where + ": environment map: " + error;
-        return false;
-    }
     json.BeginObjectField("envMap");
-    json.StringField("texture", reference);
+    if (env->hasTexture[0]) {
+        std::string reference;
+        if (!textures.ReferenceFor(env->textures[0], reference, error)) {
+            error = where + ": environment map: " + error;
+            return false;
+        }
+        json.StringField("mode", EnvMapModeForTexture(env->textures[0]));
+        json.StringField("texture", reference);
+    } else {
+        json.StringField("mode", "camera");
+    }
     json.FloatField("coefficient", env->coefficient);
     json.BoolField("framebufferAlpha", env->frameBufferAlpha != 0);
-    json.StringField("mode", EnvMapModeForTexture(env->textures[0]));
     if (material.hasReflection) {
         WriteVec2(json, "scale", material.reflection.scaleX, material.reflection.scaleY);
         WriteVec2(json, "transScale", material.reflection.offsetX, material.reflection.offsetY);
@@ -141,6 +143,31 @@ bool MaterialBuilder::WriteSpecular(JsonWriter& json, const SourceMaterial& mate
     json.StringField("texture", reference);
     json.EndObject();
     return true;
+}
+
+// Hints per texture slot, from the vanilla raster each slot resolves to.
+void MaterialBuilder::WriteTextureHints(JsonWriter& json, const SourceMaterial& material) {
+    const formats::MaterialEffectSlot* env = EnvSlot(material);
+    const TextureImage* baseColor = material.textured ? textures.Resolve(material.texture)
+                                                       : nullptr;
+    const TextureImage* envMap =
+        env != nullptr && env->hasTexture[0] ? textures.Resolve(env->textures[0]) : nullptr;
+    const TextureImage* specular =
+        material.hasSpecularMaterial && !material.specularMaterial.texture.empty()
+            ? textures.Resolve(material.specularMaterial.texture)
+            : nullptr;
+    if (baseColor == nullptr && envMap == nullptr && specular == nullptr) {
+        return;
+    }
+    json.BeginObjectField("textureHints");
+    const std::pair<const char*, const TextureImage*> slots[] = {
+        {"baseColor", baseColor}, {"envMap", envMap}, {"specular", specular}};
+    for (const auto& [slot, texture] : slots) {
+        if (texture != nullptr) {
+            WriteTextureHint(json, slot, *texture);
+        }
+    }
+    json.EndObject();
 }
 
 void MaterialBuilder::NoteOtherEffects(const SourceMaterial& material, const std::string& where) {
@@ -176,12 +203,14 @@ bool MaterialBuilder::BuildExtras(const SourceMaterial& material, const std::str
         !WriteSpecular(json, material, where, error)) {
         return false;
     }
+    WriteTextureHints(json, material);
     NoteOtherEffects(material, where);
     json.EndObject();
     json.EndObject();
     extras = json.Text();
     return true;
 }
+
 bool MaterialBuilder::MaterialFor(const SourceMaterial& material, const std::string& where,
                                   int& index, std::string& error) {
     const Semantics semantics = MaterialSemantics(material);
@@ -189,12 +218,15 @@ bool MaterialBuilder::MaterialFor(const SourceMaterial& material, const std::str
     const formats::Rgba& c = material.colour;
     const bool magic = semantics.paint != nullptr || semantics.light != nullptr;
     // Paint and lamp colours are replaced at runtime; the file keeps white.
-    result.baseColor = {magic ? 1.0f : c.r / 255.0f, magic ? 1.0f : c.g / 255.0f,
-                        magic ? 1.0f : c.b / 255.0f, c.a / 255.0f};
+    // The other colours are sRGB bytes, which glTF stores linear.
+    result.baseColor = {magic ? 1.0f : static_cast<float>(ToLinear(c.r)),
+                        magic ? 1.0f : static_cast<float>(ToLinear(c.g)),
+                        magic ? 1.0f : static_cast<float>(ToLinear(c.b)), c.a / 255.0f};
     bool textureAlpha = false;
     if (material.textured) {
         std::string textureError;
-        result.baseColorTexture = textures.TextureFor(material.texture, textureError);
+        result.baseColorTexture =
+            textures.TextureFor(material.texture, material.filterAddressing, textureError);
         if (!textureError.empty()) {
             error = where + ": " + textureError;
             return false;
@@ -219,11 +251,27 @@ bool MaterialBuilder::MaterialFor(const SourceMaterial& material, const std::str
         index = found->second;
         return true;
     }
+    if (material.textured && IsRemapTexture(material.texture)) {
+        remapMaterials.emplace(static_cast<int>(document.materials.size()),
+                               material.filterAddressing);
+    }
     result.name = UniqueName(DisplayName(material, semantics));
     document.materials.push_back(result);
     index = static_cast<int>(document.materials.size() - 1);
     byContent.emplace(key, index);
     return true;
+}
+
+int MaterialBuilder::PaintjobCopy(int material, int texture, bool textureAlpha,
+                                  const std::string& variant) {
+    gltf::Material copy = document.materials[static_cast<size_t>(material)];
+    copy.name = UniqueName(copy.name + " " + variant);
+    copy.baseColorTexture = texture;
+    if (textureAlpha) {
+        copy.alphaMode = gltf::AlphaMode::Blend;
+    }
+    document.materials.push_back(copy);
+    return static_cast<int>(document.materials.size() - 1);
 }
 
 }

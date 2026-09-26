@@ -12,7 +12,6 @@ namespace convert {
 namespace {
 
 constexpr int kFormatVersion = 1;
-constexpr double kIdentityTolerance = 1e-6;
 
 void WritePart(JsonWriter& json, const PartRole& part) {
     if (!part.role.empty()) {
@@ -41,14 +40,16 @@ void WritePart(JsonWriter& json, const PartRole& part) {
     }
 }
 
-// Every frame node carries extras.gtasa, empty for frames without a role: the
-// loader drops nodes without GTA meaning, and vanilla frames such as a
-// misspelled "tailights" must survive as the frames the game ignores.
+// Every frame node carries extras.gtasa, empty for frames without a role, so
+// that the loader keeps it as a frame (format.md 3.3).
 std::string NodeExtras(const FramePlan& plan, const SourceModel& model) {
     JsonWriter json(true);
     json.BeginObject();
     json.BeginObjectField("gtasa");
     WritePart(json, plan.part);
+    if (!plan.renderPath.empty()) {
+        json.StringField("renderPath", plan.renderPath);
+    }
     if (plan.root) {
         json.IntField("formatVersion", kFormatVersion);
         if (model.hasCollision) {
@@ -60,12 +61,26 @@ std::string NodeExtras(const FramePlan& plan, const SourceModel& model) {
     return json.Text();
 }
 
+// CClumpModelInfo::SetClump counts the 2dfx of the first atomic with any in
+// the clump's atomic list. RpClumpAddAtomic prepends, so that is the last
+// such atomic in stream order; the effects of the others are never read.
+int EffectAtomic(const SourceModel& model) {
+    for (size_t i = model.atomics.size(); i-- > 0;) {
+        const SourceAtomic& atomic = model.atomics[i];
+        if (!model.geometries[static_cast<size_t>(atomic.geometry)].effects.empty()) {
+            return static_cast<int>(i);
+        }
+    }
+    return -1;
+}
+
 class SceneBuilder {
 public:
     SceneBuilder(const SourceModel& source, MaterialBuilder& builder, gltf::Document& target,
                  std::vector<std::string>& messages)
         : model(source), materials(builder), document(target), notes(messages),
-          children(FrameChildren(source)), atomics(FrameAtomics(source)) {}
+          children(FrameChildren(source)), atomics(FrameAtomics(source)),
+          effectAtomic(EffectAtomic(source)) {}
 
     bool Build(const std::vector<FramePlan>& framePlans, std::string& error) {
         plans = &framePlans;
@@ -86,19 +101,12 @@ private:
         gltf::Node node;
         node.name = plan.nodeName;
         node.extras = NodeExtras(plan, model);
-        const Matrix4 local = FromRwFrame(model.frames[static_cast<size_t>(frame)].matrix);
-        if (plan.root && !IsIdentity(local, kIdentityTolerance)) {
-            notes.push_back("root frame transform dropped; the loader ignores it");
-        }
-        if (!plan.root && !plan.collapsed) {
-            SetNodeTransform(GtaToGltf(local), node);
+        if (!plan.root) {
+            SetNodeTransform(GtaToGltf(plan.local), node);
         }
         const int index = document.AddNode(std::move(node));
         nodes[static_cast<size_t>(frame)] = index;
         for (int child : children[static_cast<size_t>(frame)]) {
-            if ((*plans)[static_cast<size_t>(child)].mergedIntoPivot) {
-                continue;
-            }
             const int childNode = AddFrame(child);
             document.nodes[static_cast<size_t>(index)].children.push_back(childNode);
         }
@@ -111,21 +119,23 @@ private:
             if (atomic < 0) {
                 continue;
             }
-            const FramePlan& plan = (*plans)[frame];
-            const size_t owner = plan.mergedIntoPivot ? static_cast<size_t>(plan.partFrame) : frame;
             const SourceAtomic& source = model.atomics[static_cast<size_t>(atomic)];
             const SourceGeometry& geometry = model.geometries[static_cast<size_t>(source.geometry)];
+            const std::string& name = model.frames[frame].name;
             int mesh = -1;
-            if (!BuildGeometryMesh(document, materials, geometry, source, model.frames[frame].name,
-                                   notes, mesh, error)) {
+            if (!BuildGeometryMesh(document, materials, geometry, source, name, notes, mesh,
+                                   error)) {
                 return false;
             }
-            document.nodes[static_cast<size_t>(nodes[owner])].mesh = mesh;
-            BuildEffects(document, geometry.effects, root, "mesh " + model.frames[frame].name,
-                         notes);
+            document.nodes[static_cast<size_t>(nodes[frame])].mesh = mesh;
+            if (atomic == effectAtomic) {
+                BuildEffects(document, geometry.effects, root, "mesh " + name, notes);
+            } else if (!geometry.effects.empty()) {
+                notes.push_back("mesh " + name + ": 2dfx dropped; the engine reads only those of " +
+                                "the last atomic with 2dfx");
+            }
             if (geometry.breakable.present) {
-                notes.push_back("mesh " + model.frames[frame].name +
-                                ": breakable fragment mesh is not converted");
+                notes.push_back("mesh " + name + ": breakable fragment mesh is not converted");
             }
         }
         return true;
@@ -137,6 +147,7 @@ private:
     std::vector<std::string>& notes;
     std::vector<std::vector<int>> children;
     std::vector<int> atomics;
+    int effectAtomic;
     const std::vector<FramePlan>* plans = nullptr;
     std::vector<int> nodes;
     int root = -1;

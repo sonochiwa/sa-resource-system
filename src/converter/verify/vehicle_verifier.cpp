@@ -1,6 +1,7 @@
 #include "converter/verify/vehicle_verifier.h"
 
 #include "converter/ascii_text.h"
+#include "converter/convert/colour_space.h"
 #include "converter/convert/dff_model.h"
 #include "converter/convert/frame_plan.h"
 #include "converter/convert/vehicle_converter.h"
@@ -17,6 +18,9 @@
 namespace verify {
 
 namespace {
+
+// CVehicleModelInfo::m_anRemapTxds holds four paintjobs.
+constexpr size_t kMaxPaintjobs = 4;
 
 // The class the loader reads: asset.json vehicleType.
 bool ReadManifestClass(const std::filesystem::path& manifest, convert::VehicleClass& vehicleClass,
@@ -61,6 +65,19 @@ bool BuildReference(convert::GameFiles& files, LibrwSession& session,
     }
     BuildReferenceState(model, plans, vehicleClass, name, shared, modelTextures, state,
                         explanations);
+    for (const std::string& txdName : files.PaintjobTxds(name)) {
+        std::vector<uint8_t> bytes;
+        convert::TextureDictionary paintjob;
+        if (!files.ReadImgEntry(txdName + ".txd", bytes, error) ||
+            !convert::LoadTextureDictionary(session, bytes, txdName, paintjob, error)) {
+            return false;
+        }
+        if (!paintjob.textures.empty() && state.paintjobs.size() < kMaxPaintjobs) {
+            const convert::TextureImage& image = paintjob.textures.front();
+            state.paintjobs.push_back(TextureState{image.name, true, 0, image.hasAlpha, image.width,
+                                                   image.height, image.rgba});
+        }
+    }
     return true;
 }
 
@@ -112,6 +129,10 @@ bool VerifyVehicle(convert::GameFiles& files, LibrwSession& session,
         return false;
     }
     CompareStates(reference, converted, report);
+    std::string colourError;
+    if (!convert::CheckColourRoundTrip(colourError)) {
+        report.differences.push_back("colour space: " + colourError);
+    }
     Print(report, problems);
     return report.differences.empty() && problems.empty();
 }

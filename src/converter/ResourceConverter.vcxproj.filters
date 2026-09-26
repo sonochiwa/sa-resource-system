@@ -27,6 +27,9 @@
     <ClCompile Include="convert\collision_builder.cpp">
       <Filter>convert</Filter>
     </ClCompile>
+    <ClCompile Include="convert\colour_space.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
     <ClCompile Include="convert\convert_command.cpp">
       <Filter>convert</Filter>
     </ClCompile>
@@ -60,10 +63,16 @@
     <ClCompile Include="convert\mesh_builder.cpp">
       <Filter>convert</Filter>
     </ClCompile>
+    <ClCompile Include="convert\paintjob_builder.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
     <ClCompile Include="convert\surface_names.cpp">
       <Filter>convert</Filter>
     </ClCompile>
     <ClCompile Include="convert\texture_binder.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
+    <ClCompile Include="convert\texture_hints.cpp">
       <Filter>convert</Filter>
     </ClCompile>
     <ClCompile Include="convert\texture_library.cpp">
@@ -368,6 +377,9 @@
     <ClInclude Include="convert\collision_builder.h">
       <Filter>convert</Filter>
     </ClInclude>
+    <ClInclude Include="convert\colour_space.h">
+      <Filter>convert</Filter>
+    </ClInclude>
     <ClInclude Include="convert\convert_command.h">
       <Filter>convert</Filter>
     </ClInclude>
@@ -401,10 +413,16 @@
     <ClInclude Include="convert\mesh_builder.h">
       <Filter>convert</Filter>
     </ClInclude>
+    <ClInclude Include="convert\paintjob_builder.h">
+      <Filter>convert</Filter>
+    </ClInclude>
     <ClInclude Include="convert\surface_names.h">
       <Filter>convert</Filter>
     </ClInclude>
     <ClInclude Include="convert\texture_binder.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\texture_hints.h">
       <Filter>convert</Filter>
     </ClInclude>
     <ClInclude Include="convert\texture_library.h">

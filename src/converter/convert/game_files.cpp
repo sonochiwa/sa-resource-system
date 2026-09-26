@@ -43,6 +43,27 @@ bool GameFiles::ReadLooseFile(const std::string& relative, std::vector<uint8_t>&
     return ReadFileBytes(root / std::filesystem::u8path(relative), bytes, error);
 }
 
+std::vector<std::string> GameFiles::PaintjobTxds(const std::string& model) const {
+    const std::string wanted = ToLowerAscii(model);
+    std::vector<std::string> names;
+    for (const ImgEntry& entry : archive.Entries()) {
+        const std::string name = ToLowerAscii(entry.name);
+        const size_t dot = name.rfind(".txd");
+        if (dot == std::string::npos || dot + 4 != name.size()) {
+            continue;
+        }
+        size_t stem = dot;
+        while (stem > 0 && name[stem - 1] >= '0' && name[stem - 1] <= '9') {
+            --stem;
+        }
+        if (stem < dot && name.compare(0, stem, wanted) == 0 && stem == wanted.size() &&
+            entries.at(name) == static_cast<size_t>(&entry - archive.Entries().data())) {
+            names.push_back(name.substr(0, dot));
+        }
+    }
+    return names;
+}
+
 bool GameFiles::ReadLooseLines(const std::string& relative, std::vector<std::string>& lines,
                                std::string& error) const {
     return ReadFileLines(root / std::filesystem::u8path(relative), lines, error);

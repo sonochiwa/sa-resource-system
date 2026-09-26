@@ -38,7 +38,14 @@ std::array<float, 3> GltfToGta(float x, float y, float z);
 // form, else as a matrix.
 void SetNodeTransform(const Matrix4& gltfMatrix, gltf::Node& node);
 
+// The matrix a node's translation, rotation and scale (or matrix) stand for.
+Matrix4 NodeMatrix(const gltf::Node& node);
+
 bool IsIdentity(const Matrix4& matrix, double tolerance);
 double MaxDifference(const Matrix4& a, const Matrix4& b);
+
+// Rotation and translation of a transform with scale, shear and mirroring
+// removed, as the loader gives frames (the rest is baked into geometry).
+Matrix4 RigidPart(const Matrix4& matrix);
 
 }

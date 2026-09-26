@@ -74,6 +74,18 @@ int Document::AddByteAccessor(const std::vector<uint8_t>& values, AccessorType t
     return static_cast<int>(accessors.size() - 1);
 }
 
+int Document::AddShortAccessor(const std::vector<uint16_t>& values, AccessorType type,
+                               bool normalized) {
+    Accessor accessor;
+    accessor.component = ComponentType::UnsignedShort;
+    accessor.type = type;
+    accessor.normalized = normalized;
+    accessor.count = values.size() / ComponentCount(type);
+    accessor.bufferView = AddBufferView(values.data(), values.size() * sizeof(uint16_t));
+    accessors.push_back(accessor);
+    return static_cast<int>(accessors.size() - 1);
+}
+
 int Document::AddIndexAccessor(const std::vector<uint32_t>& indices, size_t vertexCount) {
     Accessor accessor;
     accessor.type = AccessorType::Scalar;

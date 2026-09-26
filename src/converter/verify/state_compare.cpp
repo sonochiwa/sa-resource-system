@@ -65,16 +65,6 @@ void CompareFrames(const ModelState& reference, const ModelState& converted,
                              std::to_string(matched) + " matched by name");
 }
 
-// rwFILTERNEAREST, MIPNEAREST and MIPLINEAR sample the texel point; the
-// others filter linearly. glTF tools keep that split and the addressing.
-bool SameSamplingClass(uint32_t a, uint32_t b) {
-    const auto point = [](uint32_t filterAddressing) {
-        const uint32_t filter = filterAddressing & 0xFF;
-        return filter == 1 || filter == 3 || filter == 4;
-    };
-    return (a & 0xFF00) == (b & 0xFF00) && point(a) == point(b);
-}
-
 bool SamePixels(const TextureState& a, const TextureState& b) {
     if (a.width != b.width || a.height != b.height || a.rgba.size() != b.rgba.size()) {
         return false;
@@ -104,16 +94,11 @@ void CompareTextures(const ModelState& reference, const ModelState& converted,
         byName.erase(found);
         if (texture.sampled && other.sampled &&
             texture.filterAddressing != other.filterAddressing) {
-            const std::string line = "texture " + texture.name + ": filter and addressing " +
-                                     FormatHex(texture.filterAddressing, 4) + " in the TXD, " +
-                                     FormatHex(other.filterAddressing, 4) + " in the glb";
-            if (SameSamplingClass(texture.filterAddressing, other.filterAddressing)) {
-                report.explained.push_back(line +
-                                           " (same point/linear sampling and addressing; "
-                                           "Blender writes only Closest or Linear samplers)");
-            } else {
-                report.differences.push_back(line);
-            }
+            report.differences.push_back("texture " + texture.name +
+                                         ": loader filter and addressing " +
+                                         FormatHex(texture.filterAddressing, 4) +
+                                         " from the DFF, " + FormatHex(other.filterAddressing, 4) +
+                                         " from the glb sampler");
         }
         if (texture.alpha != other.alpha) {
             report.differences.push_back("texture " + texture.name + ": alpha channel differs");
@@ -135,7 +120,8 @@ std::vector<std::string> ShapeKeys(const std::vector<ShapeState>& shapes) {
     for (const ShapeState& shape : shapes) {
         keys.push_back(PointKey(shape.centre) + " r" + Fixed(shape.radius) + " s" +
                        PointKey(shape.size) + " " + std::to_string(shape.surface) + "/" +
-                       std::to_string(shape.piece) + "/" + std::to_string(shape.lighting));
+                       std::to_string(shape.piece) + "/" + std::to_string(shape.lighting) + "/" +
+                       std::to_string(shape.light));
     }
     std::sort(keys.begin(), keys.end());
     return keys;
@@ -162,6 +148,25 @@ bool CloseArrays(const std::array<float, 3>& a, const std::array<float, 3>& b) {
         }
     }
     return true;
+}
+
+void ComparePaintjobs(const ModelState& reference, const ModelState& converted,
+                      CompareReport& report) {
+    if (reference.paintjobs.size() != converted.paintjobs.size()) {
+        report.differences.push_back("paintjobs: " + std::to_string(reference.paintjobs.size()) +
+                                     " TXDs, " + std::to_string(converted.paintjobs.size()) +
+                                     " variants");
+    }
+    for (size_t i = 0; i < reference.paintjobs.size() && i < converted.paintjobs.size(); ++i) {
+        const TextureState& a = reference.paintjobs[i];
+        const TextureState& b = converted.paintjobs[i];
+        if (!SameName(a.name, b.name) || a.alpha != b.alpha || !SamePixels(a, b)) {
+            report.differences.push_back("paintjob " + std::to_string(i + 1) + ": texture " +
+                                         a.name + " differs from variant texture " + b.name);
+        }
+    }
+    report.summary.push_back("paintjobs: " + std::to_string(reference.paintjobs.size()) + " -> " +
+                             std::to_string(converted.paintjobs.size()));
 }
 
 void CompareCollision(const CollisionState& a, const CollisionState& b, CompareReport& report) {
@@ -221,6 +226,7 @@ void CompareStates(const ModelState& reference, const ModelState& converted,
                    CompareReport& report) {
     CompareFrames(reference, converted, report);
     CompareTextures(reference, converted, report);
+    ComparePaintjobs(reference, converted, report);
     CompareCollision(reference.collision, converted.collision, report);
     if (LightKeys(reference.lights) != LightKeys(converted.lights)) {
         report.differences.push_back("2dfx lights differ");

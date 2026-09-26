@@ -33,6 +33,8 @@ struct VertexState {
 struct MaterialState {
     std::array<uint8_t, 4> colour{};
     std::string texture;
+    // The filter and addressing the loader gives the texture (format.md 3.8).
+    uint32_t textureFilter = 0;
     float ambient = 1.0f;
     float diffuse = 1.0f;
     float specular = 1.0f;
@@ -82,6 +84,8 @@ struct ShapeState {
     int surface = 0;
     int piece = 0;
     int lighting = 0;
+    // Byte 3 of a sphere or box surface.
+    int light = 0;
 };
 
 struct FaceState {
@@ -126,6 +130,8 @@ struct ModelState {
     std::vector<TextureState> textures;
     CollisionState collision;
     std::vector<LightState> lights;
+    // First textures of the paintjob dictionaries, in the engine's order.
+    std::vector<TextureState> paintjobs;
 };
 
 // Canonical text of a material, used to pair triangles across the two sides.
@@ -133,6 +139,11 @@ std::string MaterialKey(const MaterialState& material);
 
 // The derived modulate flag: some material colour is not opaque white.
 bool NeedsModulate(const std::vector<MaterialState>& materials);
+
+// The RW filter and addressing the loader sets: point filtering becomes
+// MIPNEAREST, linear LINEARMIPLINEAR (mipmaps on), addressing 0 is wrap and 4
+// (border) clamp.
+uint32_t LoaderFilterFromRw(uint32_t filterAddressing);
 
 // Frame names compare as the engine's frame search does.
 bool SameName(const std::string& a, const std::string& b);

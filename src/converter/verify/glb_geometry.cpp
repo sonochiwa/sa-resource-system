@@ -1,5 +1,6 @@
 #include "converter/verify/glb_parts.h"
 
+#include "converter/convert/colour_space.h"
 #include "converter/convert/material_semantics.h"
 #include "converter/gltf/glb_reader.h"
 
@@ -33,22 +34,27 @@ std::array<float, 2> ReadFloats2(const float* value) {
     return {value[0], value[1]};
 }
 
-// Reads COLOR_0 or _NIGHT_COLOR as bytes, quantized with round(v x 255).
+// Reads COLOR_0 or _NIGHT_COLOR as bytes: linear RGB to sRGB, alpha
+// round(a x 255) (format.md 3.7). u8 storage cannot keep the vanilla bytes.
 void ReadColours(const cgltf_attribute* attribute, size_t base, std::vector<VertexState>& vertices,
-                 bool night) {
+                 bool night, std::vector<std::string>& problems) {
+    if (attribute->data->component_type == cgltf_component_type_r_8u) {
+        problems.push_back(std::string(attribute->name) + " stored as u8");
+    }
     size_t components = 0;
     const std::vector<float> values = gltf::ReadFloats(attribute->data, components);
     for (size_t i = 0; i < attribute->data->count; ++i) {
         std::array<uint8_t, 4> colour{255, 255, 255, 255};
         for (size_t c = 0; c < components && c < 4; ++c) {
-            colour[c] = ToByte(values[i * components + c]);
+            const float value = values[i * components + c];
+            colour[c] = c < 3 ? convert::ToSrgb8(value) : ToByte(value);
         }
         (night ? vertices[base + i].night : vertices[base + i].prelight) = colour;
     }
 }
 
 void ReadVertices(const cgltf_primitive& primitive, size_t base,
-                  std::vector<VertexState>& vertices) {
+                  std::vector<VertexState>& vertices, std::vector<std::string>& problems) {
     const cgltf_attribute* position = FindAttribute(primitive, "POSITION");
     size_t components = 0;
     const std::vector<float> positions = gltf::ReadFloats(position->data, components);
@@ -74,10 +80,10 @@ void ReadVertices(const cgltf_primitive& primitive, size_t base,
         }
     }
     if (const cgltf_attribute* colour = FindAttribute(primitive, "COLOR_0")) {
-        ReadColours(colour, base, vertices, false);
+        ReadColours(colour, base, vertices, false, problems);
     }
     if (const cgltf_attribute* night = FindAttribute(primitive, "_NIGHT_COLOR")) {
-        ReadColours(night, base, vertices, true);
+        ReadColours(night, base, vertices, true, problems);
     }
 }
 
@@ -131,10 +137,12 @@ MaterialState ReadMaterial(const cgltf_material* source) {
         return material;
     }
     const float* factor = source->pbr_metallic_roughness.base_color_factor;
-    material.colour = {ToByte(factor[0]), ToByte(factor[1]), ToByte(factor[2]), ToByte(factor[3])};
+    material.colour = {convert::ToSrgb8(factor[0]), convert::ToSrgb8(factor[1]),
+                       convert::ToSrgb8(factor[2]), ToByte(factor[3])};
     const cgltf_texture* texture = source->pbr_metallic_roughness.base_color_texture.texture;
     if (texture != nullptr && texture->image != nullptr) {
         material.texture = ImageTextureName(texture->image);
+        material.textureFilter = LoaderFilter(texture->sampler);
     }
     JsonValue storage;
     if (const JsonValue* gtasa = ReadGtasaExtras(source->extras, storage)) {
@@ -170,7 +178,7 @@ GeometryState ReadGeometry(const cgltf_mesh* mesh, const JsonValue* gtasa,
         auto found = bases.find(position->data);
         if (found == bases.end()) {
             found = bases.emplace(position->data, geometry.vertices.size()).first;
-            ReadVertices(primitive, found->second, geometry.vertices);
+            ReadVertices(primitive, found->second, geometry.vertices, problems);
         }
         const std::vector<uint32_t> indices = gltf::ReadIndices(primitive.indices);
         const int material = static_cast<int>(geometry.materials.size());

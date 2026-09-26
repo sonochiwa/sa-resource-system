@@ -17,26 +17,6 @@ namespace verify {
 
 namespace {
 
-// glTF min filters as rwFILTER* modes; magFilter decides when no min filter is given.
-uint32_t FilterMode(const cgltf_sampler* sampler) {
-    switch (sampler->min_filter) {
-    case cgltf_filter_type_nearest:
-        return 1;
-    case cgltf_filter_type_linear:
-        return 2;
-    case cgltf_filter_type_nearest_mipmap_nearest:
-        return 3;
-    case cgltf_filter_type_nearest_mipmap_linear:
-        return 4;
-    case cgltf_filter_type_linear_mipmap_nearest:
-        return 5;
-    case cgltf_filter_type_linear_mipmap_linear:
-        return 6;
-    default:
-        return sampler->mag_filter == cgltf_filter_type_nearest ? 1 : 2;
-    }
-}
-
 uint32_t Addressing(cgltf_wrap_mode wrap) {
     switch (wrap) {
     case cgltf_wrap_mode_mirrored_repeat:
@@ -46,14 +26,6 @@ uint32_t Addressing(cgltf_wrap_mode wrap) {
     default:
         return 1;
     }
-}
-
-uint32_t FilterAddressing(const cgltf_sampler* sampler) {
-    if (sampler == nullptr) {
-        return 0;
-    }
-    return FilterMode(sampler) | Addressing(sampler->wrap_s) << 8 |
-           Addressing(sampler->wrap_t) << 12;
 }
 
 struct ImageSource {
@@ -75,6 +47,19 @@ bool LoadPixels(const gltf::LoadedGlb& glb, const std::filesystem::path& glbPath
                               error);
 }
 
+}
+
+// magFilter NEAREST is point sampling, anything else linear; mipmaps are on
+// (format.md 3.8).
+uint32_t LoaderFilter(const cgltf_sampler* sampler) {
+    constexpr uint32_t kMipNearest = 3;
+    constexpr uint32_t kLinearMipLinear = 6;
+    if (sampler == nullptr) {
+        return kLinearMipLinear | 1 << 8 | 1 << 12;
+    }
+    const bool point = sampler->mag_filter == cgltf_filter_type_nearest;
+    return (point ? kMipNearest : kLinearMipLinear) | Addressing(sampler->wrap_s) << 8 |
+           Addressing(sampler->wrap_t) << 12;
 }
 
 std::string StripBlenderSuffix(const std::string& name) {
@@ -143,7 +128,7 @@ void ReadTextures(const gltf::LoadedGlb& glb, const std::filesystem::path& glbPa
         TextureState texture;
         texture.name = name;
         texture.sampled = source.sampled;
-        texture.filterAddressing = FilterAddressing(source.sampler);
+        texture.filterAddressing = source.sampled ? LoaderFilter(source.sampler) : 0;
         const std::string uri = source.image != nullptr && source.image->uri != nullptr
                                     ? std::string(source.image->uri)
                                     : convert::kSharedVehicleTextureUri + name + ".png";
@@ -152,6 +137,41 @@ void ReadTextures(const gltf::LoadedGlb& glb, const std::filesystem::path& glbPa
             problems.push_back("texture " + name + ": " + error);
         }
         textures.push_back(std::move(texture));
+    }
+}
+
+void ReadPaintjobs(const gltf::LoadedGlb& glb, const std::filesystem::path& glbPath,
+                   std::vector<TextureState>& paintjobs, std::vector<std::string>& problems) {
+    const cgltf_data* data = glb.Data();
+    for (size_t variant = 0; variant < data->variants_count; ++variant) {
+        const cgltf_image* image = nullptr;
+        for (size_t m = 0; m < data->meshes_count && image == nullptr; ++m) {
+            const cgltf_mesh& mesh = data->meshes[m];
+            for (size_t p = 0; p < mesh.primitives_count && image == nullptr; ++p) {
+                const cgltf_primitive& primitive = mesh.primitives[p];
+                for (size_t k = 0; k < primitive.mappings_count; ++k) {
+                    const cgltf_texture* texture =
+                        primitive.mappings[k].material->pbr_metallic_roughness.base_color_texture
+                            .texture;
+                    if (primitive.mappings[k].variant == variant && texture != nullptr) {
+                        image = texture->image;
+                    }
+                }
+            }
+        }
+        TextureState texture;
+        std::string error;
+        if (image == nullptr) {
+            problems.push_back("variant " + std::to_string(variant) + " maps no texture");
+        } else {
+            texture.name = ImageTextureName(image);
+            const std::string uri = image->uri != nullptr ? image->uri : "";
+            if (!LoadPixels(glb, glbPath, ImageSource{image, nullptr, false}, uri, texture,
+                            error)) {
+                problems.push_back("paintjob " + texture.name + ": " + error);
+            }
+        }
+        paintjobs.push_back(std::move(texture));
     }
 }
 

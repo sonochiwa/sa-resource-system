@@ -1,9 +1,9 @@
 #include "converter/convert/frame_plan.h"
 
 #include "converter/ascii_text.h"
-#include "converter/convert/transform.h"
 
 #include <algorithm>
+#include <cstring>
 #include <map>
 
 namespace convert {
@@ -11,50 +11,48 @@ namespace convert {
 namespace {
 
 constexpr double kIdentityTolerance = 1e-6;
+// strncmp prefix of the default and heli render callbacks (SetAtomicRendererCB).
+constexpr const char* kAlphaPrefix = "windscreen";
 
-struct Suffix {
-    const char* text;
-    const char* state;
-    const char* lod;
-    const char* word;
-};
-
-constexpr Suffix kSuffixes[] = {
-    {"_ok", "ok", "", "ok"},
-    {"_dam", "damaged", "", "damaged"},
-    {"_vlo", "", "vlo", "vlo"},
-};
-
-// The engine tests atomic names with strstr, case-sensitively; the converter
-// maps a suffix at the end of the name to a field.
-const Suffix* SplitSuffix(const std::string& name, std::string& base) {
-    for (const Suffix& suffix : kSuffixes) {
-        const std::string text = suffix.text;
-        if (name.size() > text.size() &&
-            name.compare(name.size() - text.size(), text.size(), text) == 0) {
-            base = name.substr(0, name.size() - text.size());
-            return &suffix;
-        }
+// The engine tests atomic frame names with strstr, case-sensitively, and
+// checks _dam before _ok; _vlo is independent.
+bool ApplySubstringRule(const std::string& name, PartRole& part) {
+    if (name.find("_dam") != std::string::npos) {
+        part.state = "damaged";
+    } else if (name.find("_ok") != std::string::npos) {
+        part.state = "ok";
     }
-    return nullptr;
+    if (name.find("_vlo") != std::string::npos) {
+        part.lod = "vlo";
+    }
+    return !part.state.empty() || !part.lod.empty();
 }
 
-void ApplySuffix(const Suffix& suffix, PartRole& part) {
-    part.state = suffix.state;
-    part.lod = suffix.lod;
+// The name without the substrings that became state and lod.
+std::string StripConventions(std::string name) {
+    for (const char* suffix : {"_dam", "_ok", "_vlo"}) {
+        for (size_t at = name.find(suffix); at != std::string::npos; at = name.find(suffix)) {
+            name.erase(at, std::strlen(suffix));
+        }
+    }
+    return name;
 }
 
 bool SameText(const std::string& a, const std::string& b) {
     return ToLowerAscii(a) == ToLowerAscii(b);
 }
 
-const PivotEntry* FindPivotByStem(VehicleClass vehicleClass, const std::string& stem) {
-    for (const PivotEntry& entry : PivotTable(vehicleClass)) {
-        if (SameText(PivotStem(entry), stem)) {
-            return &entry;
-        }
-    }
-    return nullptr;
+// Plane, boat and train callbacks decide the alpha pass by material alpha only.
+bool UsesAlphaPrefix(VehicleClass vehicleClass) {
+    return vehicleClass != VehicleClass::Plane && vehicleClass != VehicleClass::RcPlane &&
+           vehicleClass != VehicleClass::Boat && vehicleClass != VehicleClass::Train;
+}
+
+// Classes whose extras the engine attaches to the clump root instead of frame ID 1.
+bool ExtrasUnderRoot(VehicleClass vehicleClass) {
+    return vehicleClass == VehicleClass::Boat || vehicleClass == VehicleClass::Train ||
+           vehicleClass == VehicleClass::RcHeli || vehicleClass == VehicleClass::RcPlane ||
+           vehicleClass == VehicleClass::Trailer;
 }
 
 void SetPivotRole(const PivotEntry& pivot, PartRole& part) {
@@ -74,14 +72,19 @@ public:
     void Run(int root) {
         plans.assign(model.frames.size(), FramePlan{});
         pivots.assign(model.frames.size(), nullptr);
+        worlds.assign(model.frames.size(), Matrix4{});
         IndexEngineOrder(root);
         Visit(root, -1, false);
         NumberExtras();
+        PlaceFrames(root, Matrix4{});
     }
 
 private:
+    const SourceFrame& Frame(int frame) const { return model.frames[static_cast<size_t>(frame)]; }
+    FramePlan& Plan(int frame) { return plans[static_cast<size_t>(frame)]; }
+
     void Note(int frame, const std::string& text) {
-        notes.push_back("frame '" + model.frames[static_cast<size_t>(frame)].name + "': " + text);
+        notes.push_back("frame '" + Frame(frame).name + "': " + text);
     }
 
     // The engine finds frames by name depth first, and RwFrameAddChild puts
@@ -89,7 +92,7 @@ private:
     // stream order among siblings is found first. Of two frames with one table
     // name only the first found gets the role.
     void IndexEngineOrder(int frame) {
-        firstFound.emplace(ToLowerAscii(model.frames[static_cast<size_t>(frame)].name), frame);
+        firstFound.emplace(ToLowerAscii(Frame(frame).name), frame);
         const std::vector<int>& list = children[static_cast<size_t>(frame)];
         for (auto it = list.rbegin(); it != list.rend(); ++it) {
             IndexEngineOrder(*it);
@@ -100,23 +103,22 @@ private:
         return firstFound.at(ToLowerAscii(name)) == frame;
     }
 
-    const PivotEntry* PartPivot(int partFrame) const {
-        return partFrame < 0 ? nullptr : pivots[static_cast<size_t>(partFrame)];
+    // A pivot the model has under its table name, found first by the engine.
+    bool ModelHasPivot(const PivotEntry& pivot) const {
+        return firstFound.count(ToLowerAscii(pivot.frame)) != 0;
     }
 
     void Visit(int frame, int partFrame, bool collapsed) {
-        FramePlan& plan = plans[static_cast<size_t>(frame)];
+        FramePlan& plan = Plan(frame);
         plan.partFrame = partFrame;
         Classify(frame, plan);
         const bool marker = plan.part.role == "dummy" || plan.part.role == "upgradeMount";
         plan.collapsed = collapsed && !marker;
-        const Matrix4 local = FromRwFrame(model.frames[static_cast<size_t>(frame)].matrix);
-        if (plan.collapsed && !IsIdentity(local, kIdentityTolerance)) {
-            Note(frame, "transform discarded, as the engine does when it collapses the part");
-        }
         int childPart = partFrame;
         bool childCollapsed = collapsed;
-        if (!plan.part.role.empty() && !plan.root) {
+        const bool part = !plan.part.role.empty() && !plan.root && !marker &&
+                          plan.part.role != "extra";
+        if (part) {
             childPart = frame;
             const PivotEntry* pivot = pivots[static_cast<size_t>(frame)];
             childCollapsed =
@@ -128,9 +130,9 @@ private:
     }
 
     void Classify(int frame, FramePlan& plan) {
-        const std::string& name = model.frames[static_cast<size_t>(frame)].name;
+        const std::string& name = Frame(frame).name;
         plan.nodeName = name;
-        if (model.frames[static_cast<size_t>(frame)].parent < 0) {
+        if (Frame(frame).parent < 0) {
             plan.root = true;
             plan.part.role = "root";
             plan.nodeName = modelName;
@@ -139,13 +141,12 @@ private:
         if (ClassifyTableName(frame, name, plan)) {
             return;
         }
-        std::string base;
-        const Suffix* suffix = SplitSuffix(name, base);
-        if (suffix != nullptr) {
-            ClassifySuffixed(frame, base, *suffix, plan);
-            return;
+        ClassifyRoleless(frame, name, plan);
+        if (UsesAlphaPrefix(vehicleClass) && plan.part.role.empty() &&
+            atomics[static_cast<size_t>(frame)] >= 0 &&
+            name.compare(0, std::strlen(kAlphaPrefix), kAlphaPrefix) == 0) {
+            plan.renderPath = "alpha";
         }
-        ClassifyPlain(frame, name, plan);
     }
 
     bool ClassifyTableName(int frame, const std::string& name, FramePlan& plan) {
@@ -176,46 +177,25 @@ private:
         return true;
     }
 
-    void ClassifySuffixed(int frame, const std::string& base, const Suffix& suffix,
-                          FramePlan& plan) {
-        const PivotEntry* partPivot = PartPivot(plan.partFrame);
-        ApplySuffix(suffix, plan.part);
-        if (partPivot != nullptr && SameText(PivotStem(*partPivot), base)) {
-            plan.nodeName = base + " " + suffix.word;
+    // Suffixes become state and lod. Inside a part the node is a member; a
+    // suffixed node outside every part whose stem names a pivot the model
+    // has (chassis_vlo beside chassis) joins that part as a second role node.
+    void ClassifyRoleless(int frame, const std::string& name, FramePlan& plan) {
+        if (!ApplySubstringRule(name, plan.part)) {
             return;
         }
-        if (const PivotEntry* pivot = FindPivotByStem(vehicleClass, base)) {
-            SetPivotRole(*pivot, plan.part);
-            pivots[static_cast<size_t>(frame)] = pivot;
-            return;
-        }
+        const std::string base = StripConventions(name);
         plan.nodeName = base;
         if (plan.partFrame >= 0) {
-            Note(frame, "member of a part with another name; the loader merges its mesh into the " +
-                            std::string("part's ") + suffix.text + " mesh");
-        }
-    }
-
-    void ClassifyPlain(int frame, const std::string& name, FramePlan& plan) {
-        const PivotEntry* partPivot = PartPivot(plan.partFrame);
-        const bool meshFrame = partPivot != nullptr && partPivot->meshFrame != nullptr &&
-                               SameText(name, partPivot->meshFrame) &&
-                               model.frames[static_cast<size_t>(frame)].parent == plan.partFrame;
-        if (meshFrame && CanMerge(frame, plan.partFrame)) {
-            plan.mergedIntoPivot = true;
             return;
         }
-        if (LoaderRewritesName(name, vehicleClass)) {
-            Note(frame, "the loader rewrites this name to node<N>");
+        for (const PivotEntry& pivot : PivotTable(vehicleClass)) {
+            if (SameText(PivotStem(pivot), base) && ModelHasPivot(pivot)) {
+                SetPivotRole(pivot, plan.part);
+                pivots[static_cast<size_t>(frame)] = &pivot;
+                return;
+            }
         }
-    }
-
-    bool CanMerge(int frame, int pivotFrame) const {
-        const Matrix4 local = FromRwFrame(model.frames[static_cast<size_t>(frame)].matrix);
-        return atomics[static_cast<size_t>(frame)] >= 0 &&
-               atomics[static_cast<size_t>(pivotFrame)] < 0 &&
-               children[static_cast<size_t>(frame)].empty() &&
-               IsIdentity(local, kIdentityTolerance);
     }
 
     // The engine files extras in the order its table lists them (extra1 first),
@@ -228,12 +208,58 @@ private:
             }
         }
         std::stable_sort(extras.begin(), extras.end(), [&](int a, int b) {
-            return ExtraNumber(model.frames[static_cast<size_t>(a)].name) <
-                   ExtraNumber(model.frames[static_cast<size_t>(b)].name);
+            return ExtraNumber(Frame(a).name) < ExtraNumber(Frame(b).name);
         });
         for (size_t i = 0; i < extras.size(); ++i) {
-            FramePlan& plan = plans[static_cast<size_t>(extras[i])];
-            plan.part.index = static_cast<int>(i + 1);
+            Plan(extras[i]).part.index = static_cast<int>(i + 1);
+        }
+    }
+
+    int ChassisFrame() const {
+        for (size_t i = 0; i < pivots.size(); ++i) {
+            if (pivots[i] != nullptr && pivots[i]->id == 1 && plans[i].part.state.empty() &&
+                plans[i].part.lod.empty()) {
+                return static_cast<int>(i);
+            }
+        }
+        return -1;
+    }
+
+    // Writes local transforms. Collapsed frames sit at identity. An extra is
+    // placed so that its world transform is what the engine renders: its
+    // vanilla matrix under frame ID 1 (or the root), as CreateInstance does.
+    void PlaceFrames(int frame, const Matrix4& parentWorld) {
+        FramePlan& plan = Plan(frame);
+        const Matrix4 vanilla = FromRwFrame(Frame(frame).matrix);
+        if (plan.root) {
+            if (!IsIdentity(vanilla, kIdentityTolerance)) {
+                notes.push_back("root frame transform dropped; the loader ignores it");
+            }
+            plan.local = Matrix4{};
+        } else if (plan.collapsed) {
+            if (!IsIdentity(vanilla, kIdentityTolerance)) {
+                Note(frame, "transform discarded, as the engine does when it collapses the part");
+            }
+            plan.local = Matrix4{};
+        } else if (plan.part.role == "extra") {
+            const int chassis = ExtrasUnderRoot(vehicleClass) ? -1 : ChassisFrame();
+            const Matrix4 anchor = chassis >= 0 ? worlds[static_cast<size_t>(chassis)] : Matrix4{};
+            plan.local = Multiply(InverseAffine(parentWorld), Multiply(anchor, vanilla));
+        } else {
+            plan.local = vanilla;
+        }
+        // The transform as the node stores it, so the reference built from the
+        // plan sees what the glb holds.
+        gltf::Node written;
+        SetNodeTransform(GtaToGltf(plan.local), written);
+        plan.local = GltfToGta(NodeMatrix(written));
+        worlds[static_cast<size_t>(frame)] = Multiply(parentWorld, plan.local);
+        // Extras last, so the chassis world is known when they are placed.
+        std::vector<int> ordered = children[static_cast<size_t>(frame)];
+        std::stable_partition(ordered.begin(), ordered.end(),
+                              [&](int child) { return Plan(child).part.role != "extra"; });
+        for (int child : ordered) {
+            PlaceFrames(child, worlds[static_cast<size_t>(frame)]);
         }
     }
 
@@ -245,6 +271,7 @@ private:
     std::vector<std::vector<int>> children;
     std::vector<int> atomics;
     std::vector<const PivotEntry*> pivots;
+    std::vector<Matrix4> worlds;
     std::map<std::string, int> firstFound;
 };
 

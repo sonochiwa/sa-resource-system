@@ -14,7 +14,8 @@ namespace convert {
 // Turns RenderWare materials into glTF materials with extras.gtasa: magic
 // colours become paint and light keys, texture-name conventions become
 // flags, and the MatFX, reflection and specular plugins become envMap and
-// specular. Identical results share one glTF material.
+// specular, and records texture hints. Colours are written linear.
+// Identical results share one glTF material.
 class MaterialBuilder {
 public:
     MaterialBuilder(gltf::Document& target, TextureBinder& binder,
@@ -25,6 +26,11 @@ public:
     // Reflection Material plugins on materials without an environment map;
     // the format keeps reflection values only inside envMap.
     size_t DroppedReflections() const { return droppedReflections; }
+    // glTF materials whose texture is a paintjob placeholder (remap), with the
+    // DFF texture's filter and addressing.
+    const std::map<int, uint32_t>& RemapMaterials() const { return remapMaterials; }
+    // A copy of a material with its base colour texture replaced, for a paintjob variant.
+    int PaintjobCopy(int material, int texture, bool textureAlpha, const std::string& variant);
 
 private:
     bool BuildExtras(const SourceMaterial& material, const std::string& where,
@@ -33,6 +39,7 @@ private:
                      std::string& error);
     bool WriteSpecular(JsonWriter& json, const SourceMaterial& material, const std::string& where,
                        std::string& error);
+    void WriteTextureHints(JsonWriter& json, const SourceMaterial& material);
     void NoteOtherEffects(const SourceMaterial& material, const std::string& where);
     std::string UniqueName(const std::string& base);
 
@@ -41,6 +48,7 @@ private:
     std::vector<std::string>& notes;
     std::map<std::string, int> byContent;
     std::map<std::string, int> nameUses;
+    std::map<int, uint32_t> remapMaterials;
     size_t droppedReflections = 0;
 };
 

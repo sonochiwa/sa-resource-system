@@ -1,5 +1,6 @@
 #include "converter/verify/glb_parts.h"
 
+#include "converter/convert/colour_space.h"
 #include "converter/convert/surface_names.h"
 #include "converter/gltf/glb_reader.h"
 
@@ -141,6 +142,7 @@ void ReadCollisionNode(const cgltf_node* node, const JsonValue& collision,
     result.surface = Surface(collision, problems);
     result.piece = static_cast<int>(collision.NumberOr("piece", 0));
     result.lighting = Lighting(collision.Find("lighting"));
+    result.light = static_cast<int>(collision.NumberOr("light", 0));
     if (shape == "sphere") {
         result.radius = static_cast<float>(collision.NumberOr("radius", 0.0));
         state.spheres.push_back(result);
@@ -174,7 +176,7 @@ void ReadLightNode(const cgltf_node* node, const JsonValue& corona,
     LightState light;
     light.position = Origin(toRoot);
     for (size_t c = 0; c < 3; ++c) {
-        light.colour[c] = static_cast<uint8_t>(std::lround(node->light->color[c] * 255.0f));
+        light.colour[c] = convert::ToSrgb8(node->light->color[c]);
     }
     light.colour[3] = static_cast<uint8_t>(corona.NumberOr("alpha", 255));
     light.coronaTexture = corona.StringOr("coronaTexture", "");
