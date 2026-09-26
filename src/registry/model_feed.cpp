@@ -110,7 +110,9 @@ void FeedRemaining(const Content& content) {
                           asset.path.c_str(), id);
                 continue;
             }
-            LoaderFor(asset.type)(LineFor(asset, id, std::string()).c_str());
+            const std::string line = LineFor(asset, id, std::string());
+            core::Log("registry: %s: %s", asset.path.c_str(), line.c_str());
+            LoaderFor(asset.type)(line.c_str());
             g_fed.insert(id);
             ++counts[TypeName(asset.type)].second;
         }

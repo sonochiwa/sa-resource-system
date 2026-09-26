@@ -35,13 +35,17 @@ Kind g_kinds[] = {
     {game::kAddPedModel, game::kPedModelInfoCtor, game::kPedModelInfoSize, nullptr},
 };
 
+// Room past the class for plugins that append data to model infos they see
+// constructed (SilentPatch hooks the vehicle constructor).
+constexpr size_t kSlack = 0x100;
+
 int32_t g_claimed = -1;
 bool g_installed = false;
 // Model infos are never freed: the game keeps pointers to them until exit.
 std::vector<std::unique_ptr<uint64_t[]>> g_owned;
 
 void* CreateOwned(const Kind& kind, int32_t modelId) {
-    const size_t words = (kind.size + sizeof(uint64_t) - 1) / sizeof(uint64_t);
+    const size_t words = (kind.size + kSlack + sizeof(uint64_t) - 1) / sizeof(uint64_t);
     g_owned.push_back(std::make_unique<uint64_t[]>(words));
     void* modelInfo = g_owned.back().get();
     reinterpret_cast<ConstructorFunction>(kind.constructor.address)(modelInfo);
