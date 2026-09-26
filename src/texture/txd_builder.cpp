@@ -250,7 +250,7 @@ public:
         core::JsonValue manifest;
         std::vector<uint8_t> text;
         std::string error;
-        if (!names.empty() && core::ReadWholeFile(directory + L"\asset.json", text) &&
+        if (!names.empty() && core::ReadWholeFile(directory + L"\\asset.json", text) &&
             !core::ParseJson(reinterpret_cast<const char*>(text.data()), text.size(), manifest,
                              error)) {
             core::Log("asset.json: %s", error.c_str());
