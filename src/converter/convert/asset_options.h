@@ -14,6 +14,12 @@ struct AssetOptions {
     std::filesystem::path outDir;
     // Vehicle model names from --asset vehicles/<name>; empty means all vehicles.
     std::vector<std::string> vehicles;
+    // Animation library names from --asset anims/<name>.
+    std::vector<std::string> animations;
+    // --asset anims: every animation library.
+    bool allAnimations = false;
+    // At least one --asset was given; without one every asset is selected.
+    bool assetsGiven = false;
     bool verify = false;
     // verify: a glb to check instead of the converted one (one asset only).
     std::filesystem::path glbOverride;
@@ -26,5 +32,8 @@ bool ParseAssetOptions(const std::vector<std::wstring>& args, bool allowVerify, 
 
 // Fills options.vehicles with every vehicle when no --asset was given.
 bool ResolveVehicleList(const GameFiles& files, AssetOptions& options, std::string& error);
+
+// True when the options select any animation library.
+bool SelectsAnimations(const AssetOptions& options);
 
 }
