@@ -29,7 +29,7 @@ const JsonValue* ReadGtasaExtras(const cgltf_extras& extras, JsonValue& storage)
 std::string StripBlenderSuffix(const std::string& name);
 
 // The RW filter and addressing the loader sets for a texture's sampler.
-uint32_t LoaderFilter(const cgltf_sampler* sampler);
+uint32_t LoaderFilter(const cgltf_sampler* sampler, bool mipmaps);
 
 // Texture name of an image: its name, else the file stem of its URI.
 std::string ImageTextureName(const cgltf_image* image);
@@ -39,14 +39,17 @@ std::string TextureRefName(const std::string& reference);
 GeometryState ReadGeometry(const cgltf_mesh* mesh, const JsonValue* gtasa,
                            std::vector<std::string>& problems);
 
-// Textures named by the materials of all geometries: sampler, alpha and pixels.
+// Textures named by the materials of all geometries: filter, raster, alpha and
+// pixels, the raster looked up in the texture cache as the loader does.
 void ReadTextures(const gltf::LoadedGlb& glb, const std::filesystem::path& glbPath,
+                  const std::filesystem::path& textureCache,
                   const std::vector<GeometryState>& geometries,
                   std::vector<TextureState>& textures, std::vector<std::string>& problems);
 
 // The paintjob texture of every KHR_materials_variants variant, in order.
 void ReadPaintjobs(const gltf::LoadedGlb& glb, const std::filesystem::path& glbPath,
-                   std::vector<TextureState>& paintjobs, std::vector<std::string>& problems);
+                   const std::filesystem::path& textureCache, std::vector<TextureState>& paintjobs,
+                   std::vector<std::string>& problems);
 
 // Collision shapes, collision meshes and lights, with their transforms
 // relative to the model root.

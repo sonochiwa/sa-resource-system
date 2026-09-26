@@ -31,6 +31,18 @@ std::vector<std::wstring> List(const std::wstring& directory, const wchar_t* pat
     return names;
 }
 
+bool CreateDirectories(const std::wstring& directory) {
+    if (directory.empty() || GetFileAttributesW(directory.c_str()) != INVALID_FILE_ATTRIBUTES) {
+        return true;
+    }
+    const size_t separator = directory.find_last_of(L"\\/");
+    if (separator != std::wstring::npos && !CreateDirectories(directory.substr(0, separator))) {
+        return false;
+    }
+    return CreateDirectoryW(directory.c_str(), nullptr) != FALSE ||
+           GetLastError() == ERROR_ALREADY_EXISTS;
+}
+
 }  // namespace
 
 bool ReadWholeFile(const std::wstring& path, std::vector<uint8_t>& contents) {
@@ -62,6 +74,35 @@ bool FileExists(const std::wstring& path) {
     const DWORD attributes = GetFileAttributesW(path.c_str());
     return attributes != INVALID_FILE_ATTRIBUTES &&
            (attributes & FILE_ATTRIBUTE_DIRECTORY) == 0;
+}
+
+bool WriteWholeFile(const std::wstring& path, const std::vector<uint8_t>& contents) {
+    const size_t separator = path.find_last_of(L"\\/");
+    if (separator != std::wstring::npos && !CreateDirectories(path.substr(0, separator))) {
+        Log("cannot create the directory of %s (error %lu)", Narrow(path).c_str(),
+            GetLastError());
+        return false;
+    }
+    const std::wstring temporary =
+        path + L"." + std::to_wstring(GetCurrentProcessId()) + L".tmp";
+    HANDLE file = CreateFileW(temporary.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
+                              FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file == INVALID_HANDLE_VALUE) {
+        Log("cannot create %s (error %lu)", Narrow(temporary).c_str(), GetLastError());
+        return false;
+    }
+    DWORD written = 0;
+    bool ok = contents.empty() ||
+              (WriteFile(file, contents.data(), static_cast<DWORD>(contents.size()), &written,
+                         nullptr) != FALSE &&
+               written == contents.size());
+    CloseHandle(file);
+    ok = ok && MoveFileExW(temporary.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING) != FALSE;
+    if (!ok) {
+        Log("cannot write %s (error %lu)", Narrow(path).c_str(), GetLastError());
+        DeleteFileW(temporary.c_str());
+    }
+    return ok;
 }
 
 std::vector<std::wstring> ListSubdirectories(const std::wstring& directory) {

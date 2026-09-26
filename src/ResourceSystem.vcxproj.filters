@@ -115,13 +115,25 @@
     <ClCompile Include="model\transform.cpp">
       <Filter>model</Filter>
     </ClCompile>
+    <ClCompile Include="texture\bcn_encoder.cpp">
+      <Filter>texture</Filter>
+    </ClCompile>
+    <ClCompile Include="texture\cache_key.cpp">
+      <Filter>texture</Filter>
+    </ClCompile>
+    <ClCompile Include="texture\dds_file.cpp">
+      <Filter>texture</Filter>
+    </ClCompile>
     <ClCompile Include="texture\image.cpp">
       <Filter>texture</Filter>
     </ClCompile>
-    <ClCompile Include="texture\raster_builder.cpp">
+    <ClCompile Include="texture\native_txd.cpp">
       <Filter>texture</Filter>
     </ClCompile>
     <ClCompile Include="texture\stb_image_impl.cpp">
+      <Filter>texture</Filter>
+    </ClCompile>
+    <ClCompile Include="texture\texture_cache.cpp">
       <Filter>texture</Filter>
     </ClCompile>
     <ClCompile Include="texture\txd_builder.cpp">
@@ -263,10 +275,22 @@
     <ClInclude Include="model\transform.h">
       <Filter>model</Filter>
     </ClInclude>
+    <ClInclude Include="texture\bcn_encoder.h">
+      <Filter>texture</Filter>
+    </ClInclude>
+    <ClInclude Include="texture\cache_key.h">
+      <Filter>texture</Filter>
+    </ClInclude>
+    <ClInclude Include="texture\dds_file.h">
+      <Filter>texture</Filter>
+    </ClInclude>
     <ClInclude Include="texture\image.h">
       <Filter>texture</Filter>
     </ClInclude>
-    <ClInclude Include="texture\raster_builder.h">
+    <ClInclude Include="texture\native_txd.h">
+      <Filter>texture</Filter>
+    </ClInclude>
+    <ClInclude Include="texture\texture_cache.h">
       <Filter>texture</Filter>
     </ClInclude>
     <ClInclude Include="texture\txd_builder.h">

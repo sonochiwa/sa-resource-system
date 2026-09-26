@@ -1,5 +1,6 @@
 #pragma once
 
+#include "converter/convert/asset_options.h"
 #include "converter/convert/game_files.h"
 #include "converter/convert/texture_library.h"
 #include "converter/librw_session.h"
@@ -16,5 +17,8 @@ namespace verify {
 bool VerifyVehicle(convert::GameFiles& files, LibrwSession& session,
                    const convert::TextureDictionary& shared, const std::string& model,
                    const std::filesystem::path& outDir, const std::filesystem::path& glbOverride);
+
+// Verifies the vehicles the options select. Returns the number of failures.
+int VerifyVehicleAssets(const convert::AssetOptions& options);
 
 }

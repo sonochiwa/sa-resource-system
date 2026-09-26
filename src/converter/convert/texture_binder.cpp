@@ -1,6 +1,9 @@
 #include "converter/convert/texture_binder.h"
 
 #include "converter/ascii_text.h"
+#include "converter/convert/texture_cache_seed.h"
+
+#include <iterator>
 
 namespace convert {
 
@@ -9,14 +12,18 @@ namespace {
 constexpr int kNearest = 9728;
 constexpr int kLinear = 9729;
 constexpr int kNearestMipmapNearest = 9984;
+constexpr int kLinearMipmapNearest = 9985;
+constexpr int kNearestMipmapLinear = 9986;
 constexpr int kLinearMipmapLinear = 9987;
 constexpr int kRepeat = 10497;
 constexpr int kMirroredRepeat = 33648;
 constexpr int kClampToEdge = 33071;
 
-// rwFILTERNEAREST, MIPNEAREST and MIPLINEAR sample the texel point; the
-// others (and 0, no filter) filter linearly. Mipmaps are loader policy, so
-// minFilter always names a mipmap mode (format.md 3.8).
+// rwFILTERNEAREST, LINEAR, MIPNEAREST, MIPLINEAR, LINEARMIPNEAREST and
+// LINEARMIPLINEAR in order; 0 (no filter) samples linearly.
+constexpr int kMinFilters[] = {kLinearMipmapLinear, kNearest, kLinear, kNearestMipmapNearest,
+                               kNearestMipmapLinear, kLinearMipmapNearest, kLinearMipmapLinear};
+
 bool IsPointFilter(uint32_t filter) {
     return filter == 1 || filter == 3 || filter == 4;
 }
@@ -39,18 +46,20 @@ int WrapFromRw(uint32_t addressing) {
 
 gltf::Sampler SamplerFromRw(uint32_t filterAddressing) {
     gltf::Sampler sampler;
-    const bool point = IsPointFilter(filterAddressing & 0xFF);
-    sampler.magFilter = point ? kNearest : kLinear;
-    sampler.minFilter = point ? kNearestMipmapNearest : kLinearMipmapLinear;
+    const uint32_t filter = filterAddressing & 0xFF;
+    sampler.magFilter = IsPointFilter(filter) ? kNearest : kLinear;
+    sampler.minFilter =
+        filter < std::size(kMinFilters) ? kMinFilters[filter] : kLinearMipmapLinear;
     sampler.wrapS = WrapFromRw((filterAddressing >> 8) & 0xF);
     sampler.wrapT = WrapFromRw((filterAddressing >> 12) & 0xF);
     return sampler;
 }
 
 TextureBinder::TextureBinder(gltf::Document& target, const TextureDictionary& sharedTextures,
-                             const TextureDictionary& modelTextures, std::string sharedUri)
+                             const TextureDictionary& modelTextures, std::string sharedUri,
+                             std::filesystem::path textureCache)
     : document(target), shared(sharedTextures), model(modelTextures),
-      sharedUriPrefix(std::move(sharedUri)) {}
+      sharedUriPrefix(std::move(sharedUri)), cacheDirectory(std::move(textureCache)) {}
 
 const TextureImage* TextureBinder::Resolve(const std::string& name) const {
     const TextureImage* texture = shared.Find(name);
@@ -88,7 +97,8 @@ int TextureBinder::ImageFor(const TextureImage& texture, bool isShared, std::str
         image.uri = sharedUriPrefix + texture.name + ".png";
     } else {
         std::vector<uint8_t> png;
-        if (!EncodePng(texture, png, error)) {
+        if (!EncodePng(texture, png, error) ||
+            !SeedTextureCache(texture, png, cacheDirectory, error)) {
             return -1;
         }
         image.bufferView = document.AddBufferView(png.data(), png.size());
@@ -99,10 +109,8 @@ int TextureBinder::ImageFor(const TextureImage& texture, bool isShared, std::str
     return index;
 }
 
-int TextureBinder::TextureOf(const TextureImage& texture, bool isShared, uint32_t filterAddressing,
-                             std::string& error) {
-    const std::string key =
-        ToLowerAscii(texture.name) + "|" + std::to_string(filterAddressing & 0xFFFF);
+int TextureBinder::TextureOf(const TextureImage& texture, bool isShared, std::string& error) {
+    const std::string key = ToLowerAscii(texture.name);
     const auto found = textures.find(key);
     if (found != textures.end()) {
         return found->second;
@@ -111,21 +119,19 @@ int TextureBinder::TextureOf(const TextureImage& texture, bool isShared, uint32_
     if (image < 0) {
         return -1;
     }
-    document.textures.push_back(gltf::Texture{image, SamplerFor(filterAddressing)});
+    document.textures.push_back(gltf::Texture{image, SamplerFor(texture.filterAddressing)});
     const int index = static_cast<int>(document.textures.size() - 1);
     textures.emplace(key, index);
     return index;
 }
 
-int TextureBinder::TextureFor(const std::string& name, uint32_t filterAddressing,
-                              std::string& error) {
+int TextureBinder::TextureFor(const std::string& name, std::string& error) {
     const TextureImage* texture = Resolve(name);
-    return texture != nullptr ? TextureOf(*texture, IsShared(name), filterAddressing, error) : -1;
+    return texture != nullptr ? TextureOf(*texture, IsShared(name), error) : -1;
 }
 
-int TextureBinder::EmbeddedTexture(const TextureImage& texture, uint32_t filterAddressing,
-                                   std::string& error) {
-    return TextureOf(texture, false, filterAddressing, error);
+int TextureBinder::EmbeddedTexture(const TextureImage& texture, std::string& error) {
+    return TextureOf(texture, false, error);
 }
 
 bool TextureBinder::ReferenceFor(const std::string& name, std::string& reference,

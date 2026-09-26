@@ -47,6 +47,18 @@ EnvMapExtras ParseEnvMap(const core::JsonValue* value) {
     return env;
 }
 
+ReflectionExtras ParseReflection(const core::JsonValue* value) {
+    ReflectionExtras reflection;
+    if (!value || !value->IsObject()) {
+        return reflection;
+    }
+    reflection.present = true;
+    reflection.shininess = static_cast<float>(value->NumberOr("shininess", 0.0));
+    ReadPair(*value, "scale", reflection.scale);
+    ReadPair(*value, "transScale", reflection.transScale);
+    return reflection;
+}
+
 SpecularExtras ParseSpecular(const core::JsonValue* value) {
     SpecularExtras specular;
     if (!value || !value->IsObject()) {
@@ -58,14 +70,27 @@ SpecularExtras ParseSpecular(const core::JsonValue* value) {
     return specular;
 }
 
-bool HintMipmaps(const core::JsonValue* hints, const char* slot) {
-    const core::JsonValue* hint = hints ? hints->Find(slot) : nullptr;
-    return !hint || hint->BoolOr("mipmaps", true);
+TextureHint ParseHint(const core::JsonValue* hints, const char* slot) {
+    TextureHint hint;
+    const core::JsonValue* value = hints ? hints->Find(slot) : nullptr;
+    if (!value || !value->IsObject()) {
+        return hint;
+    }
+    const std::string compression = value->StringOr("compression", "auto");
+    if (compression == "none" || compression == "bc1" || compression == "bc2" ||
+        compression == "bc3") {
+        hint.compression = compression;
+        hint.explicitCompression = true;
+    } else if (compression != "auto") {
+        core::Log("textureHints %s: unknown compression %s; auto used", slot, compression.c_str());
+    }
+    hint.mipmaps = value->BoolOr("mipmaps", true);
+    return hint;
 }
 
 TextureHints ParseHints(const core::JsonValue* hints) {
-    return {HintMipmaps(hints, "baseColor"), HintMipmaps(hints, "envMap"),
-            HintMipmaps(hints, "specular")};
+    return {ParseHint(hints, "baseColor"), ParseHint(hints, "envMap"),
+            ParseHint(hints, "specular")};
 }
 
 }  // namespace
@@ -126,6 +151,7 @@ MaterialExtras ParseMaterialExtras(const char* json) {
         extras.specular = static_cast<float>(surface->NumberOr("specular", 1.0));
     }
     extras.envMap = ParseEnvMap(gtasa->Find("envMap"));
+    extras.reflection = ParseReflection(gtasa->Find("reflection"));
     extras.specularMap = ParseSpecular(gtasa->Find("specular"));
     return extras;
 }

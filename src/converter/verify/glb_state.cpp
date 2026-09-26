@@ -117,6 +117,7 @@ const cgltf_node* FindRoot(const cgltf_data* data, std::string& error) {
 }
 
 bool BuildGlbState(const gltf::LoadedGlb& glb, const std::filesystem::path& glbPath,
+                   const std::filesystem::path& textureCache,
                    convert::VehicleClass vehicleClass, const std::string& modelName,
                    ModelState& state, std::vector<std::string>& problems, std::string& error) {
     const cgltf_node* root = FindRoot(glb.Data(), error);
@@ -133,8 +134,8 @@ bool BuildGlbState(const gltf::LoadedGlb& glb, const std::filesystem::path& glbP
     LoaderFrames frames = BuildLoaderFrames(tree, geometries, vehicleClass, modelName, problems);
     state.frames = std::move(frames.frames);
     state.geometries = std::move(frames.geometries);
-    ReadTextures(glb, glbPath, state.geometries, state.textures, problems);
-    ReadPaintjobs(glb, glbPath, state.paintjobs, problems);
+    ReadTextures(glb, glbPath, textureCache, state.geometries, state.textures, problems);
+    ReadPaintjobs(glb, glbPath, textureCache, state.paintjobs, problems);
     return true;
 }
 

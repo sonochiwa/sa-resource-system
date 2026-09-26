@@ -42,17 +42,33 @@ struct EnvMapExtras {
     float shininess = 0.0f;
 };
 
+// The Reflection Material plugin of a material without an environment map.
+struct ReflectionExtras {
+    bool present = false;
+    float scale[2] = {1.0f, 1.0f};
+    float transScale[2] = {1.0f, 1.0f};
+    float shininess = 0.0f;
+};
+
 struct SpecularExtras {
     bool present = false;
     float factor = 0.0f;
     std::string texture;
 };
 
-// Texture hints per texture slot (format.md 10.2); only mipmaps is read.
+// Texture hints of one texture slot (format.md 10.2).
+struct TextureHint {
+    // auto, none, bc1, bc2 or bc3.
+    std::string compression = "auto";
+    // The material states compression other than auto.
+    bool explicitCompression = false;
+    bool mipmaps = true;
+};
+
 struct TextureHints {
-    bool baseColorMipmaps = true;
-    bool envMapMipmaps = true;
-    bool specularMipmaps = true;
+    TextureHint baseColor;
+    TextureHint envMap;
+    TextureHint specular;
 };
 
 struct MaterialExtras {
@@ -67,6 +83,7 @@ struct MaterialExtras {
     float diffuse = 1.0f;
     float specular = 1.0f;
     EnvMapExtras envMap;
+    ReflectionExtras reflection;
     SpecularExtras specularMap;
     TextureHints hints;
 };

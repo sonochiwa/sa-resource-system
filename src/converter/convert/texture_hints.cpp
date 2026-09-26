@@ -47,6 +47,8 @@ void WriteTextureHint(JsonWriter& json, const char* slot, const TextureImage& te
     json.BeginObjectField(slot);
     json.StringField("compression", HintCompression(texture.rasterFormat));
     json.StringField("rasterFormat", HintRasterFormat(texture.rasterFormat));
+    // The mip levels of the vanilla raster.
+    json.BoolField("mipmaps", !texture.hasNative || texture.native.levels.size() > 1);
     json.EndObject();
 }
 

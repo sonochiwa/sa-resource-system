@@ -58,10 +58,10 @@ void PrintUsage() {
                  "Usage:\n"
                  "  ResourceConverter inspect <gameDir> <outDir>\n"
                  "  ResourceConverter convert <gameDir> <outDir> "
-                 "[--asset vehicles/<name> | anims | anims/<name>]... "
+                 "[--asset vehicles | vehicles/<name> | anims | anims/<name>]... "
                  "[--verify]\n"
                  "  ResourceConverter verify <gameDir> <outDir> "
-                 "[--asset vehicles/<name> | anims | anims/<name>]... "
+                 "[--asset vehicles | vehicles/<name> | anims | anims/<name>]... "
                  "[--glb <file>]\n");
 }
 

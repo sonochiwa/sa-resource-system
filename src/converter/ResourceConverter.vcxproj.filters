@@ -4,6 +4,7 @@
     <Filter Include="convert" />
     <Filter Include="formats" />
     <Filter Include="gltf" />
+    <Filter Include="texture" />
     <Filter Include="vendor" />
     <Filter Include="vendor\cgltf" />
     <Filter Include="vendor\cgltf\include" />
@@ -90,6 +91,9 @@
     <ClCompile Include="convert\texture_binder.cpp">
       <Filter>convert</Filter>
     </ClCompile>
+    <ClCompile Include="convert\texture_cache_seed.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
     <ClCompile Include="convert\texture_hints.cpp">
       <Filter>convert</Filter>
     </ClCompile>
@@ -97,6 +101,9 @@
       <Filter>convert</Filter>
     </ClCompile>
     <ClCompile Include="convert\transform.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
+    <ClCompile Include="convert\vehicle_command.cpp">
       <Filter>convert</Filter>
     </ClCompile>
     <ClCompile Include="convert\vehicle_converter.cpp">
@@ -149,6 +156,9 @@
       <Filter>formats</Filter>
     </ClCompile>
     <ClCompile Include="formats\rw_chunk.cpp">
+      <Filter>formats</Filter>
+    </ClCompile>
+    <ClCompile Include="formats\texture_native.cpp">
       <Filter>formats</Filter>
     </ClCompile>
     <ClCompile Include="formats\uv_anim_dictionary.cpp">
@@ -388,6 +398,12 @@
     <ClCompile Include="..\..\vendor\librw\src\world.cpp">
       <Filter>vendor\librw\src</Filter>
     </ClCompile>
+    <ClCompile Include="..\texture\cache_key.cpp">
+      <Filter>texture</Filter>
+    </ClCompile>
+    <ClCompile Include="..\texture\dds_file.cpp">
+      <Filter>texture</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="ascii_text.h" />
@@ -464,6 +480,9 @@
     <ClInclude Include="convert\texture_binder.h">
       <Filter>convert</Filter>
     </ClInclude>
+    <ClInclude Include="convert\texture_cache_seed.h">
+      <Filter>convert</Filter>
+    </ClInclude>
     <ClInclude Include="convert\texture_hints.h">
       <Filter>convert</Filter>
     </ClInclude>
@@ -471,6 +490,9 @@
       <Filter>convert</Filter>
     </ClInclude>
     <ClInclude Include="convert\transform.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\vehicle_command.h">
       <Filter>convert</Filter>
     </ClInclude>
     <ClInclude Include="convert\vehicle_converter.h">
@@ -520,6 +542,9 @@
       <Filter>formats</Filter>
     </ClInclude>
     <ClInclude Include="formats\rw_chunk.h">
+      <Filter>formats</Filter>
+    </ClInclude>
+    <ClInclude Include="formats\texture_native.h">
       <Filter>formats</Filter>
     </ClInclude>
     <ClInclude Include="formats\uv_anim_dictionary.h">
@@ -670,6 +695,12 @@
     </ClInclude>
     <ClInclude Include="..\..\vendor\librw\src\rwuserdata.h">
       <Filter>vendor\librw\src</Filter>
+    </ClInclude>
+    <ClInclude Include="..\texture\cache_key.h">
+      <Filter>texture</Filter>
+    </ClInclude>
+    <ClInclude Include="..\texture\dds_file.h">
+      <Filter>texture</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

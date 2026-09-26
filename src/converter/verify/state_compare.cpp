@@ -85,6 +85,25 @@ bool SamePixels(const TextureState& a, const TextureState& b) {
     return true;
 }
 
+// The runtime state the loader must reproduce for a texture of the model's
+// own dictionaries: filter and addressing, raster format and mip levels.
+void CompareRaster(const std::string& what, const TextureState& texture,
+                   const TextureState& other, CompareReport& report) {
+    if (texture.filterAddressing != other.filterAddressing) {
+        report.differences.push_back(what + ": filter and addressing " +
+                                     FormatHex(texture.filterAddressing, 4) + " in the TXD, " +
+                                     FormatHex(other.filterAddressing, 4) + " from the glb");
+    }
+    const uint32_t format = texture.rasterFormat >> 8 & 0xFF;
+    const uint32_t otherFormat = other.rasterFormat >> 8 & 0xFF;
+    if (format != otherFormat || texture.levels != other.levels) {
+        report.differences.push_back(what + ": raster format " + FormatHex(format, 2) + " with " +
+                                     std::to_string(texture.levels) + " levels in the TXD, " +
+                                     FormatHex(otherFormat, 2) + " with " +
+                                     std::to_string(other.levels) + " from the glb");
+    }
+}
+
 void CompareTextures(const ModelState& reference, const ModelState& converted,
                      CompareReport& report) {
     std::map<std::string, const TextureState*> byName;
@@ -99,13 +118,11 @@ void CompareTextures(const ModelState& reference, const ModelState& converted,
         }
         const TextureState& other = *found->second;
         byName.erase(found);
-        if (texture.sampled && other.sampled &&
-            texture.filterAddressing != other.filterAddressing) {
+        if (texture.own != other.own) {
             report.differences.push_back("texture " + texture.name +
-                                         ": loader filter and addressing " +
-                                         FormatHex(texture.filterAddressing, 4) +
-                                         " from the DFF, " + FormatHex(other.filterAddressing, 4) +
-                                         " from the glb sampler");
+                                         ": vehicle.txd on one side only");
+        } else if (texture.own) {
+            CompareRaster("texture " + texture.name, texture, other, report);
         }
         if (texture.alpha != other.alpha) {
             report.differences.push_back("texture " + texture.name + ": alpha channel differs");
@@ -119,7 +136,7 @@ void CompareTextures(const ModelState& reference, const ModelState& converted,
     }
     report.summary.push_back("textures: " + std::to_string(reference.textures.size()) + " -> " +
                              std::to_string(converted.textures.size()) +
-                             ", names, samplers, alpha and pixels");
+                             ", names, filters, rasters, alpha and pixels");
 }
 
 std::vector<std::string> ShapeKeys(const std::vector<ShapeState>& shapes) {
@@ -171,6 +188,7 @@ void ComparePaintjobs(const ModelState& reference, const ModelState& converted,
             report.differences.push_back("paintjob " + std::to_string(i + 1) + ": texture " +
                                          a.name + " differs from variant texture " + b.name);
         }
+        CompareRaster("paintjob " + std::to_string(i + 1), a, b, report);
     }
     report.summary.push_back("paintjobs: " + std::to_string(reference.paintjobs.size()) + " -> " +
                              std::to_string(converted.paintjobs.size()));

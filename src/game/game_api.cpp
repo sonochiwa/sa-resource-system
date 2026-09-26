@@ -152,19 +152,6 @@ int16_t TxdRefCount(int32_t index) {
     return slot ? slot->refs : 0;
 }
 
-bool SetTxdDictionary(int32_t index, RwTexDictionary* dictionary) {
-    TxdDef* slot = TxdSlot(index);
-    if (!slot) {
-        return false;
-    }
-    slot->dictionary = dictionary;
-    return true;
-}
-
-void SetupTxdParent(int32_t index) {
-    At<void(int32_t)>(kSetupTxdParent)(index);
-}
-
 void UseCommonVehicleTexDictionary() {
     At<void()>(kUseCommonVehicleTexDictionary)();
 }
@@ -265,6 +252,21 @@ void SetModelIsDeletable(int32_t modelId) {
 
 void RemoveModel(int32_t modelId) {
     reinterpret_cast<void(__cdecl*)(int32_t)>(kAutotestSites[kRemoveModel].address)(modelId);
+}
+
+uint8_t* LockRasterForRead(RwRaster* raster, int32_t level) {
+    using Lock = uint8_t*(__cdecl*)(RwRaster*, uint8_t, int32_t);
+    return reinterpret_cast<Lock>(kAutotestSites[kRasterLock].address)(
+        raster, static_cast<uint8_t>(level), kRasterLockRead);
+}
+
+void UnlockRaster(RwRaster* raster) {
+    reinterpret_cast<RwRaster*(__cdecl*)(RwRaster*)>(kAutotestSites[kRasterUnlock].address)(raster);
+}
+
+uint32_t RasterDirect3DFormat(const RwRaster* raster) {
+    const auto* extension = reinterpret_cast<const uint8_t*>(raster) + Global(kD3D9RasterExtOffset);
+    return *reinterpret_cast<const uint32_t*>(extension + kD3D9RasterFormat);
 }
 
 }  // namespace game

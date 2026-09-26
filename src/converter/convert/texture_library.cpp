@@ -113,6 +113,22 @@ bool LoadTextureDictionary(LibrwSession& session, std::vector<uint8_t>& bytes,
         error = name + ".txd: " + (load.ok ? context.error : load.error);
         return false;
     }
+    std::vector<formats::NativeTexture> natives;
+    const formats::ParseStatus status =
+        formats::ParseNativeTextures(formats::ByteSpan{bytes.data(), bytes.size()}, natives);
+    if (!status.Ok()) {
+        error = name + ".txd: " + status.message;
+        return false;
+    }
+    for (formats::NativeTexture& native : natives) {
+        for (TextureImage& texture : dictionary.textures) {
+            if (!texture.hasNative && ToLowerAscii(texture.name) == ToLowerAscii(native.name)) {
+                texture.hasNative = true;
+                texture.native = std::move(native);
+                break;
+            }
+        }
+    }
     return true;
 }
 

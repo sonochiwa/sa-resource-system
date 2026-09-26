@@ -15,6 +15,7 @@ struct MaterialSpec {
     std::string texture;
     game::RwSurfaceProperties surface = {1.0f, 1.0f, 1.0f};
     EnvMapExtras envMap;
+    ReflectionExtras reflection;
     // RW name of the environment texture; empty: the engine's default.
     std::string envTexture;
     SpecularExtras specular;

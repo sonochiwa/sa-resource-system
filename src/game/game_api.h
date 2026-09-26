@@ -33,8 +33,6 @@ void SetVehicleDoorCount(void* modelInfo, uint8_t doors);
 // CTxdStore slots.
 RwTexDictionary* TxdDictionary(int32_t index);
 int16_t TxdRefCount(int32_t index);
-bool SetTxdDictionary(int32_t index, RwTexDictionary* dictionary);
-void SetupTxdParent(int32_t index);
 
 // Makes RwTextureRead look in vehicle.txd before the current dictionary,
 // as the game does while it reads a vehicle or an upgrade.
@@ -76,5 +74,12 @@ void LoadAllRequestedModels(bool onlyPriority);
 void SetModelIsDeletable(int32_t modelId);
 // Debug autotest only (its site is verified there).
 void RemoveModel(int32_t modelId);
+
+// Debug autotest only (the sites are verified there): locks a raster level
+// for reading, with the level's size in the raster fields, and the
+// D3DFORMAT of the raster.
+uint8_t* LockRasterForRead(RwRaster* raster, int32_t level);
+void UnlockRaster(RwRaster* raster);
+uint32_t RasterDirect3DFormat(const RwRaster* raster);
 
 }  // namespace game

@@ -65,17 +65,8 @@ inline constexpr core::CodeSite kRwFunctions[] = {
     Site("RpMatFXMaterialGetEnvMapTexture", 0x8126F0, "\x8B\x44\x24\x04\x8B\x0D\x74\xAB"),
     Site("RpMatFXMaterialGetEnvMapCoefficient", 0x8127E0, "\x8B\x44\x24\x04\x8B\x0D\x74\xAB"),
     Site("RwTextureRead", 0x7F3AC0, "\xA1\x24\x7B\xC9\x00\x8B\x0D\x4C"),
-    Site("RwTextureCreate", 0x7F37C0, "\xA1\x24\x7B\xC9\x00\x8B\x0D\x4C"),
     Site("RwTextureDestroy", 0x7F3820, "\x56\x8B\x74\x24\x08\x8B\x56\x54"),
-    Site("RwTextureSetName", 0x7F38A0, "\x83\xEC\x08\x8B\x0D\x24\x7B\xC9"),
-    Site("RwTexDictionaryCreate", 0x7F3600, "\xA1\x24\x7B\xC9\x00\x8B\x0D\x4C"),
-    Site("RwTexDictionaryDestroy", 0x7F36A0, "\xA1\x4C\x7B\xC9\x00\x8B\x0D\x24"),
-    Site("RwTexDictionaryAddTexture", 0x7F3980, "\x8B\x44\x24\x08\x8B\x48\x04\x85"),
     Site("RwTexDictionaryFindNamedTexture", 0x7F39F0, "\x8B\x44\x24\x04\x53\x83\xC0\x08"),
-    Site("RwRasterCreate", 0x7FB230, "\xA1\x24\x7B\xC9\x00\x8B\x0D\xD8"),
-    Site("RwRasterDestroy", 0x7FB020, "\x56\x8B\x74\x24\x08\x56\x68\x18"),
-    Site("RwRasterLock", 0x7FB2D0, "\x8B\x44\x24\x08\x8B\x54\x24\x0C"),
-    Site("RwRasterUnlock", 0x7FAEC0, "\xA1\x24\x7B\xC9\x00\x56\x8B\x74"),
     Site("RwRasterGetNumLevels", 0x7FB160, "\x8B\x4C\x24\x04\x8A\x41\x23\x84"),
     Site("RwStreamOpen", 0x7ECEF0, "\xA1\x24\x7B\xC9\x00\x8B\x0D\x2C"),
     Site("RwStreamClose", 0x7ECE20, "\x83\xEC\x08\x56\x8B\x74\x24\x10"),
@@ -102,7 +93,6 @@ inline constexpr core::CodeSite kGameFunctions[] = {
     // Geometry plugin 0x253F2F9 (night vertex colours) reader.
     Site("CCustomBuildingDNPipeline::pluginExtraVertColourStreamReadCB", 0x5D6DE0,
          "\xA1\xBC\x12\x8D\x00\x55\x8B\x6C"),
-    Site("CTxdStore::SetupTxdParent", 0x731D50, "\x8B\x44\x24\x04\x56\x8B\x35\x0C\x80\xC8\x00"),
     Site("CStreaming::RequestModel", 0x4087E0, "\x53\x8B\x5C\x24\x0C\x55\x8B\x6C"),
     Site("CStreaming::LoadAllRequestedModels", 0x40EA10, "\xE9\x49\xBA\xFF\xFF"),
     Site("CStreaming::SetModelIsDeletable", 0x409C10, "\x56\x8B\x74\x24\x08\x8D\x04\xB6"),
@@ -133,9 +123,7 @@ enum RwFunction : size_t {
     kRpMatFXMaterialSetupEnvMap, kRpMatFXMaterialSetEnvMapFrameBufferAlpha,
     kRpMatFXMaterialSetEnvMapCoefficient, kRpMatFXAtomicEnableEffects, kRpMatFXMaterialGetEffects,
     kRpMatFXMaterialGetEnvMapTexture, kRpMatFXMaterialGetEnvMapCoefficient, kRwTextureRead,
-    kRwTextureCreate, kRwTextureDestroy, kRwTextureSetName, kRwTexDictionaryCreate,
-    kRwTexDictionaryDestroy, kRwTexDictionaryAddTexture, kRwTexDictionaryFindNamedTexture,
-    kRwRasterCreate, kRwRasterDestroy, kRwRasterLock, kRwRasterUnlock, kRwRasterGetNumLevels,
+    kRwTextureDestroy, kRwTexDictionaryFindNamedTexture, kRwRasterGetNumLevels,
     kRwStreamOpen, kRwStreamClose, kRwStreamFindChunk, kRwStreamReadChunkHeaderInfo,
     kRwStreamSkip, kRwFunctionCount,
 };
@@ -144,7 +132,7 @@ static_assert(kRwFunctionCount == sizeof(kRwFunctions) / sizeof(kRwFunctions[0])
 enum GameFunction : size_t {
     kUseCommonVehicleTexDictionary, kStopUsingCommonVehicleTexDictionary,
     kCollisionSetModelInfo, kClumpCollisionStreamRead, kEnvMatStreamRead, kSpecMatStreamRead,
-    kExtraVertColourStreamRead, kSetupTxdParent, kRequestModel, kLoadAllRequestedModels,
+    kExtraVertColourStreamRead, kRequestModel, kLoadAllRequestedModels,
     kSetModelIsDeletable, kSetFrameNodeName, kGetAtomicId, kGetFrameHierarchyId,
     kGetFxEnvShininess, k2dEffectStreamRead, kGet2dFxCount, kFindVehicleTexture,
     kGameFunctionCount,
@@ -240,10 +228,14 @@ inline constexpr core::CodeSite kAutotestSites[] = {
     Site("FrontendIdle quit check", 0x53E7AA, "\xA1\x50\x70\xC1\x00"),
     Site("CStreaming::RemoveModel", 0x4089A0, "\x56\x8B\x74\x24\x08\x57\x8D\x3C\xB6"),
     Site("CBaseModelInfo::Get2dEffect", 0x4C4C70, "\x53\x55\x8B\xD9\x8B\x03\x0F\xB6\x6B\x0D"),
+    Site("RwRasterLock", 0x7FB2D0, "\x8B\x44\x24\x08\x8B\x54\x24\x0C"),
+    Site("RwRasterUnlock", 0x7FAEC0, "\xA1\x24\x7B\xC9\x00\x56\x8B\x74"),
+    // The Direct3D 9 raster plugin destructor: mov eax,[_RwD3D9RasterExtOffset]
+    Site("D3D9 raster destructor", 0x4C9A80, "\xA1\xE0\xE9\xB4\x00\x56\x57"),
 };
 enum AutotestSite : size_t {
-    kGameStateSwitch, kMenuActivation, kQuitCheck, kRemoveModel, kGet2dEffect,
-    kAutotestSiteCount,
+    kGameStateSwitch, kMenuActivation, kQuitCheck, kRemoveModel, kGet2dEffect, kRasterLock,
+    kRasterUnlock, kD3D9RasterDestructor, kAutotestSiteCount,
 };
 static_assert(kAutotestSiteCount == sizeof(kAutotestSites) / sizeof(kAutotestSites[0]));
 // gGameState and its values eGameState 2-4 (logo movie, title, intro movie),
@@ -259,5 +251,11 @@ constexpr uintptr_t kMenuActivateNextFrame = 0xBA677B;
 constexpr uintptr_t kMenuActive = 0xBA67A4;
 // RsGlobal.quit: the main loop ends and the game shuts down.
 constexpr uintptr_t kRsGlobalQuit = 0xC17050;
+// _RwD3D9RasterExtOffset, read by the D3D9 raster destructor; the D3DFORMAT of
+// a raster sits at offset 0x18 of its extension.
+constexpr uintptr_t kD3D9RasterExtOffset = 0xB4E9E0;
+constexpr size_t kD3D9RasterFormat = 0x18;
+// rwRASTERLOCKREAD.
+constexpr int32_t kRasterLockRead = 0x02;
 
 }  // namespace game

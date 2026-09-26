@@ -1,7 +1,5 @@
 #pragma once
 
-#include "converter/convert/game_files.h"
-
 #include <filesystem>
 #include <string>
 #include <vector>
@@ -9,11 +7,15 @@
 namespace convert {
 
 // Command line of convert and verify: <gameDir> <outDir>, then options.
+// --asset <category> selects every asset of a category, --asset
+// <category>/<name> one asset; the options may name several categories.
 struct AssetOptions {
     std::filesystem::path gameDir;
     std::filesystem::path outDir;
-    // Vehicle model names from --asset vehicles/<name>; empty means all vehicles.
+    // Vehicle model names from --asset vehicles/<name>.
     std::vector<std::string> vehicles;
+    // --asset vehicles: every vehicle.
+    bool allVehicles = false;
     // Animation library names from --asset anims/<name>.
     std::vector<std::string> animations;
     // --asset anims: every animation library.
@@ -30,10 +32,8 @@ struct AssetOptions {
 bool ParseAssetOptions(const std::vector<std::wstring>& args, bool allowVerify, bool allowGlb,
                        AssetOptions& options, std::string& error);
 
-// Fills options.vehicles with every vehicle when no --asset was given.
-bool ResolveVehicleList(const GameFiles& files, AssetOptions& options, std::string& error);
-
-// True when the options select any animation library.
+// True when the options select any vehicle or animation library.
+bool SelectsVehicles(const AssetOptions& options);
 bool SelectsAnimations(const AssetOptions& options);
 
 }
