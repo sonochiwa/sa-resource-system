@@ -101,16 +101,13 @@ float Truncated(float value, float scale) {
 
 // A key as the game holds it after loading: an ANPK key the game compresses
 // is conjugated and cut to 16 bits the way its loader does.
-formats::IfpKeyFrame EngineFrame(const formats::IfpKeyFrame& frame, bool anpk, bool compressed) {
+// The 16-bit key the game's ANPK loader makes of a float key it compresses.
+formats::IfpKeyFrame Compressed(const formats::IfpKeyFrame& frame) {
     formats::IfpKeyFrame result = frame;
-    result.rotation = convert::EngineRotation(frame.rotation, anpk);
-    if (!anpk || !compressed) {
-        return result;
-    }
-    result.rotation = {Truncated(result.rotation.x, kRotationScale),
-                       Truncated(result.rotation.y, kRotationScale),
-                       Truncated(result.rotation.z, kRotationScale),
-                       Truncated(result.rotation.w, kRotationScale)};
+    result.rotation = {Truncated(frame.rotation.x, kRotationScale),
+                       Truncated(frame.rotation.y, kRotationScale),
+                       Truncated(frame.rotation.z, kRotationScale),
+                       Truncated(frame.rotation.w, kRotationScale)};
     result.translation = {Truncated(frame.translation.x, kTranslationScale),
                           Truncated(frame.translation.y, kTranslationScale),
                           Truncated(frame.translation.z, kTranslationScale)};
@@ -118,14 +115,17 @@ formats::IfpKeyFrame EngineFrame(const formats::IfpKeyFrame& frame, bool anpk, b
     return result;
 }
 
+formats::IfpKeyFrame EngineFrame(const formats::IfpKeyFrame& frame, bool anpk, bool compressed) {
+    formats::IfpKeyFrame result = frame;
+    result.rotation = convert::EngineRotation(frame.rotation, anpk);
+    return anpk && compressed ? Compressed(result) : result;
+}
+
 bool Near(const formats::Quat& a, const formats::Quat& b, float tolerance) {
     return std::fabs(a.x - b.x) <= tolerance && std::fabs(a.y - b.y) <= tolerance &&
            std::fabs(a.z - b.z) <= tolerance && std::fabs(a.w - b.w) <= tolerance;
 }
 
-bool WithinOneStep(const formats::Quat& a, const formats::Quat& b) {
-    return Near(a, b, 1.0f / kRotationScale + 1e-6f);
-}
 
 std::string Pair(const formats::Quat& q, const formats::IfpKeyFrame& b) {
     char text[160];
@@ -136,8 +136,8 @@ std::string Pair(const formats::Quat& q, const formats::IfpKeyFrame& b) {
 
 // Why a rebuilt rotation differs from the one the game holds, or nullptr
 // when they are equal.
-const char* RotationDifference(const formats::Quat& q, const formats::Quat& b, bool anpk,
-                               bool compressed) {
+const char* RotationDifference(const formats::Quat& q, const formats::Quat& b,
+                               const formats::Quat& stored, bool anpk, bool compressed) {
     const auto matches = [&](float sign) {
         return Equal(sign * q.x, b.x) && Equal(sign * q.y, b.y) && Equal(sign * q.z, b.z) &&
                Equal(sign * q.w, b.w);
@@ -150,16 +150,21 @@ const char* RotationDifference(const formats::Quat& q, const formats::Quat& b, b
         // before; the game does the same when it uncompresses a clip.
         return anpk ? "explained: ANPK rotation in the other hemisphere" : "rotation negated";
     }
+    const double length = std::sqrt(
+        static_cast<double>(stored.x) * stored.x + static_cast<double>(stored.y) * stored.y +
+        static_cast<double>(stored.z) * stored.z + static_cast<double>(stored.w) * stored.w);
+    // Normalising moves a component by up to its length error; the game then
+    // cuts it to 16 bits, one more step.
+    const float reach =
+        static_cast<float>((1.0 + kRotationScale * std::fabs(length - 1.0)) / kRotationScale) +
+        1e-6f;
     const formats::Quat opposite = {-b.x, -b.y, -b.z, -b.w};
-    if (anpk && (WithinOneStep(q, b) || WithinOneStep(q, opposite))) {
+    if (anpk && (Near(q, b, reach) || Near(q, opposite, reach))) {
         return "explained: ANPK rotation normalised by the converter";
     }
     if (!anpk && !compressed && Near(q, b, kFloatTolerance)) {
         return "explained: float rotation normalised by the converter";
     }
-    const double length =
-        std::sqrt(static_cast<double>(q.x) * q.x + static_cast<double>(q.y) * q.y +
-                  static_cast<double>(q.z) * q.z + static_cast<double>(q.w) * q.w);
     // The converter writes unit rotations; a stored length beyond the reach
     // of the 1/4096 grid cannot come back.
     if (std::fabs(length - 1.0) > kLengthReach) {
@@ -208,7 +213,8 @@ void CompareKeys(const std::string& label, const formats::IfpSequence& vanilla,
         const std::string where = label + " key " + std::to_string(i);
         ++out.keys;
         const formats::Quat& q = a.rotation;
-        if (const char* kind = RotationDifference(q, b.rotation, anpk, rebuilt.compressed)) {
+        if (const char* kind = RotationDifference(q, b.rotation, keys[i]->rotation, anpk,
+                                                  rebuilt.compressed)) {
             out.Add(kind, where + Pair(q, b));
         }
         const bool restored = !rebuilt.compressed && keys[0]->time != 0.0f &&
@@ -293,7 +299,11 @@ bool Rebuild(anim::Library& library, bool cutscene, formats::IfpFile& rebuilt,
         for (formats::IfpSequence& sequence : clip.sequences) {
             for (formats::IfpKeyFrame& frame : sequence.frames) {
                 frame.rotation = convert::EngineRotation(frame.rotation, cutscene);
+                if (cutscene) {
+                    frame = Compressed(frame);
+                }
             }
+            sequence.compressed = sequence.compressed || cutscene;
         }
     }
     return true;
