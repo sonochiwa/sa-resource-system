@@ -1,0 +1,84 @@
+#pragma once
+
+#include <cstdint>
+#include <string>
+#include <string_view>
+#include <vector>
+
+// One asset of the registry: an asset.json directory of the virtual file
+// system after layer selection, validation and ID assignment.
+namespace registry {
+
+enum class AssetType : uint8_t {
+    kObject,
+    kTimedObject,
+    kAnimatedObject,
+    kVehicle,
+    kPed,
+    kWeapon,
+    kClump,
+    kClothing,
+    kAnimationLibrary,
+    kTextureSet,
+    kCount,
+};
+
+const char* TypeName(AssetType type);
+bool ParseType(std::string_view name, AssetType& type);
+
+// The IDE section whose line loader builds the model info of this type, or
+// nullptr for types without a model ID.
+const char* IdeSection(AssetType type);
+
+// Model names are the engine's IDE names (format.md 2.4).
+constexpr size_t kMaxModelName = 23;
+
+struct Asset {
+    // Logical path in the case found on disk, and its comparison key.
+    std::string path;
+    std::string key;
+    // The last path segment: the engine model name.
+    std::string modelName;
+    AssetType type = AssetType::kObject;
+
+    // Engine model IDs: one for ordinary models, several for slot assets
+    // (clothes01), none for clothing, libraries, texture sets and models
+    // loaded by name.
+    std::vector<int32_t> ids;
+    // True when the ID came from mods\ids.json or the allocator.
+    bool newId = false;
+    bool slot = false;
+    bool loadedByName = false;
+
+    uint32_t layer = 0;
+    std::string layerName;
+    std::wstring directory;
+    // The model glb; empty for slot assets and texture sets.
+    std::wstring glbPath;
+    uint64_t glbSize = 0;
+    uint64_t glbWriteTime = 0;
+
+    // The IDE columns after the texture dictionary column.
+    std::string ideTail;
+    // manifest textureDictionary; empty means the model's own name, or the
+    // vanilla dictionary when the asset replaces a vanilla IDE line.
+    std::string textureDictionary;
+    // basedOn: the asset whose engine behaviour a new model copies.
+    std::string basedOn;
+    int32_t parentId = -1;
+
+    // Vehicles.
+    std::string vehicleType;
+    std::string handlingName;
+    std::vector<std::vector<int>> colors;
+    std::vector<std::string> upgrades;
+    int paintjobs = 0;
+
+    // Animation libraries.
+    bool preload = false;
+    bool cutscene = false;
+
+    int32_t Id() const { return ids.empty() ? -1 : ids.front(); }
+};
+
+}  // namespace registry
