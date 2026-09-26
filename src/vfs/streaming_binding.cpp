@@ -1,5 +1,6 @@
 #include "vfs/streaming_binding.h"
 
+#include "anim/anim_blocks.h"
 #include "core/log.h"
 #include "core/pattern_hook.h"
 #include "game/loader_addresses.h"
@@ -67,17 +68,19 @@ void __cdecl LoadCdDirectoryHook() {
     }
     const ModelBindingCounts models = BindServedModels(*content);
     const DataBindingCounts data = BindStreamedData(*content);
+    const size_t animations = anim::BindAnimationBlocks(*content);
     const size_t cut = CutBrokenChains();
     auto& bufferSize = *reinterpret_cast<uint32_t*>(game::kStreamingBufferSize);
     const uint32_t vanillaSize = bufferSize;
     bufferSize = std::max(bufferSize, LargestSectorCount());
     core::Log("vfs: streamed from the virtual image: %u models, %u texture dictionaries, %u "
-              "paintjobs, %u IPL, %u path, %u collision, %u recording and %u script files",
+              "paintjobs, %u IPL, %u path, %u collision, %u recording, %u script and %u "
+              "animation files",
               static_cast<unsigned>(models.models), static_cast<unsigned>(models.dictionaries),
               static_cast<unsigned>(models.paintjobs), static_cast<unsigned>(data.ipls),
               static_cast<unsigned>(data.paths), static_cast<unsigned>(data.collisions),
-              static_cast<unsigned>(data.recordings),
-              static_cast<unsigned>(data.scripts));
+              static_cast<unsigned>(data.recordings), static_cast<unsigned>(data.scripts),
+              static_cast<unsigned>(animations));
     core::Log("vfs: %u texture dictionaries shared with unserved models stay in the IMG "
               "archives; %u CD chains cut; streaming buffer %u -> %u sectors",
               static_cast<unsigned>(models.sharedDictionaries), static_cast<unsigned>(cut),
