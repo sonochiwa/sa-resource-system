@@ -22,6 +22,7 @@ enum class AccessorType {
     Vec2,
     Vec3,
     Vec4,
+    Mat4,
 };
 
 struct BufferView {
@@ -122,6 +123,37 @@ struct Node {
     std::string extras;
 };
 
+struct Skin {
+    std::string name;
+    std::vector<int> joints;
+    // A MAT4 accessor with one matrix per joint.
+    int inverseBindMatrices = -1;
+};
+
+enum class AnimationPath {
+    Translation,
+    Rotation,
+    Scale,
+};
+
+// Linear interpolation from key times in seconds (input) to values (output).
+struct AnimationSampler {
+    int input = -1;
+    int output = -1;
+};
+
+struct AnimationChannel {
+    int sampler = -1;
+    int node = -1;
+    AnimationPath path = AnimationPath::Rotation;
+};
+
+struct Animation {
+    std::string name;
+    std::vector<AnimationSampler> samplers;
+    std::vector<AnimationChannel> channels;
+};
+
 class Document {
 public:
     // Appends bytes to the binary buffer at a four-byte boundary.
@@ -146,6 +178,8 @@ public:
     std::vector<Mesh> meshes;
     std::vector<Light> lights;
     std::vector<Node> nodes;
+    std::vector<Skin> skins;
+    std::vector<Animation> animations;
 };
 
 size_t ComponentCount(AccessorType type);

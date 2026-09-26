@@ -24,6 +24,8 @@ size_t ComponentCount(AccessorType type) {
         return 3;
     case AccessorType::Vec4:
         return 4;
+    case AccessorType::Mat4:
+        return 16;
     }
     return 1;
 }

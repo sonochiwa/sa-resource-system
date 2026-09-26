@@ -45,8 +45,22 @@ cgltf_type ToCgltf(AccessorType type) {
         return cgltf_type_vec3;
     case AccessorType::Vec4:
         return cgltf_type_vec4;
+    case AccessorType::Mat4:
+        return cgltf_type_mat4;
     }
     return cgltf_type_invalid;
+}
+
+cgltf_animation_path_type ToCgltf(AnimationPath path) {
+    switch (path) {
+    case AnimationPath::Translation:
+        return cgltf_animation_path_type_translation;
+    case AnimationPath::Scale:
+        return cgltf_animation_path_type_scale;
+    case AnimationPath::Rotation:
+        break;
+    }
+    return cgltf_animation_path_type_rotation;
 }
 
 cgltf_alpha_mode ToCgltf(AlphaMode mode) {
@@ -86,6 +100,8 @@ public:
         FillMeshes();
         FillLights();
         FillNodes();
+        FillSkins();
+        FillAnimations();
         FillScene();
     }
 
@@ -303,6 +319,68 @@ private:
         std::memcpy(target.scale, s.data(), sizeof(float) * 3);
     }
 
+    void FillSkins() {
+        skins.resize(document.skins.size());
+        size_t jointCount = 0;
+        for (const Skin& skin : document.skins) {
+            jointCount += skin.joints.size();
+        }
+        joints.resize(jointCount);
+        size_t nextJoint = 0;
+        for (size_t i = 0; i < skins.size(); ++i) {
+            const Skin& source = document.skins[i];
+            skins[i].name = Name(source.name);
+            skins[i].joints = joints.data() + nextJoint;
+            skins[i].joints_count = source.joints.size();
+            for (int joint : source.joints) {
+                joints[nextJoint++] = &nodes[static_cast<size_t>(joint)];
+            }
+            skins[i].inverse_bind_matrices =
+                source.inverseBindMatrices >= 0
+                    ? &accessors[static_cast<size_t>(source.inverseBindMatrices)]
+                    : nullptr;
+        }
+        data.skins = skins.data();
+        data.skins_count = skins.size();
+    }
+
+    void FillAnimations() {
+        animations.resize(document.animations.size());
+        size_t samplerCount = 0;
+        size_t channelCount = 0;
+        for (const Animation& animation : document.animations) {
+            samplerCount += animation.samplers.size();
+            channelCount += animation.channels.size();
+        }
+        animationSamplers.resize(samplerCount);
+        animationChannels.resize(channelCount);
+        size_t nextSampler = 0;
+        size_t nextChannel = 0;
+        for (size_t i = 0; i < animations.size(); ++i) {
+            const Animation& source = document.animations[i];
+            cgltf_animation& target = animations[i];
+            target.name = Name(source.name);
+            target.samplers = animationSamplers.data() + nextSampler;
+            target.samplers_count = source.samplers.size();
+            for (const AnimationSampler& sampler : source.samplers) {
+                cgltf_animation_sampler& out = animationSamplers[nextSampler++];
+                out.input = &accessors[static_cast<size_t>(sampler.input)];
+                out.output = &accessors[static_cast<size_t>(sampler.output)];
+                out.interpolation = cgltf_interpolation_type_linear;
+            }
+            target.channels = animationChannels.data() + nextChannel;
+            target.channels_count = source.channels.size();
+            for (const AnimationChannel& channel : source.channels) {
+                cgltf_animation_channel& out = animationChannels[nextChannel++];
+                out.sampler = target.samplers + channel.sampler;
+                out.target_node = &nodes[static_cast<size_t>(channel.node)];
+                out.target_path = ToCgltf(channel.path);
+            }
+        }
+        data.animations = animations.data();
+        data.animations_count = animations.size();
+    }
+
     void FillScene() {
         for (int node : document.sceneNodes) {
             sceneNodes.push_back(&nodes[static_cast<size_t>(node)]);
@@ -335,6 +413,11 @@ private:
     std::vector<cgltf_node> nodes;
     std::vector<cgltf_node*> children;
     std::vector<cgltf_node*> sceneNodes;
+    std::vector<cgltf_skin> skins;
+    std::vector<cgltf_node*> joints;
+    std::vector<cgltf_animation> animations;
+    std::vector<cgltf_animation_sampler> animationSamplers;
+    std::vector<cgltf_animation_channel> animationChannels;
     // Deque elements never move, so the char pointers handed to cgltf stay valid.
     std::deque<std::string> strings;
 };
