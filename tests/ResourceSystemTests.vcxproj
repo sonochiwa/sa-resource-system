@@ -88,9 +88,11 @@
 
   <ItemGroup>
     <ClCompile Include="ResourceSystemTests.cpp" />
+    <ClCompile Include="collision_tests.cpp" />
     <ClCompile Include="registry_tests.cpp" />
     <ClCompile Include="test_support.cpp" />
     <ClCompile Include="vfs_tests.cpp" />
+    <ClCompile Include="..\src\collision\col_entry.cpp" />
     <ClCompile Include="..\src\vfs\file_index.cpp" />
     <ClCompile Include="..\src\vfs\index_cache.cpp" />
     <ClCompile Include="..\src\vfs\layers.cpp" />
@@ -116,6 +118,7 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="collision_tests.h" />
     <ClInclude Include="registry_tests.h" />
     <ClInclude Include="test_support.h" />
     <ClInclude Include="vfs_tests.h" />

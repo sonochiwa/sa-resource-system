@@ -99,6 +99,9 @@
     <ClCompile Include="autotest\txd_dump.cpp" />
     <ClCompile Include="autotest\vehicle_dump.cpp" />
     <ClCompile Include="autotest\watchdog.cpp" />
+    <ClCompile Include="collision\col_entry.cpp" />
+    <ClCompile Include="collision\collision_cache.cpp" />
+    <ClCompile Include="collision\glb_collision.cpp" />
     <ClCompile Include="core\code_patch.cpp" />
     <ClCompile Include="core\file.cpp" />
     <ClCompile Include="core\hook.cpp" />
@@ -223,6 +226,9 @@
     <ClInclude Include="autotest\txd_dump.h" />
     <ClInclude Include="autotest\vehicle_dump.h" />
     <ClInclude Include="autotest\watchdog.h" />
+    <ClInclude Include="collision\col_entry.h" />
+    <ClInclude Include="collision\collision_cache.h" />
+    <ClInclude Include="collision\glb_collision.h" />
     <ClInclude Include="core\code_patch.h" />
     <ClInclude Include="core\file.h" />
     <ClInclude Include="core\hook.h" />

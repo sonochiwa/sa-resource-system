@@ -103,6 +103,7 @@
     <ClCompile Include="convert\asset_options.cpp" />
     <ClCompile Include="convert\collision_builder.cpp" />
     <ClCompile Include="convert\collision_library.cpp" />
+    <ClCompile Include="convert\collision_seed.cpp" />
     <ClCompile Include="convert\colour_space.cpp" />
     <ClCompile Include="convert\convert_command.cpp" />
     <ClCompile Include="convert\data_converter.cpp" />
@@ -499,6 +500,7 @@
     <ClInclude Include="convert\asset_options.h" />
     <ClInclude Include="convert\collision_builder.h" />
     <ClInclude Include="convert\collision_library.h" />
+    <ClInclude Include="convert\collision_seed.h" />
     <ClInclude Include="convert\colour_space.h" />
     <ClInclude Include="convert\convert_command.h" />
     <ClInclude Include="convert\data_converter.h" />

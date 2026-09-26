@@ -4,6 +4,9 @@
     <Filter Include="src">
       <UniqueIdentifier>{C202D925-8342-8CAB-FBAC-54DFA101AD31}</UniqueIdentifier>
     </Filter>
+    <Filter Include="src\collision">
+      <UniqueIdentifier>{3E8B51D2-6C47-4A09-B1F3-8D2E5A7C9B64}</UniqueIdentifier>
+    </Filter>
     <Filter Include="src\core">
       <UniqueIdentifier>{B1AEBD49-B34D-C199-0EA8-5396F454F529}</UniqueIdentifier>
     </Filter>
@@ -25,9 +28,13 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="ResourceSystemTests.cpp" />
+    <ClCompile Include="collision_tests.cpp" />
     <ClCompile Include="registry_tests.cpp" />
     <ClCompile Include="test_support.cpp" />
     <ClCompile Include="vfs_tests.cpp" />
+    <ClCompile Include="..\src\collision\col_entry.cpp">
+      <Filter>src\collision</Filter>
+    </ClCompile>
     <ClCompile Include="..\src\vfs\file_index.cpp">
       <Filter>src\vfs</Filter>
     </ClCompile>
@@ -87,6 +94,7 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="collision_tests.h" />
     <ClInclude Include="registry_tests.h" />
     <ClInclude Include="test_support.h" />
     <ClInclude Include="vfs_tests.h" />

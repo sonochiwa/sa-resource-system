@@ -49,6 +49,9 @@
     <ClCompile Include="convert\collision_library.cpp">
       <Filter>convert</Filter>
     </ClCompile>
+    <ClCompile Include="convert\collision_seed.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
     <ClCompile Include="convert\colour_space.cpp">
       <Filter>convert</Filter>
     </ClCompile>
@@ -496,6 +499,9 @@
       <Filter>convert</Filter>
     </ClInclude>
     <ClInclude Include="convert\collision_library.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\collision_seed.h">
       <Filter>convert</Filter>
     </ClInclude>
     <ClInclude Include="convert\colour_space.h">

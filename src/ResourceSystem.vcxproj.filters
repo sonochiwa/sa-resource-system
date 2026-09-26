@@ -4,6 +4,9 @@
     <Filter Include="autotest">
       <UniqueIdentifier>{2969F4B6-9880-5D73-922D-BAB6E6812E66}</UniqueIdentifier>
     </Filter>
+    <Filter Include="collision">
+      <UniqueIdentifier>{7A3E1C52-9B4D-4F2A-8E61-2C5D7B9F0A13}</UniqueIdentifier>
+    </Filter>
     <Filter Include="core">
       <UniqueIdentifier>{21F4730A-AB52-510C-8870-A88E1CCDEE7D}</UniqueIdentifier>
     </Filter>
@@ -78,6 +81,15 @@
     </ClCompile>
     <ClCompile Include="autotest\watchdog.cpp">
       <Filter>autotest</Filter>
+    </ClCompile>
+    <ClCompile Include="collision\col_entry.cpp">
+      <Filter>collision</Filter>
+    </ClCompile>
+    <ClCompile Include="collision\collision_cache.cpp">
+      <Filter>collision</Filter>
+    </ClCompile>
+    <ClCompile Include="collision\glb_collision.cpp">
+      <Filter>collision</Filter>
     </ClCompile>
     <ClCompile Include="core\code_patch.cpp">
       <Filter>core</Filter>
@@ -352,6 +364,15 @@
     </ClInclude>
     <ClInclude Include="autotest\watchdog.h">
       <Filter>autotest</Filter>
+    </ClInclude>
+    <ClInclude Include="collision\col_entry.h">
+      <Filter>collision</Filter>
+    </ClInclude>
+    <ClInclude Include="collision\collision_cache.h">
+      <Filter>collision</Filter>
+    </ClInclude>
+    <ClInclude Include="collision\glb_collision.h">
+      <Filter>collision</Filter>
     </ClInclude>
     <ClInclude Include="core\code_patch.h">
       <Filter>core</Filter>

@@ -47,7 +47,7 @@ struct ObjectTree {
     std::vector<MeshNode> meshes;
     std::vector<DataNode> effects;
     std::vector<DataNode> breakables;
-    size_t collisionNodes = 0;
+    std::vector<DataNode> collisions;
 };
 
 // Walks the subtree of the node with role "root" (format.md 3.3, 6.3, 6.4,

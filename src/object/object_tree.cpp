@@ -39,7 +39,7 @@ private:
 
     bool IsData(const cgltf_node* node, const model::NodeExtras& extras, int owner) {
         if (extras.collision) {
-            ++tree_.collisionNodes;
+            tree_.collisions.push_back({node, World(node), owner});
             return true;
         }
         if (extras.effect || extras.corona) {
