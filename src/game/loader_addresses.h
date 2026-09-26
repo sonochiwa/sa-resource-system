@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/patch.h"
 #include "core/pattern_hook.h"
 
 #include <cstddef>
@@ -46,23 +47,35 @@ inline constexpr PatternSite kLoadCdDirectory = {"CStreaming::LoadCdDirectory", 
 // a jump into the relocated Hoodlum body.
 inline constexpr PatternSite kCdStreamRead = {"CdStreamRead", 0x406A20, "E9 ?? ?? ?? ??"};
 
-// CModelInfo::Add*Model(int32 id): mov eax,[store count] (Open Limit
-// Adjuster rewrites the store address).
-inline constexpr PatternSite kAddAtomicModel = {"CModelInfo::AddAtomicModel", 0x4C6620,
-                                                "A1 ?? ?? ?? ?? 56|E9 ?? ?? ?? ??"};
-inline constexpr PatternSite kAddDamageAtomicModel = {"CModelInfo::AddDamageAtomicModel",
-                                                      0x4C6650, "A1 ?? ?? ?? ?? 56|E9 ?? ?? ?? ??"};
-inline constexpr PatternSite kAddTimeModel = {"CModelInfo::AddTimeModel", 0x4C66B0,
-                                              "A1 ?? ?? ?? ?? 56|E9 ?? ?? ?? ??"};
-inline constexpr PatternSite kAddWeaponModel = {"CModelInfo::AddWeaponModel", 0x4C6710,
-                                                "A1 ?? ?? ?? ?? 56|E9 ?? ?? ?? ??"};
-inline constexpr PatternSite kAddClumpModel = {"CModelInfo::AddClumpModel", 0x4C6740,
-                                               "A1 ?? ?? ?? ?? 56|E9 ?? ?? ?? ??"};
-inline constexpr PatternSite kAddVehicleModel = {"CModelInfo::AddVehicleModel", 0x4C6770,
-                                                 "A1 ?? ?? ?? ?? 56|E9 ?? ?? ?? ??"};
-inline constexpr PatternSite kAddPedModel = {"CModelInfo::AddPedModel", 0x4C67A0,
-                                             "A1 ?? ?? ?? ?? 56|E9 ?? ?? ?? ??"};
-
+// CModelInfo::Add*Model(int32 id): the entries the per-line loaders call.
+// Other plugins (Open Limit Adjuster) take these entries over, some only
+// after the game has started, so the plugin hooks the eight calls instead:
+// call Add*Model, verified with their rel32 to the vanilla entry.
+constexpr uintptr_t kAddAtomicModel = 0x4C6620;
+constexpr uintptr_t kAddDamageAtomicModel = 0x4C6650;
+constexpr uintptr_t kAddTimeModel = 0x4C66B0;
+constexpr uintptr_t kAddWeaponModel = 0x4C6710;
+constexpr uintptr_t kAddClumpModel = 0x4C6740;
+constexpr uintptr_t kAddVehicleModel = 0x4C6770;
+constexpr uintptr_t kAddPedModel = 0x4C67A0;
+// In LoadObject (damageable, then plain), LoadTimeObject, LoadWeaponObject,
+// LoadClumpObject, LoadAnimatedClumpObject, LoadVehicleObject, LoadPedObject.
+inline constexpr core::CodeSite kAddDamageAtomicModelCall =
+    core::Site("LoadObject: call AddDamageAtomicModel", 0x5B3D8E, "\xE8\xBD\x28\xF1\xFF");
+inline constexpr core::CodeSite kAddAtomicModelCall =
+    core::Site("LoadObject: call AddAtomicModel", 0x5B3D9A, "\xE8\x81\x28\xF1\xFF");
+inline constexpr core::CodeSite kAddTimeModelCall =
+    core::Site("LoadTimeObject: call AddTimeModel", 0x5B3F32, "\xE8\x79\x27\xF1\xFF");
+inline constexpr core::CodeSite kAddWeaponModelCall =
+    core::Site("LoadWeaponObject: call AddWeaponModel", 0x5B3FE6, "\xE8\x25\x27\xF1\xFF");
+inline constexpr core::CodeSite kAddClumpModelCall =
+    core::Site("LoadClumpObject: call AddClumpModel", 0x5B407E, "\xE8\xBD\x26\xF1\xFF");
+inline constexpr core::CodeSite kAddAnimatedClumpModelCall =
+    core::Site("LoadAnimatedClumpObject: call AddClumpModel", 0x5B413B, "\xE8\x00\x26\xF1\xFF");
+inline constexpr core::CodeSite kAddVehicleModelCall =
+    core::Site("LoadVehicleObject: call AddVehicleModel", 0x5B6FD1, "\xE8\x9A\xF7\xF0\xFF");
+inline constexpr core::CodeSite kAddPedModelCall =
+    core::Site("LoadPedObject: call AddPedModel", 0x5B74A7, "\xE8\xF4\xF2\xF0\xFF");
 // Model info constructors (__thiscall, return this), the targets the
 // stores' static initialisers pass to the vector constructor, and the sizes
 // of the classes.
@@ -87,8 +100,13 @@ constexpr size_t kWeaponModelInfoSize = 0x28;
 constexpr size_t kClumpModelInfoSize = 0x24;
 constexpr size_t kVehicleModelInfoSize = 0x308;
 constexpr size_t kPedModelInfoSize = 0x44;
-// CBaseModelInfo vtable slot of Init().
+// CBaseModelInfo vtable slots of Init() and Shutdown().
 constexpr size_t kModelInfoInit = 0x18;
+constexpr size_t kModelInfoShutdown = 0x1C;
+// CModelInfo::ShutDown(): shuts down the model infos of every store, while
+// RenderWare's plugin pools still exist (mov eax,[atomic store count]).
+inline constexpr PatternSite kModelInfoShutDown = {"CModelInfo::ShutDown", 0x4C63E0,
+                                                  "A1 ?? ?? ?? ?? 53 55 56|E9 ?? ?? ?? ??"};
 
 // Name registration, as CStreaming::LoadCdDirectory(name, img) calls it.
 inline constexpr PatternSite kFindTxdSlot = {"CTxdStore::FindTxdSlot", 0x731850,

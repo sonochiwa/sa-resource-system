@@ -184,8 +184,15 @@ LONG CALLBACK LogAccessViolation(EXCEPTION_POINTERS* exception) {
         return EXCEPTION_CONTINUE_SEARCH;
     }
     const auto plugin = reinterpret_cast<uintptr_t>(core::SelfModule());
-    core::Log("content test: access violation at 0x%08X (plugin base 0x%08X) on 0x%08X",
-              static_cast<unsigned>(reinterpret_cast<uintptr_t>(record.ExceptionAddress)),
+    HMODULE module = nullptr;
+    wchar_t name[MAX_PATH] = L"?";
+    if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                               GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                           static_cast<LPCWSTR>(record.ExceptionAddress), &module)) {
+        GetModuleFileNameW(module, name, MAX_PATH);
+    }
+    core::Log("content test: access violation at 0x%08X in %ls (plugin base 0x%08X) on 0x%08X",
+              static_cast<unsigned>(reinterpret_cast<uintptr_t>(record.ExceptionAddress)), name,
               static_cast<unsigned>(plugin),
               static_cast<unsigned>(record.ExceptionInformation[1]));
     const auto* stack = reinterpret_cast<const uintptr_t*>(exception->ContextRecord->Esp);
