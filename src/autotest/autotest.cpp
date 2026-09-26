@@ -30,6 +30,10 @@ constexpr wchar_t kAllVehicles[] = L"all-vehicles";
 // The vehicle IDs of vehicles.ide.
 constexpr int32_t kFirstVehicleId = 400;
 constexpr int32_t kLastVehicleId = 611;
+// A list line "stay <seconds>" keeps the new game running after the dumps.
+constexpr char kStayDirective[] = "stay ";
+// How often the game time left is logged while staying.
+constexpr DWORD kStayReportMs = 30000;
 
 using GameFunction = void(__cdecl*)();
 
@@ -37,6 +41,8 @@ GameFunction g_updatePads = nullptr;
 GameFunction g_gameProcess = nullptr;
 std::wstring g_listSource;
 bool g_done = false;
+DWORD g_staySeconds = 0;
+DWORD g_stayEnd = 0;
 
 std::wstring ReadVariable() {
     wchar_t value[MAX_PATH] = {};
@@ -72,6 +78,11 @@ std::vector<int32_t> ReadModelList(const std::wstring& source) {
         end = end == std::string::npos ? text.size() : end;
         std::string line = text.substr(start, end - start);
         line.erase(std::min(line.find('#'), line.size()));
+        if (line.rfind(kStayDirective, 0) == 0) {
+            g_staySeconds = std::strtoul(line.c_str() + sizeof(kStayDirective) - 1, nullptr, 10);
+            start = end + 1;
+            continue;
+        }
         char* parsed = nullptr;
         const long id = std::strtol(line.c_str(), &parsed, 10);
         if (parsed != line.c_str()) {
@@ -157,8 +168,28 @@ void RunAll() {
     for (const int32_t modelId : models) {
         TestModel(modelId);
     }
+    if (g_staySeconds > 0) {
+        core::Log("autotest: staying in the game for %lu s", g_staySeconds);
+        g_stayEnd = GetTickCount() + g_staySeconds * 1000;
+        return;
+    }
     core::Log("autotest: finished");
     game::RequestQuit();
+}
+
+// The game plays on with the world streaming around the player; the loader
+// logs every model it builds meanwhile.
+void Stay() {
+    static DWORD lastReport = GetTickCount();
+    const DWORD now = GetTickCount();
+    if (static_cast<int32_t>(now - g_stayEnd) >= 0) {
+        g_stayEnd = 0;
+        core::Log("autotest: finished");
+        game::RequestQuit();
+    } else if (now - lastReport >= kStayReportMs) {
+        lastReport = now;
+        core::Log("autotest: %lu s left in the game", (g_stayEnd - now) / 1000);
+    }
 }
 
 // Logs where an access violation happened, with the code addresses found on
@@ -204,6 +235,8 @@ void __cdecl UpdatePadsHook() {
 void __cdecl GameProcessHook() {
     if (!g_done) {
         RunAll();
+    } else if (g_stayEnd != 0) {
+        Stay();
     }
     g_gameProcess();
 }
