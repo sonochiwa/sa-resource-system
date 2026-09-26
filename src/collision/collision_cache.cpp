@@ -13,6 +13,7 @@
 
 #include <cstdio>
 #include <map>
+#include <mutex>
 #include <sstream>
 #include <vector>
 
@@ -87,13 +88,21 @@ bool IsWorldObject(registry::AssetType type) {
            type == registry::AssetType::kAnimatedObject;
 }
 
-// The served world object asset an entry of the archive belongs to.
+// The served world object asset an entry of the archive belongs to, by the
+// entry's name; other assets may share a name (an animation library).
 const registry::Asset* Member(const registry::Content& content, const Entry& entry) {
-    const registry::Asset* asset = content.assets.FindByModelName(entry.name);
-    return asset && IsWorldObject(asset->type) && registry::IsServed(asset->type) &&
-                   !asset->glbPath.empty()
-               ? asset
-               : nullptr;
+    static std::once_flag once;
+    static std::map<std::string, const registry::Asset*> byName;
+    std::call_once(once, [&content] {
+        for (const registry::Asset& asset : content.assets.Assets()) {
+            if (IsWorldObject(asset.type) && registry::IsServed(asset.type) &&
+                !asset.glbPath.empty()) {
+                byName.emplace(vfs::PathKey(asset.modelName), &asset);
+            }
+        }
+    });
+    const auto found = byName.find(vfs::PathKey(entry.name));
+    return found != byName.end() ? found->second : nullptr;
 }
 
 // Entries of members from their glb, the others unchanged; a member whose
