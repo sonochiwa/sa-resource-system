@@ -54,6 +54,9 @@
     <ClCompile Include="convert\clothes_converter.cpp">
       <Filter>convert</Filter>
     </ClCompile>
+    <ClCompile Include="convert\clothes_model.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
     <ClCompile Include="convert\clothes_scene.cpp">
       <Filter>convert</Filter>
     </ClCompile>
@@ -281,6 +284,9 @@
       <Filter>verify</Filter>
     </ClCompile>
     <ClCompile Include="verify\anim_verifier.cpp">
+      <Filter>verify</Filter>
+    </ClCompile>
+    <ClCompile Include="verify\clothes_compare.cpp">
       <Filter>verify</Filter>
     </ClCompile>
     <ClCompile Include="verify\clothes_glb.cpp">
@@ -542,6 +548,9 @@
     <ClInclude Include="convert\clothes_converter.h">
       <Filter>convert</Filter>
     </ClInclude>
+    <ClInclude Include="convert\clothes_model.h">
+      <Filter>convert</Filter>
+    </ClInclude>
     <ClInclude Include="convert\clothes_scene.h">
       <Filter>convert</Filter>
     </ClInclude>
@@ -765,6 +774,9 @@
       <Filter>verify</Filter>
     </ClInclude>
     <ClInclude Include="verify\anim_verifier.h">
+      <Filter>verify</Filter>
+    </ClInclude>
+    <ClInclude Include="verify\clothes_compare.h">
       <Filter>verify</Filter>
     </ClInclude>
     <ClInclude Include="verify\clothes_glb.h">
