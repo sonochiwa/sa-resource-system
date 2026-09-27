@@ -88,6 +88,7 @@
 
   <ItemGroup>
     <ClCompile Include="anim_tests.cpp" />
+    <ClCompile Include="model_tests.cpp" />
     <ClCompile Include="ResourceSystemTests.cpp" />
     <ClCompile Include="registry_tests.cpp" />
     <ClCompile Include="test_support.cpp" />
@@ -102,6 +103,9 @@
       <PreprocessorDefinitions>CGLTF_IMPLEMENTATION;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ObjectFileName>$(IntDir)cgltf_%(Filename).obj</ObjectFileName>
     </ClCompile>
+    <ClCompile Include="..\src\model\extras.cpp" />
+    <ClCompile Include="..\src\model\gltf_document.cpp" />
+    <ClCompile Include="..\src\model\transform.cpp" />
     <ClCompile Include="..\src\vfs\file_index.cpp" />
     <ClCompile Include="..\src\vfs\index_cache.cpp" />
     <ClCompile Include="..\src\vfs\layers.cpp" />
@@ -128,6 +132,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="anim_tests.h" />
+    <ClInclude Include="model_tests.h" />
     <ClInclude Include="registry_tests.h" />
     <ClInclude Include="test_support.h" />
     <ClInclude Include="vfs_tests.h" />

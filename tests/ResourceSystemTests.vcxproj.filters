@@ -31,6 +31,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="anim_tests.cpp" />
+    <ClCompile Include="model_tests.cpp" />
     <ClCompile Include="ResourceSystemTests.cpp" />
     <ClCompile Include="registry_tests.cpp" />
     <ClCompile Include="test_support.cpp" />
@@ -48,6 +49,15 @@
       <Filter>src\anim</Filter>
     </ClCompile>
     <ClCompile Include="..\src\model\cgltf_impl.cpp">
+      <Filter>src\model</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\model\extras.cpp">
+      <Filter>src\model</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\model\gltf_document.cpp">
+      <Filter>src\model</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\model\transform.cpp">
       <Filter>src\model</Filter>
     </ClCompile>
     <ClCompile Include="..\src\vfs\file_index.cpp">
@@ -110,6 +120,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="anim_tests.h" />
+    <ClInclude Include="model_tests.h" />
     <ClInclude Include="registry_tests.h" />
     <ClInclude Include="test_support.h" />
     <ClInclude Include="vfs_tests.h" />
