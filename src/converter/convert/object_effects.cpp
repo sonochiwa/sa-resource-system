@@ -14,8 +14,9 @@ namespace {
 constexpr const char* kAttractorNames[] = {"atm",     "seat",          "stop",   "pizza",
                                            "shelter", "triggerScript", "lookAt", "scripted",
                                            "park",    "step"};
-constexpr const char* kInteriorNames[] = {"shop",     "office",     "lounge",    "bedroom", "kitchen",
-                                          "bathroom", "offLicence", "hotelRoom", "misc"};
+constexpr const char* kInteriorNames[] = {"shop",       "office",   "lounge",
+                                          "bedroom",    "kitchen",  "bathroom",
+                                          "offLicence", "hotelRoom", "misc"};
 constexpr uint8_t kInteriorTest = 99;
 constexpr const char* kCoverUsages[] = {"lowCover", "wallToLeft", "wallToRight"};
 constexpr const char* kEscalatorDirections[] = {"down", "up"};

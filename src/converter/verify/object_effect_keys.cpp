@@ -19,8 +19,9 @@ namespace {
 constexpr const char* kAttractorNames[] = {"atm",     "seat",          "stop",   "pizza",
                                            "shelter", "triggerScript", "lookAt", "scripted",
                                            "park",    "step"};
-constexpr const char* kInteriorNames[] = {"shop",     "office",     "lounge",    "bedroom", "kitchen",
-                                          "bathroom", "offLicence", "hotelRoom", "misc"};
+constexpr const char* kInteriorNames[] = {"shop",       "office",   "lounge",
+                                          "bedroom",    "kitchen",  "bathroom",
+                                          "offLicence", "hotelRoom", "misc"};
 constexpr int kInteriorTest = 99;
 constexpr const char* kCoverUsages[] = {"lowCover", "wallToLeft", "wallToRight"};
 constexpr const char* kPaletteNames[] = {"white", "black", "grey", "red"};
@@ -245,9 +246,11 @@ std::string LightNodeKey(const std::array<float, 3>& position, const cgltf_light
     effect.pointLightRange = F(corona, "pointLightRange", 0.0);
     effect.coronaSize = F(corona, "coronaSize", 0.0);
     effect.shadowSize = F(corona, "shadowSize", 0.0);
-    effect.flashType = static_cast<uint8_t>(IndexOf(kFlashNames, corona.StringOr("flash", "constant"), 0));
+    effect.flashType =
+        static_cast<uint8_t>(IndexOf(kFlashNames, corona.StringOr("flash", "constant"), 0));
     effect.coronaReflection = corona.BoolOr("reflection", false) ? 1 : 0;
-    effect.flareType = static_cast<uint8_t>(IndexOf(kFlareNames, corona.StringOr("flare", "none"), 0));
+    effect.flareType =
+        static_cast<uint8_t>(IndexOf(kFlareNames, corona.StringOr("flare", "none"), 0));
     effect.shadowColourMultiplier = static_cast<uint8_t>(I(corona, "shadowIntensity", 0));
     effect.flags = static_cast<uint16_t>((I(corona, "fogType", 0) << 1 & 0x6) |
                                          Bits(kLightFlags, corona.Find("flags")));

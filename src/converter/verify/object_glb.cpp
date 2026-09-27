@@ -157,8 +157,8 @@ private:
             return;
         }
         const JsonValue* breakable = gtasa.Find("breakable");
-        const int rule = breakable != nullptr ? static_cast<int>(breakable->NumberOr("positionRule", 0))
-                                              : 0;
+        const int rule =
+            breakable != nullptr ? static_cast<int>(breakable->NumberOr("positionRule", 0)) : 0;
         state.breakables.push_back(owner + " rule " + std::to_string(rule));
         GeometryState geometry = ReadGeometry(node->mesh, nullptr, problems);
         bool empty = true;
@@ -254,12 +254,13 @@ private:
             const JsonValue* animations = gtasa->Find("uvAnimations");
             for (size_t a = 0; animations != nullptr && a < animations->items.size(); ++a) {
                 const JsonValue& animation = animations->items[a];
+                const float duration = static_cast<float>(animation.NumberOr("duration", 0));
                 std::string line = owner + "/" + key + ": slot " + std::to_string(a) + " " +
-                                   animation.StringOr("name", "") + " " +
-                                   ExactNumber(static_cast<float>(animation.NumberOr("duration", 0)));
+                                   animation.StringOr("name", "") + " " + ExactNumber(duration);
                 const JsonValue* keys = animation.Find("keys");
                 for (size_t k = 0; keys != nullptr && k < keys->items.size(); ++k) {
-                    line += " " + ExactNumber(static_cast<float>(keys->items[k].NumberOr("time", 0)));
+                    const float time = static_cast<float>(keys->items[k].NumberOr("time", 0));
+                    line += " " + ExactNumber(time);
                     const JsonValue* uv = keys->items[k].Find("uv");
                     for (size_t v = 0; uv != nullptr && v < uv->items.size(); ++v) {
                         line += "," + ExactNumber(static_cast<float>(uv->items[v].number));

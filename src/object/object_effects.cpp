@@ -58,8 +58,9 @@ constexpr const char* kFlareNames[] = {"none", "sun", "headlights"};
 constexpr const char* kAttractorNames[] = {"atm",     "seat",          "stop",   "pizza",
                                            "shelter", "triggerScript", "lookAt", "scripted",
                                            "park",    "step"};
-constexpr const char* kInteriorNames[] = {"shop",     "office",     "lounge",    "bedroom", "kitchen",
-                                          "bathroom", "offLicence", "hotelRoom", "misc"};
+constexpr const char* kInteriorNames[] = {"shop",       "office",   "lounge",
+                                          "bedroom",    "kitchen",  "bathroom",
+                                          "offLicence", "hotelRoom", "misc"};
 constexpr const char* kCoverUsages[] = {"lowCover", "wallToLeft", "wallToRight"};
 constexpr const char* kPaletteNames[] = {"white", "black", "grey", "red"};
 constexpr int kCharsPerLine[] = {16, 2, 4, 8};
@@ -222,9 +223,11 @@ LightStream Light(const cgltf_node& node, const core::JsonValue& corona) {
     light.pointLightRange = static_cast<float>(corona.NumberOr("pointLightRange", 0.0));
     light.coronaSize = static_cast<float>(corona.NumberOr("coronaSize", 0.0));
     light.shadowSize = static_cast<float>(corona.NumberOr("shadowSize", 0.0));
-    light.flashType = static_cast<uint8_t>(IndexOf(kFlashNames, corona.StringOr("flash", "constant"), 0));
+    light.flashType =
+        static_cast<uint8_t>(IndexOf(kFlashNames, corona.StringOr("flash", "constant"), 0));
     light.reflection = corona.BoolOr("reflection", false) ? 1 : 0;
-    light.flareType = static_cast<uint8_t>(IndexOf(kFlareNames, corona.StringOr("flare", "none"), 0));
+    light.flareType =
+        static_cast<uint8_t>(IndexOf(kFlareNames, corona.StringOr("flare", "none"), 0));
     light.shadowMultiplier = static_cast<uint8_t>(corona.NumberOr("shadowIntensity", 0.0));
     light.shadowZDistance = static_cast<uint8_t>(corona.NumberOr("shadowZDistance", 0.0));
     const int fogType = static_cast<int>(corona.NumberOr("fogType", 0.0));

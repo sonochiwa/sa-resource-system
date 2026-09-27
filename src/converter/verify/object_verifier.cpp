@@ -70,9 +70,9 @@ void CheckPath(const convert::ObjectContext& context, const char* key, const std
     }
 }
 
-void CheckManifest(const convert::ObjectContext& context, const convert::ModelDefinition& definition,
-                   const convert::SourceModel& model, const JsonValue& manifest,
-                   CompareReport& report) {
+void CheckManifest(const convert::ObjectContext& context,
+                   const convert::ModelDefinition& definition, const convert::SourceModel& model,
+                   const JsonValue& manifest, CompareReport& report) {
     const auto differ = [&](const std::string& what) {
         report.differences.push_back("asset.json " + what);
     };
@@ -98,7 +98,8 @@ void CheckManifest(const convert::ObjectContext& context, const convert::ModelDe
     }
     uint32_t dropped = 0;
     const std::vector<std::string> expected = convert::ObjectFlagNames(definition, flags, dropped);
-    if (NameSet(manifest.Find("flags")) != std::set<std::string>(expected.begin(), expected.end())) {
+    const std::set<std::string> expectedSet(expected.begin(), expected.end());
+    if (NameSet(manifest.Find("flags")) != expectedSet) {
         differ("flags differ from the IDE flags");
     }
     if (dropped != 0) {
@@ -161,7 +162,8 @@ void Print(const CompareReport& report, const std::vector<std::string>& problems
 bool VerifyObject(convert::ObjectContext& context, const convert::ModelDefinition& definition,
                   const std::filesystem::path& glbOverride, bool detailed,
                   ObjectVerification& result) {
-    const std::filesystem::path directory = convert::ObjectAssetDirectory(context.outDir, definition);
+    const std::filesystem::path directory =
+        convert::ObjectAssetDirectory(context.outDir, definition);
     const std::string glbName = convert::AssetSegment(definition.name) + ".glb";
     const std::filesystem::path glbPath =
         glbOverride.empty() ? directory / std::filesystem::u8path(glbName) : glbOverride;
@@ -191,7 +193,8 @@ bool VerifyObject(convert::ObjectContext& context, const convert::ModelDefinitio
         ++result.differences;
         return false;
     }
-    const formats::ColModel* collision = convert::ObjectCollision(context, definition, model, notes);
+    const formats::ColModel* collision =
+        convert::ObjectCollision(context, definition, model, notes);
     BuildObjectReference(model, definition, collision, textures, reference, report.explained);
     CompareStates(reference.model, converted.model, report);
     CompareLines("2dfx", reference.effects, converted.effects, true, report);

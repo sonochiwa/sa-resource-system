@@ -303,7 +303,8 @@ void DescribeAtomicModel(const convert::SourceModel& model,
 
 // The loader names a weapon's root frame after the model (format.md 3.4);
 // animated objects and clumps keep their node names, which animations bind to.
-std::string RootName(const convert::SourceFrame& frame, const convert::ModelDefinition& definition) {
+std::string RootName(const convert::SourceFrame& frame,
+                     const convert::ModelDefinition& definition) {
     return definition.kind == convert::ObjectKind::Weapon ? definition.name : frame.name;
 }
 

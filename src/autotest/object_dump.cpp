@@ -91,7 +91,8 @@ std::string EffectFields(const uint8_t* e, uint8_t type) {
     switch (type) {
     case 0:
         return "rgba=" + Bytes(e, 0x10, 4, false) + " dist=" + Floats(e, 0x14, 4) +
-               Format(" flags=0x%04X", Read<uint16_t>(e, 0x24)) + " bytes=" + Bytes(e, 0x26, 5, false) +
+               Format(" flags=0x%04X", Read<uint16_t>(e, 0x24)) +
+               " bytes=" + Bytes(e, 0x26, 5, false) +
                " dir=" + Bytes(e, 0x2B, 3, true) + " corona=" + TextureName(e, 0x30) +
                " shadowtex=" + TextureName(e, 0x34);
     case 1:
@@ -143,8 +144,8 @@ Lines EffectLines(void* modelInfo) {
 // welding do not show.
 std::string NightLine(const game::RpGeometry* geometry) {
     const auto* base = reinterpret_cast<const uint8_t*>(geometry);
-    const auto* night = Read<const game::RwRGBA*>(base, static_cast<size_t>(
-                                                            Global(game::kNightColourPluginOffset)));
+    const auto offset = static_cast<size_t>(Global(game::kNightColourPluginOffset));
+    const auto* night = Read<const game::RwRGBA*>(base, offset);
     if (!night) {
         return "night none";
     }
@@ -186,8 +187,12 @@ Lines BreakableLines(const game::RpGeometry* geometry) {
     for (size_t t = 0; t < triangles; ++t) {
         for (size_t c = 0; c < 3; ++c) {
             const uint16_t v = corners[t * 3 + c];
-            const double values[9] = {positions[v].x, positions[v].y, positions[v].z,
-                                      uvs[v].u,       uvs[v].v,       static_cast<double>(colours[v].red),
+            const double values[9] = {positions[v].x,
+                                      positions[v].y,
+                                      positions[v].z,
+                                      uvs[v].u,
+                                      uvs[v].v,
+                                      static_cast<double>(colours[v].red),
                                       static_cast<double>(colours[v].green),
                                       static_cast<double>(colours[v].blue),
                                       static_cast<double>(colours[v].alpha)};
@@ -211,9 +216,10 @@ Lines BreakableLines(const game::RpGeometry* geometry) {
         for (size_t t = 0; t < triangles; ++t) {
             used += triangleMaterials[t] == m ? 1 : 0;
         }
-        fragments.push_back(Format("  fragment tex=%s col=", textures[m] ? textures[m]->name : "-") +
-                            Exact(floats[m * 3]) + "," + Exact(floats[m * 3 + 1]) + "," +
-                            Exact(floats[m * 3 + 2]) + Format(" tris=%u", static_cast<unsigned>(used)));
+        const char* texture = textures[m] ? textures[m]->name : "-";
+        fragments.push_back(Format("  fragment tex=%s col=", texture) + Exact(floats[m * 3]) + "," +
+                            Exact(floats[m * 3 + 1]) + "," + Exact(floats[m * 3 + 2]) +
+                            Format(" tris=%u", static_cast<unsigned>(used)));
     }
     std::sort(fragments.begin(), fragments.end());
     lines.insert(lines.end(), fragments.begin(), fragments.end());

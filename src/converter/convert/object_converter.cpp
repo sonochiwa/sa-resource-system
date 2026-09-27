@@ -165,7 +165,8 @@ bool HudTextures(ObjectContext& context, const ModelDefinition& definition,
     }
     for (const std::string& name : *names) {
         const std::string lower = ToLowerAscii(name);
-        if (lower != definition.lower + kIconSuffix && lower != definition.lower + kCrosshairSuffix) {
+        if (lower != definition.lower + kIconSuffix &&
+            lower != definition.lower + kCrosshairSuffix) {
             continue;
         }
         const TextureImage* image = context.textures.Image(context.archives, context.session,
@@ -190,7 +191,8 @@ void NoteSource(const SourceModel& source, std::vector<std::string>& notes) {
 
 bool IsConverted(const ObjectContext& context, const ModelDefinition* definition) {
     return definition != nullptr &&
-           std::find(context.models.begin(), context.models.end(), definition) != context.models.end();
+           std::find(context.models.begin(), context.models.end(), definition) !=
+               context.models.end();
 }
 
 std::filesystem::path ObjectAssetDirectory(const std::filesystem::path& outDir,
