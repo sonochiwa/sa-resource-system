@@ -10,11 +10,13 @@
 
 namespace convert {
 
-// Read-only access to the game directory: files inside models\gta3.img by
-// name, and loose files by path relative to the game directory.
+// Read-only access to the game directory: files inside one IMG archive
+// (models\gta3.img unless Open names another) by name, and loose files by
+// path relative to the game directory.
 class GameFiles {
 public:
-    bool Open(const std::filesystem::path& gameDir, std::string& error);
+    bool Open(const std::filesystem::path& gameDir, std::string& error,
+              const std::string& archivePath = "models/gta3.img");
 
     // name is the IMG entry name, compared case-insensitively.
     bool HasImgEntry(const std::string& name) const;
@@ -33,6 +35,7 @@ public:
 
 private:
     std::filesystem::path root;
+    std::string archiveName;
     ImgArchive archive;
     std::map<std::string, size_t> entries;
 };

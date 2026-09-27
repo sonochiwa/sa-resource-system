@@ -117,11 +117,17 @@ bool MaterialBuilder::WriteEnvMap(JsonWriter& json, const SourceMaterial& materi
     if (env->hasTexture[0]) {
         std::string reference;
         if (!textures.ReferenceFor(env->textures[0], reference, error)) {
-            error = where + ": environment map: " + error;
-            return false;
+            if (!dropUnresolved) {
+                error = where + ": environment map: " + error;
+                return false;
+            }
+            notes.push_back(where + ": environment map: " + error + "; dropped");
+            error.clear();
         }
         json.StringField("mode", EnvMapModeForTexture(env->textures[0]));
-        json.StringField("texture", reference);
+        if (!reference.empty()) {
+            json.StringField("texture", reference);
+        }
     } else {
         json.StringField("mode", "camera");
     }
@@ -145,8 +151,13 @@ bool MaterialBuilder::WriteSpecular(JsonWriter& json, const SourceMaterial& mate
     }
     std::string reference;
     if (!textures.ReferenceFor(material.specularMaterial.texture, reference, error)) {
-        error = where + ": specular: " + error;
-        return false;
+        if (!dropUnresolved) {
+            error = where + ": specular: " + error;
+            return false;
+        }
+        notes.push_back(where + ": specular material dropped: " + error);
+        error.clear();
+        return true;
     }
     json.BeginObjectField("specular");
     json.FloatField("factor", material.specularMaterial.level);

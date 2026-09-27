@@ -104,6 +104,10 @@
     <ClCompile Include="convert\collision_builder.cpp" />
     <ClCompile Include="convert\colour_space.cpp" />
     <ClCompile Include="convert\convert_command.cpp" />
+    <ClCompile Include="convert\cutscene_command.cpp" />
+    <ClCompile Include="convert\cutscene_data.cpp" />
+    <ClCompile Include="convert\cutscene_models.cpp" />
+    <ClCompile Include="convert\cutscene_scene.cpp" />
     <ClCompile Include="convert\data_converter.cpp" />
     <ClCompile Include="convert\dff_model.cpp" />
     <ClCompile Include="convert\dff_plugins.cpp" />
@@ -126,6 +130,7 @@
     <ClCompile Include="convert\ped_manifest.cpp" />
     <ClCompile Include="convert\ped_scene.cpp" />
     <ClCompile Include="convert\skeleton_extras.cpp" />
+    <ClCompile Include="convert\skin_data.cpp" />
     <ClCompile Include="convert\surface_names.cpp" />
     <ClCompile Include="convert\texture_binder.cpp" />
     <ClCompile Include="convert\texture_cache_seed.cpp" />
@@ -196,6 +201,8 @@
     <ClCompile Include="verify\anim_key_compare.cpp" />
     <ClCompile Include="verify\anim_rebuild.cpp" />
     <ClCompile Include="verify\anim_verifier.cpp" />
+    <ClCompile Include="verify\clump_state.cpp" />
+    <ClCompile Include="verify\cutscene_verifier.cpp" />
     <ClCompile Include="verify\dff_state.cpp" />
     <ClCompile Include="verify\ped_compare.cpp" />
     <ClCompile Include="verify\ped_state.cpp" />
@@ -507,6 +514,10 @@
     <ClInclude Include="convert\collision_builder.h" />
     <ClInclude Include="convert\colour_space.h" />
     <ClInclude Include="convert\convert_command.h" />
+    <ClInclude Include="convert\cutscene_command.h" />
+    <ClInclude Include="convert\cutscene_data.h" />
+    <ClInclude Include="convert\cutscene_models.h" />
+    <ClInclude Include="convert\cutscene_scene.h" />
     <ClInclude Include="convert\data_converter.h" />
     <ClInclude Include="convert\data_sections.h" />
     <ClInclude Include="convert\dff_model.h" />
@@ -530,6 +541,7 @@
     <ClInclude Include="convert\ped_manifest.h" />
     <ClInclude Include="convert\ped_scene.h" />
     <ClInclude Include="convert\skeleton_extras.h" />
+    <ClInclude Include="convert\skin_data.h" />
     <ClInclude Include="convert\surface_names.h" />
     <ClInclude Include="convert\texture_binder.h" />
     <ClInclude Include="convert\texture_cache_seed.h" />
@@ -594,6 +606,8 @@
     <ClInclude Include="verify\anim_key_compare.h" />
     <ClInclude Include="verify\anim_rebuild.h" />
     <ClInclude Include="verify\anim_verifier.h" />
+    <ClInclude Include="verify\clump_state.h" />
+    <ClInclude Include="verify\cutscene_verifier.h" />
     <ClInclude Include="verify\dff_state.h" />
     <ClInclude Include="verify\ped_compare.h" />
     <ClInclude Include="verify\ped_state.h" />

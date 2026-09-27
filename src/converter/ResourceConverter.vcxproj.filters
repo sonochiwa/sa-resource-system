@@ -54,6 +54,18 @@
     <ClCompile Include="convert\convert_command.cpp">
       <Filter>convert</Filter>
     </ClCompile>
+    <ClCompile Include="convert\cutscene_command.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
+    <ClCompile Include="convert\cutscene_data.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
+    <ClCompile Include="convert\cutscene_models.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
+    <ClCompile Include="convert\cutscene_scene.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
     <ClCompile Include="convert\data_converter.cpp">
       <Filter>convert</Filter>
     </ClCompile>
@@ -118,6 +130,9 @@
       <Filter>convert</Filter>
     </ClCompile>
     <ClCompile Include="convert\skeleton_extras.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
+    <ClCompile Include="convert\skin_data.cpp">
       <Filter>convert</Filter>
     </ClCompile>
     <ClCompile Include="convert\surface_names.cpp">
@@ -269,6 +284,12 @@
       <Filter>verify</Filter>
     </ClCompile>
     <ClCompile Include="verify\anim_verifier.cpp">
+      <Filter>verify</Filter>
+    </ClCompile>
+    <ClCompile Include="verify\clump_state.cpp">
+      <Filter>verify</Filter>
+    </ClCompile>
+    <ClCompile Include="verify\cutscene_verifier.cpp">
       <Filter>verify</Filter>
     </ClCompile>
     <ClCompile Include="verify\dff_state.cpp">
@@ -524,6 +545,18 @@
     <ClInclude Include="convert\convert_command.h">
       <Filter>convert</Filter>
     </ClInclude>
+    <ClInclude Include="convert\cutscene_command.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\cutscene_data.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\cutscene_models.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\cutscene_scene.h">
+      <Filter>convert</Filter>
+    </ClInclude>
     <ClInclude Include="convert\data_converter.h">
       <Filter>convert</Filter>
     </ClInclude>
@@ -591,6 +624,9 @@
       <Filter>convert</Filter>
     </ClInclude>
     <ClInclude Include="convert\skeleton_extras.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\skin_data.h">
       <Filter>convert</Filter>
     </ClInclude>
     <ClInclude Include="convert\surface_names.h">
@@ -735,6 +771,12 @@
       <Filter>verify</Filter>
     </ClInclude>
     <ClInclude Include="verify\anim_verifier.h">
+      <Filter>verify</Filter>
+    </ClInclude>
+    <ClInclude Include="verify\clump_state.h">
+      <Filter>verify</Filter>
+    </ClInclude>
+    <ClInclude Include="verify\cutscene_verifier.h">
       <Filter>verify</Filter>
     </ClInclude>
     <ClInclude Include="verify\dff_state.h">

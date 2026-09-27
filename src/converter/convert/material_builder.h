@@ -23,6 +23,11 @@ public:
 
     bool MaterialFor(const SourceMaterial& material, const std::string& where, int& index,
                      std::string& error);
+    // An environment map or specular texture no dictionary of the model has
+    // is dropped with a note instead of failing the material: the game finds
+    // no texture for it either (models loaded by name have no vehicle.txd
+    // parent).
+    void DropUnresolvedEffectTextures() { dropUnresolved = true; }
     // glTF materials whose texture is a paintjob placeholder (remap), with the
     // DFF material they came from.
     const std::map<int, SourceMaterial>& RemapMaterials() const { return remapMaterials; }
@@ -49,6 +54,7 @@ private:
     std::map<std::string, int> byContent;
     std::map<std::string, int> nameUses;
     std::map<int, SourceMaterial> remapMaterials;
+    bool dropUnresolved = false;
 };
 
 }

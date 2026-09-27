@@ -22,7 +22,10 @@
 // weights and inverse bind matrices, and an asset.json from the peds.ide line.
 // Every model-less texture dictionary (HUD, fonts, menus, loading screens,
 // radar tiles, particles, effects, grass, script sprites) becomes a folder of
-// PNG files with a textureSet manifest.
+// PNG files with a textureSet manifest. Models the game loads only by name
+// (cutscene.img, and the gta3.img specials without the stock ped skeleton)
+// become clumps whose frames keep their names and bone IDs, and the cutscene
+// definition and camera path files of cuts.img are copied as data files.
 //
 // verify reads a converted glb back with cgltf, regenerates the vanilla frame
 // names, material colours and texture names the loader would produce, and
@@ -74,10 +77,12 @@ void PrintUsage() {
                  "  ResourceConverter inspect <gameDir> <outDir>\n"
                  "  ResourceConverter convert <gameDir> <outDir> "
                  "[--asset vehicles | vehicles/<name> | anims | anims/<name> | peds | "
-                 "peds/<name> | texturesets | texturesets/<name>]... [--verify]\n"
+                 "peds/<name> | texturesets | texturesets/<name> | cutscenes | "
+                 "cutscenes/<name>]... [--verify]\n"
                  "  ResourceConverter verify <gameDir> <outDir> "
                  "[--asset vehicles | vehicles/<name> | anims | anims/<name> | peds | "
-                 "peds/<name> | texturesets | texturesets/<name>]... [--glb <file>]\n"
+                 "peds/<name> | texturesets | texturesets/<name> | cutscenes | "
+                 "cutscenes/<name>]... [--glb <file>]\n"
                  "  ResourceConverter convert-data <gameDir> <outDir>\n");
 }
 

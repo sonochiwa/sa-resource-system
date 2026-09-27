@@ -28,4 +28,8 @@ bool ListPedSources(GameFiles& files, const std::filesystem::path& gameDir,
                     std::vector<PedSource>& peds, std::vector<std::string>& skipped,
                     std::string& error);
 
+// Node count of the HAnim hierarchy of an IMG DFF with one skinned clump; 0
+// for any other DFF.
+size_t SkinnedHierarchyNodes(GameFiles& files, const std::string& entry);
+
 }

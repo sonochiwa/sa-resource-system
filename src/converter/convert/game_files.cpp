@@ -5,15 +5,11 @@
 
 namespace convert {
 
-namespace {
-
-constexpr const char* kVehicleArchive = "models/gta3.img";
-
-}
-
-bool GameFiles::Open(const std::filesystem::path& gameDir, std::string& error) {
+bool GameFiles::Open(const std::filesystem::path& gameDir, std::string& error,
+                     const std::string& archivePath) {
     root = gameDir;
-    if (!archive.Open(root / std::filesystem::u8path(kVehicleArchive), error)) {
+    archiveName = archivePath;
+    if (!archive.Open(root / std::filesystem::u8path(archiveName), error)) {
         return false;
     }
     const std::vector<ImgEntry>& list = archive.Entries();
@@ -40,7 +36,7 @@ bool GameFiles::ReadImgEntry(const std::string& name, std::vector<uint8_t>& byte
                              std::string& error) {
     const auto found = entries.find(ToLowerAscii(name));
     if (found == entries.end()) {
-        error = std::string(kVehicleArchive) + " has no entry " + name;
+        error = archiveName + " has no entry " + name;
         return false;
     }
     return archive.ReadEntry(archive.Entries()[found->second], bytes, error);
