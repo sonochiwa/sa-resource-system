@@ -122,7 +122,9 @@ game::RpGeometry* CreateGeometry(const MeshData& mesh, const std::vector<Materia
     geometry->morphTarget[0].boundingSphere = sphere;
     game::RpGeometryUnlock(geometry);
 
-    if (!mesh.nightColors.empty() && geometry->preLitLum) {
+    // The game reads night colours of geometry without prelight too (the day
+    // colours then stay unset), as some world object DFFs have them.
+    if (!mesh.nightColors.empty()) {
         AttachNightColours(mesh, geometry);
     }
     return geometry;
