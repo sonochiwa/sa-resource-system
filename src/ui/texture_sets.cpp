@@ -139,6 +139,7 @@ bool ReadTextureSet(const std::wstring& directory, const std::string& path, Text
         error = "asset.json cannot be read: " + error;
         return false;
     }
+    set.manifestText.assign(text.begin(), text.end());
     const core::JsonValue& manifest = set.manifest;
     if (!manifest.IsObject() || manifest.NumberOr("formatVersion", 0.0) != 1.0 ||
         manifest.StringOr("type", "") != "textureSet") {
@@ -159,7 +160,14 @@ bool ReadTextureSet(const std::wstring& directory, const std::string& path, Text
                       core::Narrow(file).c_str());
             continue;
         }
-        set.files.push_back({name, directory + L"\\" + file});
+        TextureFile entry = {name, directory + L"\\" + file};
+        WIN32_FILE_ATTRIBUTE_DATA data = {};
+        if (GetFileAttributesExW(entry.path.c_str(), GetFileExInfoStandard, &data)) {
+            entry.size = static_cast<uint64_t>(data.nFileSizeHigh) << 32 | data.nFileSizeLow;
+            entry.writeTime = static_cast<uint64_t>(data.ftLastWriteTime.dwHighDateTime) << 32 |
+                              data.ftLastWriteTime.dwLowDateTime;
+        }
+        set.files.push_back(std::move(entry));
     }
     return true;
 }

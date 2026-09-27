@@ -2,7 +2,9 @@
 
 #include "ui/texture_sets.h"
 
+#include <cstddef>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 namespace ui {
@@ -15,5 +17,15 @@ namespace ui {
 // values auto, no mipmaps, linear, repeat). A folder without PNG files is
 // an empty dictionary, as some vanilla TXDs are. Empty when no PNG decodes.
 std::vector<uint8_t> BuildSetDictionary(const TextureSet& set);
+
+// The store name and stamp of a folder's cooked dictionary.
+std::string SetCookName(const TextureSet& set);
+uint64_t SetCookStamp(const TextureSet& set);
+
+// The TXD file of a folder: its cooked copy when that is current, else built
+// and then cooked. The TXD starts at payloadOffset. False when it does not
+// build.
+bool ReadSetDictionary(const TextureSet& set, std::vector<uint8_t>& bytes,
+                       size_t& payloadOffset);
 
 }  // namespace ui

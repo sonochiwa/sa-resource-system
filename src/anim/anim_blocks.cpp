@@ -1,5 +1,7 @@
 #include "anim/anim_blocks.h"
 
+#include "cook/asset_stamps.h"
+#include "cook/cook_store.h"
 #include "core/log.h"
 #include "core/module.h"
 #include "game/anim_addresses.h"
@@ -15,6 +17,9 @@ namespace anim {
 namespace {
 
 using RegisterAnimBlockFunction = int32_t(__cdecl*)(const char*);
+
+// The cooked file of a streamed block: its ANP3 package.
+constexpr char kCookSuffix[] = "anp3";
 
 std::map<int32_t, BoundBlock> g_bound;
 
@@ -86,10 +91,17 @@ size_t BindAnimationBlocks(const registry::Content& content) {
         block.image = Read<uint8_t>(info, game::kInfoImage);
         block.offset = Read<uint32_t>(info, game::kInfoCdPosition);
         block.sectors = Read<uint32_t>(info, game::kInfoCdSize);
-        if (vfs::BindFile(id, asset.glbPath, asset.glbSize) == 0) {
+        const std::string name = cook::AssetCookName(asset, kCookSuffix);
+        const uint64_t stamp = cook::AssetStamp(content, asset, kCookSuffix, false);
+        cook::CookedFile cooked;
+        const bool bound = cook::Find(name, stamp, cooked)
+                               ? vfs::BindFile(id, cooked.path, cooked.size) != 0
+                               : vfs::BindFile(id, asset.glbPath, asset.glbSize) != 0;
+        if (!bound) {
             core::Log("anim: %s: cannot bind block %d", asset.path.c_str(), index);
             continue;
         }
+        cook::SetTarget(id, name, stamp);
         g_bound[index] = std::move(block);
     }
     return g_bound.size();

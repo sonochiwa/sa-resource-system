@@ -1,5 +1,6 @@
 #include "ui/dictionary_hooks.h"
 
+#include "cook/cook_store.h"
 #include "core/log.h"
 #include "core/module.h"
 #include "core/pattern_hook.h"
@@ -10,6 +11,7 @@
 #include "game/ui_addresses.h"
 #include "ui/set_dictionary.h"
 #include "ui/texture_sets.h"
+#include "vfs/virtual_image.h"
 
 #include <windows.h>
 
@@ -59,8 +61,8 @@ const TextureSet* SetForPath(const char* path) {
 }
 
 // The game's own reader creates the textures, as for the TXD file.
-bool LoadTxdFromMemory(int32_t index, std::vector<uint8_t>& file) {
-    game::RwMemory memory = {file.data(), static_cast<uint32_t>(file.size())};
+bool LoadTxdFromMemory(int32_t index, const uint8_t* data, size_t size) {
+    game::RwMemory memory = {data, static_cast<uint32_t>(size)};
     game::RwStream* stream = game::RwStreamOpen(game::kStreamMemory, game::kStreamRead, &memory);
     if (!stream) {
         return false;
@@ -71,8 +73,8 @@ bool LoadTxdFromMemory(int32_t index, std::vector<uint8_t>& file) {
     return loaded;
 }
 
-game::RwTexDictionary* ReadDictionaryFromMemory(std::vector<uint8_t>& file) {
-    game::RwMemory memory = {file.data(), static_cast<uint32_t>(file.size())};
+game::RwTexDictionary* ReadDictionaryFromMemory(const uint8_t* data, size_t size) {
+    game::RwMemory memory = {data, static_cast<uint32_t>(size)};
     game::RwStream* stream = game::RwStreamOpen(game::kStreamMemory, game::kStreamRead, &memory);
     if (!stream) {
         return nullptr;
@@ -89,8 +91,10 @@ game::RwTexDictionary* ReadDictionaryFromMemory(std::vector<uint8_t>& file) {
 
 bool __cdecl LoadTxdFileHook(int32_t index, const char* path) {
     if (const TextureSet* set = SetForPath(path)) {
-        std::vector<uint8_t> file = BuildSetDictionary(*set);
-        if (!file.empty() && LoadTxdFromMemory(index, file)) {
+        std::vector<uint8_t> file;
+        size_t offset = 0;
+        if (ReadSetDictionary(*set, file, offset) &&
+            LoadTxdFromMemory(index, file.data() + offset, file.size() - offset)) {
             core::Log("ui: %s (slot %d) built from %s", path, index, set->path.c_str());
             return true;
         }
@@ -102,8 +106,12 @@ bool __cdecl LoadTxdFileHook(int32_t index, const char* path) {
 
 game::RwTexDictionary* __cdecl LoadTexDictionaryHook(const char* path) {
     if (const TextureSet* set = SetForPath(path)) {
-        std::vector<uint8_t> file = BuildSetDictionary(*set);
-        game::RwTexDictionary* dictionary = file.empty() ? nullptr : ReadDictionaryFromMemory(file);
+        std::vector<uint8_t> file;
+        size_t offset = 0;
+        game::RwTexDictionary* dictionary =
+            ReadSetDictionary(*set, file, offset)
+                ? ReadDictionaryFromMemory(file.data() + offset, file.size() - offset)
+                : nullptr;
         if (dictionary) {
             core::Log("ui: %s built from %s", path, set->path.c_str());
             return dictionary;
@@ -166,6 +174,28 @@ bool CreateDictionaryHooks() {
     }
     g_active = true;
     return true;
+}
+
+size_t BindStreamedDictionaries() {
+    if (!g_active) {
+        return 0;
+    }
+    if (!g_streamedSlotsBound) {
+        BindStreamedSlots();
+    }
+    size_t bound = 0;
+    for (const auto& [slot, set] : g_streamedSlots) {
+        const int32_t streamingId = game::kTxdBase + slot;
+        const std::string name = SetCookName(*set);
+        const uint64_t stamp = SetCookStamp(*set);
+        cook::CookedFile cooked;
+        if (cook::Find(name, stamp, cooked) &&
+            vfs::BindFile(streamingId, cooked.path, cooked.size) != 0) {
+            ++bound;
+        }
+        cook::SetTarget(streamingId, name, stamp);
+    }
+    return bound;
 }
 
 std::vector<uint8_t> BuildStreamedDictionary(int32_t txdIndex) {

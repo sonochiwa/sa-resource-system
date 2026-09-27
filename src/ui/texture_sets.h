@@ -19,6 +19,9 @@ struct TextureFile {
     // The texture name: the file name without .png.
     std::string name;
     std::wstring path;
+    uint64_t size = 0;
+    // FILETIME of the last write.
+    uint64_t writeTime = 0;
 };
 
 struct TextureSet {
@@ -32,6 +35,8 @@ struct TextureSet {
     // (radar00); empty for one loaded by path.
     std::string slotName;
     core::JsonValue manifest;
+    // The manifest as read, for the stamp of the cooked dictionary.
+    std::string manifestText;
     std::vector<TextureFile> files;
 };
 

@@ -4,6 +4,9 @@
 #include "anim/anp3_writer.h"
 #include "anim/anpk_writer.h"
 #include "anim/library.h"
+#include "cook/asset_stamps.h"
+#include "cook/cook_store.h"
+#include "cook/cooked_file.h"
 #include "core/file.h"
 #include "core/log.h"
 #include "core/pattern_hook.h"
@@ -79,9 +82,9 @@ std::string PackageName(const std::vector<uint8_t>& ifp) {
 }
 
 // Runs the game's loader over a package in memory.
-void LoadPackage(const std::vector<uint8_t>& package, bool compressed,
+void LoadPackage(const uint8_t* data, size_t size, bool compressed,
                  UncompressedList uncompressed) {
-    game::RwMemory memory = {package.data(), static_cast<uint32_t>(package.size())};
+    game::RwMemory memory = {data, static_cast<uint32_t>(size)};
     game::RwStream* stream = game::RwStreamOpen(game::kStreamMemory, game::kStreamRead, &memory);
     if (!stream) {
         core::Log("anim: cannot open a memory stream");
@@ -161,8 +164,10 @@ void LoadGlb(game::RwStream* stream, std::vector<uint8_t>& glb, bool compressed,
     std::string error;
     if (ReadRest(stream, length, glb) &&
         BuildPackage(glb, block->name, false, package, error)) {
-        LoadPackage(package, compressed, uncompressed);
+        LoadPackage(package.data(), package.size(), compressed, uncompressed);
         Notify(block->name);
+        cook::SaveTarget(streamingId,
+                         cook::WriteCooked(cook::Kind::kAnimationPackage, {}, package));
         return;
     }
     core::Log("anim: %s: %s; loading the IFP", block->name.c_str(),
@@ -171,8 +176,28 @@ void LoadGlb(game::RwStream* stream, std::vector<uint8_t>& glb, bool compressed,
         core::Log("anim: %s: no IFP to fall back to; the block stays empty", block->name.c_str());
         return;
     }
-    LoadPackage(package, compressed, uncompressed);
+    LoadPackage(package.data(), package.size(), compressed, uncompressed);
     Notify(block->name);
+}
+
+// A streamed block bound to its cooked package: the game's loader reads it
+// from the stream as it would an IFP.
+bool LoadCooked(game::RwStream* stream, bool compressed, UncompressedList uncompressed) {
+    const uint8_t* data = nullptr;
+    size_t size = 0;
+    cook::CookedView view;
+    if (!game::MemoryStreamBytes(stream, data, size) || !cook::ReadCooked(data, size, view) ||
+        view.kind != cook::Kind::kAnimationPackage) {
+        return false;
+    }
+    game::RwStreamSkip(stream, static_cast<uint32_t>(view.payloadOffset));
+    g_loadAnimFile(stream, compressed, uncompressed);
+    const int32_t index = streaming::ConvertingId() - game::kIfpBase;
+    const BoundBlock* block = FindBoundBlock(index);
+    if (block) {
+        Notify(block->name);
+    }
+    return true;
 }
 
 // IFP data: ped.ifp at start-up, a cutscene, or a block no library serves.
@@ -188,23 +213,41 @@ void LoadIfp(game::RwStream* stream, std::vector<uint8_t>& ifp, bool compressed,
     const registry::Asset* library = g_serve ? FindServedLibrary(name.c_str()) : nullptr;
     if (library) {
         const bool anpk = std::memcmp(ifp.data(), "ANPK", 4) == 0;
+        const registry::Content* content = registry::ActiveContent();
+        const char* suffix = anpk ? "anpk" : "anp3";
+        const std::string cookName = cook::AssetCookName(*library, suffix);
+        const uint64_t stamp = content ? cook::AssetStamp(*content, *library, suffix, false) : 0;
         std::vector<uint8_t> glb;
         std::vector<uint8_t> package;
+        cook::CookedView view;
+        if (content && cook::Load(cookName, stamp, package) &&
+            cook::ReadCooked(package.data(), package.size(), view)) {
+            LoadPackage(view.payload, view.payloadSize, compressed, uncompressed);
+            Notify(name);
+            return;
+        }
         std::string error = "cannot read the glb";
         if (core::ReadWholeFile(library->glbPath, glb) &&
             BuildPackage(glb, name, anpk, package, error)) {
-            LoadPackage(package, compressed, uncompressed);
+            LoadPackage(package.data(), package.size(), compressed, uncompressed);
             Notify(name);
+            if (content) {
+                cook::Save(cookName, stamp,
+                           cook::WriteCooked(cook::Kind::kAnimationPackage, {}, package));
+            }
             return;
         }
         core::Log("anim: %s: %s; loading the IFP", library->path.c_str(), error.c_str());
     }
-    LoadPackage(ifp, compressed, uncompressed);
+    LoadPackage(ifp.data(), ifp.size(), compressed, uncompressed);
     Notify(name);
 }
 
 void __cdecl LoadAnimFileHook(game::RwStream* stream, bool compressed,
                               UncompressedList uncompressed) {
+    if (LoadCooked(stream, compressed, uncompressed)) {
+        return;
+    }
     std::vector<uint8_t> header(kHeaderSize);
     if (ReadStream(stream, header.data(), kHeaderSize) != kHeaderSize) {
         core::Log("anim: an animation package ends in its header");
