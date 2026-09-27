@@ -75,7 +75,8 @@ inline constexpr core::CodeSite kRenderFunctions[] = {
     Site("_rwD3D9EnableClippingIfNeeded", 0x756D90, "\xA1\x24\x7B\xC9\x00\x56\x8B\x30"),
     Site("RwFrameGetLTM", 0x7F0990, "\x56\x8B\x74\x24\x08\x8B\x86\xA0\x00\x00\x00"),
     Site("RpSkinGeometryGetSkin", 0x7C7550, "\x8B\x44\x24\x04\x8B\x0D\xA8\x78\xC9\x00"),
-    Site("_rpD3D9SkinVertexShaderMatrixUpdate", 0x7C78A0, "\x8B\x44\x24\x08\x8B\x0D\xA4\x78\xC9\x00"),
+    Site("_rpD3D9SkinVertexShaderMatrixUpdate", 0x7C78A0,
+         "\x8B\x44\x24\x08\x8B\x0D\xA4\x78\xC9\x00"),
 };
 
 enum RenderFunction : size_t {

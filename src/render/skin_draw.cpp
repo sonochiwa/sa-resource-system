@@ -49,6 +49,7 @@ bool SkinFits(game::RpAtomic* atomic) {
 }
 
 void __cdecl Begin(void* object, uint32_t type, void* descriptor) {
+    CountPbrAtomic();
     g_atomic = static_cast<game::RpAtomic*>(object);
     g_supported = g_enabled && SkinFits(g_atomic);
     g_header = nullptr;

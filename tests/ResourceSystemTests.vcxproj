@@ -54,7 +54,7 @@
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp17</LanguageStandard>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
-      <AdditionalIncludeDirectories>$(SolutionDir)src;$(SolutionDir)tests;$(SolutionDir)vendor\miniz\include;$(SolutionDir)vendor\cgltf\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(SolutionDir)src;$(SolutionDir)tests;$(SolutionDir)vendor\miniz\include;$(SolutionDir)vendor\cgltf\include;$(SolutionDir)vendor\stb\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>WIN32;_DEBUG;_CONSOLE;_CRT_SECURE_NO_WARNINGS;WIN32_LEAN_AND_MEAN;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
     </ClCompile>
@@ -72,7 +72,7 @@
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp17</LanguageStandard>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
-      <AdditionalIncludeDirectories>$(SolutionDir)src;$(SolutionDir)tests;$(SolutionDir)vendor\miniz\include;$(SolutionDir)vendor\cgltf\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(SolutionDir)src;$(SolutionDir)tests;$(SolutionDir)vendor\miniz\include;$(SolutionDir)vendor\cgltf\include;$(SolutionDir)vendor\stb\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <IntrinsicFunctions>true</IntrinsicFunctions>
       <PreprocessorDefinitions>WIN32;NDEBUG;_CONSOLE;_CRT_SECURE_NO_WARNINGS;WIN32_LEAN_AND_MEAN;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
@@ -90,6 +90,7 @@
     <ClCompile Include="anim_tests.cpp" />
     <ClCompile Include="ResourceSystemTests.cpp" />
     <ClCompile Include="registry_tests.cpp" />
+    <ClCompile Include="render_tests.cpp" />
     <ClCompile Include="test_support.cpp" />
     <ClCompile Include="vfs_tests.cpp" />
     <ClCompile Include="..\src\anim\anp3_writer.cpp" />
@@ -102,6 +103,11 @@
       <PreprocessorDefinitions>CGLTF_IMPLEMENTATION;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ObjectFileName>$(IntDir)cgltf_%(Filename).obj</ObjectFileName>
     </ClCompile>
+    <ClCompile Include="..\src\model\extras.cpp" />
+    <ClCompile Include="..\src\model\gltf_document.cpp" />
+    <ClCompile Include="..\src\model\pbr_spec.cpp" />
+    <ClCompile Include="..\src\model\tangents.cpp" />
+    <ClCompile Include="..\src\model\transform.cpp" />
     <ClCompile Include="..\src\vfs\file_index.cpp" />
     <ClCompile Include="..\src\vfs\index_cache.cpp" />
     <ClCompile Include="..\src\vfs\layers.cpp" />
@@ -116,6 +122,13 @@
     <ClCompile Include="..\src\registry\manifest_reader.cpp" />
     <ClCompile Include="..\src\registry\ped_ide_line.cpp" />
     <ClCompile Include="..\src\registry\vehicle_ide_line.cpp" />
+    <ClCompile Include="..\src\texture\image.cpp" />
+    <ClCompile Include="..\src\texture\stb_image_impl.cpp">
+      <WarningLevel>Level3</WarningLevel>
+      <TreatWarningAsError>false</TreatWarningAsError>
+      <PreprocessorDefinitions>STB_IMAGE_IMPLEMENTATION;STBI_ONLY_PNG;STBI_ONLY_JPEG;STBI_NO_STDIO;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <ObjectFileName>$(IntDir)stb_%(Filename).obj</ObjectFileName>
+    </ClCompile>
     <ClCompile Include="..\src\core\file.cpp" />
     <ClCompile Include="..\src\core\json.cpp" />
     <ClCompile Include="..\src\core\log.cpp" />
@@ -129,6 +142,7 @@
   <ItemGroup>
     <ClInclude Include="anim_tests.h" />
     <ClInclude Include="registry_tests.h" />
+    <ClInclude Include="render_tests.h" />
     <ClInclude Include="test_support.h" />
     <ClInclude Include="vfs_tests.h" />
   </ItemGroup>

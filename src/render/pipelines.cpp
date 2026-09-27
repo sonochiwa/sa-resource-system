@@ -73,11 +73,13 @@ void RenderStock(game::RenderCallback stock, game::RwResEntry* entry, void* obje
 // Opaque PBR meshes first, then the stock meshes in their order, then the
 // blended PBR meshes over both.
 void Render(Kind kind, game::RwResEntry* entry, void* object, uint8_t type, uint32_t flags) {
+    CountPbrAtomic();
     const game::RenderCallback stock =
         game::GetRenderCallBack(NodeOf(g_slots[kind].stock()));
     // Shadow and silhouette passes (SilentPatch's shadow camera) render
     // untextured; they stay with the game.
-    if (!g_enabled || type != game::kObjectAtomic || (flags & game::kRenderTextured) == 0) {
+    const uint32_t textured = game::kRenderTextured | game::kRenderTextured2;
+    if (!g_enabled || type != game::kObjectAtomic || (flags & textured) == 0) {
         stock(entry, object, type, flags);
         return;
     }
@@ -111,7 +113,9 @@ void Render(Kind kind, game::RwResEntry* entry, void* object, uint8_t type, uint
     if (!others.empty()) {
         RenderStock(stock, entry, object, type, flags, others.data(), others.size());
     }
-    DrawPbrMeshes(batch, blended.data(), blended.size());
+    if (!DrawPbrMeshes(batch, blended.data(), blended.size())) {
+        RenderStock(stock, entry, object, type, flags, blended.data(), blended.size());
+    }
 }
 
 void __cdecl RenderVehicle(game::RwResEntry* entry, void* object, uint8_t type, uint32_t flags) {

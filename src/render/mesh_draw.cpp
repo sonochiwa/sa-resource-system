@@ -8,6 +8,8 @@
 #include "render/scene_lighting.h"
 #include "render/shader_set.h"
 
+#include <windows.h>
+
 #include <cmath>
 
 namespace render {
@@ -41,6 +43,8 @@ struct MeshConstants {
 static_assert(sizeof(MeshConstants) == kMeshRegisters * 4 * sizeof(float));
 
 game::RwTexture* g_defaultEnvironment = nullptr;
+RenderStats g_stats;
+int64_t g_ticks = 0;
 
 game::RwTexture* OrWhite(game::RwTexture* texture) {
     return texture ? texture : game::WhiteTexture();
@@ -130,6 +134,11 @@ void Restore(const StreamLayout& layout) {
 
 bool DrawPbrMeshes(const MeshBatch& batch, game::RxD3D9InstanceData* const* meshes,
                    size_t count) {
+    if (count == 0) {
+        return true;
+    }
+    LARGE_INTEGER start = {};
+    QueryPerformanceCounter(&start);
     const ShaderSet& shaders = Shaders();
     void* vertexShader = batch.boneRows ? shaders.skinVertex : shaders.rigidVertex;
     game::RwFrame* frame = static_cast<game::RwFrame*>(batch.atomic->object.parent);
@@ -180,7 +189,26 @@ bool DrawPbrMeshes(const MeshBatch& batch, game::RxD3D9InstanceData* const* mesh
                                    mesh.numVertices, mesh.startIndex, mesh.numPrimitives);
     }
     Restore(layout);
+    LARGE_INTEGER end = {};
+    QueryPerformanceCounter(&end);
+    g_ticks += end.QuadPart - start.QuadPart;
+    g_stats.meshes += count;
     return true;
+}
+
+void CountPbrAtomic() {
+    ++g_stats.atomics;
+}
+
+RenderStats TakeRenderStats() {
+    LARGE_INTEGER frequency = {};
+    QueryPerformanceFrequency(&frequency);
+    RenderStats stats = g_stats;
+    stats.milliseconds =
+        1000.0 * static_cast<double>(g_ticks) / static_cast<double>(frequency.QuadPart);
+    g_stats = {};
+    g_ticks = 0;
+    return stats;
 }
 
 }  // namespace render

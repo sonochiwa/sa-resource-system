@@ -135,6 +135,7 @@ constexpr uint8_t kLightLightsAtomics = 0x01;
 constexpr uint8_t kLightDirectional = 0x01;
 // rpGEOMETRY flags the render callbacks receive.
 constexpr uint32_t kRenderTextured = 0x04;
+constexpr uint32_t kRenderTextured2 = 0x80;
 constexpr uint32_t kRenderPrelit = 0x08;
 constexpr uint32_t kRenderLight = 0x20;
 constexpr uint32_t kRenderModulateMaterialColor = 0x40;

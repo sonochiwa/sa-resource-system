@@ -28,4 +28,15 @@ struct MeshBatch {
 bool DrawPbrMeshes(const MeshBatch& batch, game::RxD3D9InstanceData* const* meshes,
                    size_t count);
 
+// Atomics that reached a PBR pipeline, meshes drawn by DrawPbrMeshes and the
+// time it took, since the last call; the Debug render test reports them.
+struct RenderStats {
+    uint64_t atomics = 0;
+    uint64_t meshes = 0;
+    double milliseconds = 0.0;
+};
+RenderStats TakeRenderStats();
+// Counts an atomic that reached a PBR render callback.
+void CountPbrAtomic();
+
 }  // namespace render

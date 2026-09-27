@@ -49,6 +49,7 @@
 #include "anim/load_hook.h"
 #include "autotest/autotest.h"
 #include "autotest/content_test.h"
+#include "autotest/render_test.h"
 #include "core/hook.h"
 #include "core/log.h"
 #include "core/module.h"
@@ -119,7 +120,8 @@ DWORD WINAPI Initialize(LPVOID) {
     // that loads, for the autotest.
     queued = anim::CreateAnimationHooks(!vanilla) || queued;
     if constexpr (core::kDebugBuild) {
-        queued = autotest::CreateContentTestHooks() || autotest::CreateAutotestHooks() || queued;
+        queued = autotest::CreateContentTestHooks() || autotest::CreateAutotestHooks() ||
+                 autotest::CreateRenderTestHooks() || queued;
     }
     if (queued) {
         core::ApplyQueuedHooks();

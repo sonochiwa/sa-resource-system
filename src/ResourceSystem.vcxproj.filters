@@ -109,7 +109,16 @@
     <ClCompile Include="autotest\ped_dump.cpp">
       <Filter>autotest</Filter>
     </ClCompile>
+    <ClCompile Include="autotest\render_test.cpp">
+      <Filter>autotest</Filter>
+    </ClCompile>
+    <ClCompile Include="autotest\screenshot.cpp">
+      <Filter>autotest</Filter>
+    </ClCompile>
     <ClCompile Include="autotest\texture_set_dump.cpp">
+      <Filter>autotest</Filter>
+    </ClCompile>
+    <ClCompile Include="autotest\test_object.cpp">
       <Filter>autotest</Filter>
     </ClCompile>
     <ClCompile Include="autotest\txd_dump.cpp">
@@ -392,6 +401,12 @@
     <ClInclude Include="autotest\ped_dump.h">
       <Filter>autotest</Filter>
     </ClInclude>
+    <ClInclude Include="autotest\render_test.h">
+      <Filter>autotest</Filter>
+    </ClInclude>
+    <ClInclude Include="autotest\screenshot.h">
+      <Filter>autotest</Filter>
+    </ClInclude>
     <ClInclude Include="ped\ped_bones.h">
       <Filter>ped</Filter>
     </ClInclude>
@@ -449,6 +464,9 @@
       <Filter>autotest</Filter>
     </ClInclude>
     <ClInclude Include="autotest\texture_set_dump.h">
+      <Filter>autotest</Filter>
+    </ClInclude>
+    <ClInclude Include="autotest\test_object.h">
       <Filter>autotest</Filter>
     </ClInclude>
     <ClInclude Include="autotest\txd_dump.h">
@@ -509,6 +527,9 @@
       <Filter>game</Filter>
     </ClInclude>
     <ClInclude Include="game\render_api.h">
+      <Filter>game</Filter>
+    </ClInclude>
+    <ClInclude Include="game\render_test_addresses.h">
       <Filter>game</Filter>
     </ClInclude>
     <ClInclude Include="game\render_types.h">
