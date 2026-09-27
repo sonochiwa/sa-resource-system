@@ -37,7 +37,7 @@ using Key = std::map<std::string, Stamp>;
 Key ReadKey(const std::wstring& path) {
     Key key;
     std::vector<uint8_t> bytes;
-    if (!core::ReadWholeFile(path, bytes)) {
+    if (!core::FileExists(path) || !core::ReadWholeFile(path, bytes)) {
         return key;
     }
     std::istringstream lines(std::string(bytes.begin(), bytes.end()));

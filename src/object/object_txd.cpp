@@ -121,7 +121,7 @@ std::vector<uint8_t> BuildObjectTxd(int32_t txdIndex) {
     const std::string key = DictionaryKey(*content, assets);
     std::vector<uint8_t> recorded;
     std::vector<uint8_t> file;
-    if (core::ReadWholeFile(path + L".key", recorded) &&
+    if (core::FileExists(path + L".key") && core::ReadWholeFile(path + L".key", recorded) &&
         std::string(recorded.begin(), recorded.end()) == key && core::ReadWholeFile(path, file)) {
         return file;
     }
