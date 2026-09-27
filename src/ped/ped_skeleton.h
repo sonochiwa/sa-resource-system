@@ -4,6 +4,7 @@
 #include "model/gltf_document.h"
 #include "model/transform.h"
 #include "ped/ped_bones.h"
+#include "ped/skin_stream.h"
 
 #include <array>
 #include <cstdint>
@@ -21,17 +22,28 @@ struct SkeletonPlan {
     // nearest joint ancestor (the clump root when it has none).
     const cgltf_node* meshNode = nullptr;
     int atomicFrame = 0;
-    // Stock bone index of each skin joint, so JOINTS_0 values become the
-    // bone indices of the stock hierarchy.
+    // Hierarchy node of each skin joint, so JOINTS_0 values become the bone
+    // indices of the hierarchy.
     std::vector<uint8_t> boneOfJoint;
-    // Inverse bind matrices by stock bone index, GTA axes.
+    // Inverse bind matrices by hierarchy node, GTA axes.
     std::array<model::Mat4, kStockBoneCount> inverseBinds;
 };
 
+// The HAnim nodes of a joint tree, given the parent of each stock bone (index
+// in kStockBones, -1 below the clump root). The engine walks the nodes in
+// order with a matrix stack, so the order is depth first: each bone's
+// children in stock order, which is the stock order for the stock tree and
+// vanilla hern's order for its swapped spine bones. The flags are the ones
+// every vanilla ped DFF stores: push when a later node shares the parent, pop
+// when no node hangs below. False when more than one joint hangs below the
+// clump root: the engine's bone position table skips the first node's flags.
+bool HierarchyOfTree(const std::array<int, kStockBoneCount>& parents,
+                     std::vector<HAnimNode>& nodes, std::string& error);
+
 // Finds the root by role and the skinned mesh, checks that the skin's joints
-// carry exactly the 32 stock bone IDs (format.md 6.1) and that the stock
-// order is a depth-first order of their tree, then plans the frames.
-// Joints whose parent differs from 6.1 are logged.
+// carry exactly the 32 stock bone IDs (format.md 6.1), orders them as
+// HierarchyOfTree does and plans the frames. Joints whose parent differs from
+// 6.1 are logged.
 bool PlanSkeleton(const model::GltfDocument& document, const std::string& modelName,
                   SkeletonPlan& plan, std::string& error);
 

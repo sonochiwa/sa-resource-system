@@ -37,6 +37,12 @@ uint32_t BindFile(int32_t streamingId, const std::wstring& physical, uint64_t si
 // not fit the streaming buffer and the resource keeps its file.
 bool RebindFile(int32_t streamingId, const std::wstring& physical, uint64_t size);
 
+// Adds a file that no CStreamingInfo names, for a caller that requests it by
+// position itself (the clothes builder). Returns its CD offset, or UINT32_MAX
+// when the virtual image is not reserved or the file is too large; sectors
+// gets its size.
+uint32_t AddFile(const std::wstring& physical, uint64_t size, uint32_t& sectors);
+
 // The file at a CD offset of the virtual image, or nullptr.
 const StreamedFile* FileAt(uint32_t offset);
 

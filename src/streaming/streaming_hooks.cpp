@@ -1,6 +1,7 @@
 #include "streaming/streaming_hooks.h"
 
 #include "anim/load_hook.h"
+#include "clothes/clothes_loader.h"
 #include "cook/background_cook.h"
 #include "cook/cook_store.h"
 #include "cook/cooked_file.h"
@@ -47,7 +48,10 @@ std::vector<uint8_t> BuildDictionary(int32_t index, game::RwStream* stream,
     const model::GlbView glb = game::MemoryStreamBytes(stream, data, size)
                                    ? model::GlbInBuffer(data, size)
                                    : model::GlbView{};
-    std::vector<uint8_t> file = vehicle::BuildTxd(index, glb, check);
+    std::vector<uint8_t> file = clothes::BuildTxd(index);
+    if (file.empty()) {
+        file = vehicle::BuildTxd(index, glb, check);
+    }
     if (file.empty()) {
         file = ped::BuildTxd(index, glb);
     }
@@ -142,7 +146,8 @@ void StartCooking() {
 bool __cdecl LoadClumpFileHook(game::RwStream* stream, uint32_t modelId) {
     StartCooking();
     const auto id = static_cast<int32_t>(modelId);
-    if (vehicle::LoadClump(stream, id) || ped::LoadClump(stream, id)) {
+    if (vehicle::LoadClump(stream, id) || ped::LoadClump(stream, id) ||
+        clothes::LoadClump(stream, id, g_loadClumpFile)) {
         return true;
     }
     return g_loadClumpFile(stream, modelId);

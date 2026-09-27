@@ -5,12 +5,14 @@
 #include "converter/file_io.h"
 #include "converter/verify/dff_state.h"
 #include "converter/verify/glb_parts.h"
+#include "ped/ped_skeleton.h"
 
 #pragma warning(push, 3)
 #include <cgltf.h>
 #pragma warning(pop)
 
 #include <algorithm>
+#include <array>
 #include <set>
 
 namespace verify {
@@ -181,6 +183,23 @@ void AddGlbFrames(const cgltf_node* root, const cgltf_skin& skin,
     }
 }
 
+// The HAnim nodes the loader derives from the joint tree.
+bool ReadHierarchy(const cgltf_node* root, const cgltf_skin& skin,
+                   const std::vector<int32_t>& boneIds, PedState& state, std::string& error) {
+    std::set<const cgltf_node*> frames = {root};
+    frames.insert(skin.joints, skin.joints + skin.joints_count);
+    std::array<int, ped::kStockBoneCount> parents{};
+    for (size_t i = 0; i < skin.joints_count; ++i) {
+        const cgltf_node* parent = FrameAncestor(skin.joints[i], frames);
+        int stockParent = -1;
+        for (size_t j = 0; j < skin.joints_count; ++j) {
+            stockParent = skin.joints[j] == parent ? ped::StockBoneIndex(boneIds[j]) : stockParent;
+        }
+        parents[static_cast<size_t>(ped::StockBoneIndex(boneIds[i]))] = stockParent;
+    }
+    return ped::HierarchyOfTree(parents, state.hierarchy, error);
+}
+
 // The skin's inverse bind matrices in stock bone order, GTA axes; identity
 // without an accessor (glTF default).
 void ReadInverseBinds(const cgltf_skin& skin, const std::vector<int32_t>& boneIds,
@@ -217,14 +236,7 @@ void BuildPedReference(const convert::SourceModel& model,
     std::vector<int> stockOf;
     for (const formats::HAnimNode& node : nodes) {
         stockOf.push_back(convert::StockBoneIndex(node.id));
-    }
-    for (size_t i = 0; i < stockOf.size(); ++i) {
-        if (stockOf[i] != static_cast<int>(i)) {
-            explanations.push_back("the HAnim node order differs from format.md 6.1 at node " +
-                                   std::to_string(i) + "; the loader sorts joints into the stock "
-                                   "order and renumbers the skin");
-            break;
-        }
+        state.hierarchy.push_back({node.id, node.flags});
     }
     GeometryState geometry = DescribeGeometry(model.geometries[0], model.atomics[0]);
     RemapBones(geometry, stockOf);
@@ -256,6 +268,10 @@ bool BuildPedGlbState(const gltf::LoadedGlb& glb, const std::filesystem::path& g
     }
     const cgltf_skin& skin = *meshNode->skin;
     AddGlbFrames(root, skin, boneIds, state);
+    std::string hierarchyError;
+    if (!ReadHierarchy(root, skin, boneIds, state, hierarchyError)) {
+        problems.push_back("the loader rejects the skeleton: " + hierarchyError);
+    }
     std::set<const cgltf_node*> frames = {root};
     frames.insert(skin.joints, skin.joints + skin.joints_count);
     const cgltf_node* atomicFrame = FrameAncestor(meshNode, frames);

@@ -1,5 +1,6 @@
 #include "validate_tests.h"
 
+#include "clothes_tests.h"
 #include "converter/validate/report.h"
 #include "converter/validate/schemas.h"
 #include "converter/validate/validate_input.h"
@@ -263,6 +264,29 @@ void TestInputs() {
           "one asset folder is checked alone" + one.Dump());
 }
 
+void TestClothing() {
+    const std::wstring good = TemporaryDirectory(L"validate_clothing");
+    WriteAsset(good, "clothes/models/testhat",
+               R"({"formatVersion":1,"type":"clothing","clothes":{"parts":["hat"]}})",
+               ClothesItemGlb("ripped", 6));
+    Result valid;
+    Run(good, valid);
+    Check(valid.assets == 1 && valid.report.Count(Severity::kError) == 0,
+          "a clothing item with _VERTEX_ID copies" + valid.Dump());
+    const std::wstring bad = TemporaryDirectory(L"validate_clothing_bad");
+    WriteAsset(bad, "clothes/models/testhat", R"({"formatVersion":1,"type":"clothing"})",
+               ClothesItemGlb("ripped", 8));
+    WriteAsset(bad, "clothes/models/testcap",
+               R"({"formatVersion":1,"type":"clothing","clothes":{"parts":["tail"]}})",
+               ClothesItemGlb("ripped", 6));
+    Result invalid;
+    Run(bad, invalid);
+    Check(invalid.Has(Severity::kError, "the loader rejects the item"),
+          "clothing shapes with other triangles" + invalid.Dump());
+    Check(invalid.Has(Severity::kError, "\"tail\" is not an allowed value"),
+          "an unknown clothes part" + invalid.Dump());
+}
+
 }  // namespace
 
 void RunValidateTests() {
@@ -273,6 +297,7 @@ void RunValidateTests() {
     TestManifestAndNames();
     TestPedAndTextures();
     TestInputs();
+    TestClothing();
 }
 
 }  // namespace tests

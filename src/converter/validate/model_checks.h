@@ -15,7 +15,4 @@ void CheckModelRules(const GlbCheck& glb);
 void CheckPed(const GlbCheck& glb);
 void CheckClothing(const GlbCheck& glb);
 
-// True for the 32 bone IDs of the stock ped skeleton.
-bool IsPedBone(int32_t boneId);
-
 }  // namespace validate
