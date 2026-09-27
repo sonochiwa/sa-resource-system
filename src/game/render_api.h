@@ -51,9 +51,6 @@ void EnableClippingIfNeeded(void* object, uint8_t type);
 const RwMatrix* FrameLtm(RwFrame* frame);
 
 RpSkin* GeometrySkin(RpGeometry* geometry);
-// Three float4 rows per bone, bone to object space; `rows` must be 16-byte
-// aligned and hold the skin's bone count.
-void SkinBoneMatrices(RwMatrix* rows, RpAtomic* atomic, RpSkin* skin);
 
 // The Direct3D 9 device, as an IDirect3DDevice9*.
 void* Direct3DDevice();

@@ -34,7 +34,7 @@ constexpr int32_t kMale01 = 7;
 // Time without a cutscene before the spawn (the new game opens with the
 // intro cutscenes, which the test skips), then per phase the time for the
 // world to stream in and settle, and the frames measured.
-constexpr ULONGLONG kQuietMilliseconds = 3000;
+constexpr ULONGLONG kQuietMilliseconds = 10000;
 constexpr ULONGLONG kSettleMilliseconds = 4000;
 constexpr size_t kMeasuredFrames = 600;
 
@@ -63,6 +63,8 @@ using SetClockFunction = void(__cdecl*)(uint32_t, uint32_t, uint32_t);
 using WeatherFunction = void(__cdecl*)(int32_t);
 using FixedModeFunction = void(__thiscall*)(void*, const Vector&, const Vector&);
 using TakeControlFunction = void(__thiscall*)(void*, const Vector&, int32_t, int32_t);
+using FindPlayerFunction = uint8_t*(__cdecl*)(int32_t);
+using TeleportFunction = void(__thiscall*)(uint8_t*, Vector, bool);
 
 GameFunction g_updatePads = nullptr;
 GameFunction g_gameProcess = nullptr;
@@ -79,8 +81,11 @@ bool g_measuring = false;
 bool g_shotPending = false;
 bool g_done = false;
 uint8_t g_frameLimiter = 0;
+int32_t g_radarMode = 0;
 LARGE_INTEGER g_lastPresent = {};
 std::vector<double> g_frameTimes;
+Vector g_cameraSource = {};
+Vector g_cameraTarget = {};
 
 template <typename T>
 T& At(uintptr_t address) {
@@ -109,42 +114,59 @@ Vector Offset(const Vector& base, const Vector& right, float r, const Vector& fo
             base.z + right.z * r + forward.z * f + up};
 }
 
+// The intro mission plays cutscenes and moves the camera; every frame the
+// test skips a running cutscene and takes the camera back.
+void HoldCamera() {
+    if (At<int8_t>(game::kCutsceneRunning) != 0) {
+        Call<GameFunction>(game::kSkipCutscene)();
+        core::Log("render test: cutscene skipped");
+    }
+    const Vector up = {0.0f, 0.0f, 1.0f};
+    void* camera = reinterpret_cast<void*>(game::kTheCamera);
+    Call<FixedModeFunction>(game::kSetCamPositionForFixedMode)(camera, g_cameraSource, up);
+    Call<TakeControlFunction>(game::kTakeControlNoEntity)(camera, g_cameraTarget,
+                                                          game::kSwitchJumpCut,
+                                                          game::kCameraOwnerScript);
+}
+
 void HoldScene() {
     Call<SetClockFunction>(game::kSetGameClock)(kPhases[g_phase].hour, 0, 0);
     Call<WeatherFunction>(game::kForceWeatherNow)(game::kWeatherExtraSunny);
     At<bool>(game::kDisplayHud) = false;
     At<bool>(game::kMenuHudOn) = false;
     At<uint8_t>(game::kMenuFrameLimiter) = 0;
+    At<int32_t>(game::kMenuRadarMode) = game::kRadarOff;
 }
 
-// The infernus in front of the player, the test object on its right, a
-// ped on its left and the camera ahead of it, looking back at all three.
+// The scene sits at a fixed place of the Grove Street cul-de-sac, whatever
+// the intro mission did with the player: the infernus facing north, the test
+// object on its right, male01 on its left, the camera north of the car
+// looking back at all three, and the player behind the camera.
 void Spawn() {
+    const Vector car = {2495.0f, -1666.0f, 13.9f};
+    const Vector right = {1.0f, 0.0f, 0.0f};
+    const Vector forward = {0.0f, 1.0f, 0.0f};
+    uint8_t* player = Call<FindPlayerFunction>(game::kFindPlayerPed)(-1);
+    if (player) {
+        Call<TeleportFunction>(game::kPedTeleport)(player, Offset(car, right, 0.0f, forward, 14.0f,
+                                                                  -0.4f),
+                                                   false);
+    }
     uint8_t* vehicle = Call<VehicleCheatFunction>(game::kVehicleCheat)(kInfernus);
-    const uint8_t* matrix = vehicle ? At<const uint8_t*>(reinterpret_cast<uintptr_t>(vehicle) +
-                                                         game::kPlaceableMatrix)
-                                    : nullptr;
-    if (!matrix) {
+    if (!vehicle) {
         core::Log("render test: the infernus could not be spawned");
         return;
     }
-    const Vector position = ReadVector(matrix, game::kMatrixPosition);
-    const Vector right = ReadVector(matrix, game::kMatrixRight);
-    const Vector forward = ReadVector(matrix, game::kMatrixForward);
-    const Vector object = Offset(position, right, 3.8f, forward, 0.5f, -0.55f);
+    Call<TeleportFunction>(game::kAutomobileTeleport)(vehicle, car, true);
+    const Vector object = Offset(car, right, 3.8f, forward, 0.5f, -0.55f);
     PlaceTestObject(object.x, object.y, object.z);
-    const Vector pedAt = Offset(position, right, -2.2f, forward, 1.5f, 0.0f);
+    const Vector pedAt = Offset(car, right, -2.2f, forward, 1.5f, 0.0f);
     const uint8_t* ped =
         Call<AddPedFunction>(game::kAddPed)(game::kPedTypeCivilianMale, kMale01, pedAt, false);
-    const Vector source = Offset(position, right, -1.5f, forward, 7.5f, 1.4f);
-    const Vector target = Offset(position, right, 0.8f, forward, 0.0f, 0.0f);
-    const Vector up = {0.0f, 0.0f, 1.0f};
-    void* camera = reinterpret_cast<void*>(game::kTheCamera);
-    Call<FixedModeFunction>(game::kSetCamPositionForFixedMode)(camera, source, up);
-    Call<TakeControlFunction>(game::kTakeControlNoEntity)(camera, target, game::kSwitchJumpCut,
-                                                          game::kCameraOwnerScript);
-    core::Log("render test: infernus at %.1f %.1f %.1f, ped %s, camera placed", position.x,
-              position.y, position.z, ped ? "added" : "NOT added");
+    g_cameraSource = Offset(car, right, -1.5f, forward, 7.5f, 1.0f);
+    g_cameraTarget = Offset(car, right, 0.8f, forward, 0.0f, -0.2f);
+    core::Log("render test: infernus at %.1f %.1f %.1f, ped %s, player %s", car.x, car.y, car.z,
+              ped ? "added" : "NOT added", player ? "moved" : "NOT found");
 }
 
 void ReportPhase() {
@@ -169,6 +191,7 @@ void ReportPhase() {
 void Finish() {
     g_done = true;
     At<uint8_t>(game::kMenuFrameLimiter) = g_frameLimiter;
+    At<int32_t>(game::kMenuRadarMode) = g_radarMode;
     At<bool>(game::kDisplayHud) = true;
     At<bool>(game::kMenuHudOn) = true;
     render::SetPbrEnabled(true);
@@ -179,6 +202,7 @@ void Finish() {
 void Start() {
     g_started = true;
     g_frameLimiter = At<uint8_t>(game::kMenuFrameLimiter);
+    g_radarMode = At<int32_t>(game::kMenuRadarMode);
     LoadTestObject(g_directory + kObjectFile);
     game::RequestModel(kMale01, game::kStreamingGameRequired);
     game::LoadAllRequestedModels(false);
@@ -211,6 +235,7 @@ void Step() {
         WaitForScene(now);
         return;
     }
+    HoldCamera();
     if (g_shotPending) {
         return;
     }
@@ -286,6 +311,9 @@ bool VerifySites() {
         &game::kVehicleCheat,
         &game::kAddPed,
         &game::kSkipCutscene,
+        &game::kFindPlayerPed,
+        &game::kPedTeleport,
+        &game::kAutomobileTeleport,
     };
     bool ok = game::VerifyAutotestSites();
     for (const core::PatternSite* site : sites) {

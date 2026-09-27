@@ -61,13 +61,22 @@ inline constexpr core::PatternSite kAddPed = {"CPopulation::AddPed", 0x612710,
 inline constexpr core::PatternSite kSkipCutscene = {"CCutsceneMgr::SkipCutscene", 0x5B1700,
                                                    "C6 05 40 AD BA 00 00"};
 
+// CPed::Teleport(CVector, bool), __thiscall (FindPlayerPed is in test_addresses.h).
+inline constexpr core::PatternSite kPedTeleport = {"CPed::Teleport", 0x5E4110,
+                                                   "56 8B F1 8B 86 98 05 00 00"};
+// CAutomobile::Teleport(CVector, bool resetRotation), __thiscall.
+inline constexpr core::PatternSite kAutomobileTeleport = {"CAutomobile::Teleport", 0x6A9CA0,
+                                                          "56 8B F1 56 E8"};
+
 // TheCamera and CTheScripts::bDisplayHud.
 constexpr uintptr_t kTheCamera = 0xB6F028;
 constexpr uintptr_t kDisplayHud = 0xA444A0;
 // CCutsceneMgr::ms_running.
 constexpr uintptr_t kCutsceneRunning = 0xB5F851;
-// FrontEndMenuManager.m_bHudOn and m_bPrefsFrameLimiter.
+// FrontEndMenuManager.m_bHudOn, m_nRadarMode (2 is off) and m_bPrefsFrameLimiter.
 constexpr uintptr_t kMenuHudOn = 0xBA6769;
+constexpr uintptr_t kMenuRadarMode = 0xBA676C;
+constexpr int32_t kRadarOff = 2;
 constexpr uintptr_t kMenuFrameLimiter = 0xBA6794;
 // eSwitchType JUMP_CUT and the camera's "script" owner.
 constexpr int16_t kSwitchJumpCut = 2;

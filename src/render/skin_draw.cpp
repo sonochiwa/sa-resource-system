@@ -5,6 +5,7 @@
 #include "game/render_addresses.h"
 #include "game/render_api.h"
 #include "render/material_table.h"
+#include "game/rw_api.h"
 #include "render/mesh_draw.h"
 
 #include <vector>
@@ -15,6 +16,8 @@ namespace {
 // Bones the skinned PBR shader takes: registers c8 to c199, three per bone.
 constexpr uint32_t kMaxBones = 64;
 constexpr uint32_t kRegistersPerBone = 3;
+// rpHANIMHIERARCHYLOCALSPACEMATRICES: node matrices relative to the atomic.
+constexpr int32_t kHierarchyLocalSpace = 0x4000;
 
 using SetTypeFunction = game::RpAtomic*(__cdecl*)(game::RpAtomic*, int32_t);
 
@@ -68,10 +71,77 @@ void __cdecl MeshRender(game::RxD3D9ResEntryHeader* header, game::RxD3D9Instance
     StockCallbacks().meshRender(header, mesh, descriptor, dispatch);
 }
 
+// Row-vector affine product: a applied first, then b.
+game::RwMatrix Multiply(const game::RwMatrix& a, const game::RwMatrix& b) {
+    auto apply = [&](const game::RwV3d& v, float w) {
+        return game::RwV3d{v.x * b.right.x + v.y * b.up.x + v.z * b.at.x + w * b.pos.x,
+                           v.x * b.right.y + v.y * b.up.y + v.z * b.at.y + w * b.pos.y,
+                           v.x * b.right.z + v.y * b.up.z + v.z * b.at.z + w * b.pos.z};
+    };
+    game::RwMatrix result = {};
+    result.right = apply(a.right, 0.0f);
+    result.up = apply(a.up, 0.0f);
+    result.at = apply(a.at, 0.0f);
+    result.pos = apply(a.pos, 1.0f);
+    return result;
+}
+
+// The inverse of a rigid transform with possible uniform scale.
+game::RwMatrix InverseRigid(const game::RwMatrix& m) {
+    auto dot = [](const game::RwV3d& a, const game::RwV3d& b) {
+        return a.x * b.x + a.y * b.y + a.z * b.z;
+    };
+    const float scale = dot(m.right, m.right);
+    const float inverse = scale > 0.0f ? 1.0f / scale : 1.0f;
+    game::RwMatrix result = {};
+    result.right = {m.right.x * inverse, m.up.x * inverse, m.at.x * inverse};
+    result.up = {m.right.y * inverse, m.up.y * inverse, m.at.y * inverse};
+    result.at = {m.right.z * inverse, m.up.z * inverse, m.at.z * inverse};
+    result.pos = {-dot(m.pos, m.right) * inverse, -dot(m.pos, m.up) * inverse,
+                  -dot(m.pos, m.at) * inverse};
+    return result;
+}
+
+// The bone matrices as the skin plugin composes them: skin-to-bone into the
+// hierarchy's node matrix, and out of the atomic's frame when the hierarchy
+// keeps world-space matrices; three rows each, object space in and out.
+bool ComposeBones(float* rows) {
+    const game::RpSkin* skin = game::GeometrySkin(g_atomic->geometry);
+    const game::RpHAnimHierarchy* hierarchy = game::RpSkinAtomicGetHAnimHierarchy(g_atomic);
+    auto* frame = static_cast<game::RwFrame*>(g_atomic->object.parent);
+    const game::RwMatrix* ltm = frame ? game::FrameLtm(frame) : nullptr;
+    if (!skin || !hierarchy || !hierarchy->matrices || !skin->skinToBoneMatrices || !ltm ||
+        static_cast<uint32_t>(hierarchy->numNodes) < skin->numBones) {
+        return false;
+    }
+    const bool local = (hierarchy->flags & kHierarchyLocalSpace) != 0;
+    const game::RwMatrix toObject = InverseRigid(*ltm);
+    for (uint32_t i = 0; i < skin->numBones; ++i) {
+        game::RwMatrix bone = Multiply(skin->skinToBoneMatrices[i], hierarchy->matrices[i]);
+        if (!local) {
+            bone = Multiply(bone, toObject);
+        }
+        float* out = rows + i * kRegistersPerBone * 4;
+        const float values[12] = {bone.right.x, bone.up.x, bone.at.x, bone.pos.x,
+                                  bone.right.y, bone.up.y, bone.at.y, bone.pos.y,
+                                  bone.right.z, bone.up.z, bone.at.z, bone.pos.z};
+        for (int k = 0; k < 12; ++k) {
+            out[k] = values[k];
+        }
+    }
+    return true;
+}
+
 void DrawPending() {
-    alignas(16) static float bones[kMaxBones * kRegistersPerBone * 4];
+    static float bones[kMaxBones * kRegistersPerBone * 4];
     game::RpSkin* skin = game::GeometrySkin(g_atomic->geometry);
-    game::SkinBoneMatrices(reinterpret_cast<game::RwMatrix*>(bones), g_atomic, skin);
+    if (!ComposeBones(bones)) {
+        for (const Pending& pending : g_pending) {
+            StockCallbacks().meshRender(g_header, pending.mesh, pending.descriptor,
+                                        pending.dispatch);
+        }
+        return;
+    }
     std::vector<game::RxD3D9InstanceData*> meshes;
     for (const Pending& pending : g_pending) {
         meshes.push_back(pending.mesh);

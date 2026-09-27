@@ -169,10 +169,6 @@ RpSkin* GeometrySkin(RpGeometry* geometry) {
     return At<RpSkin*(RpGeometry*)>(kSkinGeometryGetSkin)(geometry);
 }
 
-void SkinBoneMatrices(RwMatrix* rows, RpAtomic* atomic, RpSkin* skin) {
-    At<void(RwMatrix*, RpAtomic*, RpSkin*)>(kSkinMatrixUpdate)(rows, atomic, skin);
-}
-
 void* Direct3DDevice() {
     return Read<void*>(kDirect3DDevice);
 }

@@ -76,6 +76,10 @@ void AttachMaterial(game::RpMaterial* material, const model::PbrSpec& spec) {
     data.normalTexCoord = spec.normal.texCoord;
     data.occlusionTexCoord = spec.occlusion.texCoord;
     data.emissiveTexCoord = spec.emissive.texCoord;
+    core::Log("PBR material: metallic %.2f roughness %.2f, textures%s%s%s%s", data.metallic,
+              data.roughness, data.metallicRoughness ? " metallic-roughness" : "",
+              data.normal ? " normal" : "", data.occlusion ? " occlusion" : "",
+              data.emissiveTexture ? " emissive" : "");
     std::lock_guard<std::mutex> lock(g_mutex);
     const auto inserted = g_materials.emplace(material, data);
     if (!inserted.second) {
