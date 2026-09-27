@@ -139,6 +139,11 @@ constexpr size_t kInfoFlags = 0x06;
 constexpr size_t kInfoImage = 0x07;
 constexpr size_t kInfoCdPosition = 0x08;
 constexpr size_t kInfoCdSize = 0x0C;
+// CStreamingInfo::m_nLoadState at 0x10: 3 while the CdStream thread reads
+// the resource, 4 between the halves of a large file.
+constexpr size_t kInfoLoadState = 0x10;
+constexpr uint8_t kLoadStateReading = 3;
+constexpr uint8_t kLoadStateFinishing = 4;
 // Resource ID ranges (constants.h): TXD, COL, IPL, DAT, IFP, RRR, SCM.
 constexpr int32_t kTxdBase = 20000;
 constexpr int32_t kColBase = 25000;

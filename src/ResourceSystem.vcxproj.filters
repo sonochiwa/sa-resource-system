@@ -7,6 +7,9 @@
     <Filter Include="autotest">
       <UniqueIdentifier>{2969F4B6-9880-5D73-922D-BAB6E6812E66}</UniqueIdentifier>
     </Filter>
+    <Filter Include="cook">
+      <UniqueIdentifier>{6C1D2E3F-4A5B-4C6D-8E7F-9A0B1C2D3E4F}</UniqueIdentifier>
+    </Filter>
     <Filter Include="core">
       <UniqueIdentifier>{21F4730A-AB52-510C-8870-A88E1CCDEE7D}</UniqueIdentifier>
     </Filter>
@@ -124,6 +127,9 @@
     <ClCompile Include="autotest\watchdog.cpp">
       <Filter>autotest</Filter>
     </ClCompile>
+    <ClCompile Include="core\byte_stream.cpp">
+      <Filter>core</Filter>
+    </ClCompile>
     <ClCompile Include="core\code_patch.cpp">
       <Filter>core</Filter>
     </ClCompile>
@@ -182,6 +188,9 @@
       <Filter>model</Filter>
     </ClCompile>
     <ClCompile Include="model\clump_builder.cpp">
+      <Filter>model</Filter>
+    </ClCompile>
+    <ClCompile Include="model\clump_record.cpp">
       <Filter>model</Filter>
     </ClCompile>
     <ClCompile Include="model\colour_space.cpp">
@@ -328,6 +337,9 @@
     <ClCompile Include="vehicle\vehicle_materials.cpp">
       <Filter>vehicle</Filter>
     </ClCompile>
+    <ClCompile Include="vehicle\vehicle_record.cpp">
+      <Filter>vehicle</Filter>
+    </ClCompile>
     <ClCompile Include="vehicle\vehicle_tree.cpp">
       <Filter>vehicle</Filter>
     </ClCompile>
@@ -378,6 +390,15 @@
     </ClCompile>
     <ClCompile Include="..\vendor\miniz\src\miniz.c">
       <Filter>vendor\miniz\src</Filter>
+    </ClCompile>
+    <ClCompile Include="cook\asset_stamps.cpp">
+      <Filter>cook</Filter>
+    </ClCompile>
+    <ClCompile Include="cook\cook_store.cpp">
+      <Filter>cook</Filter>
+    </ClCompile>
+    <ClCompile Include="cook\cooked_file.cpp">
+      <Filter>cook</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -463,6 +484,9 @@
     </ClInclude>
     <ClInclude Include="autotest\watchdog.h">
       <Filter>autotest</Filter>
+    </ClInclude>
+    <ClInclude Include="core\byte_stream.h">
+      <Filter>core</Filter>
     </ClInclude>
     <ClInclude Include="core\code_patch.h">
       <Filter>core</Filter>
@@ -552,6 +576,9 @@
       <Filter>limits</Filter>
     </ClInclude>
     <ClInclude Include="model\clump_builder.h">
+      <Filter>model</Filter>
+    </ClInclude>
+    <ClInclude Include="model\clump_record.h">
       <Filter>model</Filter>
     </ClInclude>
     <ClInclude Include="model\colour_space.h">
@@ -677,6 +704,9 @@
     <ClInclude Include="vehicle\vehicle_materials.h">
       <Filter>vehicle</Filter>
     </ClInclude>
+    <ClInclude Include="vehicle\vehicle_record.h">
+      <Filter>vehicle</Filter>
+    </ClInclude>
     <ClInclude Include="vehicle\vehicle_tree.h">
       <Filter>vehicle</Filter>
     </ClInclude>
@@ -712,6 +742,15 @@
     </ClInclude>
     <ClInclude Include="vfs\zip_extract.h">
       <Filter>vfs</Filter>
+    </ClInclude>
+    <ClInclude Include="cook\asset_stamps.h">
+      <Filter>cook</Filter>
+    </ClInclude>
+    <ClInclude Include="cook\cook_store.h">
+      <Filter>cook</Filter>
+    </ClInclude>
+    <ClInclude Include="cook\cooked_file.h">
+      <Filter>cook</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

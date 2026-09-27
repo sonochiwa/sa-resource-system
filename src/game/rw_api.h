@@ -2,6 +2,7 @@
 
 #include "game/rw_types.h"
 
+#include <cstddef>
 #include <cstdint>
 
 // The game's own RenderWare functions. Callable only after
@@ -52,6 +53,10 @@ int32_t RwStreamClose(RwStream* stream, void* data);
 int32_t RwStreamFindChunk(RwStream* stream, uint32_t type, uint32_t* length, uint32_t* version);
 RwStream* RwStreamReadChunkHeaderInfo(RwStream* stream, RwChunkHeaderInfo* info);
 RwStream* RwStreamSkip(RwStream* stream, uint32_t offset);
+
+// The unread bytes of a memory stream, such as the streaming buffer a
+// resource was read into; false for other streams.
+bool MemoryStreamBytes(const RwStream* stream, const uint8_t*& data, size_t& size);
 
 RpAtomic* RpSkinAtomicSetType(RpAtomic* atomic, int32_t type);
 RpSkin* RpSkinGeometryGetSkin(const RpGeometry* geometry);

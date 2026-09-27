@@ -1,5 +1,6 @@
 #include "streaming/convert_hook.h"
 
+#include "cook/cook_store.h"
 #include "core/pattern_hook.h"
 #include "game/anim_addresses.h"
 
@@ -30,6 +31,9 @@ bool __cdecl ConvertBufferToObjectHook(uint8_t* buffer, int32_t streamingId) {
         observer(streamingId, end.QuadPart - start.QuadPart);
     }
     g_convertingId = previous;
+    // Files cooked meanwhile take over from the next read of their resource; the
+    // resource just converted is done with its buffer.
+    cook::ApplySaved();
     return converted;
 }
 

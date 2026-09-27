@@ -18,47 +18,12 @@ namespace {
 
 using CdStreamReadFunction = bool(__cdecl*)(int32_t, void*, uint32_t, int32_t);
 
-// Open resource files, oldest replaced first. Only the two streaming
-// channels read at once and each waits for its read before the next, so a
-// handle this many reads old is no longer in use.
-constexpr size_t kOpenFiles = 16;
 constexpr int32_t kStreamingChannelCount = 2;
 
-struct OpenFile {
-    uint32_t offset = UINT32_MAX;
-    HANDLE handle = INVALID_HANDLE_VALUE;
-};
-
 CdStreamReadFunction g_cdStreamRead = nullptr;
-std::array<OpenFile, kOpenFiles> g_open;
-size_t g_nextOpen = 0;
 std::array<std::atomic<uint32_t>, game::kStreamFileHandleCount> g_reads = {};
 std::atomic<uint32_t> g_servedImgReads = 0;
 ReadObserver g_readObserver = nullptr;
-
-HANDLE OpenResource(uint32_t offset, const StreamedFile& file) {
-    for (const OpenFile& open : g_open) {
-        if (open.offset == offset) {
-            return open.handle;
-        }
-    }
-    const DWORD flags = *reinterpret_cast<const DWORD*>(game::kStreamFileCreateFlags);
-    const HANDLE handle =
-        CreateFileW(file.physical.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
-                    flags | FILE_ATTRIBUTE_READONLY | FILE_FLAG_RANDOM_ACCESS, nullptr);
-    if (handle == INVALID_HANDLE_VALUE) {
-        core::Log("vfs: cannot open %s (error %lu)", core::Narrow(file.physical).c_str(),
-                  GetLastError());
-        return INVALID_HANDLE_VALUE;
-    }
-    OpenFile& slot = g_open[g_nextOpen];
-    if (slot.handle != INVALID_HANDLE_VALUE) {
-        CloseHandle(slot.handle);
-    }
-    slot = {offset, handle};
-    g_nextOpen = (g_nextOpen + 1) % kOpenFiles;
-    return handle;
-}
 
 bool ChannelIdle(int32_t channel) {
     const uint8_t* streams = *reinterpret_cast<uint8_t* const*>(game::kCdStreams);
@@ -85,8 +50,7 @@ void AuditArchiveRead(int32_t channel) {
 
 bool ReadVirtual(int32_t channel, void* buffer, uint32_t fileIndex, uint32_t offset,
                  int32_t sectors) {
-    const StreamedFile* file = FileAt(offset);
-    const HANDLE handle = file ? OpenResource(offset, *file) : INVALID_HANDLE_VALUE;
+    const HANDLE handle = OpenFileAt(offset);
     if (handle == INVALID_HANDLE_VALUE) {
         return false;
     }

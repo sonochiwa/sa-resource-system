@@ -1,5 +1,6 @@
 #include "registry/content_scan.h"
 
+#include "cook/cook_store.h"
 #include "core/log.h"
 #include "core/module.h"
 #include "registry/id_table.h"
@@ -64,6 +65,7 @@ void ScanContent(const std::wstring& gameDirectory) {
     const std::wstring idsPath = gameDirectory + L"\\mods\\ids.json";
     const bool idsUsable = ids.Load(idsPath, notes);
     content->assets.Build(content->files, cache, ids, notes);
+    cook::OpenStore(content->cacheDirectory);
     if (!cache.Save(cachePath)) {
         notes.push_back("warning: cannot write cache\\index.bin");
     }

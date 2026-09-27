@@ -1,6 +1,7 @@
 #pragma once
 
 #include "game/rw_types.h"
+#include "model/gltf_document.h"
 
 #include <cstdint>
 #include <vector>
@@ -15,8 +16,9 @@ namespace ped {
 bool LoadClump(game::RwStream* stream, int32_t modelId);
 
 // The TXD file of a ped asset's TXD slot, built from the glb's images and the
-// loose PNG files beside it; empty for other slots and on failure.
-std::vector<uint8_t> BuildTxd(int32_t txdIndex);
+// loose PNG files beside it; empty for other slots and on failure. The glb is
+// read from its file unless the streamed copy is given.
+std::vector<uint8_t> BuildTxd(int32_t txdIndex, const model::GlbView& glb);
 
 // True when the model was last built from its content asset.
 bool LoadedFromAsset(int32_t modelId);

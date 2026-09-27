@@ -11,6 +11,16 @@
 
 namespace model {
 
+// Bytes of a glb in memory; empty when there are none.
+struct GlbView {
+    const uint8_t* data = nullptr;
+    size_t size = 0;
+};
+
+// The glb at the start of a buffer (the streaming buffer holds whole sectors),
+// cut to the length its header states; empty when the buffer holds none.
+GlbView GlbInBuffer(const uint8_t* data, size_t size);
+
 // A loaded glb with its extras parsed once per object.
 class GltfDocument {
 public:
@@ -21,7 +31,9 @@ public:
 
     // Reads, parses and validates the glb. Rejects files that require an
     // extension outside format.md section 3.1.
-    bool Load(const std::wstring& path, std::string& error);
+    // A glb already in memory (the streamed copy of the file at path) is
+    // parsed instead of reading the file.
+    bool Load(const std::wstring& path, std::string& error, const GlbView& inMemory = {});
 
     const cgltf_data& data() const { return *data_; }
     const NodeExtras& Node(const cgltf_node* node) const;

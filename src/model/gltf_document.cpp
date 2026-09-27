@@ -43,8 +43,10 @@ GltfDocument::~GltfDocument() {
     }
 }
 
-bool GltfDocument::Load(const std::wstring& path, std::string& error) {
-    if (!core::ReadWholeFile(path, bytes_)) {
+bool GltfDocument::Load(const std::wstring& path, std::string& error, const GlbView& inMemory) {
+    if (inMemory.data) {
+        bytes_.assign(inMemory.data, inMemory.data + inMemory.size);
+    } else if (!core::ReadWholeFile(path, bytes_)) {
         error = "cannot read the file";
         return false;
     }
@@ -102,6 +104,16 @@ Mat4 GltfDocument::World(const cgltf_node* node) const {
     Mat4 world = {};
     cgltf_node_transform_world(node, world.m);
     return world;
+}
+
+GlbView GlbInBuffer(const uint8_t* data, size_t size) {
+    constexpr size_t kHeaderSize = 12;
+    uint32_t length = 0;
+    if (!data || size < kHeaderSize || std::memcmp(data, "glTF", 4) != 0) {
+        return {};
+    }
+    std::memcpy(&length, data + 8, sizeof(length));
+    return length >= kHeaderSize && length <= size ? GlbView{data, length} : GlbView{};
 }
 
 std::string ImageTextureName(const cgltf_image* image) {

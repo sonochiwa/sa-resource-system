@@ -1,5 +1,7 @@
 #include "vfs/model_binding.h"
 
+#include "cook/asset_stamps.h"
+#include "cook/cook_store.h"
 #include "core/log.h"
 #include "game/addresses.h"
 #include "game/game_api.h"
@@ -49,9 +51,34 @@ bool AllServed(const std::vector<int32_t>& models) {
     return true;
 }
 
+// Binds a resource to the cooked file of the asset when it is current, else
+// to the glb (unless keepArchive), whose loader then cooks it.
+bool BindAssetFile(const registry::Content& content, int32_t streamingId,
+                   const registry::Asset& asset, const std::string& suffix, bool withTextures,
+                   bool keepArchive = false) {
+    if (IsBound(streamingId)) {
+        return false;
+    }
+    const std::string name = cook::AssetCookName(asset, suffix.c_str());
+    const uint64_t stamp = cook::AssetStamp(content, asset, suffix.c_str(), withTextures);
+    cook::CookedFile cooked;
+    const bool isCooked = cook::Find(name, stamp, cooked);
+    if (!isCooked && keepArchive) {
+        cook::SetTarget(streamingId, name, stamp);
+        return false;
+    }
+    const bool bound = isCooked ? BindFile(streamingId, cooked.path, cooked.size) != 0
+                                : BindFile(streamingId, asset.glbPath, asset.glbSize) != 0;
+    if (bound) {
+        cook::SetTarget(streamingId, name, stamp);
+    }
+    return bound;
+}
+
 // The paintjob dictionaries of a vehicle: the slots the IMG pass assigned in
 // directory order, then new slots named <model><n> for further variants.
-size_t BindPaintjobs(const registry::Asset& asset, void* modelInfo) {
+size_t BindPaintjobs(const registry::Content& content, const registry::Asset& asset,
+                     void* modelInfo) {
     std::vector<int16_t> slots;
     for (size_t i = 0; i < game::kVehicleRemapCount; ++i) {
         const int16_t slot = game::RemapTxdSlot(modelInfo, i);
@@ -73,7 +100,8 @@ size_t BindPaintjobs(const registry::Asset& asset, void* modelInfo) {
             game::SetRemapTxdSlot(modelInfo, slots.size(), static_cast<int16_t>(slot));
             slots.push_back(static_cast<int16_t>(slot));
         }
-        bound += BindFile(game::kTxdBase + slots[k], asset.glbPath, asset.glbSize) != 0 ? 1 : 0;
+        const std::string suffix = "pj" + std::to_string(k + 1);
+        bound += BindAssetFile(content, game::kTxdBase + slots[k], asset, suffix, true) ? 1 : 0;
     }
     return bound;
 }
@@ -94,9 +122,9 @@ ModelBindingCounts BindServedModels(const registry::Content& content) {
                           id);
                 continue;
             }
-            counts.models += BindFile(id, asset.glbPath, asset.glbSize) != 0 ? 1 : 0;
+            counts.models += BindAssetFile(content, id, asset, "dff", false) ? 1 : 0;
             if (asset.type == registry::AssetType::kVehicle && game::IsVehicleModel(modelInfo)) {
-                counts.paintjobs += BindPaintjobs(asset, modelInfo);
+                counts.paintjobs += BindPaintjobs(content, asset, modelInfo);
             }
             const int16_t txd = game::ModelTxdIndex(modelInfo);
             auto found = users.find(txd);
@@ -108,10 +136,13 @@ ModelBindingCounts BindServedModels(const registry::Content& content) {
                 core::Log("vfs: %s: its texture dictionary is shared with %u models of types "
                           "without a loader; it stays in the IMG archives",
                           asset.path.c_str(), static_cast<unsigned>(found->second.size()));
+                // The loader builds it from the glb all the same; once cooked it
+                // streams from the cooked file.
+                BindAssetFile(content, game::kTxdBase + txd, asset, "txd", true, true);
                 continue;
             }
             counts.dictionaries +=
-                BindFile(game::kTxdBase + txd, asset.glbPath, asset.glbSize) != 0 ? 1 : 0;
+                BindAssetFile(content, game::kTxdBase + txd, asset, "txd", true) ? 1 : 0;
         }
     }
     return counts;

@@ -1,11 +1,13 @@
 #include "ped/ped_loader.h"
 
+#include "cook/cook_store.h"
+#include "cook/cooked_file.h"
+#include "core/byte_stream.h"
 #include "core/log.h"
 #include "core/module.h"
 #include "game/game_api.h"
 #include "game/rw_api.h"
-#include "model/clump_builder.h"
-#include "model/geometry_builder.h"
+#include "model/clump_record.h"
 #include "model/gltf_document.h"
 #include "ped/ped_skeleton.h"
 #include "ped/skin_stream.h"
@@ -14,6 +16,7 @@
 
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace ped {
@@ -21,51 +24,59 @@ namespace {
 
 std::set<int32_t> g_loadedFromAsset;
 
-// Material textures resolve in the ped's own dictionary, which the streaming
-// code makes current before it reads the model.
-game::RpGeometry* BuildGeometry(const model::GltfDocument& document, const SkeletonPlan& plan,
-                                bool& matFx, std::string& error) {
-    model::MeshData mesh;
-    if (!model::AppendMesh(document, plan.meshNode->mesh, model::Identity(), mesh, error)) {
-        return nullptr;
-    }
-    model::WeldVertices(mesh);
-    std::vector<uint8_t> skin;
-    if (!SkinStream(mesh, plan.boneOfJoint, plan.inverseBinds, skin, error)) {
-        return nullptr;
-    }
-    std::vector<model::MaterialSpec> materials;
-    matFx = false;
-    for (const cgltf_material* material : mesh.materials) {
-        materials.push_back(model::DescribeMaterial(document, material));
-        matFx = matFx || materials.back().envMap.present;
-    }
-    game::RpGeometry* geometry = model::CreateGeometry(mesh, materials, error);
-    if (geometry) {
-        game::ReadSkinPlugin(geometry, skin.data(), static_cast<uint32_t>(skin.size()));
-    }
-    return geometry;
-}
-
-game::RpClump* BuildClump(const model::GltfDocument& document, const std::string& modelName,
-                          std::string& error) {
+// One skinned atomic on the frame of its nearest joint, with the stock
+// hierarchy's HAnim data on the frames.
+bool PlanRecord(const model::GltfDocument& document, const std::string& modelName,
+                model::ClumpRecord& record, std::string& error) {
     SkeletonPlan plan;
     if (!PlanSkeleton(document, modelName, plan, error)) {
-        return nullptr;
+        return false;
     }
-    bool matFx = false;
-    game::RpGeometry* geometry = BuildGeometry(document, plan, matFx, error);
-    if (!geometry) {
-        return nullptr;
+    model::AtomicRecord atomic;
+    model::MeshData& mesh = atomic.geometry.mesh;
+    if (!model::AppendMesh(document, plan.meshNode->mesh, model::Identity(), mesh, error)) {
+        return false;
     }
-    if (!game::RpSkinGeometryGetSkin(geometry)) {
-        game::RpGeometryDestroy(geometry);
-        error = "the skin plugin rejected the skin data";
-        return nullptr;
+    model::WeldVertices(mesh);
+    if (!SkinStream(mesh, plan.boneOfJoint, plan.inverseBinds, atomic.geometry.skin, error)) {
+        return false;
     }
-    model::AtomicSpec atomic = {plan.atomicFrame, geometry, matFx};
+    for (const cgltf_material* material : mesh.materials) {
+        atomic.geometry.materials.push_back(model::DescribeMaterial(document, material));
+        atomic.matFx = atomic.matFx || atomic.geometry.materials.back().envMap.present;
+    }
+    model::StripGltfLinks(mesh);
+    atomic.frame = plan.atomicFrame;
     atomic.skinned = true;
-    return model::CreateClump(plan.frames, {atomic});
+    record.frames = std::move(plan.frames);
+    record.atomics.push_back(std::move(atomic));
+    return true;
+}
+
+// The record of a model: from its cooked file when the stream holds one, else
+// planned from the glb (its streamed copy, or the file).
+bool ReadRecord(const vfs::PedAsset& asset, game::RwStream* stream, model::ClumpRecord& record,
+                bool& cooked, std::string& error) {
+    const uint8_t* data = nullptr;
+    size_t size = 0;
+    if (!game::MemoryStreamBytes(stream, data, size)) {
+        data = nullptr;
+        size = 0;
+    }
+    cook::CookedView view;
+    if (cook::ReadCooked(data, size, view) && view.kind == cook::Kind::kClump) {
+        core::ByteReader reader(view.payload, view.payloadSize);
+        if (model::ReadClumpRecord(reader, record)) {
+            cooked = true;
+            return true;
+        }
+    }
+    record = {};
+    model::GltfDocument document;
+    const model::GlbView glb =
+        cook::IsCooked(data, size) ? model::GlbView{} : model::GlbInBuffer(data, size);
+    return document.Load(asset.glbPath, error, glb) &&
+           PlanRecord(document, asset.modelName, record, error);
 }
 
 }  // namespace
@@ -82,15 +93,23 @@ bool LoadClump(game::RwStream* stream, int32_t modelId) {
                   modelId);
         return false;
     }
-    model::GltfDocument document;
+    model::ClumpRecord record;
+    bool cooked = false;
     std::string error;
-    game::RpClump* clump = nullptr;
-    if (document.Load(asset->glbPath, error)) {
-        clump = BuildClump(document, asset->modelName, error);
-    }
+    // Material textures resolve in the ped's own dictionary, which the
+    // streaming code makes current before it reads the model.
+    game::RpClump* clump = ReadRecord(*asset, stream, record, cooked, error)
+                               ? model::CreateClumpFromRecord(record, error)
+                               : nullptr;
     if (!clump) {
         core::Log("%s: %s; loading the DFF instead", asset->modelName.c_str(), error.c_str());
         return false;
+    }
+    if (!cooked) {
+        std::vector<uint8_t> bytes;
+        core::ByteWriter writer(bytes);
+        model::WriteClumpRecord(record, writer);
+        cook::SaveTarget(modelId, cook::WriteCooked(cook::Kind::kClump, {}, bytes));
     }
     game::SetModelClump(modelInfo, clump);
     g_loadedFromAsset.insert(modelId);
@@ -99,7 +118,7 @@ bool LoadClump(game::RwStream* stream, int32_t modelId) {
     return true;
 }
 
-std::vector<uint8_t> BuildTxd(int32_t txdIndex) {
+std::vector<uint8_t> BuildTxd(int32_t txdIndex, const model::GlbView& glb) {
     for (const vfs::PedAsset& asset : vfs::Peds()) {
         void* modelInfo = game::ModelInfo(asset.legacyId);
         if (!modelInfo || !game::IsPedModel(modelInfo) ||
@@ -108,7 +127,7 @@ std::vector<uint8_t> BuildTxd(int32_t txdIndex) {
         }
         model::GltfDocument document;
         std::string error;
-        if (!document.Load(asset.glbPath, error)) {
+        if (!document.Load(asset.glbPath, error, glb)) {
             core::Log("%s: %s; loading the TXD instead", asset.modelName.c_str(), error.c_str());
             return {};
         }
