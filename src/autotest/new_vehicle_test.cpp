@@ -14,6 +14,8 @@
 #include <algorithm>
 #include <cmath>
 #include <iterator>
+#include <set>
+#include <string>
 
 namespace autotest {
 namespace {
@@ -29,6 +31,8 @@ constexpr int32_t kSpawnFrame = 90;
 constexpr int32_t kSirenFrame = 100;
 constexpr int32_t kCheckFrame = 130;
 constexpr int32_t kBoatFrame = 170;
+// Metres the parent moves aside from the spot the cheat spawner reuses.
+constexpr float kParentAside = 6.0f;
 constexpr uint32_t kMeasureMilliseconds = 6000;
 constexpr uint32_t kLogMilliseconds = 1000;
 
@@ -63,7 +67,11 @@ enum class Phase { kPolice, kBoat, kPlane, kDone };
 
 Phase g_phase = Phase::kPolice;
 uint8_t* g_police[2] = {};
-int g_sirenCoronas[2] = {};
+// Corona IDs the engine registered for each police car, as offsets from the
+// vehicle's address (it derives a vehicle's corona IDs from it), before and
+// while the siren is on.
+std::set<uint32_t> g_idleCoronas[2];
+std::set<uint32_t> g_sirenCoronas[2];
 uint8_t* g_boat = nullptr;
 uint8_t* g_plane = nullptr;
 Vector g_water = {};
@@ -124,17 +132,23 @@ bool Flag(const core::PatternSite& site, void* vehicle) {
     return reinterpret_cast<FlagFunction>(site.address)(vehicle);
 }
 
-// Active coronas attached to the vehicle (lamps, siren lights).
-int CoronaCount(const void* vehicle) {
-    int count = 0;
+// Adds the active coronas attached to the vehicle (lamps, siren lights).
+void CollectCoronas(const void* vehicle, std::set<uint32_t>& ids) {
     for (size_t i = 0; i < game::kCoronaCount; ++i) {
         const uintptr_t corona = game::kCoronas + i * game::kCoronaSize;
-        count += At<uint32_t>(corona + game::kCoronaId) != 0 &&
-                         At<const void*>(corona + game::kCoronaAttachedTo) == vehicle
-                     ? 1
-                     : 0;
+        const uint32_t id = At<uint32_t>(corona + game::kCoronaId);
+        if (id != 0 && At<const void*>(corona + game::kCoronaAttachedTo) == vehicle) {
+            ids.insert(id - static_cast<uint32_t>(reinterpret_cast<uintptr_t>(vehicle)));
+        }
     }
-    return count;
+}
+
+std::string IdList(const std::set<uint32_t>& ids) {
+    std::string text;
+    for (const uint32_t id : ids) {
+        text += (text.empty() ? "" : " ") + std::to_string(static_cast<int32_t>(id));
+    }
+    return text.empty() ? "none" : text;
 }
 
 void LogHandling(const char* path, uint8_t* vehicle) {
@@ -151,16 +165,29 @@ void LogHandling(const char* path, uint8_t* vehicle) {
 }
 
 void CheckPolice() {
+    std::set<uint32_t> sirenOnly[2];
     for (size_t i = 0; i < std::size(g_police); ++i) {
         uint8_t* vehicle = g_police[i];
         if (!vehicle) {
             continue;
         }
-        core::Log("new vehicle test: %s: law enforcement %d, siren %d, at most %d coronas "
-                  "with the siren on",
+        for (const uint32_t id : g_sirenCoronas[i]) {
+            if (g_idleCoronas[i].count(id) == 0) {
+                sirenOnly[i].insert(id);
+            }
+        }
+        core::Log("new vehicle test: %s: law enforcement %d, siren %d, coronas %s, with the "
+                  "siren on %s",
                   kPoliceCars[i], Flag(game::kIsLawEnforcementVehicle, vehicle),
-                  Flag(game::kUsesSiren, vehicle), g_sirenCoronas[i]);
+                  Flag(game::kUsesSiren, vehicle), IdList(g_idleCoronas[i]).c_str(),
+                  IdList(g_sirenCoronas[i]).c_str());
         LogHandling(kPoliceCars[i], vehicle);
+    }
+    if (g_police[0] && g_police[1]) {
+        const bool same = !sirenOnly[0].empty() && sirenOnly[0] == sirenOnly[1];
+        core::Log("new vehicle test: %s siren lights %s %s's (%s against %s)", kPoliceCars[1],
+                  same ? "match" : "DO NOT MATCH", kPoliceCars[0], IdList(sirenOnly[1]).c_str(),
+                  IdList(sirenOnly[0]).c_str());
     }
 }
 
@@ -170,23 +197,22 @@ void RunPolice(int32_t frame) {
         g_police[0] = Spawn(kPoliceCars[0]);
         if (g_police[0]) {
             Vector aside = Position(g_police[0]);
-            aside.x += 6.0f;
+            aside.x += kParentAside;
             Teleport(g_police[0], aside);
         }
         g_police[1] = Spawn(kPoliceCars[1]);
     } else if (frame == kSirenFrame) {
         for (size_t i = 0; i < std::size(g_police); ++i) {
             if (g_police[i]) {
-                core::Log("new vehicle test: %s: %d coronas before the siren is switched on",
-                          kPoliceCars[i], CoronaCount(g_police[i]));
                 Field<uint8_t>(g_police[i], game::kVehicleSirenByte) |= game::kVehicleSirenBit;
             }
         }
-    } else if (frame > kSirenFrame && frame < kCheckFrame) {
-        // The lamps flash, so the count is taken over several frames.
+    } else if (frame > kSpawnFrame && frame < kCheckFrame) {
+        // The lamps flash, so the coronas are collected over several frames.
         for (size_t i = 0; i < std::size(g_police); ++i) {
             if (g_police[i]) {
-                g_sirenCoronas[i] = std::max(g_sirenCoronas[i], CoronaCount(g_police[i]));
+                CollectCoronas(g_police[i],
+                               frame < kSirenFrame ? g_idleCoronas[i] : g_sirenCoronas[i]);
             }
         }
     } else if (frame == kCheckFrame) {
