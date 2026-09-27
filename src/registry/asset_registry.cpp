@@ -67,6 +67,7 @@ int32_t InheritedId(const vfs::AssetEntry& entry, const std::vector<vfs::Layer>&
 void AssetRegistry::Build(vfs::FileIndex& index, vfs::IndexCache& cache, IdTable& ids,
                           std::vector<std::string>& notes) {
     assets_.clear();
+    PrefetchManifests(index, cache);
     std::vector<Candidate> candidates;
     SelectSources(index, cache, candidates, notes);
     AssignIds(candidates, ids, notes);

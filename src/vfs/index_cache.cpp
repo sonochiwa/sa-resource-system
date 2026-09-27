@@ -152,6 +152,13 @@ const std::string* IndexCache::Find(const std::wstring& physical, uint64_t size,
     return &found->second.payload;
 }
 
+bool IndexCache::Contains(const std::wstring& physical, uint64_t size, uint64_t writeTime,
+                          CacheKind kind) const {
+    const auto found = records_.find({physical, static_cast<uint32_t>(kind)});
+    return found != records_.end() && found->second.size == size &&
+           found->second.writeTime == writeTime;
+}
+
 void IndexCache::Store(const std::wstring& physical, uint64_t size, uint64_t writeTime,
                        CacheKind kind, std::string payload) {
     Record& record = records_[{physical, static_cast<uint32_t>(kind)}];

@@ -4,7 +4,10 @@
 #include "registry/ide_lines.h"
 #include "vfs/logical_path.h"
 
+#include <algorithm>
+#include <atomic>
 #include <cmath>
+#include <thread>
 
 namespace registry {
 namespace {
@@ -124,6 +127,45 @@ bool LocateGlb(const vfs::AssetSource& source, const std::string& key, Asset& as
 }
 
 }  // namespace
+
+void PrefetchManifests(const vfs::FileIndex& index, vfs::IndexCache& cache) {
+    constexpr unsigned kMaxThreads = 8;
+    std::vector<const vfs::FileEntry*> missing;
+    for (const vfs::AssetEntry& entry : index.Assets()) {
+        const std::string key = vfs::PathKey(entry.path) + "/asset.json";
+        for (const vfs::AssetSource& source : entry.sources) {
+            const vfs::FileEntry* file = FindFile(source, key);
+            if (file && !cache.Contains(file->physical, file->size, file->writeTime,
+                                        vfs::CacheKind::kManifest)) {
+                missing.push_back(file);
+            }
+        }
+    }
+    std::vector<std::vector<uint8_t>> texts(missing.size());
+    std::vector<char> read(missing.size(), 0);
+    std::atomic<size_t> next = 0;
+    const auto work = [&missing, &texts, &read, &next] {
+        for (size_t i = next++; i < missing.size(); i = next++) {
+            read[i] = core::ReadWholeFile(missing[i]->physical, texts[i]) ? 1 : 0;
+        }
+    };
+    const unsigned threads = std::clamp(std::thread::hardware_concurrency(), 1u, kMaxThreads);
+    std::vector<std::thread> pool;
+    for (unsigned i = 1; i < threads && i < missing.size(); ++i) {
+        pool.emplace_back(work);
+    }
+    work();
+    for (std::thread& thread : pool) {
+        thread.join();
+    }
+    for (size_t i = 0; i < missing.size(); ++i) {
+        if (read[i] != 0) {
+            const vfs::FileEntry& file = *missing[i];
+            cache.Store(file.physical, file.size, file.writeTime, vfs::CacheKind::kManifest,
+                        std::string(texts[i].begin(), texts[i].end()));
+        }
+    }
+}
 
 bool ReadAssetSource(const vfs::AssetEntry& entry, size_t sourceIndex,
                      const std::vector<vfs::Layer>& layers, vfs::IndexCache& cache,
