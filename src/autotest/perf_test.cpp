@@ -88,6 +88,7 @@ LARGE_INTEGER g_lastFrame = {};
 LARGE_INTEGER g_phaseStart = {};
 size_t g_tourStop = 0;
 FrameStats g_frames;
+FrameStats g_stopFrames;
 
 template <typename T>
 T& At(uintptr_t address) {
@@ -290,10 +291,12 @@ void MeasureFrame(double frameMilliseconds) {
     case Phase::kTourStop:
         HoldConditions(1.0f);
         g_frames.Add(frameMilliseconds);
+        g_stopFrames.Add(frameMilliseconds);
         if (elapsed < kTourStopSeconds) {
             break;
         }
         SetLoadRecording(false);
+        g_stopFrames.Log(kTour[g_tourStop].name);
         if (++g_tourStop < std::size(kTour)) {
             StartTourStop();
             break;
