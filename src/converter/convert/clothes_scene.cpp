@@ -51,7 +51,7 @@ std::string AtomicFrameName(const SourceModel& model) {
     return ToLowerAscii(model.frames[static_cast<size_t>(model.atomics[0].frame)].name);
 }
 
-// The glTF form of a stored RwMatrix: right, up, at and position columns.
+// A stored RwMatrix: right, up, at and position columns, GTA axes.
 Matrix4 StoredMatrix(const std::array<uint32_t, 16>& words) {
     Matrix4 matrix;
     for (int column = 0; column < 4; ++column) {
@@ -60,7 +60,7 @@ Matrix4 StoredMatrix(const std::array<uint32_t, 16>& words) {
                 formats::MatrixFloat(words[static_cast<size_t>(column * 4 + row)]);
         }
     }
-    return GtaToGltf(matrix);
+    return matrix;
 }
 
 bool SameMaterial(const SourceMaterial& a, const SourceMaterial& b) {
@@ -224,15 +224,16 @@ public:
         root.children.clear();
         frameNodes.assign(normal.frames.size(), -1);
         frameNodes[0] = document.AddNode(std::move(root));
+        const std::vector<Matrix4> worlds = BindPose();
         for (size_t frame = 1; frame < normal.frames.size(); ++frame) {
             const SourceFrame& source = normal.frames[frame];
             gltf::Node node;
             node.name = static_cast<int>(frame) == skeleton.hierarchyFrame ? kRootJointName
                                                                            : source.name;
             node.extras = JointNodeExtras(source.hanim.id);
-            SetJointTransform(FromRwFrame(source.matrix), node);
-            frameNodes[frame] = document.AddNode(std::move(node));
             const size_t parent = static_cast<size_t>(source.parent);
+            SetJointTransform(Multiply(InverseAffine(worlds[parent]), worlds[frame]), node);
+            frameNodes[frame] = document.AddNode(std::move(node));
             document.nodes[static_cast<size_t>(frameNodes[parent])].children.push_back(
                 frameNodes[frame]);
         }
@@ -247,7 +248,7 @@ public:
         std::vector<float> inverseBinds;
         for (size_t i = 0; i < skeleton.nodeFrames.size(); ++i) {
             result.joints.push_back(frameNodes[static_cast<size_t>(skeleton.nodeFrames[i])]);
-            const Matrix4 inverse = StoredMatrix(skin.inverseBindMatrices[i]);
+            const Matrix4 inverse = GtaToGltf(StoredMatrix(skin.inverseBindMatrices[i]));
             for (double value : inverse.m) {
                 inverseBinds.push_back(static_cast<float>(value));
             }
@@ -325,6 +326,22 @@ public:
     }
 
 private:
+    // The joints stand in the skin's bind pose (the inverse of each inverse
+    // bind matrix), so the meshes are bound in the joints' rest space and an
+    // editor that rebinds to the rest pose leaves the vertices where the
+    // clothes builder, which skins with the player's matrices, needs them.
+    // The clumps' own frame transforms are never read by the builder.
+    std::vector<Matrix4> BindPose() const {
+        const SourceModel& normal = model.shapes[kShapeNormal];
+        const formats::Skin& skin = normal.geometries[0].skin;
+        std::vector<Matrix4> worlds(normal.frames.size());
+        for (size_t node = 0; node < skeleton.nodeFrames.size(); ++node) {
+            worlds[static_cast<size_t>(skeleton.nodeFrames[node])] =
+                InverseAffine(StoredMatrix(skin.inverseBindMatrices[node]));
+        }
+        return worlds;
+    }
+
     void NoteShape(BodyShape shape) {
         const SourceModel& normal = model.shapes[kShapeNormal];
         const SourceModel& other = model.shapes[shape];

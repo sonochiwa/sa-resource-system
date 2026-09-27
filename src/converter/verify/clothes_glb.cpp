@@ -9,6 +9,7 @@
 #include <cgltf.h>
 #pragma warning(pop)
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <map>
@@ -130,16 +131,21 @@ private:
         if (target.size() <= id) {
             target.resize(id + 1);
         }
-        if (filled.size() > id && filled[id] && target[id] != value) {
-            conflicts = true;
+        if (filled.size() <= id || !filled[id]) {
+            target[id] = value;
+            return;
         }
-        target[id] = value;
+        for (size_t i = 0; i < N; ++i) {
+            const float delta = std::fabs(static_cast<float>(target[id][i]) -
+                                          static_cast<float>(value[i]));
+            conflict = conflict || delta != 0.0f;
+            shape.copyDelta = std::max(shape.copyDelta, delta);
+        }
     }
 
     void Store(const PrimitiveData& data, size_t v, uint32_t id) {
-        if (filled.size() > id && filled[id]) {
-            ++seen;
-        }
+        const bool repeated = filled.size() > id && filled[id];
+        conflict = false;
         const std::array<float, 3> gta = convert::GltfToGta(
             data.positions[v * 3], data.positions[v * 3 + 1], data.positions[v * 3 + 2]);
         Put<3>(shape.positions, {gta[0], gta[1], gta[2]}, 0, id);
@@ -156,10 +162,11 @@ private:
             filled.resize(id + 1, false);
         }
         filled[id] = true;
+        shape.copies += repeated ? 1 : 0;
+        shape.conflicts += conflict ? 1 : 0;
     }
 
     bool Finish() {
-        shape.copies = seen;
         for (size_t id = 0; id < filled.size(); ++id) {
             if (!filled[id]) {
                 problems.push_back(name + ": _VERTEX_ID " + std::to_string(id) + " is missing");
@@ -174,9 +181,7 @@ private:
                 }
             }
         }
-        if (conflicts) {
-            problems.push_back(name + ": vertices with one _VERTEX_ID hold different data");
-        }
+
         const size_t count = filled.size();
         const bool sized = shape.positions.size() == count &&
                            (shape.normals.empty() || shape.normals.size() == count) &&
@@ -194,8 +199,7 @@ private:
     std::vector<bool> filled;
     std::vector<uint32_t> corners;
     uint32_t next = 0;
-    size_t seen = 0;
-    bool conflicts = false;
+    bool conflict = false;
 };
 
 ClothesMaterial ReadMaterial(const cgltf_material* material) {
@@ -233,6 +237,41 @@ ClothesMaterial ReadMaterial(const cgltf_material* material) {
         }
     }
     return result;
+}
+
+convert::Matrix4 WorldGta(const cgltf_node* node) {
+    float values[16] = {};
+    cgltf_node_transform_world(node, values);
+    convert::Matrix4 matrix;
+    for (size_t i = 0; i < 16; ++i) {
+        matrix.m[i] = values[i];
+    }
+    return convert::GltfToGta(matrix);
+}
+
+const cgltf_node* FindRoot(const cgltf_data& data) {
+    for (cgltf_size i = 0; i < data.nodes_count; ++i) {
+        JsonValue storage;
+        const JsonValue* gtasa = ReadGtasaExtras(data.nodes[i].extras, storage);
+        if (gtasa && gtasa->StringOr("role", "") == "root") {
+            return &data.nodes[i];
+        }
+    }
+    return nullptr;
+}
+
+void ReadBindChange(const cgltf_data& data, const cgltf_skin& skin, ClothesGlb& glb) {
+    const cgltf_node* root = FindRoot(data);
+    for (size_t j = 0; j < glb.parents.size(); ++j) {
+        if (glb.parents[j] >= 0) {
+            continue;
+        }
+        const convert::Matrix4 toRoot =
+            root ? convert::InverseAffine(WorldGta(root)) : convert::Matrix4();
+        glb.bindChange = convert::Multiply(convert::Multiply(toRoot, WorldGta(skin.joints[j])),
+                                           glb.inverseBinds[j]);
+        return;
+    }
 }
 
 void ReadSkin(const cgltf_skin& skin, ClothesGlb& glb, std::vector<std::string>& problems) {
@@ -299,6 +338,7 @@ bool ReadClothesGlb(const std::filesystem::path& path, ClothesGlb& glb,
         }
     }
     ReadSkin(*nodes[convert::kShapeNormal]->skin, glb, problems);
+    ReadBindChange(*data, *nodes[convert::kShapeNormal]->skin, glb);
     const cgltf_mesh& normal = *nodes[convert::kShapeNormal]->mesh;
     for (cgltf_size p = 0; p < normal.primitives_count; ++p) {
         glb.materials.push_back(ReadMaterial(normal.primitives[p].material));

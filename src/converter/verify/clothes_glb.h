@@ -26,8 +26,12 @@ struct ClothesShape {
     size_t primitives = 0;
     // The mesh stores _VERTEX_ID; without it the stored order is used.
     bool vertexIds = false;
-    // glb vertices that repeat a vanilla vertex (copies for Blender).
+    // glb vertices that repeat a vanilla vertex; the first one read is kept.
     size_t copies = 0;
+    // Copies whose data differs from the kept vertex, and the largest
+    // difference of any attribute value.
+    size_t conflicts = 0;
+    float copyDelta = 0.0f;
 };
 
 struct ClothesMaterial {
@@ -48,6 +52,10 @@ struct ClothesGlb {
     std::vector<int32_t> boneIds;
     std::vector<int> parents;
     std::vector<convert::Matrix4> inverseBinds;
+    // The root joint's rest transform relative to the model root times its
+    // inverse bind matrix (GTA axes): identity when the meshes are bound in
+    // the joints' rest space, as the clothes builder needs them.
+    convert::Matrix4 bindChange;
     std::vector<ClothesMaterial> materials;
 };
 
