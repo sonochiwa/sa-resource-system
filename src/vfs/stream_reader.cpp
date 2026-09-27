@@ -55,9 +55,12 @@ bool ReadVirtual(int32_t channel, void* buffer, uint32_t fileIndex, uint32_t off
         return false;
     }
     // Parsers see whole sectors; the part past the end of the file must be
-    // zero (car recordings, collision files).
+    // zero (car recordings, collision files). The read fills the rest.
+    const size_t length = static_cast<size_t>(sectors) * game::kSectorSize;
+    const StreamedFile* file = FileAt(offset);
+    const size_t filled = file && file->size < length ? static_cast<size_t>(file->size) : 0;
     if (ChannelIdle(channel)) {
-        std::memset(buffer, 0, static_cast<size_t>(sectors) * game::kSectorSize);
+        std::memset(static_cast<uint8_t*>(buffer) + filled, 0, length - filled);
     }
     reinterpret_cast<HANDLE*>(game::kStreamFileHandles)[fileIndex] = handle;
     return g_cdStreamRead(channel, buffer, fileIndex << game::kCdStreamFileShift, sectors);
