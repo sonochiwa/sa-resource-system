@@ -34,6 +34,7 @@ std::array<OpenFile, kOpenFiles> g_open;
 size_t g_nextOpen = 0;
 std::array<std::atomic<uint32_t>, game::kStreamFileHandleCount> g_reads = {};
 std::atomic<uint32_t> g_servedImgReads = 0;
+ReadObserver g_readObserver = nullptr;
 
 HANDLE OpenResource(uint32_t offset, const StreamedFile& file) {
     for (const OpenFile& open : g_open) {
@@ -82,16 +83,8 @@ void AuditArchiveRead(int32_t channel) {
     }
 }
 
-bool __cdecl CdStreamReadHook(int32_t channel, void* buffer, uint32_t position, int32_t sectors) {
-    const uint32_t fileIndex = position >> game::kCdStreamFileShift;
-    if (fileIndex < game::kStreamFileHandleCount) {
-        ++g_reads[fileIndex];
-    }
-    if (fileIndex != VirtualFileIndex() || VirtualFileIndex() == 0) {
-        AuditArchiveRead(channel);
-        return g_cdStreamRead(channel, buffer, position, sectors);
-    }
-    const uint32_t offset = position & ((1u << game::kCdStreamFileShift) - 1);
+bool ReadVirtual(int32_t channel, void* buffer, uint32_t fileIndex, uint32_t offset,
+                 int32_t sectors) {
     const StreamedFile* file = FileAt(offset);
     const HANDLE handle = file ? OpenResource(offset, *file) : INVALID_HANDLE_VALUE;
     if (handle == INVALID_HANDLE_VALUE) {
@@ -104,6 +97,29 @@ bool __cdecl CdStreamReadHook(int32_t channel, void* buffer, uint32_t position, 
     }
     reinterpret_cast<HANDLE*>(game::kStreamFileHandles)[fileIndex] = handle;
     return g_cdStreamRead(channel, buffer, fileIndex << game::kCdStreamFileShift, sectors);
+}
+
+bool __cdecl CdStreamReadHook(int32_t channel, void* buffer, uint32_t position, int32_t sectors) {
+    const uint32_t fileIndex = position >> game::kCdStreamFileShift;
+    if (fileIndex < game::kStreamFileHandleCount) {
+        ++g_reads[fileIndex];
+    }
+    if (fileIndex != VirtualFileIndex() || VirtualFileIndex() == 0) {
+        AuditArchiveRead(channel);
+        return g_cdStreamRead(channel, buffer, position, sectors);
+    }
+    const uint32_t offset = position & ((1u << game::kCdStreamFileShift) - 1);
+    const ReadObserver observer = g_readObserver;
+    if (!observer) {
+        return ReadVirtual(channel, buffer, fileIndex, offset, sectors);
+    }
+    LARGE_INTEGER start = {};
+    LARGE_INTEGER end = {};
+    QueryPerformanceCounter(&start);
+    const bool queued = ReadVirtual(channel, buffer, fileIndex, offset, sectors);
+    QueryPerformanceCounter(&end);
+    observer(end.QuadPart - start.QuadPart);
+    return queued;
 }
 
 }  // namespace
@@ -121,6 +137,10 @@ void LogReadStatistics() {
         }
     }
     core::Log("vfs: %u reads of served models from IMG archives", g_servedImgReads.load());
+}
+
+void SetReadObserver(ReadObserver observer) {
+    g_readObserver = observer;
 }
 
 }  // namespace vfs

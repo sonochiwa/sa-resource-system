@@ -12,6 +12,7 @@
 #include "game/rw_api.h"
 #include "game/rw_types.h"
 #include "registry/content_scan.h"
+#include "streaming/convert_hook.h"
 
 #include <algorithm>
 #include <cfloat>
@@ -24,7 +25,6 @@ namespace {
 
 using UncompressedList = const char (*)[32];
 using LoadAnimFileFunction = void(__cdecl*)(game::RwStream*, bool, UncompressedList);
-using ConvertBufferFunction = bool(__cdecl*)(uint8_t*, int32_t);
 using StreamReadFunction = uint32_t(__cdecl*)(game::RwStream*, void*, uint32_t);
 
 // Package header: four-character format and the size of the rest. A glb
@@ -40,11 +40,8 @@ constexpr size_t kAnpkNameOffset = 20;
 constexpr uint32_t kMaxPackageSize = 64u << 20;
 
 LoadAnimFileFunction g_loadAnimFile = nullptr;
-ConvertBufferFunction g_convertBuffer = nullptr;
 LoadObserver g_observer = nullptr;
 bool g_serve = false;
-// The resource CStreaming::ConvertBufferToObject is converting, or -1.
-int32_t g_streamingId = -1;
 
 uint32_t ReadStream(game::RwStream* stream, void* buffer, uint32_t length) {
     return reinterpret_cast<StreamReadFunction>(game::kRwStreamRead.address)(stream, buffer,
@@ -152,9 +149,10 @@ void LoadGlb(game::RwStream* stream, std::vector<uint8_t>& glb, bool compressed,
     }
     glb.insert(glb.end(), reinterpret_cast<const uint8_t*>(&length),
                reinterpret_cast<const uint8_t*>(&length) + sizeof(length));
-    const bool inRange = g_streamingId >= game::kIfpBase &&
-                         g_streamingId < game::kIfpBase + game::kAnimBlockCount;
-    const BoundBlock* block = inRange ? FindBoundBlock(g_streamingId - game::kIfpBase) : nullptr;
+    const int32_t streamingId = streaming::ConvertingId();
+    const bool inRange =
+        streamingId >= game::kIfpBase && streamingId < game::kIfpBase + game::kAnimBlockCount;
+    const BoundBlock* block = inRange ? FindBoundBlock(streamingId - game::kIfpBase) : nullptr;
     if (!block) {
         core::Log("anim: a glb reached the IFP loader outside a bound block; ignored");
         return;
@@ -219,14 +217,6 @@ void __cdecl LoadAnimFileHook(game::RwStream* stream, bool compressed,
     }
 }
 
-bool __cdecl ConvertBufferToObjectHook(uint8_t* buffer, int32_t streamingId) {
-    const int32_t previous = g_streamingId;
-    g_streamingId = streamingId;
-    const bool converted = g_convertBuffer(buffer, streamingId);
-    g_streamingId = previous;
-    return converted;
-}
-
 }  // namespace
 
 bool CreateAnimationHooks(bool serve) {
@@ -240,9 +230,7 @@ bool CreateAnimationHooks(bool serve) {
         core::Log("anim: hooks not installed");
         return false;
     }
-    if (serve && !core::CreatePatternHook(game::kConvertBufferToObject,
-                                          reinterpret_cast<void*>(&ConvertBufferToObjectHook),
-                                          reinterpret_cast<void**>(&g_convertBuffer))) {
+    if (serve && !streaming::CreateConvertHook()) {
         core::RemovePatternHook(game::kLoadAnimFile);
         core::Log("anim: hooks not installed");
         return false;

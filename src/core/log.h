@@ -2,7 +2,10 @@
 
 namespace core {
 
-#ifdef _DEBUG
+// A Release build compiled with RESOURCESYSTEM_PROFILE defined (through the
+// CL environment variable) keeps the log and the autotests, so the
+// performance test measures optimised code.
+#if defined(_DEBUG) || defined(RESOURCESYSTEM_PROFILE)
 constexpr bool kDebugBuild = true;
 #else
 constexpr bool kDebugBuild = false;

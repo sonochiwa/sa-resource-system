@@ -103,6 +103,12 @@
     <ClCompile Include="autotest\ped_dump.cpp">
       <Filter>autotest</Filter>
     </ClCompile>
+    <ClCompile Include="autotest\perf_stats.cpp">
+      <Filter>autotest</Filter>
+    </ClCompile>
+    <ClCompile Include="autotest\perf_test.cpp">
+      <Filter>autotest</Filter>
+    </ClCompile>
     <ClCompile Include="autotest\texture_set_dump.cpp">
       <Filter>autotest</Filter>
     </ClCompile>
@@ -238,6 +244,9 @@
     <ClCompile Include="registry\vehicle_ide_line.cpp">
       <Filter>registry</Filter>
     </ClCompile>
+    <ClCompile Include="streaming\convert_hook.cpp">
+      <Filter>streaming</Filter>
+    </ClCompile>
     <ClCompile Include="streaming\streaming_hooks.cpp">
       <Filter>streaming</Filter>
     </ClCompile>
@@ -370,6 +379,9 @@
       <Filter>ped</Filter>
     </ClInclude>
     <ClInclude Include="resource.h" />
+    <ClInclude Include="streaming\convert_hook.h">
+      <Filter>streaming</Filter>
+    </ClInclude>
     <ClInclude Include="streaming\streaming_hooks.h">
       <Filter>streaming</Filter>
     </ClInclude>
@@ -411,6 +423,12 @@
       <Filter>autotest</Filter>
     </ClInclude>
     <ClInclude Include="autotest\dump_text.h">
+      <Filter>autotest</Filter>
+    </ClInclude>
+    <ClInclude Include="autotest\perf_stats.h">
+      <Filter>autotest</Filter>
+    </ClInclude>
+    <ClInclude Include="autotest\perf_test.h">
       <Filter>autotest</Filter>
     </ClInclude>
     <ClInclude Include="autotest\texture_set_dump.h">

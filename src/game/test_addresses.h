@@ -75,4 +75,48 @@ constexpr size_t kPadLeftStickY = 0x02;
 constexpr size_t kPadButtonSquare = 0x1C;
 constexpr size_t kPadButtonCross = 0x20;
 
+// Performance autotest (perf_test.h). CTheScripts::Process(): mov al,[...];
+// hooked to keep the mission scripts from moving the player or the camera.
+inline constexpr core::PatternSite kScriptsProcess = {"CTheScripts::Process", 0x46A000,
+                                                      "A0 ?? ?? ?? ?? 83 EC 10|E9 ?? ?? ?? ??"};
+// CPopulation::AddPed(int32 pedType, int32 model, const CVector&, bool wander).
+inline constexpr core::PatternSite kAddPed = {"CPopulation::AddPed", 0x612710,
+                                              "90 E9 ?? ?? ?? ??|E9 ?? ?? ?? ??"};
+// CClock::SetGameClock(uint8 hours, uint8 minutes, uint8 day).
+inline constexpr core::PatternSite kSetGameClock = {"CClock::SetGameClock", 0x52D150,
+                                                    "A1 ?? ?? ?? ?? 8A 4C 24 04|E9 ?? ?? ?? ??"};
+// CWeather::ForceWeatherNow(int16 weather).
+inline constexpr core::PatternSite kForceWeatherNow = {"CWeather::ForceWeatherNow", 0x72A4F0,
+                                                       "E9 ?? ?? ?? ??"};
+// CCamera::Fade(float duration, uint16 direction), __thiscall on TheCamera;
+// CCamera::SetCameraDirectlyBehindForFollowPed_CamOnAString(), __thiscall.
+inline constexpr core::PatternSite kCameraFade = {"CCamera::Fade", 0x50AC20, "E9 ?? ?? ?? ??"};
+inline constexpr core::PatternSite kCameraBehindPlayer = {
+    "CCamera::SetCameraDirectlyBehindForFollowPed_CamOnAString", 0x50BD40,
+    "56 8B F1 6A FF C6 46 1A 01|E9 ?? ?? ?? ??"};
+constexpr uintptr_t kTheCamera = 0xB6F028;
+constexpr uint16_t kFadeIn = 0;
+// CStreaming::LoadScene(const CVector&): sub esp,1Ch; push ebp.
+inline constexpr core::PatternSite kLoadScene = {"CStreaming::LoadScene", 0x40EB70,
+                                                 "83 EC 1C 55 8B 6C 24 24|E9 ?? ?? ?? ??"};
+// CWorld::FindGroundZForCoord(float x, float y): sub esp,38h.
+inline constexpr core::PatternSite kFindGroundZ = {"CWorld::FindGroundZForCoord", 0x569660,
+                                                   "83 EC 38 8B 44 24 3C|E9 ?? ?? ?? ??"};
+// CPopulation::PedDensityMultiplier and CCarCtrl::CarDensityMultiplier.
+constexpr uintptr_t kPedDensityMultiplier = 0x8D2530;
+constexpr uintptr_t kCarDensityMultiplier = 0x8A5B20;
+// CEntity vtable slot of Teleport(CVector, bool); CPed::m_fCurrentRotation
+// and m_fAimingRotation.
+constexpr size_t kEntityTeleportSlot = 0x38;
+constexpr size_t kPedCurrentRotation = 0x558;
+constexpr size_t kPedAimingRotation = 0x55C;
+// The IDirect3DDevice9 RenderWare renders with, and the vtable slots of
+// DrawPrimitive, DrawIndexedPrimitive, DrawPrimitiveUP and
+// DrawIndexedPrimitiveUP.
+constexpr uintptr_t kD3DDevice = 0xC97C28;
+constexpr size_t kDrawPrimitiveSlot = 81;
+constexpr size_t kDrawCallSlotCount = 4;
+// PED_TYPE_CIVMALE, the ped type the performance scene gives its peds.
+constexpr int32_t kPedTypeCivilianMale = 4;
+
 }  // namespace game

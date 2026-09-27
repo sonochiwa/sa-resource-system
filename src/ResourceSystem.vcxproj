@@ -104,6 +104,8 @@
     <ClCompile Include="autotest\content_test.cpp" />
     <ClCompile Include="autotest\dump_text.cpp" />
     <ClCompile Include="autotest\ped_dump.cpp" />
+    <ClCompile Include="autotest\perf_stats.cpp" />
+    <ClCompile Include="autotest\perf_test.cpp" />
     <ClCompile Include="autotest\txd_dump.cpp" />
     <ClCompile Include="autotest\texture_set_dump.cpp" />
     <ClCompile Include="autotest\vehicle_dump.cpp" />
@@ -154,6 +156,7 @@
     <ClCompile Include="registry\model_feed.cpp" />
     <ClCompile Include="registry\ped_ide_line.cpp" />
     <ClCompile Include="registry\vehicle_ide_line.cpp" />
+    <ClCompile Include="streaming\convert_hook.cpp" />
     <ClCompile Include="streaming\streaming_hooks.cpp" />
     <ClCompile Include="texture\bcn_encoder.cpp" />
     <ClCompile Include="texture\cache_key.cpp" />
@@ -225,6 +228,7 @@
     <ClInclude Include="ped\ped_skeleton.h" />
     <ClInclude Include="ped\skin_stream.h" />
     <ClInclude Include="resource.h" />
+    <ClInclude Include="streaming\convert_hook.h" />
     <ClInclude Include="streaming\streaming_hooks.h" />
     <ClInclude Include="version.h" />
     <ClInclude Include="anim\anim_blocks.h" />
@@ -240,6 +244,8 @@
     <ClInclude Include="autotest\collision_dump.h" />
     <ClInclude Include="autotest\content_test.h" />
     <ClInclude Include="autotest\dump_text.h" />
+    <ClInclude Include="autotest\perf_stats.h" />
+    <ClInclude Include="autotest\perf_test.h" />
     <ClInclude Include="autotest\txd_dump.h" />
     <ClInclude Include="autotest\texture_set_dump.h" />
     <ClInclude Include="autotest\vehicle_dump.h" />

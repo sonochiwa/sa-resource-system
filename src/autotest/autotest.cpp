@@ -2,6 +2,7 @@
 
 #include "autotest/anim_test.h"
 #include "autotest/ped_dump.h"
+#include "autotest/perf_test.h"
 #include "autotest/texture_set_dump.h"
 #include "autotest/vehicle_dump.h"
 #include "autotest/watchdog.h"
@@ -24,6 +25,27 @@
 #include <vector>
 
 namespace autotest {
+
+void ReleaseModel(int32_t modelId) {
+    void* modelInfo = game::ModelInfo(modelId);
+    game::SetModelIsDeletable(modelId);
+    if (!modelInfo || game::ModelRefCount(modelInfo) != 0) {
+        return;
+    }
+    const int32_t txd = game::ModelTxdIndex(modelInfo);
+    const std::vector<int32_t> remaps =
+        game::IsVehicleModel(modelInfo) ? RemapTxdSlots(modelId) : std::vector<int32_t>();
+    game::RemoveModel(modelId);
+    for (const int32_t slot : remaps) {
+        if (game::TxdDictionary(slot) && game::TxdRefCount(slot) == 0) {
+            game::RemoveModel(game::kTxdStreamingBase + slot);
+        }
+    }
+    if (game::TxdDictionary(txd) && game::TxdRefCount(txd) == 0) {
+        game::RemoveModel(game::kTxdStreamingBase + txd);
+    }
+}
+
 namespace {
 
 constexpr wchar_t kVariable[] = L"RESOURCESYSTEM_AUTOTEST";
@@ -31,6 +53,8 @@ constexpr wchar_t kAllVehicles[] = L"all-vehicles";
 constexpr wchar_t kAllPeds[] = L"all-peds";
 // The animation test of anim_test.h instead of a model list.
 constexpr wchar_t kAnimations[] = L"anims";
+// The performance test of perf_test.h.
+constexpr wchar_t kPerf[] = L"perf";
 // The vehicle IDs of vehicles.ide.
 constexpr int32_t kFirstVehicleId = 400;
 constexpr int32_t kLastVehicleId = 611;
@@ -93,32 +117,12 @@ std::vector<int32_t> ReadModelList(const std::wstring& source) {
     return models;
 }
 
-void Release(int32_t modelId) {
-    void* modelInfo = game::ModelInfo(modelId);
-    game::SetModelIsDeletable(modelId);
-    if (!modelInfo || game::ModelRefCount(modelInfo) != 0) {
-        return;
-    }
-    const int32_t txd = game::ModelTxdIndex(modelInfo);
-    const std::vector<int32_t> remaps =
-        game::IsVehicleModel(modelInfo) ? RemapTxdSlots(modelId) : std::vector<int32_t>();
-    game::RemoveModel(modelId);
-    for (const int32_t slot : remaps) {
-        if (game::TxdDictionary(slot) && game::TxdRefCount(slot) == 0) {
-            game::RemoveModel(game::kTxdStreamingBase + slot);
-        }
-    }
-    if (game::TxdDictionary(txd) && game::TxdRefCount(txd) == 0) {
-        game::RemoveModel(game::kTxdStreamingBase + txd);
-    }
-}
-
 void TestPed(int32_t modelId) {
     const DWORD start = GetTickCount();
     game::RequestModel(modelId, game::kStreamingGameRequired);
     game::LoadAllRequestedModels(false);
     DumpPedModel(modelId, ped::LoadedFromAsset(modelId) ? "glb" : "dff");
-    Release(modelId);
+    ReleaseModel(modelId);
     core::Log("autotest: model %d done in %lu ms", modelId, GetTickCount() - start);
 }
 
@@ -140,7 +144,7 @@ void TestModel(int32_t modelId) {
     }
     game::LoadAllRequestedModels(false);
     DumpVehicleModel(modelId, vehicle::LoadedFromAsset(modelId) ? "glb" : "dff");
-    Release(modelId);
+    ReleaseModel(modelId);
     core::Log("autotest: model %d done in %lu ms", modelId, GetTickCount() - start);
 }
 
@@ -207,9 +211,10 @@ void __cdecl UpdatePadsHook() {
 }
 
 void __cdecl GameProcessHook() {
-    if (!g_done && g_listSource != kAnimations) {
+    const bool frameTest = g_listSource == kAnimations || g_listSource == kPerf;
+    if (!g_done && !frameTest) {
         RunAll();
-    } else if (!g_done && RunAnimationTestFrame()) {
+    } else if (!g_done && (g_listSource == kPerf ? RunPerfTestFrame() : RunAnimationTestFrame())) {
         g_done = true;
         core::Log("autotest: finished");
         game::RequestQuit();
@@ -235,6 +240,10 @@ bool CreateAutotestHooks() {
     core::Log("autotest: game state %d when the hooks were created", game::GameState());
     if (g_listSource == kAnimations) {
         StartAnimationTest();
+    }
+    if (g_listSource == kPerf && !StartPerfTest()) {
+        core::Log("autotest: the performance test cannot start");
+        return false;
     }
     AddVectoredExceptionHandler(0, LogAccessViolation);
     // Other plugins in the target setup detour CPad::UpdatePads too; the
