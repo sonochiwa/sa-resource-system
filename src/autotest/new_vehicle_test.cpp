@@ -245,6 +245,8 @@ void StartPlane() {
                                                         forward.y * kPlaneSpeed,
                                                         forward.z * kPlaneSpeed};
     LogHandling(kPlaneClone, g_plane);
+    Field<uint8_t>(g_plane, game::kVehicleEngineByte) |= game::kVehicleEngineBit;
+    Field<uint8_t>(g_plane, game::kEntityStatusByte) &= game::kEntityStatusKeep;
     core::Log("new vehicle test: %s: the player %s its driver", kPlaneClone,
               Field<void*>(g_plane, game::kVehicleDriver) == Player() ? "is" : "is NOT");
     g_startHeight = g_lowest = Position(g_plane).z;
@@ -258,9 +260,11 @@ bool Measure(const char* path, uint8_t* vehicle) {
     g_lowest = std::min(g_lowest, position.z);
     if (now - g_lastLog >= kLogMilliseconds) {
         const Vector& speed = Field<Vector>(vehicle, game::kPhysicalMoveSpeed);
-        core::Log("new vehicle test: %s at %.1f %.1f %.2f, speed %.3f", path, position.x,
-                  position.y, position.z,
-                  std::sqrt(speed.x * speed.x + speed.y * speed.y + speed.z * speed.z));
+        core::Log("new vehicle test: %s at %.1f %.1f %.2f, speed %.3f, gas %.2f, status %d",
+                  path, position.x, position.y, position.z,
+                  std::sqrt(speed.x * speed.x + speed.y * speed.y + speed.z * speed.z),
+                  Field<float>(vehicle, game::kVehicleGasPedal),
+                  Field<uint8_t>(vehicle, game::kEntityStatusByte) >> 3);
         g_lastLog = now;
     }
     return now - g_start >= kMeasureMilliseconds;
