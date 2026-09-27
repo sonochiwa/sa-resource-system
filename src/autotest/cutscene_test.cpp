@@ -211,7 +211,7 @@ bool StartCutsceneTest(const std::wstring& planPath) {
     }
     if (!ReadPlan(planPath) ||
         !core::CreateHook(game::kScriptsProcess, reinterpret_cast<void*>(&ScriptsProcessHook),
-                          reinterpret_cast<void**>(&g_scriptsProcess))) {
+                          reinterpret_cast<void**>(&g_scriptsProcess), true)) {
         return false;
     }
     anim::SetLoadObserver(&DumpAnimationBlock);
