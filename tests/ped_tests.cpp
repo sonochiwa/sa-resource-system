@@ -1,0 +1,123 @@
+#include "ped_tests.h"
+
+#include "ped/ped_bones.h"
+#include "ped/ped_skeleton.h"
+#include "ped/skin_stream.h"
+#include "test_support.h"
+
+#include <array>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace tests {
+namespace {
+
+using Parents = std::array<int, ped::kStockBoneCount>;
+
+Parents StockParents() {
+    Parents parents{};
+    for (size_t bone = 0; bone < ped::kStockBoneCount; ++bone) {
+        parents[bone] = ped::StockBoneIndex(ped::kStockBones[bone].parentBoneId);
+    }
+    return parents;
+}
+
+// Parent bone ID of every node as the engine's matrix stack walk gives it
+// (RpHAnimHierarchyUpdateMatrices), -1 below the clump root.
+std::vector<int32_t> WalkedParents(const std::vector<ped::HAnimNode>& nodes, bool& balanced) {
+    std::vector<int32_t> result;
+    std::vector<int32_t> stack = {-1};
+    int32_t parent = -1;
+    balanced = true;
+    for (size_t i = 0; i < nodes.size(); ++i) {
+        result.push_back(parent);
+        if (nodes[i].flags & ped::kHAnimPush) {
+            stack.push_back(parent);
+        }
+        parent = nodes[i].boneId;
+        if (nodes[i].flags & ped::kHAnimPop) {
+            balanced = balanced && !stack.empty() && (stack.size() > 1 || i + 1 == nodes.size());
+            parent = stack.empty() ? -1 : stack.back();
+            if (!stack.empty()) {
+                stack.pop_back();
+            }
+        }
+    }
+    balanced = balanced && stack.empty();
+    return result;
+}
+
+// True when walking the nodes gives every bone the parent of the tree.
+bool WalkMatches(const std::vector<ped::HAnimNode>& nodes, const Parents& parents) {
+    bool balanced = false;
+    const std::vector<int32_t> walked = WalkedParents(nodes, balanced);
+    for (size_t i = 0; i < nodes.size(); ++i) {
+        const int bone = ped::StockBoneIndex(nodes[i].boneId);
+        const int parent = parents[static_cast<size_t>(bone)];
+        const int32_t parentId =
+            parent < 0 ? -1 : ped::kStockBones[static_cast<size_t>(parent)].boneId;
+        if (walked[i] != parentId) {
+            return false;
+        }
+    }
+    return balanced && nodes.size() == ped::kStockBoneCount;
+}
+
+void TestStockTree() {
+    std::vector<ped::HAnimNode> nodes;
+    std::string error;
+    const Parents parents = StockParents();
+    Check(ped::HierarchyOfTree(parents, nodes, error), "stock tree: " + error);
+    bool stockOrder = nodes.size() == ped::kStockBoneCount;
+    for (size_t i = 0; stockOrder && i < nodes.size(); ++i) {
+        stockOrder = nodes[i].boneId == ped::kStockBones[i].boneId;
+    }
+    Check(stockOrder, "the stock tree keeps the stock order");
+    Check(WalkMatches(nodes, parents), "the stock flags walk the stock tree");
+    Check(nodes.size() == ped::kStockBoneCount && nodes[0].flags == 0 &&
+              nodes[6].flags == (ped::kHAnimPush | ped::kHAnimPop) &&
+              nodes[31].flags == ped::kHAnimPop,
+          "Root, Jaw and R Toe0 carry male01's flags");
+}
+
+// Vanilla hern: bone 3 below the pelvis and bone 2 below it, holding the neck,
+// the breasts and the belly's sibling; its DFF lists the nodes 0, 1, 3, 2.
+void TestSwappedSpine() {
+    Parents parents = StockParents();
+    const auto at = [](int32_t boneId) {
+        return static_cast<size_t>(ped::StockBoneIndex(boneId));
+    };
+    parents[at(3)] = ped::StockBoneIndex(1);
+    parents[at(2)] = ped::StockBoneIndex(3);
+    parents[at(201)] = ped::StockBoneIndex(3);
+    parents[at(4)] = ped::StockBoneIndex(2);
+    parents[at(301)] = ped::StockBoneIndex(2);
+    parents[at(302)] = ped::StockBoneIndex(2);
+    std::vector<ped::HAnimNode> nodes;
+    std::string error;
+    Check(ped::HierarchyOfTree(parents, nodes, error), "swapped spine: " + error);
+    Check(nodes.size() == ped::kStockBoneCount && nodes[2].boneId == 3 && nodes[3].boneId == 2 &&
+              nodes[4].boneId == 4 && nodes[23].boneId == 201,
+          "the swapped spine is listed in hern's order");
+    Check(WalkMatches(nodes, parents), "hern's flags walk hern's tree");
+}
+
+void TestTwoTopJoints() {
+    Parents parents = StockParents();
+    parents[static_cast<size_t>(ped::StockBoneIndex(41))] = -1;
+    std::vector<ped::HAnimNode> nodes;
+    std::string error;
+    Check(!ped::HierarchyOfTree(parents, nodes, error),
+          "a second joint below the clump root is rejected");
+}
+
+}  // namespace
+
+void RunPedTests() {
+    TestStockTree();
+    TestSwappedSpine();
+    TestTwoTopJoints();
+}
+
+}  // namespace tests

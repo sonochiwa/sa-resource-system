@@ -197,9 +197,38 @@ void CompareSkins(const PedState& reference, const PedState& converted, CompareR
                              std::to_string(worst));
 }
 
+std::string NodeText(const ped::HAnimNode& node) {
+    return "bone " + std::to_string(node.boneId) + " flags " + std::to_string(node.flags);
+}
+
+// The node order and the push and pop flags decide which bone the engine
+// animates below which, and the skin's bone indices count in that order.
+void CompareHierarchies(const PedState& reference, const PedState& converted,
+                        CompareReport& report) {
+    const size_t differences = report.differences.size();
+    const size_t count = std::max(reference.hierarchy.size(), converted.hierarchy.size());
+    for (size_t i = 0; i < count; ++i) {
+        const bool inLeft = i < reference.hierarchy.size();
+        const bool inRight = i < converted.hierarchy.size();
+        if (inLeft && inRight && reference.hierarchy[i].boneId == converted.hierarchy[i].boneId &&
+            reference.hierarchy[i].flags == converted.hierarchy[i].flags) {
+            continue;
+        }
+        report.differences.push_back(
+            "hierarchy node " + std::to_string(i) + ": " +
+            (inLeft ? NodeText(reference.hierarchy[i]) : std::string("none")) + " -> " +
+            (inRight ? NodeText(converted.hierarchy[i]) : std::string("none")));
+    }
+    if (report.differences.size() == differences) {
+        report.summary.push_back("hierarchy: " + std::to_string(count) +
+                                 " nodes, order and push/pop flags");
+    }
+}
+
 CompareReport CompareAligned(const PedState& reference, const PedState& converted) {
     CompareReport report;
     CompareStates(reference.model, converted.model, report);
+    CompareHierarchies(reference, converted, report);
     CompareSkins(reference, converted, report);
     return report;
 }

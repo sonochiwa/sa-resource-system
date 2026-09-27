@@ -51,6 +51,7 @@
     <ClCompile Include="anim_tests.cpp" />
     <ClCompile Include="clothes_tests.cpp" />
     <ClCompile Include="ResourceSystemTests.cpp" />
+    <ClCompile Include="ped_tests.cpp" />
     <ClCompile Include="registry_tests.cpp" />
     <ClCompile Include="test_support.cpp" />
     <ClCompile Include="vfs_tests.cpp" />
@@ -240,6 +241,7 @@
   <ItemGroup>
     <ClInclude Include="anim_tests.h" />
     <ClInclude Include="clothes_tests.h" />
+    <ClInclude Include="ped_tests.h" />
     <ClInclude Include="registry_tests.h" />
     <ClInclude Include="test_support.h" />
     <ClInclude Include="resource.h" />
