@@ -30,13 +30,11 @@ bool CreateFrames(game::RpClump* clump, const std::vector<FrameSpec>& frames,
             return false;
         }
         SetMatrix(frame->modelling, spec.local);
-        // The name comes after the HAnim data, in the DFF's extension order:
-        // reading a hierarchy with bone ID -1 clears a name set before it.
+        game::SetFrameName(frame, spec.name.c_str());
         if (!spec.hanim.empty()) {
             game::ReadHAnimPlugin(frame, spec.hanim.data(),
                                   static_cast<uint32_t>(spec.hanim.size()));
         }
-        game::SetFrameName(frame, spec.name.c_str());
         if (spec.parent < 0) {
             clump->object.parent = frame;
         } else {
