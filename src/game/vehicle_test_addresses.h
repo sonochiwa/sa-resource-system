@@ -27,6 +27,13 @@ constexpr size_t kVehicleSirenByte = 0x42D;
 constexpr uint8_t kVehicleSirenBit = 0x80;
 // CVehicle::m_pDriver.
 constexpr size_t kVehicleDriver = 0x460;
+// CVehicle::vehicleFlags.bEngineOn: bit 4 of the byte at 0x428; m_GasPedal.
+constexpr size_t kVehicleEngineByte = 0x428;
+constexpr uint8_t kVehicleEngineBit = 0x10;
+constexpr size_t kVehicleGasPedal = 0x49C;
+// CEntity::m_nStatus: bits 3-7 of the byte at 0x36 (0 is STATUS_PLAYER).
+constexpr size_t kEntityStatusByte = 0x36;
+constexpr uint8_t kEntityStatusKeep = 0x07;
 
 // CCoronas::aCoronas[64] of 0x3C bytes: the uint32 ID at 0xC (0 for a free
 // entry) and the entity the corona is attached to at 0x38.

@@ -18,6 +18,11 @@ inline constexpr core::PatternSite kVehicleCheat = {"CCheat::VehicleCheat", 0x43
 // IPL, bool ignore population limit): mov ecx,[esp+14h] (the model).
 inline constexpr core::PatternSite kCreateCarGenerator = {
     "CTheCarGenerators::CreateCarGenerator", 0x6F31A0, "8B 4C 24 14 83 F9 FF"};
+// CStreaming::RequestSpecialModel(int32 id, const char* name, int32 flags):
+// binds the IMG entry of that name to a special character slot and requests
+// it (sub esp,8; push ebx; mov ebx,[esp+10h]; push ebp).
+inline constexpr core::PatternSite kRequestNamedModel = {
+    "CStreaming::RequestSpecialModel", 0x409D10, "83 EC 08 53 8B 5C 24 10 55"};
 // FindPlayerCoors(CVector* out, int32 player).
 inline constexpr core::PatternSite kFindPlayerCoors = {"FindPlayerCoors", 0x56E010,
                                                        "8B 44 24 08 33 D2 3B C2"};

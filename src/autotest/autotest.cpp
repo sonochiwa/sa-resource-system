@@ -1,6 +1,7 @@
 #include "autotest/autotest.h"
 
 #include "autotest/anim_test.h"
+#include "autotest/clothes_test.h"
 #include "autotest/ped_dump.h"
 #include "autotest/texture_set_dump.h"
 #include "autotest/vehicle_dump.h"
@@ -10,9 +11,11 @@
 #include "core/log.h"
 #include "core/module.h"
 #include "core/patch.h"
+#include "core/pattern_hook.h"
 #include "game/addresses.h"
 #include "game/frontend.h"
 #include "game/game_api.h"
+#include "game/test_addresses.h"
 #include "ped/ped_loader.h"
 #include "vehicle/vehicle_loader.h"
 
@@ -20,6 +23,7 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -40,11 +44,15 @@ constexpr int32_t kFirstPedId = 1;
 constexpr int32_t kLastPedId = 289;
 
 using GameFunction = void(__cdecl*)();
+using RequestNamedFunction = void(__cdecl*)(int32_t, const char*, int32_t);
 
 GameFunction g_updatePads = nullptr;
 GameFunction g_gameProcess = nullptr;
 std::wstring g_listSource;
 bool g_done = false;
+// Special character slots the model list names ("290 hern"): the slot is
+// loaded with that IMG model, as a script's LOAD_SPECIAL_CHARACTER does.
+std::map<int32_t, std::string> g_slotNames;
 
 std::wstring ReadVariable() {
     wchar_t value[MAX_PATH] = {};
@@ -87,6 +95,12 @@ std::vector<int32_t> ReadModelList(const std::wstring& source) {
         const long id = std::strtol(line.c_str(), &parsed, 10);
         if (parsed != line.c_str()) {
             models.push_back(static_cast<int32_t>(id));
+            std::string name(parsed);
+            name.erase(0, std::min(name.find_first_not_of(" \t"), name.size()));
+            name.erase(std::min(name.find_first_of(" \t\r"), name.size()));
+            if (!name.empty()) {
+                g_slotNames[static_cast<int32_t>(id)] = name;
+            }
         }
         start = end + 1;
     }
@@ -115,7 +129,13 @@ void Release(int32_t modelId) {
 
 void TestPed(int32_t modelId) {
     const DWORD start = GetTickCount();
-    game::RequestModel(modelId, game::kStreamingGameRequired);
+    const auto named = g_slotNames.find(modelId);
+    if (named == g_slotNames.end()) {
+        game::RequestModel(modelId, game::kStreamingGameRequired);
+    } else if (core::VerifyPattern(game::kRequestNamedModel)) {
+        reinterpret_cast<RequestNamedFunction>(game::kRequestNamedModel.address)(
+            modelId, named->second.c_str(), game::kStreamingGameRequired);
+    }
     game::LoadAllRequestedModels(false);
     DumpPedModel(modelId, ped::LoadedFromAsset(modelId) ? "glb" : "dff");
     Release(modelId);
@@ -152,6 +172,9 @@ void RunAll() {
     if (g_listSource == kTextureSetsTest) {
         core::Log("autotest: texture sets");
         DumpTextureSets();
+    } else if (g_listSource == kClothesTest) {
+        core::Log("autotest: clothes");
+        RunClothesTest();
     } else {
         const std::vector<int32_t> models = ReadModelList(g_listSource);
         core::Log("autotest: %u models", static_cast<unsigned>(models.size()));

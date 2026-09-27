@@ -71,11 +71,11 @@
           "enum": ["bonnet", "bonnetLeft", "bonnetRight", "spoiler", "wingLeft", "wingRight", "frontBullbar", "backBullbar", "lights", "roof", "nitro"]
         },
         "boneId": {
-          "description": "Skeleton joint: the stock bone tag (HAnim node ID, eBoneTag). The loader orders joints to the stock ped skeleton and binds animations by this ID. A ped model uses exactly the 32 ped bones of format.md 6.1; animation libraries also bind 9-20, 27-30, 38-40, 100, 101 and 5001-5021 (parachute, hand-signal fingers, cutscene thumbs, facial bones).",
-          "enum": [0, 1, 2, 3, 4, 5, 6, 7, 8, 21, 22, 23, 24, 25, 26, 31, 32, 33, 34, 35, 36, 41, 42, 43, 44, 51, 52, 53, 54, 201, 301, 302, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 27, 28, 29, 30, 38, 39, 40, 100, 101, 5001, 5002, 5003, 5004, 5005, 5006, 5007, 5008, 5009, 5010, 5011, 5012, 5013, 5014, 5015, 5016, 5017, 5018, 5019, 5020, 5021]
+          "description": "Skeleton joint: the stock bone tag (HAnim node ID, eBoneTag). The loader orders joints to the stock ped skeleton and binds animations by this ID. A ped model uses exactly the 32 ped bones of format.md 6.1; animation libraries also bind 9-20, 27-30, 38-40, 100, 101 and 5001-5021 (parachute, hand-signal fingers, cutscene thumbs, facial bones); clothing skeletons also carry the end bones 303-307 and the facial bones 5022-5026 (format.md 6.2), which the clothes builder maps to the player's bone 0.",
+          "enum": [0, 1, 2, 3, 4, 5, 6, 7, 8, 21, 22, 23, 24, 25, 26, 31, 32, 33, 34, 35, 36, 41, 42, 43, 44, 51, 52, 53, 54, 201, 301, 302, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 27, 28, 29, 30, 38, 39, 40, 100, 101, 5001, 5002, 5003, 5004, 5005, 5006, 5007, 5008, 5009, 5010, 5011, 5012, 5013, 5014, 5015, 5016, 5017, 5018, 5019, 5020, 5021, 303, 304, 305, 306, 307, 5022, 5023, 5024, 5025, 5026]
         },
         "bodyShape": {
-          "description": "Clothing only: which of the three body-shape meshes this skinned mesh node is. The loader builds the atomics normal, fat and ripped from the three nodes; all three need the same vertex count, primitive layout and index buffers (format.md 6.2).",
+          "description": "Clothing only: which of the three body-shape meshes this skinned mesh node is. The loader builds the atomics normal, fat and ripped from the three nodes; all three need the same vertex count, primitive layout and index buffers after reordering by _VERTEX_ID (format.md 6.2).",
           "enum": ["normal", "fat", "ripped"]
         },
         "formatVersion": { "description": "Root node only: extras.gtasa format version. Draft 0.2 still defines 1.", "const": 1 },

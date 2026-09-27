@@ -7,6 +7,9 @@
     <Filter Include="src\anim">
       <UniqueIdentifier>{4E2A9D17-6C3B-4F58-A1D0-8B7E5C2F9A36}</UniqueIdentifier>
     </Filter>
+    <Filter Include="src\clothes">
+      <UniqueIdentifier>{917458E7-6B9D-45D6-AF33-58F546EAD9D2}</UniqueIdentifier>
+    </Filter>
     <Filter Include="src\core">
       <UniqueIdentifier>{B1AEBD49-B34D-C199-0EA8-5396F454F529}</UniqueIdentifier>
     </Filter>
@@ -49,7 +52,9 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="anim_tests.cpp" />
+    <ClCompile Include="clothes_tests.cpp" />
     <ClCompile Include="ResourceSystemTests.cpp" />
+    <ClCompile Include="ped_tests.cpp" />
     <ClCompile Include="registry_tests.cpp" />
     <ClCompile Include="render_tests.cpp" />
     <ClCompile Include="test_support.cpp" />
@@ -164,6 +169,15 @@
     <ClCompile Include="..\src\anim\library.cpp">
       <Filter>src\anim</Filter>
     </ClCompile>
+    <ClCompile Include="..\src\clothes\clothes_keys.cpp">
+      <Filter>src\clothes</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\clothes\clothes_mesh.cpp">
+      <Filter>src\clothes</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\clothes\clothes_skeleton.cpp">
+      <Filter>src\clothes</Filter>
+    </ClCompile>
     <ClCompile Include="..\src\model\cgltf_impl.cpp">
       <Filter>src\model</Filter>
     </ClCompile>
@@ -221,6 +235,9 @@
     <ClCompile Include="..\src\texture\stb_image_impl.cpp">
       <Filter>src\texture</Filter>
     </ClCompile>
+    <ClCompile Include="..\src\core\patch.cpp">
+      <Filter>src\core</Filter>
+    </ClCompile>
     <ClCompile Include="..\src\core\file.cpp">
       <Filter>src\core</Filter>
     </ClCompile>
@@ -239,6 +256,8 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="anim_tests.h" />
+    <ClInclude Include="clothes_tests.h" />
+    <ClInclude Include="ped_tests.h" />
     <ClInclude Include="registry_tests.h" />
     <ClInclude Include="render_tests.h" />
     <ClInclude Include="test_support.h" />

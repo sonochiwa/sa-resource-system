@@ -20,6 +20,9 @@
 // male01 and one glTF animation per clip, keyed as the engine plays it. Peds
 // become a skinned mesh on joints that carry their bone IDs, with the DFF's
 // weights and inverse bind matrices, and an asset.json from the peds.ide line.
+// Each clothes item of player.img becomes one glb with a skinned mesh per
+// body shape (normal, fat, ripped), vertices in vanilla order and tagged with
+// their vanilla index, and each clothes TXD a folder of PNG files.
 // Every model-less texture dictionary (HUD, fonts, menus, loading screens,
 // radar tiles, particles, effects, grass, script sprites) becomes a folder of
 // PNG files with a textureSet manifest.
@@ -82,10 +85,12 @@ void PrintUsage() {
                  "  ResourceConverter inspect <gameDir> <outDir>\n"
                  "  ResourceConverter convert <gameDir> <outDir> "
                  "[--asset vehicles | vehicles/<name> | anims | anims/<name> | peds | "
-                 "peds/<name> | texturesets | texturesets/<name>]... [--verify]\n"
+                 "peds/<name> | texturesets | texturesets/<name> | clothes | clothes/<name>]... "
+                 "[--verify]\n"
                  "  ResourceConverter verify <gameDir> <outDir> "
                  "[--asset vehicles | vehicles/<name> | anims | anims/<name> | peds | "
-                 "peds/<name> | texturesets | texturesets/<name>]... [--glb <file>]\n"
+                 "peds/<name> | texturesets | texturesets/<name> | clothes | clothes/<name>]... "
+                 "[--glb <file>]\n"
                  "  ResourceConverter convert-data <gameDir> <outDir>\n"
                  "  ResourceConverter validate <mod folder | mod.zip | asset folder | model.glb "
                  "| game or mods folder> [--game <gameDir>] [--base <contentBaseDir>] "

@@ -117,6 +117,7 @@
     <ClCompile Include="autotest\anim_dump.cpp" />
     <ClCompile Include="autotest\anim_test.cpp" />
     <ClCompile Include="autotest\autotest.cpp" />
+    <ClCompile Include="autotest\clothes_test.cpp" />
     <ClCompile Include="autotest\clump_dump.cpp" />
     <ClCompile Include="autotest\collision_dump.cpp" />
     <ClCompile Include="autotest\content_test.cpp" />
@@ -130,6 +131,13 @@
     <ClCompile Include="autotest\test_object.cpp" />
     <ClCompile Include="autotest\vehicle_dump.cpp" />
     <ClCompile Include="autotest\watchdog.cpp" />
+    <ClCompile Include="clothes\clothes_clump.cpp" />
+    <ClCompile Include="clothes\clothes_index.cpp" />
+    <ClCompile Include="clothes\clothes_keys.cpp" />
+    <ClCompile Include="clothes\clothes_loader.cpp" />
+    <ClCompile Include="clothes\clothes_mesh.cpp" />
+    <ClCompile Include="clothes\clothes_skeleton.cpp" />
+    <ClCompile Include="clothes\clothes_texture.cpp" />
     <ClCompile Include="core\code_patch.cpp" />
     <ClCompile Include="core\file.cpp" />
     <ClCompile Include="core\hook.cpp" />
@@ -276,6 +284,7 @@
     <ClInclude Include="autotest\anim_dump.h" />
     <ClInclude Include="autotest\anim_test.h" />
     <ClInclude Include="autotest\autotest.h" />
+    <ClInclude Include="autotest\clothes_test.h" />
     <ClInclude Include="autotest\clump_dump.h" />
     <ClInclude Include="autotest\collision_dump.h" />
     <ClInclude Include="autotest\content_test.h" />
@@ -285,6 +294,12 @@
     <ClInclude Include="autotest\test_object.h" />
     <ClInclude Include="autotest\vehicle_dump.h" />
     <ClInclude Include="autotest\watchdog.h" />
+    <ClInclude Include="clothes\clothes_clump.h" />
+    <ClInclude Include="clothes\clothes_index.h" />
+    <ClInclude Include="clothes\clothes_keys.h" />
+    <ClInclude Include="clothes\clothes_loader.h" />
+    <ClInclude Include="clothes\clothes_plan.h" />
+    <ClInclude Include="clothes\clothes_texture.h" />
     <ClInclude Include="core\code_patch.h" />
     <ClInclude Include="core\file.h" />
     <ClInclude Include="core\hook.h" />
@@ -295,6 +310,7 @@
     <ClInclude Include="core\pattern_hook.h" />
     <ClInclude Include="game\addresses.h" />
     <ClInclude Include="game\anim_addresses.h" />
+    <ClInclude Include="game\clothes_addresses.h" />
     <ClInclude Include="game\executable_check.h" />
     <ClInclude Include="game\frontend.h" />
     <ClInclude Include="game\game_api.h" />

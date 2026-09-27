@@ -117,6 +117,7 @@ NodeExtras ParseNodeExtras(const char* json) {
     extras.dummy = gtasa->StringOr("dummy", "");
     extras.upgradeSlot = gtasa->StringOr("upgradeSlot", "");
     extras.boneId = static_cast<int>(gtasa->NumberOr("boneId", -1.0));
+    extras.bodyShape = gtasa->StringOr("bodyShape", "");
     extras.formatVersion = static_cast<int>(gtasa->NumberOr("formatVersion", 0.0));
     extras.effect = gtasa->Find("effect") != nullptr;
     extras.corona = gtasa->Find("corona") != nullptr;

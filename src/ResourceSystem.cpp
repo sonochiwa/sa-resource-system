@@ -31,6 +31,13 @@
 // plugins' own stream readers, so CPedModelInfo::SetClump receives the
 // objects a ped DFF would give.
 //
+// Clothes items are glb files with a skinned mesh per body shape (normal,
+// fat, ripped), their textures PNG files. The clothes builder finds both by
+// name key in its player.img directory and requests the position it finds;
+// for content the lookup answers with a file of the virtual image, and the
+// streamed clump is built with the three atomics, in vanilla vertex order,
+// that the builder blends by the player's fat and muscle stats.
+//
 // Animation libraries are glb files with one glTF animation per clip.
 // Streamed animation blocks read their library through the virtual image,
 // ped.ifp and cutscene IFPs are swapped for their library when they load;
@@ -50,6 +57,7 @@
 #include "autotest/autotest.h"
 #include "autotest/content_test.h"
 #include "autotest/render_test.h"
+#include "clothes/clothes_loader.h"
 #include "core/hook.h"
 #include "core/log.h"
 #include "core/module.h"
@@ -73,11 +81,27 @@
 
 #include <windows.h>
 
+#include <string>
+
 namespace {
 
 // Debug builds only: set to 1 to leave vanilla loading in place, so the
 // autotest dumps the DFF models for comparison.
 constexpr wchar_t kVanillaSwitch[] = L"RESOURCESYSTEM_VANILLA";
+// Debug builds only: a log file name used instead of the default one, for a
+// run beside a game process that still holds the default log open.
+constexpr wchar_t kLogNameVariable[] = L"RESOURCESYSTEM_LOG";
+
+std::wstring LogName(bool vanilla) {
+    if constexpr (core::kDebugBuild) {
+        wchar_t name[MAX_PATH] = {};
+        const DWORD length = GetEnvironmentVariableW(kLogNameVariable, name, MAX_PATH);
+        if (length != 0 && length < MAX_PATH) {
+            return name;
+        }
+    }
+    return vanilla ? L"ResourceSystem.vanilla.log" : L"ResourceSystem.log";
+}
 
 // Runs once every model info exists, before any vehicle is created: the
 // vehicle tables, handling records and parent behaviour new vehicles need.
@@ -111,7 +135,7 @@ bool CreateContentHooks() {
 
 DWORD WINAPI Initialize(LPVOID) {
     const bool vanilla = core::kDebugBuild && core::EnvironmentFlag(kVanillaSwitch);
-    core::OpenLog(vanilla ? L"ResourceSystem.vanilla.log" : L"ResourceSystem.log");
+    core::OpenLog(LogName(vanilla).c_str());
     if (!game::VerifyExecutable() || !core::InitializeHooks()) {
         return 0;
     }
@@ -125,6 +149,9 @@ DWORD WINAPI Initialize(LPVOID) {
         if (streaming::CreateStreamingHooks()) {
             registry::SetServed(registry::AssetType::kVehicle);
             registry::SetServed(registry::AssetType::kPed);
+            if (clothes::CreateClothesHooks()) {
+                registry::SetServed(registry::AssetType::kClothing);
+            }
             queued = true;
         }
         queued = render::CreateRenderHooks() || queued;

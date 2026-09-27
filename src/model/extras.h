@@ -18,6 +18,8 @@ struct NodeExtras {
     std::string upgradeSlot;
     // Joints: the stock bone tag (format.md 6.1), -1 when absent.
     int boneId = -1;
+    // Clothing mesh nodes: normal, fat or ripped (format.md 6.2).
+    std::string bodyShape;
     // Root node only.
     int formatVersion = 0;
     // Effect, corona and collision nodes are data, never frames.
