@@ -111,7 +111,13 @@ void StartPhase(Phase phase) {
     QueryPerformanceCounter(&g_phaseStart);
 }
 
-void __cdecl ScriptsProcessHook() {}
+// CGame::Initialise runs the scripts once to create the player; from the
+// first frame of the test on they stay halted.
+void __cdecl ScriptsProcessHook() {
+    if (g_phase == Phase::kFirstFrame) {
+        g_scriptsProcess();
+    }
+}
 
 // Same light, weather and density every frame, whatever the game changes.
 void HoldConditions(float density) {
