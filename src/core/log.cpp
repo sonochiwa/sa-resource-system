@@ -16,6 +16,7 @@ namespace {
 
 std::mutex g_logMutex;
 std::atomic<HANDLE> g_logFile = INVALID_HANDLE_VALUE;
+std::atomic<LogSink> g_logSink = nullptr;
 
 void WriteRaw(HANDLE file, const char* text, size_t length) {
     DWORD written = 0;
@@ -46,7 +47,8 @@ void OpenLog(const wchar_t* fileName) {
 
 void Log(const char* format, ...) {
     // Only an opened log is written, which in Release never happens.
-    if (g_logFile == INVALID_HANDLE_VALUE) {
+    const LogSink sink = g_logSink;
+    if (g_logFile == INVALID_HANDLE_VALUE && !sink) {
         return;
     }
 
@@ -61,11 +63,21 @@ void Log(const char* format, ...) {
     if (length > static_cast<int>(sizeof(line)) - 3) {
         length = static_cast<int>(sizeof(line)) - 3;
     }
+    std::lock_guard<std::mutex> lock(g_logMutex);
+    if (sink) {
+        line[length] = '\0';
+        sink(line);
+    }
+    if (g_logFile == INVALID_HANDLE_VALUE) {
+        return;
+    }
     line[length++] = '\r';
     line[length++] = '\n';
-
-    std::lock_guard<std::mutex> lock(g_logMutex);
     WriteRaw(g_logFile, line, static_cast<size_t>(length));
+}
+
+void SetLogSink(LogSink sink) {
+    g_logSink = sink;
 }
 
 }  // namespace core

@@ -1,0 +1,195 @@
+#include "validate_tests.h"
+
+#include "converter/validate/json_schema.h"
+#include "converter/validate/schema_text.h"
+#include "converter/validate/schemas.h"
+#include "core/json.h"
+#include "test_support.h"
+
+#include <cstdio>
+#include <string>
+#include <vector>
+
+namespace tests {
+namespace {
+
+using validate::SchemaIssue;
+
+const char kSchema[] = R"({
+  "$defs": {
+    "side": { "enum": ["lf", "rf", "front", "rear"] },
+    "base": { "properties": { "type": { "type": "string" }, "note": { "type": "string" } } },
+    "thing": {
+      "allOf": [{ "$ref": "#/$defs/base" }],
+      "required": ["type"],
+      "properties": {
+        "side": { "$ref": "#/$defs/side" },
+        "count": { "type": "integer", "minimum": 1, "maximum": 6 },
+        "name": { "type": "string", "maxLength": 5, "pattern": "^[a-z]+$" },
+        "list": { "type": "array", "uniqueItems": true, "maxItems": 3,
+                  "items": { "type": "number" } },
+        "id": { "oneOf": [{ "type": "integer" }, { "type": "array" }] },
+        "role": { "type": "string" },
+        "dummy": { "type": "string" },
+        "map": { "type": "object", "propertyNames": { "maxLength": 3 } }
+      },
+      "if": { "properties": { "role": { "const": "dummy" } }, "required": ["role"] },
+      "then": { "required": ["dummy"] },
+      "else": { "not": { "anyOf": [{ "required": ["dummy"] }] } },
+      "unevaluatedProperties": false
+    },
+    "closed": { "type": "object", "additionalProperties": false,
+                "properties": { "a": { "type": "boolean" } } }
+  }
+})";
+
+core::JsonValue Parse(const std::string& text) {
+    core::JsonValue value;
+    std::string error;
+    Check(core::ParseJson(text.data(), text.size(), value, error), "test JSON parses: " + text);
+    return value;
+}
+
+std::vector<SchemaIssue> Issues(const validate::JsonSchema& schema, const std::string& pointer,
+                                const std::string& instance) {
+    std::vector<SchemaIssue> issues;
+    schema.Validate(Parse(instance), pointer, issues);
+    return issues;
+}
+
+bool Has(const std::vector<SchemaIssue>& issues, const std::string& location,
+         const std::string& text) {
+    for (const SchemaIssue& issue : issues) {
+        if (issue.location == location && issue.message.find(text) != std::string::npos) {
+            return true;
+        }
+    }
+    return false;
+}
+
+std::string Dump(const std::vector<SchemaIssue>& issues) {
+    std::string text;
+    for (const SchemaIssue& issue : issues) {
+        text += " [" + issue.location + ": " + issue.message + "]";
+    }
+    return text;
+}
+
+void TestKeywords() {
+    validate::JsonSchema schema;
+    std::string error;
+    Check(schema.Load(kSchema, error), "test schema loads: " + error);
+    const char* thing = "#/$defs/thing";
+
+    Check(Issues(schema, thing, R"({"type":"x","side":"rf","count":2,"note":"n"})").empty(),
+          "a valid instance has no issues" + Dump(Issues(schema, thing, R"({"type":"x"})")));
+    const auto side = Issues(schema, thing, R"({"type":"x","side":"RF"})");
+    Check(Has(side, "side", "is not an allowed value") && Has(side, "side", "did you mean \"rf\""),
+          "enum with a suggestion" + Dump(side));
+    Check(Has(Issues(schema, thing, R"({"side":"lf"})"), "", "missing required key \"type\""),
+          "required");
+    const auto unknown = Issues(schema, thing, R"({"type":"x","sidee":"lf"})");
+    Check(unknown.size() == 1 && unknown[0].kind == SchemaIssue::Kind::kUnknownKey &&
+              unknown[0].location == "sidee",
+          "unevaluatedProperties rejects a key no subschema evaluated" + Dump(unknown));
+    Check(Issues(schema, thing, R"({"type":"x","note":"from allOf"})").empty(),
+          "keys evaluated through allOf and $ref are not unknown");
+    Check(Has(Issues(schema, thing, R"({"type":"x","count":1.5})"), "count", "expected an integer"),
+          "integer type");
+    Check(Has(Issues(schema, thing, R"({"type":"x","count":7})"), "count", "at most 6"),
+          "maximum");
+    Check(Has(Issues(schema, thing, R"({"type":"x","name":"toolong"})"), "name", "at most 5"),
+          "maxLength");
+    Check(Has(Issues(schema, thing, R"({"type":"x","name":"AB"})"), "name", "pattern"),
+          "pattern");
+    const auto list = Issues(schema, thing, R"({"type":"x","list":[1,1,"a",2]})");
+    Check(Has(list, "list", "at most 3") && Has(list, "list[1]", "repeats entry 0") &&
+              Has(list, "list[2]", "expected a number"),
+          "array keywords" + Dump(list));
+    Check(Has(Issues(schema, thing, R"({"type":"x","id":"a"})"), "id",
+              "matches none of the allowed forms"),
+          "oneOf with no match");
+    Check(Has(Issues(schema, thing, R"({"type":"x","role":"dummy"})"), "",
+              "when role is \"dummy\": missing required key \"dummy\""),
+          "if/then with the condition in the message");
+    Check(Has(Issues(schema, thing, R"({"type":"x","role":"door","dummy":"a"})"), "",
+              "must not have \"dummy\""),
+          "else/not names the forbidden key");
+    Check(Has(Issues(schema, thing, R"({"type":"x","map":{"long":1}})"), "map.long", "at most 3"),
+          "propertyNames");
+    const auto closed = Issues(schema, "#/$defs/closed", R"({"a":true,"b":1})");
+    Check(closed.size() == 1 && closed[0].kind == SchemaIssue::Kind::kUnknownKey,
+          "additionalProperties false" + Dump(closed));
+    Check(!Issues(schema, "#/$defs/missing", "{}").empty(), "an unknown pointer is an issue");
+}
+
+void TestText() {
+    Check(validate::ClosestName("chasis", {"chassis", "wheel"}) == "chassis", "typo suggestion");
+    Check(validate::ClosestName("xyz", {"chassis", "wheel"}).empty(), "no far suggestion");
+    Check(validate::JsonEquals(Parse("[1,{\"a\":2}]"), Parse("[1.0,{\"a\":2}]")),
+          "numbers compare by value");
+    Check(!validate::JsonEquals(Parse("{\"a\":1}"), Parse("{\"a\":1,\"b\":2}")),
+          "objects with other keys differ");
+}
+
+const char kVehicle[] = R"({
+  "formatVersion": 1, "type": "vehicle", "vehicleType": "automobile", "gameName": "TESTCAR",
+  "vehicleClass": "executive", "frequency": 1, "basedOn": "vehicles/infernus",
+  "colors": [[1, 1]],
+  "handling": {"legacyName":"INFERNUS","mass":1400,"turnMass":2725.3,"dragMultiplier":1.5,
+    "centreOfMass":[0,0,-0.25],"percentSubmerged":70,"tractionMultiplier":0.7,
+    "tractionLoss":0.8,"tractionBias":0.5,"transmission":{"gears":5,"maxVelocity":240,
+    "engineAcceleration":30,"engineInertia":10,"driveType":"fourWheel","engineType":"petrol"},
+    "brakeDeceleration":11,"brakeBias":0.51,"abs":false,"steeringLock":30,
+    "suspension":{"forceLevel":1.2,"dampingLevel":0.19,"highSpeedComDamp":0,"upperLimit":0.25,
+    "lowerLimit":-0.1,"frontRearBias":0.5,"antiDiveMultiplier":0.4},"seatOffsetDistance":0.37,
+    "collisionDamageMultiplier":0.72,"monetaryValue":95000,"frontLights":"small",
+    "rearLights":"small","animGroup":1}
+})";
+
+void TestEmbeddedSchemas() {
+    validate::Schemas schemas;
+    std::string error;
+    Check(validate::LoadSchemas(schemas, error), "embedded schemas load: " + error);
+    Check(Issues(schemas.asset, "#", kVehicle).empty(),
+          "a complete vehicle manifest passes" + Dump(Issues(schemas.asset, "#", kVehicle)));
+    const auto wrong = Issues(schemas.asset, "#", R"({"formatVersion":1,"type":"object",
+        "drawDistance":100,"flags":["damagable"],"colour":1})");
+    Check(Has(wrong, "flags[0]", "did you mean \"damageable\"") && Has(wrong, "colour", "unknown"),
+          "object manifest issues" + Dump(wrong));
+    Check(Issues(schemas.asset, "#", R"j({"formatVersion":1,"type":"object","drawDistance":50,
+        "textures":{"icon":{"compression":"none"}},"modelName":"CJ_BIN_(L0)"})j").empty(),
+          "loose texture settings and modelName on an object");
+    const auto dummy = Issues(schemas.extras, "#/$defs/node", R"({"role":"dummy"})");
+    Check(Has(dummy, "", "missing required key \"dummy\""), "dummy role needs dummy" +
+                                                                Dump(dummy));
+    Check(Has(Issues(schemas.extras, "#/$defs/node", R"({"formatVersion":1})"), "",
+              "must not have \"formatVersion\""),
+          "formatVersion only on the root");
+    Check(Issues(schemas.extras, "#/$defs/material",
+                 R"({"paint":"primary","envMap":{"mode":"wave"},
+                     "textureHints":{"baseColor":{"compression":"bc1","mipmaps":false}}})")
+              .empty(),
+          "a vehicle paint material passes");
+    Check(Has(Issues(schemas.extras, "#/$defs/material", R"({"surface":"CAR","paint":"primary"})"),
+              "", "must not have"),
+          "a collision material cannot carry paint");
+    Check(Issues(schemas.extras, "#/$defs/node",
+                 R"({"collision":{"shape":"sphere","radius":0.5,"surface":"CAR"}})")
+              .empty(),
+          "a collision sphere passes");
+    Check(Has(Issues(schemas.extras, "#/$defs/node", R"({"collision":{"shape":"sphere"}})"),
+              "collision", "missing required key \"radius\""),
+          "a sphere needs a radius");
+}
+
+}  // namespace
+
+void RunSchemaTests() {
+    std::printf("schema\n");
+    TestKeywords();
+    TestText();
+    TestEmbeddedSchemas();
+}
+
+}  // namespace tests

@@ -16,6 +16,15 @@
     <Filter Include="src\registry">
       <UniqueIdentifier>{11F294CA-48BA-09FD-B73F-F7248F16C09A}</UniqueIdentifier>
     </Filter>
+    <Filter Include="src\converter">
+      <UniqueIdentifier>{3F7A2C91-5B64-4E08-9D1A-6C2E8B4F7A15}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\converter\validate">
+      <UniqueIdentifier>{8E1D4B72-9C35-4A6F-B2E0-1D7F3A9C5B48}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\vehicle">
+      <UniqueIdentifier>{5C9E3A18-7D24-4B6F-8E1A-2F4D6B8C0A97}</UniqueIdentifier>
+    </Filter>
     <Filter Include="src\vfs">
       <UniqueIdentifier>{A688EAFC-DCDE-1195-745C-A8B73A5505AE}</UniqueIdentifier>
     </Filter>
@@ -35,6 +44,92 @@
     <ClCompile Include="registry_tests.cpp" />
     <ClCompile Include="test_support.cpp" />
     <ClCompile Include="vfs_tests.cpp" />
+    <ClCompile Include="schema_tests.cpp" />
+    <ClCompile Include="validate_tests.cpp" />
+    <ClCompile Include="..\src\converter\validate\asset_checks.cpp">
+      <Filter>src\converter\validate</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\converter\validate\collision_checks.cpp">
+      <Filter>src\converter\validate</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\converter\validate\extras_checks.cpp">
+      <Filter>src\converter\validate</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\converter\validate\glb_check.cpp">
+      <Filter>src\converter\validate</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\converter\validate\glb_validation.cpp">
+      <Filter>src\converter\validate</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\converter\validate\json_schema.cpp">
+      <Filter>src\converter\validate</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\converter\validate\mesh_checks.cpp">
+      <Filter>src\converter\validate</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\converter\validate\model_checks.cpp">
+      <Filter>src\converter\validate</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\converter\validate\ped_checks.cpp">
+      <Filter>src\converter\validate</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\converter\validate\report.cpp">
+      <Filter>src\converter\validate</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\converter\validate\schema_text.cpp">
+      <Filter>src\converter\validate</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\converter\validate\schemas.cpp">
+      <Filter>src\converter\validate</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\converter\validate\texture_checks.cpp">
+      <Filter>src\converter\validate</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\converter\validate\validate_input.cpp">
+      <Filter>src\converter\validate</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\converter\validate\validation.cpp">
+      <Filter>src\converter\validate</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\converter\validate\vehicle_checks.cpp">
+      <Filter>src\converter\validate</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\converter\validate\vehicle_pipeline.cpp">
+      <Filter>src\converter\validate</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\model\colour_space.cpp">
+      <Filter>src\model</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\model\extras.cpp">
+      <Filter>src\model</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\model\gltf_document.cpp">
+      <Filter>src\model</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\model\mesh_data.cpp">
+      <Filter>src\model</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\model\transform.cpp">
+      <Filter>src\model</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\vehicle\frame_names.cpp">
+      <Filter>src\vehicle</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\vehicle\hierarchy_plan.cpp">
+      <Filter>src\vehicle</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\vehicle\surface_names.cpp">
+      <Filter>src\vehicle</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\vehicle\vehicle_classes.cpp">
+      <Filter>src\vehicle</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\vehicle\vehicle_collision.cpp">
+      <Filter>src\vehicle</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\vehicle\vehicle_tree.cpp">
+      <Filter>src\vehicle</Filter>
+    </ClCompile>
     <ClCompile Include="..\src\anim\anp3_writer.cpp">
       <Filter>src\anim</Filter>
     </ClCompile>
@@ -112,6 +207,10 @@
     <ClInclude Include="anim_tests.h" />
     <ClInclude Include="registry_tests.h" />
     <ClInclude Include="test_support.h" />
+    <ClInclude Include="validate_tests.h" />
     <ClInclude Include="vfs_tests.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ResourceCompile Include="ResourceSystemTests.rc" />
   </ItemGroup>
 </Project>

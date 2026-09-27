@@ -1,0 +1,4 @@
+#include "..\\src\\converter\\resource.h"
+
+IDR_ASSET_SCHEMA RCDATA "..\\src\\converter\\validate\\schemas\\asset.schema.json"
+IDR_EXTRAS_SCHEMA RCDATA "..\\src\\converter\\validate\\schemas\\gtasa-extras.schema.json"
