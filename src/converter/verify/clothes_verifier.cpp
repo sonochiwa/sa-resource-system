@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <functional>
 
 namespace verify {
 
@@ -182,14 +183,14 @@ bool VerifyClothesTexture(convert::ClothesArchive& archive, LibrwSession& sessio
                                      std::to_string(dictionary.textures.size()) + " textures");
     }
     std::vector<std::string> sorted = names;
-    std::sort(sorted.begin(), sorted.end());
+    std::sort(sorted.begin(), sorted.end(), std::greater<std::string>());
     if (sorted != names) {
-        report.explained.push_back("the dictionary's texture order differs from name order, "
-                                   "in which the loader adds them; the builder reads these by "
-                                   "name");
+        report.differences.push_back("the dictionary's texture order is not descending name "
+                                     "order, the order the loader adds them in");
     }
     return Print(report, {});
 }
+
 int VerifyClothesAssets(const convert::AssetOptions& options) {
     convert::ClothesArchive archive;
     LibrwSession session;

@@ -3,6 +3,7 @@
 #include "clothes/clothes_keys.h"
 #include "core/log.h"
 
+#include <algorithm>
 #include <cstring>
 
 namespace clothes {
@@ -60,6 +61,9 @@ void ClothesIndex::Build(const registry::Content& content) {
             continue;
         }
         entry.textures.push_back({texture, file->path, file->physical, file->size});
+    }
+    for (auto& item : textures_) {
+        std::reverse(item.second.textures.begin(), item.second.textures.end());
     }
 }
 

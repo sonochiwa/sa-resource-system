@@ -115,8 +115,9 @@ bool ConvertClothesTexture(ClothesArchive& archive, LibrwSession& session,
     }
     if (dictionary.textures.size() > 1) {
         result.notes.push_back(std::to_string(dictionary.textures.size()) +
-                               " textures; the loader adds them in name order, the clothes "
-                               "builder reads the first or looks them up by name");
+                               " textures; the loader adds them in descending name order, "
+                               "which is the TXD's; the clothes builder composites the first "
+                               "and looks the others up by name");
     }
     result.png = ClothesTextureDirectory(outDir, name);
     if (!MakeDirectories(result.png, error)) {

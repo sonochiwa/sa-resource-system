@@ -22,8 +22,10 @@ struct ClothesFile {
     uint64_t size = 0;
 };
 
-// A clothes item's glb, or a texture folder: its PNG files in name order,
-// the texture names the file stems. The folder streams as its first file.
+// A clothes item's glb, or a texture folder: its PNG files in descending name
+// order, the order of player.img's TXDs (torso_ripped, torso_fat, torso: the
+// builder composites the first and looks the others up by name), the texture
+// names the file stems. The folder streams as its first file.
 struct ClothesEntry {
     ClothesFile file;
     std::vector<ClothesFile> textures;
