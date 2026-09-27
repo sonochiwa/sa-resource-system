@@ -83,6 +83,10 @@ bool IsPedModel(void* modelInfo);
 void ReadHAnimPlugin(RwFrame* frame, const void* data, uint32_t length);
 void ReadSkinPlugin(RpGeometry* geometry, const void* data, uint32_t length);
 
+// Sets the Pipeline Set plugin value of an atomic, as the DFF reader does.
+// Only after the named model hooks verified SetPipelineID.
+void SetAtomicPipeline(RpAtomic* atomic, uint32_t pipeline);
+
 // A frame's HAnim bone ID (-1 without one) and the hierarchy it carries.
 int32_t FrameBoneId(const RwFrame* frame);
 RpHAnimHierarchy* FrameHierarchy(const RwFrame* frame);

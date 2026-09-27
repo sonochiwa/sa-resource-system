@@ -42,6 +42,12 @@ const Content* ReadyContent();
 void SetServed(AssetType type);
 bool IsServed(AssetType type);
 
+// Models loaded by name (loadedByName peds and clumps) have a runtime loader:
+// the extra-objects directory lists their glbs, and the level file drops the
+// IMG archive of the cutscene models the content provides.
+void SetNamedModelsServed();
+bool NamedModelsServed();
+
 // Resolves an image uri of a glb in the virtual file system: the uri is taken
 // relative to the glb's logical directory and looked up through every layer,
 // so a mod's glb can name base textures by their base-relative path. False

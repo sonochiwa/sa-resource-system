@@ -2,6 +2,7 @@
 
 #include "core/hook.h"
 #include "core/log.h"
+#include "cutscene/named_models.h"
 #include "game/addresses.h"
 #include "game/game_api.h"
 #include "game/rw_api.h"
@@ -39,6 +40,9 @@ bool InstallDictionary(int32_t index) {
         file = ped::BuildTxd(index);
     }
     if (file.empty()) {
+        file = cutscene::BuildNamedTxd(index);
+    }
+    if (file.empty()) {
         file = ui::BuildStreamedDictionary(index);
     }
     if (file.empty()) {
@@ -59,7 +63,8 @@ bool InstallDictionary(int32_t index) {
 
 bool __cdecl LoadClumpFileHook(game::RwStream* stream, uint32_t modelId) {
     const auto id = static_cast<int32_t>(modelId);
-    if (vehicle::LoadClump(stream, id) || ped::LoadClump(stream, id)) {
+    if (vehicle::LoadClump(stream, id) || ped::LoadClump(stream, id) ||
+        cutscene::LoadNamedClump(stream, id)) {
         return true;
     }
     return g_loadClumpFile(stream, modelId);

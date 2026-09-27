@@ -43,6 +43,9 @@ LoadAnimFileFunction g_loadAnimFile = nullptr;
 ConvertBufferFunction g_convertBuffer = nullptr;
 LoadObserver g_observer = nullptr;
 bool g_serve = false;
+// The block name of a package BuildCutscenePackage wrote, which the hook
+// loads unchanged once.
+std::string g_prebuilt;
 // The resource CStreaming::ConvertBufferToObject is converting, or -1.
 int32_t g_streamingId = -1;
 
@@ -187,6 +190,12 @@ void LoadIfp(game::RwStream* stream, std::vector<uint8_t>& ifp, bool compressed,
         return;
     }
     const std::string name = PackageName(ifp);
+    if (!g_prebuilt.empty() && _stricmp(g_prebuilt.c_str(), name.c_str()) == 0) {
+        g_prebuilt.clear();
+        LoadPackage(ifp, compressed, uncompressed);
+        Notify(name);
+        return;
+    }
     const registry::Asset* library = g_serve ? FindServedLibrary(name.c_str()) : nullptr;
     if (library) {
         const bool anpk = std::memcmp(ifp.data(), "ANPK", 4) == 0;
@@ -256,6 +265,22 @@ bool CreateAnimationHooks(bool serve) {
 
 void SetLoadObserver(LoadObserver observer) {
     g_observer = observer;
+}
+
+bool BuildCutscenePackage(const char* name, std::vector<uint8_t>& package) {
+    const registry::Asset* library = g_serve ? FindServedLibrary(name) : nullptr;
+    std::vector<uint8_t> glb;
+    std::string error = "cannot read the glb";
+    if (!library) {
+        return false;
+    }
+    if (!core::ReadWholeFile(library->glbPath, glb) ||
+        !BuildPackage(glb, library->modelName, true, package, error)) {
+        core::Log("anim: %s: %s", library->path.c_str(), error.c_str());
+        return false;
+    }
+    g_prebuilt = library->modelName;
+    return true;
 }
 
 }  // namespace anim

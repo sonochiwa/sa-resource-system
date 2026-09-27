@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <string>
 
 // The extras.gtasa vocabulary of format version 1 that the loader reads.
@@ -29,6 +30,8 @@ struct NodeExtras {
 struct MeshExtras {
     bool normals = true;
     bool lit = true;
+    // Pipeline Set plugin value of mesh.pipeline; 0 for default or absent.
+    uint32_t pipeline = 0;
 };
 
 struct EnvMapExtras {

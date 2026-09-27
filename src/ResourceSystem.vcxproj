@@ -102,12 +102,15 @@
     <ClCompile Include="autotest\clump_dump.cpp" />
     <ClCompile Include="autotest\collision_dump.cpp" />
     <ClCompile Include="autotest\content_test.cpp" />
+    <ClCompile Include="autotest\cutscene_dump.cpp" />
+    <ClCompile Include="autotest\cutscene_test.cpp" />
     <ClCompile Include="autotest\dump_text.cpp" />
     <ClCompile Include="autotest\ped_dump.cpp" />
     <ClCompile Include="autotest\txd_dump.cpp" />
     <ClCompile Include="autotest\texture_set_dump.cpp" />
     <ClCompile Include="autotest\vehicle_dump.cpp" />
     <ClCompile Include="autotest\watchdog.cpp" />
+    <ClCompile Include="core\call_redirect.cpp" />
     <ClCompile Include="core\code_patch.cpp" />
     <ClCompile Include="core\file.cpp" />
     <ClCompile Include="core\hook.cpp" />
@@ -217,8 +220,14 @@
       <TreatWarningAsError>false</TreatWarningAsError>
       <ObjectFileName>$(IntDir)miniz_%(Filename).obj</ObjectFileName>
     </ClCompile>
+    <ClCompile Include="cutscene\clump_loader.cpp" />
+    <ClCompile Include="cutscene\clump_plan.cpp" />
+    <ClCompile Include="cutscene\cutscene_files.cpp" />
+    <ClCompile Include="cutscene\named_models.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="autotest\cutscene_dump.h" />
+    <ClInclude Include="autotest\cutscene_test.h" />
     <ClInclude Include="autotest\ped_dump.h" />
     <ClInclude Include="ped\ped_bones.h" />
     <ClInclude Include="ped\ped_loader.h" />
@@ -244,6 +253,7 @@
     <ClInclude Include="autotest\texture_set_dump.h" />
     <ClInclude Include="autotest\vehicle_dump.h" />
     <ClInclude Include="autotest\watchdog.h" />
+    <ClInclude Include="core\call_redirect.h" />
     <ClInclude Include="core\code_patch.h" />
     <ClInclude Include="core\file.h" />
     <ClInclude Include="core\hook.h" />
@@ -254,6 +264,7 @@
     <ClInclude Include="core\pattern_hook.h" />
     <ClInclude Include="game\addresses.h" />
     <ClInclude Include="game\anim_addresses.h" />
+    <ClInclude Include="game\cutscene_addresses.h" />
     <ClInclude Include="game\executable_check.h" />
     <ClInclude Include="game\frontend.h" />
     <ClInclude Include="game\game_api.h" />
@@ -318,6 +329,10 @@
     <ClInclude Include="vfs\streaming_binding.h" />
     <ClInclude Include="vfs\virtual_image.h" />
     <ClInclude Include="vfs\zip_extract.h" />
+    <ClInclude Include="cutscene\clump_loader.h" />
+    <ClInclude Include="cutscene\clump_plan.h" />
+    <ClInclude Include="cutscene\cutscene_files.h" />
+    <ClInclude Include="cutscene\named_models.h" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="ResourceSystem.rc" />

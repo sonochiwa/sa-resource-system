@@ -31,6 +31,15 @@
 // plugins' own stream readers, so CPedModelInfo::SetClump receives the
 // objects a ped DFF would give.
 //
+// Models the game loads by name (special characters, cutscene models) are
+// peds or clumps marked loadedByName. After the IMG directories are read,
+// each gets the extra-objects directory entry of its name and a texture
+// dictionary slot of its name, both bound to its glb, so
+// CStreaming::RequestSpecialModel binds it to a special or cutscene slot as
+// it would a DFF of cutscene.img; the level file then drops that archive.
+// The cutscene manager's reads of anim\cuts.img are redirected to the
+// cutscene's .cut and .dat files and its animation library.
+//
 // Animation libraries are glb files with one glTF animation per clip.
 // Streamed animation blocks read their library through the virtual image,
 // ped.ifp and cutscene IFPs are swapped for their library when they load;
@@ -52,6 +61,8 @@
 #include "core/hook.h"
 #include "core/log.h"
 #include "core/module.h"
+#include "cutscene/cutscene_files.h"
+#include "cutscene/named_models.h"
 #include "game/addresses.h"
 #include "game/executable_check.h"
 #include "game/loader_addresses.h"
@@ -77,7 +88,8 @@ constexpr wchar_t kVanillaSwitch[] = L"RESOURCESYSTEM_VANILLA";
 // The level hooks must be live before CGame::Initialise (game state 8) runs
 // LoadLevel; the hooks are installed before the content scan starts, so
 // only a thread starved until the player starts a game arrives too late.
-bool CreateContentHooks() {
+// streamed is set when the virtual image serves streaming resources.
+bool CreateContentHooks(bool& streamed) {
     const int32_t state = *reinterpret_cast<const int32_t*>(game::kGameState);
     if (state >= game::kGameStateLoadingStarted) {
         core::Log("game state %d: the level is already loading; content loading is inactive",
@@ -89,7 +101,7 @@ bool CreateContentHooks() {
         return ownedModels;
     }
     registry::CreateModelFeedHooks(&limits::ClaimModelInfo, &limits::ExtendVehicleTables);
-    vfs::CreateStreamingHooks();
+    streamed = vfs::CreateStreamingHooks();
     limits::CreateKillCounterPatches();
     return true;
 }
@@ -105,13 +117,18 @@ DWORD WINAPI Initialize(LPVOID) {
     if (vanilla) {
         core::Log("%ls is set: models load from the IMG archives", kVanillaSwitch);
     } else {
-        queued = CreateContentHooks();
+        bool streamed = false;
+        queued = CreateContentHooks(streamed);
         queued = ui::CreateDictionaryHooks() || queued;
         if (streaming::CreateStreamingHooks()) {
             registry::SetServed(registry::AssetType::kVehicle);
             registry::SetServed(registry::AssetType::kPed);
+            if (streamed && cutscene::CreateNamedModelSupport()) {
+                registry::SetNamedModelsServed();
+            }
             queued = true;
         }
+        cutscene::CreateCutsceneFileHooks();
     }
     // Without content (the vanilla pass) the hooks only report each block
     // that loads, for the autotest.

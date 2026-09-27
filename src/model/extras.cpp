@@ -5,6 +5,7 @@
 
 #include <cctype>
 #include <cstring>
+#include <utility>
 
 namespace model {
 namespace {
@@ -93,6 +94,25 @@ TextureHints ParseHints(const core::JsonValue* hints) {
             ParseHint(hints, "specular")};
 }
 
+// Pipeline Set plugin IDs of the PC game (format.md 4.4); "default" leaves
+// the choice to the model type.
+uint32_t PipelineId(const std::string& name) {
+    constexpr std::pair<const char*, uint32_t> kPipelines[] = {
+        {"buildingDayNight", 0x53F20098},
+        {"vehicle", 0x53F2009A},
+        {"building", 0x53F2009C},
+    };
+    for (const auto& [pipeline, id] : kPipelines) {
+        if (name == pipeline) {
+            return id;
+        }
+    }
+    if (!name.empty() && name != "default") {
+        core::Log("mesh pipeline %s is unknown; default used", name.c_str());
+    }
+    return 0;
+}
+
 }  // namespace
 
 NodeExtras ParseNodeExtras(const char* json) {
@@ -127,6 +147,7 @@ MeshExtras ParseMeshExtras(const char* json) {
     if (gtasa) {
         extras.normals = gtasa->BoolOr("normals", true);
         extras.lit = gtasa->BoolOr("lit", true);
+        extras.pipeline = PipelineId(gtasa->StringOr("pipeline", ""));
     }
     return extras;
 }

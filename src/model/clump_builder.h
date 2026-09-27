@@ -28,6 +28,8 @@ struct AtomicSpec {
     bool matFx;
     // The geometry has a skin: the atomic gets the skin pipeline.
     bool skinned = false;
+    // Pipeline Set plugin value (mesh.pipeline), 0 for none.
+    uint32_t pipeline = 0;
 };
 
 // Builds the frame hierarchy with node names, HAnim data and one atomic per
