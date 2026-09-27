@@ -22,6 +22,12 @@
     <Filter Include="registry">
       <UniqueIdentifier>{CF5D20A9-A6D4-C2F7-CBE8-BE01566FF84A}</UniqueIdentifier>
     </Filter>
+    <Filter Include="ped">
+      <UniqueIdentifier>{5B0C2E7A-3F1D-4C6B-9A8E-2D7F1B4C6E91}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="streaming">
+      <UniqueIdentifier>{9E4A6C2B-7D3F-4A1E-8B5C-6F2D9A3E7B14}</UniqueIdentifier>
+    </Filter>
     <Filter Include="texture">
       <UniqueIdentifier>{30F4ED24-EF04-5891-84F6-1882FDA37AEC}</UniqueIdentifier>
     </Filter>
@@ -92,6 +98,9 @@
       <Filter>autotest</Filter>
     </ClCompile>
     <ClCompile Include="autotest\dump_text.cpp">
+      <Filter>autotest</Filter>
+    </ClCompile>
+    <ClCompile Include="autotest\ped_dump.cpp">
       <Filter>autotest</Filter>
     </ClCompile>
     <ClCompile Include="autotest\texture_set_dump.cpp">
@@ -178,6 +187,18 @@
     <ClCompile Include="model\transform.cpp">
       <Filter>model</Filter>
     </ClCompile>
+    <ClCompile Include="ped\ped_bones.cpp">
+      <Filter>ped</Filter>
+    </ClCompile>
+    <ClCompile Include="ped\ped_loader.cpp">
+      <Filter>ped</Filter>
+    </ClCompile>
+    <ClCompile Include="ped\ped_skeleton.cpp">
+      <Filter>ped</Filter>
+    </ClCompile>
+    <ClCompile Include="ped\skin_stream.cpp">
+      <Filter>ped</Filter>
+    </ClCompile>
     <ClCompile Include="registry\asset_registry.cpp">
       <Filter>registry</Filter>
     </ClCompile>
@@ -216,6 +237,9 @@
     </ClCompile>
     <ClCompile Include="registry\vehicle_ide_line.cpp">
       <Filter>registry</Filter>
+    </ClCompile>
+    <ClCompile Include="streaming\streaming_hooks.cpp">
+      <Filter>streaming</Filter>
     </ClCompile>
     <ClCompile Include="texture\bcn_encoder.cpp">
       <Filter>texture</Filter>
@@ -257,9 +281,6 @@
       <Filter>vehicle</Filter>
     </ClCompile>
     <ClCompile Include="vehicle\paintjobs.cpp">
-      <Filter>vehicle</Filter>
-    </ClCompile>
-    <ClCompile Include="vehicle\streaming_hooks.cpp">
       <Filter>vehicle</Filter>
     </ClCompile>
     <ClCompile Include="vehicle\surface_names.cpp">
@@ -333,7 +354,25 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="autotest\ped_dump.h">
+      <Filter>autotest</Filter>
+    </ClInclude>
+    <ClInclude Include="ped\ped_bones.h">
+      <Filter>ped</Filter>
+    </ClInclude>
+    <ClInclude Include="ped\ped_loader.h">
+      <Filter>ped</Filter>
+    </ClInclude>
+    <ClInclude Include="ped\ped_skeleton.h">
+      <Filter>ped</Filter>
+    </ClInclude>
+    <ClInclude Include="ped\skin_stream.h">
+      <Filter>ped</Filter>
+    </ClInclude>
     <ClInclude Include="resource.h" />
+    <ClInclude Include="streaming\streaming_hooks.h">
+      <Filter>streaming</Filter>
+    </ClInclude>
     <ClInclude Include="version.h" />
     <ClInclude Include="anim\anim_blocks.h">
       <Filter>anim</Filter>
@@ -552,9 +591,6 @@
       <Filter>vehicle</Filter>
     </ClInclude>
     <ClInclude Include="vehicle\paintjobs.h">
-      <Filter>vehicle</Filter>
-    </ClInclude>
-    <ClInclude Include="vehicle\streaming_hooks.h">
       <Filter>vehicle</Filter>
     </ClInclude>
     <ClInclude Include="vehicle\surface_names.h">

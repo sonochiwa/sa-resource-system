@@ -3,6 +3,7 @@
 #include "game/rw_types.h"
 #include "model/transform.h"
 
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -15,6 +16,9 @@ struct FrameSpec {
     int parent;
     // Rigid transform relative to the parent, GTA axes.
     Mat4 local;
+    // HAnim plugin data (bone ID, and the hierarchy on its root frame) in the
+    // DFF stream layout; empty for frames without it.
+    std::vector<uint8_t> hanim = {};
 };
 
 struct AtomicSpec {
@@ -22,10 +26,12 @@ struct AtomicSpec {
     game::RpGeometry* geometry;
     // Set when a material uses a MatFX effect, as the DFF writer marks it.
     bool matFx;
+    // The geometry has a skin: the atomic gets the skin pipeline.
+    bool skinned = false;
 };
 
-// Builds the frame hierarchy with node names and one atomic per spec. Takes
-// over the geometry references, also on failure.
+// Builds the frame hierarchy with node names, HAnim data and one atomic per
+// spec. Takes over the geometry references, also on failure.
 game::RpClump* CreateClump(const std::vector<FrameSpec>& frames,
                            const std::vector<AtomicSpec>& atomics);
 

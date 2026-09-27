@@ -50,6 +50,21 @@ constexpr uintptr_t kVehiclePool = 0xB74494;
 constexpr size_t kVehiclePoolElementSize = 0xA18;
 constexpr size_t kEntityModelIndex = 0x22;
 
+// FindPlayerPed(int32 player) and RpAnimBlendClumpGetFirstAssociation
+// (RpClump*): the player's CPed and the first animation playing on a clump
+// (mov eax,[esp+4]; nop; then a jump into the relocated body).
+inline constexpr core::PatternSite kFindPlayerPed = {"FindPlayerPed", 0x56E210,
+                                                     "8B 44 24 04 85 C0 7D 07"};
+inline constexpr core::PatternSite kClumpFirstAssociation = {
+    "RpAnimBlendClumpGetFirstAssociation", 0x4D15E0, "8B 44 24 04 90 E9|E9 ?? ?? ?? ??"};
+// CEntity::m_pRwObject; CAnimBlendAssociation: the link to the next one at
+// 4 (the link points at the next association's link), float blend amount at
+// 0x18 and int16 animation ID at 0x2C.
+constexpr size_t kEntityRwObject = 0x18;
+constexpr size_t kAssociationLink = 0x04;
+constexpr size_t kAssociationBlendAmount = 0x18;
+constexpr size_t kAssociationAnimationId = 0x2C;
+
 // CPad::Pads[0]: CControllerState NewState at 0, the state the game reads
 // after CPad::UpdatePads: int16 LeftStickX at 0 and LeftStickY at 2 (-128
 // is forward), ButtonSquare (jump on foot) at 0x1C, ButtonCross (sprint)

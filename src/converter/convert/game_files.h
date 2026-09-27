@@ -18,6 +18,8 @@ public:
 
     // name is the IMG entry name, compared case-insensitively.
     bool HasImgEntry(const std::string& name) const;
+    // Lower-case names of the entries the game streams, sorted.
+    std::vector<std::string> ImgEntryNames() const;
     bool ReadImgEntry(const std::string& name, std::vector<uint8_t>& bytes, std::string& error);
     bool ReadLooseFile(const std::string& relative, std::vector<uint8_t>& bytes,
                        std::string& error) const;

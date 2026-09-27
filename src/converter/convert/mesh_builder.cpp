@@ -34,6 +34,24 @@ std::vector<float> Vectors(const std::vector<formats::Vec3>& vectors) {
     return values;
 }
 
+// JOINTS_0 holds the RW bone indices, which index the skin's joints in HAnim
+// order; WEIGHTS_0 the weights as stored.
+void AddSkinAttributes(gltf::Document& document, const formats::Skin& skin,
+                       std::vector<gltf::Attribute>& attributes) {
+    std::vector<uint8_t> joints;
+    std::vector<float> weights;
+    joints.reserve(skin.indices.size() * 4);
+    weights.reserve(skin.weights.size() * 4);
+    for (size_t i = 0; i < skin.indices.size(); ++i) {
+        joints.insert(joints.end(), skin.indices[i].begin(), skin.indices[i].end());
+        weights.insert(weights.end(), skin.weights[i].begin(), skin.weights[i].end());
+    }
+    attributes.push_back(
+        {"JOINTS_0", document.AddByteAccessor(joints, gltf::AccessorType::Vec4, false)});
+    attributes.push_back(
+        {"WEIGHTS_0", document.AddFloatAccessor(weights, gltf::AccessorType::Vec4, false)});
+}
+
 std::vector<gltf::Attribute> BuildAttributes(gltf::Document& document,
                                              const SourceGeometry& geometry) {
     std::vector<gltf::Attribute> attributes;
@@ -67,6 +85,9 @@ std::vector<gltf::Attribute> BuildAttributes(gltf::Document& document,
         attributes.push_back(
             {"_NIGHT_COLOR", document.AddShortAccessor(ColourShorts(geometry.night.colours),
                                                        gltf::AccessorType::Vec4, true)});
+    }
+    if (geometry.hasSkin && geometry.skin.indices.size() == count) {
+        AddSkinAttributes(document, geometry.skin, attributes);
     }
     return attributes;
 }
@@ -126,6 +147,8 @@ SourceGeometry SplitRepeatedTriangles(const SourceGeometry& source, size_t& copi
             CopyElement(geometry.texCoords[0], index);
             CopyElement(geometry.texCoords[1], index);
             CopyElement(geometry.night.colours, index);
+            CopyElement(geometry.skin.indices, index);
+            CopyElement(geometry.skin.weights, index);
             ++copies;
         }
     }
@@ -153,7 +176,7 @@ bool BuildGeometryMesh(gltf::Document& document, MaterialBuilder& materials,
                        std::string& error) {
     if (source.morphTargets != 1) {
         error = "mesh " + name + " has " + std::to_string(source.morphTargets) +
-                " morph targets; vehicles use one";
+                " morph targets; the format keeps one";
         return false;
     }
     for (const SourceTriangle& triangle : source.triangles) {

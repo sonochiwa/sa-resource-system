@@ -53,4 +53,8 @@ int32_t RwStreamFindChunk(RwStream* stream, uint32_t type, uint32_t* length, uin
 RwStream* RwStreamReadChunkHeaderInfo(RwStream* stream, RwChunkHeaderInfo* info);
 RwStream* RwStreamSkip(RwStream* stream, uint32_t offset);
 
+RpAtomic* RpSkinAtomicSetType(RpAtomic* atomic, int32_t type);
+RpSkin* RpSkinGeometryGetSkin(const RpGeometry* geometry);
+RpHAnimHierarchy* RpSkinAtomicGetHAnimHierarchy(const RpAtomic* atomic);
+
 }  // namespace game

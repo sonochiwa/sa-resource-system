@@ -103,6 +103,7 @@
     <ClCompile Include="autotest\collision_dump.cpp" />
     <ClCompile Include="autotest\content_test.cpp" />
     <ClCompile Include="autotest\dump_text.cpp" />
+    <ClCompile Include="autotest\ped_dump.cpp" />
     <ClCompile Include="autotest\txd_dump.cpp" />
     <ClCompile Include="autotest\texture_set_dump.cpp" />
     <ClCompile Include="autotest\vehicle_dump.cpp" />
@@ -136,6 +137,10 @@
     <ClCompile Include="model\material_builder.cpp" />
     <ClCompile Include="model\mesh_data.cpp" />
     <ClCompile Include="model\transform.cpp" />
+    <ClCompile Include="ped\ped_bones.cpp" />
+    <ClCompile Include="ped\ped_loader.cpp" />
+    <ClCompile Include="ped\ped_skeleton.cpp" />
+    <ClCompile Include="ped\skin_stream.cpp" />
     <ClCompile Include="registry\asset_registry.cpp" />
     <ClCompile Include="registry\asset.cpp" />
     <ClCompile Include="registry\content_scan.cpp" />
@@ -149,6 +154,7 @@
     <ClCompile Include="registry\model_feed.cpp" />
     <ClCompile Include="registry\ped_ide_line.cpp" />
     <ClCompile Include="registry\vehicle_ide_line.cpp" />
+    <ClCompile Include="streaming\streaming_hooks.cpp" />
     <ClCompile Include="texture\bcn_encoder.cpp" />
     <ClCompile Include="texture\cache_key.cpp" />
     <ClCompile Include="texture\dds_file.cpp" />
@@ -168,7 +174,6 @@
     <ClCompile Include="vehicle\frame_names.cpp" />
     <ClCompile Include="vehicle\hierarchy_plan.cpp" />
     <ClCompile Include="vehicle\paintjobs.cpp" />
-    <ClCompile Include="vehicle\streaming_hooks.cpp" />
     <ClCompile Include="vehicle\surface_names.cpp" />
     <ClCompile Include="vehicle\vehicle_classes.cpp" />
     <ClCompile Include="vehicle\vehicle_collision.cpp" />
@@ -214,7 +219,13 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="autotest\ped_dump.h" />
+    <ClInclude Include="ped\ped_bones.h" />
+    <ClInclude Include="ped\ped_loader.h" />
+    <ClInclude Include="ped\ped_skeleton.h" />
+    <ClInclude Include="ped\skin_stream.h" />
     <ClInclude Include="resource.h" />
+    <ClInclude Include="streaming\streaming_hooks.h" />
     <ClInclude Include="version.h" />
     <ClInclude Include="anim\anim_blocks.h" />
     <ClInclude Include="anim\anp3_writer.h" />
@@ -289,7 +300,6 @@
     <ClInclude Include="vehicle\frame_names.h" />
     <ClInclude Include="vehicle\hierarchy_plan.h" />
     <ClInclude Include="vehicle\paintjobs.h" />
-    <ClInclude Include="vehicle\streaming_hooks.h" />
     <ClInclude Include="vehicle\surface_names.h" />
     <ClInclude Include="vehicle\vehicle_classes.h" />
     <ClInclude Include="vehicle\vehicle_collision.h" />
