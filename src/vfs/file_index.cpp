@@ -5,6 +5,11 @@
 
 #include <windows.h>
 
+#include <algorithm>
+#include <atomic>
+#include <thread>
+#include <unordered_map>
+
 namespace vfs {
 namespace {
 
@@ -51,20 +56,69 @@ DirectoryListing List(const std::wstring& directory) {
     return listing;
 }
 
+}  // namespace
+
+struct DirectoryListings {
+    std::unordered_map<std::wstring, DirectoryListing> byDirectory;
+};
+
+namespace {
+
+// Directory listings dominate the scan (one per asset directory, thousands
+// of them), so they are read ahead level by level on several threads; the
+// walk then visits them in its own order, as a sequential walk would.
+void ListTree(const std::vector<std::wstring>& roots, DirectoryListings& listings) {
+    constexpr unsigned kMaxThreads = 8;
+    const unsigned threads = std::clamp(std::thread::hardware_concurrency(), 1u, kMaxThreads);
+    std::vector<std::wstring> level = roots;
+    while (!level.empty()) {
+        std::vector<DirectoryListing> results(level.size());
+        std::atomic<size_t> next = 0;
+        const auto work = [&level, &results, &next] {
+            for (size_t i = next++; i < level.size(); i = next++) {
+                results[i] = List(level[i]);
+            }
+        };
+        std::vector<std::thread> pool;
+        for (unsigned i = 1; i < threads && i < level.size(); ++i) {
+            pool.emplace_back(work);
+        }
+        work();
+        for (std::thread& thread : pool) {
+            thread.join();
+        }
+        std::vector<std::wstring> children;
+        for (size_t i = 0; i < level.size(); ++i) {
+            for (const std::wstring& name : results[i].directories) {
+                children.push_back(level[i] + L"\\" + name);
+            }
+            listings.byDirectory.emplace(std::move(level[i]), std::move(results[i]));
+        }
+        level = std::move(children);
+    }
+}
+
+DirectoryListing Listing(const DirectoryListings& listings, const std::wstring& directory) {
+    const auto found = listings.byDirectory.find(directory);
+    return found != listings.byDirectory.end() ? found->second : List(directory);
+}
+
 std::string Join(const std::string& prefix, const std::string& name) {
     return prefix.empty() ? name : prefix + "/" + name;
 }
 
-void CollectFiles(uint32_t layer, const std::wstring& directory, const std::string& prefix,
+void CollectFiles(const DirectoryListings& listings, uint32_t layer,
+                  const std::wstring& directory, const std::string& prefix,
                   std::vector<FileEntry>& files) {
-    DirectoryListing listing = List(directory);
+    DirectoryListing listing = Listing(listings, directory);
     for (FileEntry& file : listing.files) {
         file.path = Join(prefix, file.path);
         file.layer = layer;
         files.push_back(std::move(file));
     }
     for (const std::wstring& name : listing.directories) {
-        CollectFiles(layer, directory + L"\\" + name, Join(prefix, core::Narrow(name)), files);
+        CollectFiles(listings, layer, directory + L"\\" + name, Join(prefix, core::Narrow(name)),
+                     files);
     }
 }
 
@@ -75,17 +129,24 @@ void FileIndex::Build(const std::vector<Layer>& layers, std::vector<std::string>
     assets_.clear();
     assetByKey_.clear();
     loose_.clear();
+    std::vector<std::wstring> roots;
+    for (const Layer& layer : layers_) {
+        roots.push_back(layer.root);
+    }
+    DirectoryListings listings;
+    ListTree(roots, listings);
     for (uint32_t i = 0; i < layers_.size(); ++i) {
-        WalkLayer(i, layers_[i].root, std::string(), notes);
+        WalkLayer(listings, i, layers_[i].root, std::string(), notes);
     }
     HideFilesInsideAssets(notes);
 }
 
-void FileIndex::WalkLayer(uint32_t layer, const std::wstring& directory, const std::string& prefix,
+void FileIndex::WalkLayer(const DirectoryListings& listings, uint32_t layer,
+                          const std::wstring& directory, const std::string& prefix,
                           std::vector<std::string>& notes) {
-    DirectoryListing listing = List(directory);
+    DirectoryListing listing = Listing(listings, directory);
     if (listing.hasManifest && !prefix.empty()) {
-        AddAssetSource(layer, directory, prefix, notes);
+        AddAssetSource(listings, layer, directory, prefix, notes);
         return;
     }
     for (FileEntry& file : listing.files) {
@@ -107,11 +168,13 @@ void FileIndex::WalkLayer(uint32_t layer, const std::wstring& directory, const s
         }
     }
     for (const std::wstring& name : listing.directories) {
-        WalkLayer(layer, directory + L"\\" + name, Join(prefix, core::Narrow(name)), notes);
+        WalkLayer(listings, layer, directory + L"\\" + name, Join(prefix, core::Narrow(name)),
+                  notes);
     }
 }
 
-void FileIndex::AddAssetSource(uint32_t layer, const std::wstring& directory,
+void FileIndex::AddAssetSource(const DirectoryListings& listings, uint32_t layer,
+                               const std::wstring& directory,
                                const std::string& path, std::vector<std::string>& notes) {
     if (!IsValidLogicalPath(path)) {
         notes.push_back("warning: " + layers_[layer].name + ": " + path +
@@ -121,7 +184,7 @@ void FileIndex::AddAssetSource(uint32_t layer, const std::wstring& directory,
     AssetSource source;
     source.layer = layer;
     source.directory = directory;
-    CollectFiles(layer, directory, path, source.files);
+    CollectFiles(listings, layer, directory, path, source.files);
 
     const std::string key = PathKey(path);
     auto found = assetByKey_.find(key);
