@@ -7,11 +7,11 @@
     <Filter Include="autotest">
       <UniqueIdentifier>{2969F4B6-9880-5D73-922D-BAB6E6812E66}</UniqueIdentifier>
     </Filter>
-    <Filter Include="cook">
-      <UniqueIdentifier>{6C1D2E3F-4A5B-4C6D-8E7F-9A0B1C2D3E4F}</UniqueIdentifier>
-    </Filter>
     <Filter Include="clothes">
       <UniqueIdentifier>{37383295-9568-4714-919F-9CA6D2CE5816}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="cook">
+      <UniqueIdentifier>{6C1D2E3F-4A5B-4C6D-8E7F-9A0B1C2D3E4F}</UniqueIdentifier>
     </Filter>
     <Filter Include="core">
       <UniqueIdentifier>{21F4730A-AB52-510C-8870-A88E1CCDEE7D}</UniqueIdentifier>
@@ -30,6 +30,12 @@
     </Filter>
     <Filter Include="ped">
       <UniqueIdentifier>{5B0C2E7A-3F1D-4C6B-9A8E-2D7F1B4C6E91}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="render">
+      <UniqueIdentifier>{77D47C75-3D9D-48C6-ABCB-6800CA434D7B}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="render\shaders">
+      <UniqueIdentifier>{55E37D60-2300-4AB9-9625-3DCDCA75656B}</UniqueIdentifier>
     </Filter>
     <Filter Include="streaming">
       <UniqueIdentifier>{9E4A6C2B-7D3F-4A1E-8B5C-6F2D9A3E7B14}</UniqueIdentifier>
@@ -121,7 +127,16 @@
     <ClCompile Include="autotest\perf_test.cpp">
       <Filter>autotest</Filter>
     </ClCompile>
+    <ClCompile Include="autotest\render_test.cpp">
+      <Filter>autotest</Filter>
+    </ClCompile>
+    <ClCompile Include="autotest\screenshot.cpp">
+      <Filter>autotest</Filter>
+    </ClCompile>
     <ClCompile Include="autotest\texture_set_dump.cpp">
+      <Filter>autotest</Filter>
+    </ClCompile>
+    <ClCompile Include="autotest\test_object.cpp">
       <Filter>autotest</Filter>
     </ClCompile>
     <ClCompile Include="autotest\txd_dump.cpp">
@@ -132,9 +147,6 @@
     </ClCompile>
     <ClCompile Include="autotest\watchdog.cpp">
       <Filter>autotest</Filter>
-    </ClCompile>
-    <ClCompile Include="core\byte_stream.cpp">
-      <Filter>core</Filter>
     </ClCompile>
     <ClCompile Include="clothes\clothes_clump.cpp">
       <Filter>clothes</Filter>
@@ -156,6 +168,9 @@
     </ClCompile>
     <ClCompile Include="clothes\clothes_texture.cpp">
       <Filter>clothes</Filter>
+    </ClCompile>
+    <ClCompile Include="core\byte_stream.cpp">
+      <Filter>core</Filter>
     </ClCompile>
     <ClCompile Include="core\code_patch.cpp">
       <Filter>core</Filter>
@@ -188,6 +203,9 @@
       <Filter>game</Filter>
     </ClCompile>
     <ClCompile Include="game\game_api.cpp">
+      <Filter>game</Filter>
+    </ClCompile>
+    <ClCompile Include="game\render_api.cpp">
       <Filter>game</Filter>
     </ClCompile>
     <ClCompile Include="game\rw_api.cpp">
@@ -236,6 +254,15 @@
       <Filter>model</Filter>
     </ClCompile>
     <ClCompile Include="model\mesh_data.cpp">
+      <Filter>model</Filter>
+    </ClCompile>
+    <ClCompile Include="model\pbr_spec.cpp">
+      <Filter>model</Filter>
+    </ClCompile>
+    <ClCompile Include="model\record_clump.cpp">
+      <Filter>model</Filter>
+    </ClCompile>
+    <ClCompile Include="model\tangents.cpp">
       <Filter>model</Filter>
     </ClCompile>
     <ClCompile Include="model\transform.cpp">
@@ -291,6 +318,27 @@
     </ClCompile>
     <ClCompile Include="registry\vehicle_ide_line.cpp">
       <Filter>registry</Filter>
+    </ClCompile>
+    <ClCompile Include="render\geometry_table.cpp">
+      <Filter>render</Filter>
+    </ClCompile>
+    <ClCompile Include="render\material_table.cpp">
+      <Filter>render</Filter>
+    </ClCompile>
+    <ClCompile Include="render\mesh_draw.cpp">
+      <Filter>render</Filter>
+    </ClCompile>
+    <ClCompile Include="render\pipelines.cpp">
+      <Filter>render</Filter>
+    </ClCompile>
+    <ClCompile Include="render\scene_lighting.cpp">
+      <Filter>render</Filter>
+    </ClCompile>
+    <ClCompile Include="render\shader_set.cpp">
+      <Filter>render</Filter>
+    </ClCompile>
+    <ClCompile Include="render\skin_draw.cpp">
+      <Filter>render</Filter>
     </ClCompile>
     <ClCompile Include="streaming\convert_hook.cpp">
       <Filter>streaming</Filter>
@@ -438,6 +486,18 @@
     <ClInclude Include="autotest\ped_dump.h">
       <Filter>autotest</Filter>
     </ClInclude>
+    <ClInclude Include="autotest\perf_stats.h">
+      <Filter>autotest</Filter>
+    </ClInclude>
+    <ClInclude Include="autotest\perf_test.h">
+      <Filter>autotest</Filter>
+    </ClInclude>
+    <ClInclude Include="autotest\render_test.h">
+      <Filter>autotest</Filter>
+    </ClInclude>
+    <ClInclude Include="autotest\screenshot.h">
+      <Filter>autotest</Filter>
+    </ClInclude>
     <ClInclude Include="ped\ped_bones.h">
       <Filter>ped</Filter>
     </ClInclude>
@@ -500,13 +560,10 @@
     <ClInclude Include="autotest\dump_text.h">
       <Filter>autotest</Filter>
     </ClInclude>
-    <ClInclude Include="autotest\perf_stats.h">
-      <Filter>autotest</Filter>
-    </ClInclude>
-    <ClInclude Include="autotest\perf_test.h">
-      <Filter>autotest</Filter>
-    </ClInclude>
     <ClInclude Include="autotest\texture_set_dump.h">
+      <Filter>autotest</Filter>
+    </ClInclude>
+    <ClInclude Include="autotest\test_object.h">
       <Filter>autotest</Filter>
     </ClInclude>
     <ClInclude Include="autotest\txd_dump.h">
@@ -517,9 +574,6 @@
     </ClInclude>
     <ClInclude Include="autotest\watchdog.h">
       <Filter>autotest</Filter>
-    </ClInclude>
-    <ClInclude Include="core\byte_stream.h">
-      <Filter>core</Filter>
     </ClInclude>
     <ClInclude Include="clothes\clothes_clump.h">
       <Filter>clothes</Filter>
@@ -538,6 +592,9 @@
     </ClInclude>
     <ClInclude Include="clothes\clothes_texture.h">
       <Filter>clothes</Filter>
+    </ClInclude>
+    <ClInclude Include="core\byte_stream.h">
+      <Filter>core</Filter>
     </ClInclude>
     <ClInclude Include="core\code_patch.h">
       <Filter>core</Filter>
@@ -591,6 +648,18 @@
       <Filter>game</Filter>
     </ClInclude>
     <ClInclude Include="game\loader_addresses.h">
+      <Filter>game</Filter>
+    </ClInclude>
+    <ClInclude Include="game\render_addresses.h">
+      <Filter>game</Filter>
+    </ClInclude>
+    <ClInclude Include="game\render_api.h">
+      <Filter>game</Filter>
+    </ClInclude>
+    <ClInclude Include="game\render_test_addresses.h">
+      <Filter>game</Filter>
+    </ClInclude>
+    <ClInclude Include="game\render_types.h">
       <Filter>game</Filter>
     </ClInclude>
     <ClInclude Include="game\parent_addresses.h">
@@ -653,6 +722,15 @@
     <ClInclude Include="model\mesh_data.h">
       <Filter>model</Filter>
     </ClInclude>
+    <ClInclude Include="model\pbr_spec.h">
+      <Filter>model</Filter>
+    </ClInclude>
+    <ClInclude Include="model\record_clump.h">
+      <Filter>model</Filter>
+    </ClInclude>
+    <ClInclude Include="model\tangents.h">
+      <Filter>model</Filter>
+    </ClInclude>
     <ClInclude Include="model\transform.h">
       <Filter>model</Filter>
     </ClInclude>
@@ -694,6 +772,27 @@
     </ClInclude>
     <ClInclude Include="registry\vehicle_ide_line.h">
       <Filter>registry</Filter>
+    </ClInclude>
+    <ClInclude Include="render\geometry_table.h">
+      <Filter>render</Filter>
+    </ClInclude>
+    <ClInclude Include="render\material_table.h">
+      <Filter>render</Filter>
+    </ClInclude>
+    <ClInclude Include="render\mesh_draw.h">
+      <Filter>render</Filter>
+    </ClInclude>
+    <ClInclude Include="render\pipelines.h">
+      <Filter>render</Filter>
+    </ClInclude>
+    <ClInclude Include="render\scene_lighting.h">
+      <Filter>render</Filter>
+    </ClInclude>
+    <ClInclude Include="render\shader_set.h">
+      <Filter>render</Filter>
+    </ClInclude>
+    <ClInclude Include="render\skin_draw.h">
+      <Filter>render</Filter>
     </ClInclude>
     <ClInclude Include="texture\bcn_encoder.h">
       <Filter>texture</Filter>
@@ -809,6 +908,17 @@
     <ClInclude Include="cook\cooked_file.h">
       <Filter>cook</Filter>
     </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <FxCompile Include="render\shaders\pbr.ps.hlsl">
+      <Filter>render\shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="render\shaders\pbr.vs.hlsl">
+      <Filter>render\shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="render\shaders\pbr_skin.vs.hlsl">
+      <Filter>render\shaders</Filter>
+    </FxCompile>
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="ResourceSystem.rc" />

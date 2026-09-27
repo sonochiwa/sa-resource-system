@@ -84,22 +84,13 @@ constexpr size_t kPadButtonCross = 0x20;
 // hooked to keep the mission scripts from moving the player or the camera.
 inline constexpr core::PatternSite kScriptsProcess = {"CTheScripts::Process", 0x46A000,
                                                       "A0 ?? ?? ?? ?? 83 EC 10|E9 ?? ?? ?? ??"};
-// CPopulation::AddPed(int32 pedType, int32 model, const CVector&, bool wander).
-inline constexpr core::PatternSite kAddPed = {"CPopulation::AddPed", 0x612710,
-                                              "90 E9 ?? ?? ?? ??|E9 ?? ?? ?? ??"};
-// CClock::SetGameClock(uint8 hours, uint8 minutes, uint8 day).
-inline constexpr core::PatternSite kSetGameClock = {"CClock::SetGameClock", 0x52D150,
-                                                    "A1 ?? ?? ?? ?? 8A 4C 24 04|E9 ?? ?? ?? ??"};
-// CWeather::ForceWeatherNow(int16 weather).
-inline constexpr core::PatternSite kForceWeatherNow = {"CWeather::ForceWeatherNow", 0x72A4F0,
-                                                       "E9 ?? ?? ?? ??"};
-// CCamera::Fade(float duration, uint16 direction), __thiscall on TheCamera;
-// CCamera::SetCameraDirectlyBehindForFollowPed_CamOnAString(), __thiscall.
+// CCamera::Fade(float duration, uint16 direction) and
+// CCamera::SetCameraDirectlyBehindForFollowPed_CamOnAString(), __thiscall on
+// TheCamera (render_test_addresses.h, with AddPed, the clock and weather).
 inline constexpr core::PatternSite kCameraFade = {"CCamera::Fade", 0x50AC20, "E9 ?? ?? ?? ??"};
 inline constexpr core::PatternSite kCameraBehindPlayer = {
     "CCamera::SetCameraDirectlyBehindForFollowPed_CamOnAString", 0x50BD40,
     "56 8B F1 6A FF C6 46 1A 01|E9 ?? ?? ?? ??"};
-constexpr uintptr_t kTheCamera = 0xB6F028;
 constexpr uint16_t kFadeIn = 0;
 // CWorld::FindGroundZForCoord(float x, float y): sub esp,38h.
 inline constexpr core::PatternSite kFindGroundZ = {"CWorld::FindGroundZForCoord", 0x569660,
@@ -110,7 +101,5 @@ constexpr uintptr_t kCarDensityMultiplier = 0x8A5B20;
 // CPed::m_fCurrentRotation and m_fAimingRotation.
 constexpr size_t kPedCurrentRotation = 0x558;
 constexpr size_t kPedAimingRotation = 0x55C;
-// PED_TYPE_CIVMALE, the ped type the performance scene gives its peds.
-constexpr int32_t kPedTypeCivilianMale = 4;
 
 }  // namespace game

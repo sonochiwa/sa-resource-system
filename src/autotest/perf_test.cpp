@@ -10,6 +10,7 @@
 #include "game/anim_addresses.h"
 #include "game/game_api.h"
 #include "game/loader_addresses.h"
+#include "game/render_test_addresses.h"
 #include "game/test_addresses.h"
 #include "game/vehicle_test_addresses.h"
 #include "streaming/convert_hook.h"

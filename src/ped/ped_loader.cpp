@@ -8,6 +8,7 @@
 #include "game/game_api.h"
 #include "game/rw_api.h"
 #include "model/clump_record.h"
+#include "model/record_clump.h"
 #include "model/gltf_document.h"
 #include "ped/ped_skeleton.h"
 #include "ped/skin_stream.h"

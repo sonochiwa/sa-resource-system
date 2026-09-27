@@ -1,9 +1,5 @@
 #include "model/clump_record.h"
 
-#include "game/game_api.h"
-#include "game/rw_api.h"
-#include "model/geometry_builder.h"
-
 namespace model {
 namespace {
 
@@ -36,6 +32,45 @@ bool ReadEnvMap(core::ByteReader& reader, EnvMapExtras& env) {
            reader.Value(env.transScale) && reader.Value(env.shininess);
 }
 
+void WritePbrTexture(const PbrTexture& texture, core::ByteWriter& writer) {
+    writer.String(texture.name);
+    writer.Value(static_cast<int32_t>(texture.texCoord));
+}
+
+bool ReadPbrTexture(core::ByteReader& reader, PbrTexture& texture) {
+    int32_t texCoord = 0;
+    const bool ok = reader.String(texture.name) && reader.Value(texCoord);
+    texture.texCoord = texCoord;
+    return ok;
+}
+
+void WritePbr(const PbrSpec& pbr, core::ByteWriter& writer) {
+    WriteFlag(writer, pbr.present);
+    writer.Value(static_cast<int32_t>(pbr.baseColorTexCoord));
+    writer.Value(pbr.metallic);
+    writer.Value(pbr.roughness);
+    WritePbrTexture(pbr.metallicRoughness, writer);
+    WritePbrTexture(pbr.normal, writer);
+    writer.Value(pbr.normalScale);
+    WritePbrTexture(pbr.occlusion, writer);
+    writer.Value(pbr.occlusionStrength);
+    WritePbrTexture(pbr.emissive, writer);
+    writer.Value(pbr.emissiveFactor);
+}
+
+bool ReadPbr(core::ByteReader& reader, PbrSpec& pbr) {
+    int32_t baseColorTexCoord = 0;
+    const bool ok = ReadFlag(reader, pbr.present) && reader.Value(baseColorTexCoord) &&
+                    reader.Value(pbr.metallic) && reader.Value(pbr.roughness) &&
+                    ReadPbrTexture(reader, pbr.metallicRoughness) &&
+                    ReadPbrTexture(reader, pbr.normal) && reader.Value(pbr.normalScale) &&
+                    ReadPbrTexture(reader, pbr.occlusion) &&
+                    reader.Value(pbr.occlusionStrength) &&
+                    ReadPbrTexture(reader, pbr.emissive) && reader.Value(pbr.emissiveFactor);
+    pbr.baseColorTexCoord = baseColorTexCoord;
+    return ok;
+}
+
 void WriteMaterial(const MaterialSpec& spec, core::ByteWriter& writer) {
     writer.Value(spec.color);
     writer.String(spec.texture);
@@ -49,6 +84,7 @@ void WriteMaterial(const MaterialSpec& spec, core::ByteWriter& writer) {
     WriteFlag(writer, spec.specular.present);
     writer.Value(spec.specular.factor);
     writer.String(spec.specular.texture);
+    WritePbr(spec.pbr, writer);
 }
 
 bool ReadMaterial(core::ByteReader& reader, MaterialSpec& spec) {
@@ -58,7 +94,7 @@ bool ReadMaterial(core::ByteReader& reader, MaterialSpec& spec) {
            reader.Value(spec.reflection.transScale) &&
            reader.Value(spec.reflection.shininess) && reader.String(spec.envTexture) &&
            ReadFlag(reader, spec.specular.present) && reader.Value(spec.specular.factor) &&
-           reader.String(spec.specular.texture);
+           reader.String(spec.specular.texture) && ReadPbr(reader, spec.pbr);
 }
 
 void WriteMesh(const MeshData& mesh, core::ByteWriter& writer) {
@@ -68,6 +104,7 @@ void WriteMesh(const MeshData& mesh, core::ByteWriter& writer) {
     writer.Array(mesh.uv1);
     writer.Array(mesh.colors);
     writer.Array(mesh.nightColors);
+    writer.Array(mesh.tangents);
     writer.Array(mesh.triangles);
     WriteFlag(writer, mesh.normalsWanted);
     WriteFlag(writer, mesh.lit);
@@ -76,7 +113,8 @@ void WriteMesh(const MeshData& mesh, core::ByteWriter& writer) {
 bool ReadMesh(core::ByteReader& reader, MeshData& mesh) {
     return reader.Array(mesh.positions) && reader.Array(mesh.normals) &&
            reader.Array(mesh.uv0) && reader.Array(mesh.uv1) && reader.Array(mesh.colors) &&
-           reader.Array(mesh.nightColors) && reader.Array(mesh.triangles) &&
+           reader.Array(mesh.nightColors) && reader.Array(mesh.tangents) &&
+           reader.Array(mesh.triangles) &&
            ReadFlag(reader, mesh.normalsWanted) && ReadFlag(reader, mesh.lit);
 }
 
@@ -109,35 +147,6 @@ bool ReadAtomic(core::ByteReader& reader, AtomicRecord& atomic) {
         }
     }
     return reader.Array(atomic.geometry.effects) && reader.Array(atomic.geometry.skin);
-}
-
-void ReleaseGeometries(std::vector<AtomicSpec>& atomics) {
-    for (const AtomicSpec& atomic : atomics) {
-        game::RpGeometryDestroy(atomic.geometry);
-    }
-    atomics.clear();
-}
-
-game::RpGeometry* CreateRecordGeometry(const AtomicRecord& atomic, std::string& error) {
-    const GeometryRecord& record = atomic.geometry;
-    game::RpGeometry* geometry = CreateGeometry(record.mesh, record.materials, error);
-    if (!geometry) {
-        return nullptr;
-    }
-    if (!record.effects.empty()) {
-        game::Read2dEffectPlugin(geometry, record.effects.data(),
-                                 static_cast<uint32_t>(record.effects.size()));
-    }
-    if (!record.skin.empty()) {
-        game::ReadSkinPlugin(geometry, record.skin.data(),
-                             static_cast<uint32_t>(record.skin.size()));
-    }
-    if (atomic.skinned && !game::RpSkinGeometryGetSkin(geometry)) {
-        game::RpGeometryDestroy(geometry);
-        error = "the skin plugin rejected the skin data";
-        return nullptr;
-    }
-    return geometry;
 }
 
 }  // namespace
@@ -187,21 +196,6 @@ bool ReadClumpRecord(core::ByteReader& reader, ClumpRecord& record) {
         }
     }
     return reader.Ok();
-}
-
-game::RpClump* CreateClumpFromRecord(const ClumpRecord& record, std::string& error) {
-    std::vector<AtomicSpec> atomics;
-    for (const AtomicRecord& atomic : record.atomics) {
-        game::RpGeometry* geometry = CreateRecordGeometry(atomic, error);
-        if (!geometry) {
-            ReleaseGeometries(atomics);
-            return nullptr;
-        }
-        AtomicSpec spec = {atomic.frame, geometry, atomic.matFx};
-        spec.skinned = atomic.skinned;
-        atomics.push_back(spec);
-    }
-    return CreateClump(record.frames, atomics);
 }
 
 }  // namespace model

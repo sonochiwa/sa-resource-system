@@ -1,7 +1,6 @@
 #pragma once
 
 #include "core/byte_stream.h"
-#include "game/rw_types.h"
 #include "model/clump_builder.h"
 #include "model/material_builder.h"
 #include "model/mesh_data.h"
@@ -43,9 +42,5 @@ void StripGltfLinks(MeshData& mesh);
 
 void WriteClumpRecord(const ClumpRecord& record, core::ByteWriter& writer);
 bool ReadClumpRecord(core::ByteReader& reader, ClumpRecord& record);
-
-// Creates the geometries, their plugin data and the clump. Texture names
-// resolve through RwTextureRead, so the caller sets up the dictionaries.
-game::RpClump* CreateClumpFromRecord(const ClumpRecord& record, std::string& error);
 
 }  // namespace model

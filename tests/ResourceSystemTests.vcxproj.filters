@@ -34,6 +34,9 @@
     <Filter Include="src\vehicle">
       <UniqueIdentifier>{5C9E3A18-7D24-4B6F-8E1A-2F4D6B8C0A97}</UniqueIdentifier>
     </Filter>
+    <Filter Include="src\texture">
+      <UniqueIdentifier>{E3B7A2C9-5D14-4F86-9A2E-7C1D0B8F6A35}</UniqueIdentifier>
+    </Filter>
     <Filter Include="src\vfs">
       <UniqueIdentifier>{A688EAFC-DCDE-1195-745C-A8B73A5505AE}</UniqueIdentifier>
     </Filter>
@@ -53,6 +56,8 @@
     <ClCompile Include="ResourceSystemTests.cpp" />
     <ClCompile Include="ped_tests.cpp" />
     <ClCompile Include="registry_tests.cpp" />
+    <ClCompile Include="record_tests.cpp" />
+    <ClCompile Include="render_tests.cpp" />
     <ClCompile Include="test_support.cpp" />
     <ClCompile Include="vfs_tests.cpp" />
     <ClCompile Include="schema_tests.cpp" />
@@ -177,6 +182,18 @@
     <ClCompile Include="..\src\model\cgltf_impl.cpp">
       <Filter>src\model</Filter>
     </ClCompile>
+    <ClCompile Include="..\src\model\clump_record.cpp">
+      <Filter>src\model</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\core\byte_stream.cpp">
+      <Filter>src\core</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\model\pbr_spec.cpp">
+      <Filter>src\model</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\model\tangents.cpp">
+      <Filter>src\model</Filter>
+    </ClCompile>
     <ClCompile Include="..\src\vfs\file_index.cpp">
       <Filter>src\vfs</Filter>
     </ClCompile>
@@ -219,6 +236,12 @@
     <ClCompile Include="..\src\registry\vehicle_ide_line.cpp">
       <Filter>src\registry</Filter>
     </ClCompile>
+    <ClCompile Include="..\src\texture\image.cpp">
+      <Filter>src\texture</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\texture\stb_image_impl.cpp">
+      <Filter>src\texture</Filter>
+    </ClCompile>
     <ClCompile Include="..\src\core\patch.cpp">
       <Filter>src\core</Filter>
     </ClCompile>
@@ -243,6 +266,8 @@
     <ClInclude Include="clothes_tests.h" />
     <ClInclude Include="ped_tests.h" />
     <ClInclude Include="registry_tests.h" />
+    <ClInclude Include="record_tests.h" />
+    <ClInclude Include="render_tests.h" />
     <ClInclude Include="test_support.h" />
     <ClInclude Include="resource.h" />
     <ClInclude Include="validate_tests.h" />

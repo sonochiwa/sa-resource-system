@@ -89,8 +89,12 @@ TextureHint ParseHint(const core::JsonValue* hints, const char* slot) {
 }
 
 TextureHints ParseHints(const core::JsonValue* hints) {
-    return {ParseHint(hints, "baseColor"), ParseHint(hints, "envMap"),
-            ParseHint(hints, "specular")};
+    TextureHint normal = ParseHint(hints, "normal");
+    normal.normalMap = true;
+    return {ParseHint(hints, "baseColor"),         ParseHint(hints, "envMap"),
+            ParseHint(hints, "specular"),          ParseHint(hints, "metallicRoughness"),
+            normal,                                ParseHint(hints, "occlusion"),
+            ParseHint(hints, "emissive")};
 }
 
 }  // namespace

@@ -58,6 +58,15 @@
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
       <AdditionalIncludeDirectories>$(SolutionDir)src;$(SolutionDir)vendor\minhook\include;$(SolutionDir)vendor\cgltf\include;$(SolutionDir)vendor\stb\include;$(SolutionDir)vendor\miniz\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
+    <FxCompile>
+      <ShaderModel>3.0</ShaderModel>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>$(IntDir)%(Filename).cso</ObjectFileOutput>
+      <TreatWarningAsError>true</TreatWarningAsError>
+    </FxCompile>
+    <ResourceCompile>
+      <AdditionalIncludeDirectories>$(IntDir.TrimEnd('\'));%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ResourceCompile>
     <Link>
       <AdditionalDependencies>bcrypt.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <SubSystem>Windows</SubSystem>
@@ -79,6 +88,15 @@
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
       <AdditionalIncludeDirectories>$(SolutionDir)src;$(SolutionDir)vendor\minhook\include;$(SolutionDir)vendor\cgltf\include;$(SolutionDir)vendor\stb\include;$(SolutionDir)vendor\miniz\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
+    <FxCompile>
+      <ShaderModel>3.0</ShaderModel>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>$(IntDir)%(Filename).cso</ObjectFileOutput>
+      <TreatWarningAsError>true</TreatWarningAsError>
+    </FxCompile>
+    <ResourceCompile>
+      <AdditionalIncludeDirectories>$(IntDir.TrimEnd('\'));%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ResourceCompile>
     <Link>
       <AdditionalDependencies>bcrypt.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <SubSystem>Windows</SubSystem>
@@ -108,11 +126,13 @@
     <ClCompile Include="autotest\ped_dump.cpp" />
     <ClCompile Include="autotest\perf_stats.cpp" />
     <ClCompile Include="autotest\perf_test.cpp" />
+    <ClCompile Include="autotest\render_test.cpp" />
+    <ClCompile Include="autotest\screenshot.cpp" />
     <ClCompile Include="autotest\txd_dump.cpp" />
     <ClCompile Include="autotest\texture_set_dump.cpp" />
+    <ClCompile Include="autotest\test_object.cpp" />
     <ClCompile Include="autotest\vehicle_dump.cpp" />
     <ClCompile Include="autotest\watchdog.cpp" />
-    <ClCompile Include="core\byte_stream.cpp" />
     <ClCompile Include="clothes\clothes_clump.cpp" />
     <ClCompile Include="clothes\clothes_index.cpp" />
     <ClCompile Include="clothes\clothes_keys.cpp" />
@@ -120,6 +140,7 @@
     <ClCompile Include="clothes\clothes_mesh.cpp" />
     <ClCompile Include="clothes\clothes_skeleton.cpp" />
     <ClCompile Include="clothes\clothes_texture.cpp" />
+    <ClCompile Include="core\byte_stream.cpp" />
     <ClCompile Include="core\code_patch.cpp" />
     <ClCompile Include="core\file.cpp" />
     <ClCompile Include="core\hook.cpp" />
@@ -131,6 +152,7 @@
     <ClCompile Include="game\executable_check.cpp" />
     <ClCompile Include="game\frontend.cpp" />
     <ClCompile Include="game\game_api.cpp" />
+    <ClCompile Include="game\render_api.cpp" />
     <ClCompile Include="game\rw_api.cpp" />
     <ClCompile Include="limits\handling_table.cpp" />
     <ClCompile Include="limits\handling_values.cpp" />
@@ -152,6 +174,9 @@
     <ClCompile Include="model\gltf_document.cpp" />
     <ClCompile Include="model\material_builder.cpp" />
     <ClCompile Include="model\mesh_data.cpp" />
+    <ClCompile Include="model\pbr_spec.cpp" />
+    <ClCompile Include="model\record_clump.cpp" />
+    <ClCompile Include="model\tangents.cpp" />
     <ClCompile Include="model\transform.cpp" />
     <ClCompile Include="ped\ped_bones.cpp" />
     <ClCompile Include="ped\ped_loader.cpp" />
@@ -170,6 +195,13 @@
     <ClCompile Include="registry\model_feed.cpp" />
     <ClCompile Include="registry\ped_ide_line.cpp" />
     <ClCompile Include="registry\vehicle_ide_line.cpp" />
+    <ClCompile Include="render\geometry_table.cpp" />
+    <ClCompile Include="render\material_table.cpp" />
+    <ClCompile Include="render\mesh_draw.cpp" />
+    <ClCompile Include="render\pipelines.cpp" />
+    <ClCompile Include="render\scene_lighting.cpp" />
+    <ClCompile Include="render\shader_set.cpp" />
+    <ClCompile Include="render\skin_draw.cpp" />
     <ClCompile Include="streaming\convert_hook.cpp" />
     <ClCompile Include="streaming\streaming_hooks.cpp" />
     <ClCompile Include="texture\bcn_encoder.cpp" />
@@ -245,6 +277,10 @@
   <ItemGroup>
     <ClInclude Include="autotest\new_vehicle_test.h" />
     <ClInclude Include="autotest\ped_dump.h" />
+    <ClInclude Include="autotest\perf_stats.h" />
+    <ClInclude Include="autotest\perf_test.h" />
+    <ClInclude Include="autotest\render_test.h" />
+    <ClInclude Include="autotest\screenshot.h" />
     <ClInclude Include="ped\ped_bones.h" />
     <ClInclude Include="ped\ped_loader.h" />
     <ClInclude Include="ped\ped_skeleton.h" />
@@ -267,19 +303,18 @@
     <ClInclude Include="autotest\collision_dump.h" />
     <ClInclude Include="autotest\content_test.h" />
     <ClInclude Include="autotest\dump_text.h" />
-    <ClInclude Include="autotest\perf_stats.h" />
-    <ClInclude Include="autotest\perf_test.h" />
     <ClInclude Include="autotest\txd_dump.h" />
     <ClInclude Include="autotest\texture_set_dump.h" />
+    <ClInclude Include="autotest\test_object.h" />
     <ClInclude Include="autotest\vehicle_dump.h" />
     <ClInclude Include="autotest\watchdog.h" />
-    <ClInclude Include="core\byte_stream.h" />
     <ClInclude Include="clothes\clothes_clump.h" />
     <ClInclude Include="clothes\clothes_index.h" />
     <ClInclude Include="clothes\clothes_keys.h" />
     <ClInclude Include="clothes\clothes_loader.h" />
     <ClInclude Include="clothes\clothes_plan.h" />
     <ClInclude Include="clothes\clothes_texture.h" />
+    <ClInclude Include="core\byte_stream.h" />
     <ClInclude Include="core\code_patch.h" />
     <ClInclude Include="core\file.h" />
     <ClInclude Include="core\hook.h" />
@@ -298,6 +333,10 @@
     <ClInclude Include="game\handling_types.h" />
     <ClInclude Include="game\limit_addresses.h" />
     <ClInclude Include="game\loader_addresses.h" />
+    <ClInclude Include="game\render_addresses.h" />
+    <ClInclude Include="game\render_api.h" />
+    <ClInclude Include="game\render_test_addresses.h" />
+    <ClInclude Include="game\render_types.h" />
     <ClInclude Include="game\parent_addresses.h" />
     <ClInclude Include="game\rw_api.h" />
     <ClInclude Include="game\rw_types.h" />
@@ -318,6 +357,9 @@
     <ClInclude Include="model\gltf_document.h" />
     <ClInclude Include="model\material_builder.h" />
     <ClInclude Include="model\mesh_data.h" />
+    <ClInclude Include="model\pbr_spec.h" />
+    <ClInclude Include="model\record_clump.h" />
+    <ClInclude Include="model\tangents.h" />
     <ClInclude Include="model\transform.h" />
     <ClInclude Include="registry\asset_registry.h" />
     <ClInclude Include="registry\asset.h" />
@@ -332,6 +374,13 @@
     <ClInclude Include="registry\model_feed.h" />
     <ClInclude Include="registry\ped_ide_line.h" />
     <ClInclude Include="registry\vehicle_ide_line.h" />
+    <ClInclude Include="render\geometry_table.h" />
+    <ClInclude Include="render\material_table.h" />
+    <ClInclude Include="render\mesh_draw.h" />
+    <ClInclude Include="render\pipelines.h" />
+    <ClInclude Include="render\scene_lighting.h" />
+    <ClInclude Include="render\shader_set.h" />
+    <ClInclude Include="render\skin_draw.h" />
     <ClInclude Include="texture\bcn_encoder.h" />
     <ClInclude Include="texture\cache_key.h" />
     <ClInclude Include="texture\dds_file.h" />
@@ -370,6 +419,17 @@
     <ClInclude Include="cook\background_cook.h" />
     <ClInclude Include="cook\cook_store.h" />
     <ClInclude Include="cook\cooked_file.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <FxCompile Include="render\shaders\pbr.ps.hlsl">
+      <ShaderType>Pixel</ShaderType>
+    </FxCompile>
+    <FxCompile Include="render\shaders\pbr.vs.hlsl">
+      <ShaderType>Vertex</ShaderType>
+    </FxCompile>
+    <FxCompile Include="render\shaders\pbr_skin.vs.hlsl">
+      <ShaderType>Vertex</ShaderType>
+    </FxCompile>
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="ResourceSystem.rc" />

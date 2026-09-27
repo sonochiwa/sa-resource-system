@@ -26,4 +26,11 @@ bool PeekAlpha(const uint8_t* data, size_t size, bool& alpha);
 // Box-filters the image to half size, at least 1x1.
 RgbaImage HalfSize(const RgbaImage& image);
 
+// Moves a tangent-space normal map into the layout the PBR shader reads
+// (format.md 10.2): X from red into alpha, Y kept in green, red 255 and blue
+// 0, so DXT5 keeps X in its interpolated alpha block and Y in the six-bit
+// green channel, and the shader's X = red x alpha also reads an unswizzled
+// image without alpha. The image then has alpha.
+void SwizzleNormalMap(RgbaImage& image);
+
 }  // namespace texture

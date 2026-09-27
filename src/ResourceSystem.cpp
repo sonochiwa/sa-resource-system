@@ -56,6 +56,7 @@
 #include "anim/load_hook.h"
 #include "autotest/autotest.h"
 #include "autotest/content_test.h"
+#include "autotest/render_test.h"
 #include "clothes/clothes_loader.h"
 #include "cook/cook_store.h"
 #include "core/hook.h"
@@ -72,6 +73,7 @@
 #include "registry/content_scan.h"
 #include "registry/level_hooks.h"
 #include "registry/model_feed.h"
+#include "render/pipelines.h"
 #include "streaming/streaming_hooks.h"
 #include "ui/dictionary_hooks.h"
 #include "ui/texture_sets.h"
@@ -153,12 +155,14 @@ DWORD WINAPI Initialize(LPVOID) {
             }
             queued = true;
         }
+        queued = render::CreateRenderHooks() || queued;
     }
     // Without content (the vanilla pass) the hooks only report each block
     // that loads, for the autotest.
     queued = anim::CreateAnimationHooks(!vanilla) || queued;
     if constexpr (core::kDebugBuild) {
-        queued = autotest::CreateContentTestHooks() || autotest::CreateAutotestHooks() || queued;
+        queued = autotest::CreateContentTestHooks() || autotest::CreateAutotestHooks() ||
+                 autotest::CreateRenderTestHooks() || queued;
     }
     if (queued) {
         core::ApplyQueuedHooks();
