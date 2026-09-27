@@ -119,15 +119,17 @@ bool BuildVehicleTail(const core::JsonValue& manifest, const IdLookup& lookup, s
     std::string vehicleClass;
     double frequency = 0.0;
     const core::JsonValue* handling = manifest.Find("handling");
-    const std::string handlingName = handling ? handling->StringOr("legacyName", "") : "";
+    // A new vehicle may omit legacyName; the registry then names a line for
+    // the IDE column (AssetRegistry::ResolveHandlingNames).
+    std::string handlingName = handling ? handling->StringOr("legacyName", "") : "";
     if (!TypeColumn(manifest, type, bike, error) ||
         !RequireString(manifest, "gameName", gameName, error) ||
         !RequireString(manifest, "vehicleClass", vehicleClass, error) ||
         !RequireNumber(manifest, "frequency", frequency, error)) {
         return false;
     }
-    if (handlingName.empty() || handlingName.size() > 15) {
-        error = "handling.legacyName is missing or longer than 15 characters";
+    if (!handling || !handling->IsObject() || handlingName.size() > 15) {
+        error = "handling is missing or its legacyName is longer than 15 characters";
         return false;
     }
     if (IndexOfName(vehicleClass, kVehicleClasses, std::size(kVehicleClasses)) < 0) {
@@ -146,6 +148,9 @@ bool BuildVehicleTail(const core::JsonValue& manifest, const IdLookup& lookup, s
     if (!CompRules(manifest, rules, error) ||
         !WheelColumns(manifest, bike, lookup, wheels, error)) {
         return false;
+    }
+    if (handlingName.empty()) {
+        handlingName = kNoHandlingName;
     }
     char ruleText[16];
     std::snprintf(ruleText, sizeof(ruleText), "%x", rules);
