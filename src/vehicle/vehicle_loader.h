@@ -28,6 +28,11 @@ std::vector<uint8_t> BuildTxd(int32_t txdIndex, const model::GlbView& glb,
 // when the dictionary was cooked.
 bool CookedDictionaryCurrent(const uint8_t* check, size_t size);
 
+// The cooked files of a vehicle model and of one of its dictionaries, built
+// off the main thread; empty when the slot is not a vehicle's or fails.
+std::vector<uint8_t> CookModel(int32_t modelId);
+std::vector<uint8_t> CookDictionary(int32_t txdIndex);
+
 // True when the model was last built from its content asset.
 bool LoadedFromAsset(int32_t modelId);
 

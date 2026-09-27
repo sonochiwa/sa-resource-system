@@ -1,6 +1,7 @@
 #include "ui/dictionary_hooks.h"
 
 #include "cook/cook_store.h"
+#include "cook/cooked_file.h"
 #include "core/log.h"
 #include "core/module.h"
 #include "core/pattern_hook.h"
@@ -196,6 +197,15 @@ size_t BindStreamedDictionaries() {
         cook::SetTarget(streamingId, name, stamp);
     }
     return bound;
+}
+
+std::vector<uint8_t> CookStreamedDictionary(int32_t txdIndex) {
+    const auto found = g_streamedSlots.find(txdIndex);
+    if (!g_active || found == g_streamedSlots.end()) {
+        return {};
+    }
+    const std::vector<uint8_t> file = BuildSetDictionary(*found->second);
+    return file.empty() ? file : cook::WriteCooked(cook::Kind::kTextureDictionary, {}, file);
 }
 
 std::vector<uint8_t> BuildStreamedDictionary(int32_t txdIndex) {

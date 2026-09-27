@@ -1,5 +1,8 @@
 #pragma once
 
+#include <cstdint>
+#include <vector>
+
 // Loads animation libraries through the game's own IFP loader. Every package
 // CAnimManager::LoadAnimFile reads passes through the hook: a streamed block
 // bound to a library arrives as its glb, ped.ifp at start-up and cutscene
@@ -19,5 +22,9 @@ using LoadObserver = void (*)(const char* blockName);
 bool CreateAnimationHooks(bool serve);
 
 void SetLoadObserver(LoadObserver observer);
+
+// The cooked package of a streamed block bound to a library, built off the
+// main thread; empty for other blocks.
+std::vector<uint8_t> CookBlock(int32_t index);
 
 }  // namespace anim

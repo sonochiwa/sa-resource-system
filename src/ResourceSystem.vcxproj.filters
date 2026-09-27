@@ -394,6 +394,9 @@
     <ClCompile Include="cook\asset_stamps.cpp">
       <Filter>cook</Filter>
     </ClCompile>
+    <ClCompile Include="cook\background_cook.cpp">
+      <Filter>cook</Filter>
+    </ClCompile>
     <ClCompile Include="cook\cook_store.cpp">
       <Filter>cook</Filter>
     </ClCompile>
@@ -744,6 +747,9 @@
       <Filter>vfs</Filter>
     </ClInclude>
     <ClInclude Include="cook\asset_stamps.h">
+      <Filter>cook</Filter>
+    </ClInclude>
+    <ClInclude Include="cook\background_cook.h">
       <Filter>cook</Filter>
     </ClInclude>
     <ClInclude Include="cook\cook_store.h">

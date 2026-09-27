@@ -146,4 +146,28 @@ bool LoadedFromAsset(int32_t modelId) {
     return g_loadedFromAsset.count(modelId) != 0;
 }
 
+std::vector<uint8_t> CookModel(int32_t modelId) {
+    const vfs::PedAsset* asset = vfs::FindPed(modelId);
+    void* modelInfo = asset ? game::ModelInfo(modelId) : nullptr;
+    if (!modelInfo || !game::IsPedModel(modelInfo)) {
+        return {};
+    }
+    model::GltfDocument document;
+    model::ClumpRecord record;
+    std::string error;
+    if (!document.Load(asset->glbPath, error) ||
+        !PlanRecord(document, asset->modelName, record, error)) {
+        return {};
+    }
+    std::vector<uint8_t> bytes;
+    core::ByteWriter writer(bytes);
+    model::WriteClumpRecord(record, writer);
+    return cook::WriteCooked(cook::Kind::kClump, {}, bytes);
+}
+
+std::vector<uint8_t> CookDictionary(int32_t txdIndex) {
+    const std::vector<uint8_t> file = BuildTxd(txdIndex, {});
+    return file.empty() ? file : cook::WriteCooked(cook::Kind::kTextureDictionary, {}, file);
+}
+
 }  // namespace ped

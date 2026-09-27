@@ -247,6 +247,22 @@ bool SaveTarget(int32_t streamingId, std::vector<uint8_t> bytes) {
     return true;
 }
 
+std::vector<int32_t> TargetsWithoutFile() {
+    std::map<int32_t, std::pair<std::string, uint64_t>> targets;
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        targets = g_targets;
+    }
+    std::vector<int32_t> missing;
+    for (const auto& [streamingId, target] : targets) {
+        CookedFile file;
+        if (!Find(target.first, target.second, file)) {
+            missing.push_back(streamingId);
+        }
+    }
+    return missing;
+}
+
 void ApplySaved() {
     std::vector<Saved> saved;
     {

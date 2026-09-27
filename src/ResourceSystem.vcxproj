@@ -230,6 +230,7 @@
       <ObjectFileName>$(IntDir)miniz_%(Filename).obj</ObjectFileName>
     </ClCompile>
     <ClCompile Include="cook\asset_stamps.cpp" />
+    <ClCompile Include="cook\background_cook.cpp" />
     <ClCompile Include="cook\cook_store.cpp" />
     <ClCompile Include="cook\cooked_file.cpp" />
   </ItemGroup>
@@ -350,6 +351,7 @@
     <ClInclude Include="vfs\virtual_image.h" />
     <ClInclude Include="vfs\zip_extract.h" />
     <ClInclude Include="cook\asset_stamps.h" />
+    <ClInclude Include="cook\background_cook.h" />
     <ClInclude Include="cook\cook_store.h" />
     <ClInclude Include="cook\cooked_file.h" />
   </ItemGroup>

@@ -1,0 +1,60 @@
+#include "cook/background_cook.h"
+
+#include "cook/cook_store.h"
+#include "core/log.h"
+
+#include <windows.h>
+
+#include <atomic>
+#include <cfloat>
+
+namespace cook {
+namespace {
+
+std::atomic<bool> g_started = false;
+Builder g_builder = nullptr;
+// The main thread's x87 and SSE control words: Direct3D lowers the x87
+// precision there, and the cooked files must hold what the main thread would
+// build.
+unsigned int g_x87 = 0;
+unsigned int g_sse = 0;
+
+DWORD WINAPI CookAll(LPVOID) {
+    unsigned int x87 = 0;
+    unsigned int sse = 0;
+    __control87_2(g_x87, _MCW_PC | _MCW_RC, &x87, nullptr);
+    __control87_2(g_sse, _MCW_RC | _MCW_DN, nullptr, &sse);
+    const DWORD start = GetTickCount();
+    const std::vector<int32_t> targets = TargetsWithoutFile();
+    size_t cooked = 0;
+    for (const int32_t streamingId : targets) {
+        std::vector<uint8_t> file = g_builder(streamingId);
+        if (!file.empty() && SaveTarget(streamingId, std::move(file))) {
+            ++cooked;
+        }
+    }
+    core::Log("cook: %u of %u resources cooked in the background in %lu ms",
+              static_cast<unsigned>(cooked), static_cast<unsigned>(targets.size()),
+              GetTickCount() - start);
+    return 0;
+}
+
+}  // namespace
+
+void StartBackgroundCooking(Builder builder) {
+    if (g_started.exchange(true)) {
+        return;
+    }
+    g_builder = builder;
+    __control87_2(0, 0, &g_x87, &g_sse);
+    const HANDLE thread = CreateThread(nullptr, 0, CookAll, nullptr, CREATE_SUSPENDED, nullptr);
+    if (!thread) {
+        core::Log("cook: no background thread (error %lu)", GetLastError());
+        return;
+    }
+    SetThreadPriority(thread, THREAD_PRIORITY_LOWEST);
+    ResumeThread(thread);
+    CloseHandle(thread);
+}
+
+}  // namespace cook

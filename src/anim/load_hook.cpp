@@ -285,6 +285,18 @@ bool CreateAnimationHooks(bool serve) {
     return true;
 }
 
+std::vector<uint8_t> CookBlock(int32_t index) {
+    const BoundBlock* block = FindBoundBlock(index);
+    std::vector<uint8_t> glb;
+    std::vector<uint8_t> package;
+    std::string error;
+    if (!block || !core::ReadWholeFile(block->glbPath, glb) ||
+        !BuildPackage(glb, block->name, false, package, error)) {
+        return {};
+    }
+    return cook::WriteCooked(cook::Kind::kAnimationPackage, {}, package);
+}
+
 void SetLoadObserver(LoadObserver observer) {
     g_observer = observer;
 }

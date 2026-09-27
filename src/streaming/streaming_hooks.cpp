@@ -1,11 +1,14 @@
 #include "streaming/streaming_hooks.h"
 
+#include "anim/load_hook.h"
+#include "cook/background_cook.h"
 #include "cook/cook_store.h"
 #include "cook/cooked_file.h"
 #include "core/hook.h"
 #include "core/log.h"
 #include "game/addresses.h"
 #include "game/game_api.h"
+#include "game/loader_addresses.h"
 #include "game/rw_api.h"
 #include "game/rw_types.h"
 #include "model/gltf_document.h"
@@ -107,7 +110,36 @@ bool LoadDictionary(int32_t index, game::RwStream* stream, LoadTxdFn load) {
     }
 }
 
+// The background cooker's builder: what the loader of the resource would
+// cook after building it from content.
+std::vector<uint8_t> CookResource(int32_t streamingId) {
+    std::vector<uint8_t> file;
+    if (streamingId < game::kTxdStreamingBase) {
+        file = vehicle::CookModel(streamingId);
+        return file.empty() ? ped::CookModel(streamingId) : file;
+    }
+    if (streamingId < game::kColBase) {
+        const int32_t index = streamingId - game::kTxdStreamingBase;
+        file = vehicle::CookDictionary(index);
+        file = file.empty() ? ped::CookDictionary(index) : file;
+        return file.empty() ? ui::CookStreamedDictionary(index) : file;
+    }
+    if (streamingId >= game::kIfpBase && streamingId < game::kRrrBase) {
+        return anim::CookBlock(streamingId - game::kIfpBase);
+    }
+    return file;
+}
+
+// Vehicle dictionaries are cooked with the names vehicle.txd provides, so the
+// cooker starts once the game has loaded it.
+void StartCooking() {
+    if (game::VehicleTxd()) {
+        cook::StartBackgroundCooking(&CookResource);
+    }
+}
+
 bool __cdecl LoadClumpFileHook(game::RwStream* stream, uint32_t modelId) {
+    StartCooking();
     const auto id = static_cast<int32_t>(modelId);
     if (vehicle::LoadClump(stream, id) || ped::LoadClump(stream, id)) {
         return true;
@@ -116,6 +148,7 @@ bool __cdecl LoadClumpFileHook(game::RwStream* stream, uint32_t modelId) {
 }
 
 bool __cdecl LoadTxdHook(int32_t index, game::RwStream* stream) {
+    StartCooking();
     return LoadDictionary(index, stream, g_loadTxd);
 }
 

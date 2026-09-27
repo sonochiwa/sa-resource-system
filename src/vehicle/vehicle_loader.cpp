@@ -223,4 +223,27 @@ std::vector<uint8_t> BuildTxd(int32_t txdIndex, const model::GlbView& glb,
     return {};
 }
 
+std::vector<uint8_t> CookModel(int32_t modelId) {
+    const vfs::VehicleAsset* asset = vfs::FindVehicle(modelId);
+    VehicleClass vehicleClass = VehicleClass::kAutomobile;
+    if (!asset || !SupportedModelInfo(*asset, vehicleClass)) {
+        return {};
+    }
+    model::GltfDocument document;
+    VehicleRecord record;
+    std::string error;
+    if (!document.Load(asset->glbPath, error) ||
+        !PlanVehicleRecord(document, vehicleClass, asset->modelName, record, error)) {
+        return {};
+    }
+    return cook::WriteCooked(cook::Kind::kClump, {}, WriteVehicleRecord(record));
+}
+
+std::vector<uint8_t> CookDictionary(int32_t txdIndex) {
+    std::vector<uint8_t> check;
+    const std::vector<uint8_t> file = BuildTxd(txdIndex, {}, check);
+    return file.empty() ? file
+                        : cook::WriteCooked(cook::Kind::kTextureDictionary, check, file);
+}
+
 }  // namespace vehicle

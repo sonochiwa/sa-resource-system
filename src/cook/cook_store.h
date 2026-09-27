@@ -53,6 +53,9 @@ void SetTarget(int32_t streamingId, const std::string& name, uint64_t stamp);
 // Saves the cooked file of a resource that has a target; false without one.
 bool SaveTarget(int32_t streamingId, std::vector<uint8_t> bytes);
 
+// The resources with a target whose cooked file does not exist yet.
+std::vector<int32_t> TargetsWithoutFile();
+
 // Main thread: rebinds the resources whose cooked files have been written
 // since the last call, when they are not being read.
 void ApplySaved();
