@@ -292,6 +292,12 @@
     <ClCompile Include="vehicle\paintjobs.cpp">
       <Filter>vehicle</Filter>
     </ClCompile>
+    <ClCompile Include="vehicle\parent_behaviour.cpp">
+      <Filter>vehicle</Filter>
+    </ClCompile>
+    <ClCompile Include="vehicle\parent_switches.cpp">
+      <Filter>vehicle</Filter>
+    </ClCompile>
     <ClCompile Include="vehicle\surface_names.cpp">
       <Filter>vehicle</Filter>
     </ClCompile>
@@ -485,6 +491,9 @@
     <ClInclude Include="game\loader_addresses.h">
       <Filter>game</Filter>
     </ClInclude>
+    <ClInclude Include="game\parent_addresses.h">
+      <Filter>game</Filter>
+    </ClInclude>
     <ClInclude Include="game\rw_api.h">
       <Filter>game</Filter>
     </ClInclude>
@@ -615,6 +624,12 @@
       <Filter>vehicle</Filter>
     </ClInclude>
     <ClInclude Include="vehicle\paintjobs.h">
+      <Filter>vehicle</Filter>
+    </ClInclude>
+    <ClInclude Include="vehicle\parent_behaviour.h">
+      <Filter>vehicle</Filter>
+    </ClInclude>
+    <ClInclude Include="vehicle\parent_switches.h">
       <Filter>vehicle</Filter>
     </ClInclude>
     <ClInclude Include="vehicle\surface_names.h">

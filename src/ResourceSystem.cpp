@@ -66,6 +66,7 @@
 #include "streaming/streaming_hooks.h"
 #include "ui/dictionary_hooks.h"
 #include "ui/texture_sets.h"
+#include "vehicle/parent_behaviour.h"
 #include "vfs/streaming_binding.h"
 
 #include <windows.h>
@@ -77,10 +78,11 @@ namespace {
 constexpr wchar_t kVanillaSwitch[] = L"RESOURCESYSTEM_VANILLA";
 
 // Runs once every model info exists, before any vehicle is created: the
-// vehicle tables and handling records a new vehicle needs.
+// vehicle tables, handling records and parent behaviour new vehicles need.
 void PrepareNewModels(const registry::Content& content) {
     limits::ExtendVehicleTables(content);
     limits::AssignNewHandling(content);
+    vehicle::AdoptParentBehaviour(content);
 }
 
 // The level hooks must be live before CGame::Initialise (game state 8) runs
@@ -101,6 +103,7 @@ bool CreateContentHooks() {
     vfs::CreateStreamingHooks();
     limits::CreateKillCounterPatches();
     limits::CreateHandlingHooks();
+    vehicle::CreateParentBehaviourHooks();
     return true;
 }
 

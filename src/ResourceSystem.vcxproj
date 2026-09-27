@@ -177,6 +177,8 @@
     <ClCompile Include="vehicle\frame_names.cpp" />
     <ClCompile Include="vehicle\hierarchy_plan.cpp" />
     <ClCompile Include="vehicle\paintjobs.cpp" />
+    <ClCompile Include="vehicle\parent_behaviour.cpp" />
+    <ClCompile Include="vehicle\parent_switches.cpp" />
     <ClCompile Include="vehicle\surface_names.cpp" />
     <ClCompile Include="vehicle\vehicle_classes.cpp" />
     <ClCompile Include="vehicle\vehicle_collision.cpp" />
@@ -264,6 +266,7 @@
     <ClInclude Include="game\handling_types.h" />
     <ClInclude Include="game\limit_addresses.h" />
     <ClInclude Include="game\loader_addresses.h" />
+    <ClInclude Include="game\parent_addresses.h" />
     <ClInclude Include="game\rw_api.h" />
     <ClInclude Include="game\rw_types.h" />
     <ClInclude Include="game\test_addresses.h" />
@@ -308,6 +311,8 @@
     <ClInclude Include="vehicle\frame_names.h" />
     <ClInclude Include="vehicle\hierarchy_plan.h" />
     <ClInclude Include="vehicle\paintjobs.h" />
+    <ClInclude Include="vehicle\parent_behaviour.h" />
+    <ClInclude Include="vehicle\parent_switches.h" />
     <ClInclude Include="vehicle\surface_names.h" />
     <ClInclude Include="vehicle\vehicle_classes.h" />
     <ClInclude Include="vehicle\vehicle_collision.h" />
