@@ -124,6 +124,10 @@
     <ClCompile Include="..\src\model\colour_space.cpp" />
     <ClCompile Include="..\src\model\extras.cpp" />
     <ClCompile Include="..\src\model\gltf_document.cpp" />
+    <ClCompile Include="..\src\ped\ped_bones.cpp" />
+    <ClCompile Include="..\src\ped\ped_skeleton.cpp" />
+    <ClCompile Include="..\src\ped\skin_stream.cpp" />
+    <ClCompile Include="..\src\ui\texture_sets.cpp" />
     <ClCompile Include="..\src\model\mesh_data.cpp" />
     <ClCompile Include="..\src\model\transform.cpp" />
     <ClCompile Include="..\src\vehicle\frame_names.cpp" />

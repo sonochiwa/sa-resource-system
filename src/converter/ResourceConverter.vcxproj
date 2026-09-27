@@ -524,6 +524,18 @@
     <ClCompile Include="..\model\gltf_document.cpp">
       <ObjectFileName>$(IntDir)model_%(Filename).obj</ObjectFileName>
     </ClCompile>
+    <ClCompile Include="..\ped\ped_bones.cpp">
+      <ObjectFileName>$(IntDir)ped_%(Filename).obj</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\ped\ped_skeleton.cpp">
+      <ObjectFileName>$(IntDir)ped_%(Filename).obj</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\ped\skin_stream.cpp">
+      <ObjectFileName>$(IntDir)ped_%(Filename).obj</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\ui\texture_sets.cpp">
+      <ObjectFileName>$(IntDir)ui_%(Filename).obj</ObjectFileName>
+    </ClCompile>
     <ClCompile Include="..\model\mesh_data.cpp">
       <ObjectFileName>$(IntDir)model_%(Filename).obj</ObjectFileName>
     </ClCompile>
@@ -766,6 +778,10 @@
     <ClInclude Include="..\model\colour_space.h" />
     <ClInclude Include="..\model\extras.h" />
     <ClInclude Include="..\model\gltf_document.h" />
+    <ClInclude Include="..\ped\ped_bones.h" />
+    <ClInclude Include="..\ped\ped_skeleton.h" />
+    <ClInclude Include="..\ped\skin_stream.h" />
+    <ClInclude Include="..\ui\texture_sets.h" />
     <ClInclude Include="..\model\mesh_data.h" />
     <ClInclude Include="..\model\transform.h" />
     <ClInclude Include="..\vehicle\frame_names.h" />

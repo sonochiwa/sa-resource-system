@@ -5,6 +5,7 @@
 #include "converter/validate/texture_checks.h"
 #include "core/file.h"
 #include "core/module.h"
+#include "ui/texture_sets.h"
 #include "vfs/logical_path.h"
 
 #include <cstdlib>
@@ -108,6 +109,28 @@ void CheckOtherFiles(const AssetFiles& files, const std::string& model, Report& 
     }
 }
 
+// The loader's texture folder scan (ui/texture_sets.cpp) finds folders only
+// in its roots and reads them with ReadTextureSet.
+void CheckTextureSet(const vfs::AssetEntry& entry, const vfs::AssetSource& source,
+                     Report& report) {
+    if (!ui::IsTextureSetLocation(entry.path)) {
+        report.Error(kManifestName, "the game looks for texture folders only in ui/<name>, "
+                                    "ui/<group>/<name> and textures/<name>; this one is never "
+                                    "loaded",
+                     "move the folder, e.g. to ui/" + std::string(vfs::LastSegment(entry.path)));
+        return;
+    }
+    ui::TextureSet set;
+    std::string error;
+    if (!ui::ReadTextureSet(source.directory, entry.path, set, error)) {
+        report.Error(kManifestName, "the loader skips the folder: " + error);
+        return;
+    }
+    if (set.files.empty()) {
+        report.Info(kManifestName, "no PNG files: the dictionary is empty");
+    }
+}
+
 }  // namespace
 
 std::string DescribeJsonError(const std::string& text, const std::string& error) {
@@ -152,8 +175,12 @@ void CheckAssetSource(const CheckContext& context, const vfs::AssetEntry& entry,
     const std::string modelName(vfs::LastSegment(entry.path));
     const std::string model = manifest.StringOr("model", (modelName + ".glb").c_str());
     CheckOtherFiles(files, type == "textureSet" ? std::string() : model, report);
+    if (type == "textureSet") {
+        CheckTextureSet(entry, source, report);
+        return;
+    }
     const vfs::FileEntry* glb = files.Find(model);
-    if (type == "textureSet" || manifest.BoolOr("slot", false) || !glb) {
+    if (manifest.BoolOr("slot", false) || !glb) {
         return;
     }
     GlbSubject subject;

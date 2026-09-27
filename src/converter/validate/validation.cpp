@@ -5,10 +5,12 @@
 #include "core/module.h"
 #include "registry/asset_registry.h"
 #include "registry/id_table.h"
+#include "ui/texture_sets.h"
 #include "vfs/file_index.h"
 #include "vfs/index_cache.h"
 #include "vfs/logical_path.h"
 
+#include <map>
 #include <mutex>
 
 namespace validate {
@@ -116,6 +118,30 @@ void RunRegistry(const ValidationInput& input, vfs::FileIndex& index, Report& re
     }
 }
 
+// Two visible texture folders that stand for one dictionary: the game uses
+// the first in path order (ui/texture_sets.cpp).
+void CheckTextureSetDictionaries(const ValidationInput& input, const vfs::FileIndex& index,
+                                 Report& report) {
+    std::map<std::string, std::string> owners;
+    for (const vfs::AssetEntry& entry : index.Assets()) {
+        ui::TextureSet set;
+        std::string error;
+        const vfs::AssetSource& source = entry.sources.front();
+        if (!ui::IsTextureSetLocation(entry.path) ||
+            !ui::ReadTextureSet(source.directory, entry.path, set, error)) {
+            continue;
+        }
+        const auto [found, inserted] = owners.emplace(set.legacyKey, entry.path);
+        if (!inserted && input.IsTarget(source.layer)) {
+            report.SetAsset(entry.path);
+            report.Warning("asset.json", "legacyTxd " + set.legacyKey + " is also the "
+                                         "dictionary of " + found->second + "; the game uses "
+                                         "only one of them",
+                           "replace " + found->second + " at its own path instead");
+        }
+    }
+}
+
 }  // namespace
 
 size_t Validate(const ValidationInput& input, const Schemas& schemas, Report& report) {
@@ -146,6 +172,7 @@ size_t Validate(const ValidationInput& input, const Schemas& schemas, Report& re
         }
     }
     core::SetLogSink(nullptr);
+    CheckTextureSetDictionaries(input, index, report);
     if (!input.targets.empty()) {
         RunRegistry(input, index, report);
     }

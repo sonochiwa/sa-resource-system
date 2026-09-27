@@ -18,6 +18,8 @@
     <Filter Include="vendor\librw\src\ps2" />
     <Filter Include="game" />
     <Filter Include="model" />
+    <Filter Include="ped" />
+    <Filter Include="ui" />
     <Filter Include="registry" />
     <Filter Include="validate" />
     <Filter Include="validate\schemas" />
@@ -563,6 +565,18 @@
     <ClCompile Include="..\model\gltf_document.cpp">
       <Filter>model</Filter>
     </ClCompile>
+    <ClCompile Include="..\ped\ped_bones.cpp">
+      <Filter>ped</Filter>
+    </ClCompile>
+    <ClCompile Include="..\ped\ped_skeleton.cpp">
+      <Filter>ped</Filter>
+    </ClCompile>
+    <ClCompile Include="..\ped\skin_stream.cpp">
+      <Filter>ped</Filter>
+    </ClCompile>
+    <ClCompile Include="..\ui\texture_sets.cpp">
+      <Filter>ui</Filter>
+    </ClCompile>
     <ClCompile Include="..\model\mesh_data.cpp">
       <Filter>model</Filter>
     </ClCompile>
@@ -1083,6 +1097,18 @@
     </ClInclude>
     <ClInclude Include="..\model\gltf_document.h">
       <Filter>model</Filter>
+    </ClInclude>
+    <ClInclude Include="..\ped\ped_bones.h">
+      <Filter>ped</Filter>
+    </ClInclude>
+    <ClInclude Include="..\ped\ped_skeleton.h">
+      <Filter>ped</Filter>
+    </ClInclude>
+    <ClInclude Include="..\ped\skin_stream.h">
+      <Filter>ped</Filter>
+    </ClInclude>
+    <ClInclude Include="..\ui\texture_sets.h">
+      <Filter>ui</Filter>
     </ClInclude>
     <ClInclude Include="..\model\mesh_data.h">
       <Filter>model</Filter>

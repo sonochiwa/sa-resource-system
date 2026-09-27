@@ -1,6 +1,10 @@
 #include "converter/validate/model_checks.h"
 
 #include "converter/validate/schema_text.h"
+#include "model/mesh_data.h"
+#include "ped/ped_bones.h"
+#include "ped/ped_skeleton.h"
+#include "ped/skin_stream.h"
 
 #include <map>
 #include <string>
@@ -9,54 +13,27 @@
 namespace validate {
 namespace {
 
-struct PedBone {
-    int32_t id;
-    // Bone ID of the parent joint; -1 for the first bone, under the clump root.
-    int32_t parent;
-    const char* name;
-};
+constexpr size_t kMaxVertices = 65535;
 
-// The stock ped skeleton in male01's HAnim order (format.md 6.1).
-constexpr PedBone kPedBones[] = {
-    {0, -1, "Root"},          {1, 0, "Pelvis"},        {2, 1, "Spine"},
-    {3, 2, "Spine1"},         {4, 3, "Neck"},          {5, 4, "Head"},
-    {8, 5, "Jaw"},            {6, 5, "L Brow"},        {7, 5, "R Brow"},
-    {31, 4, "L Clavicle"},    {32, 31, "L UpperArm"},  {33, 32, "L ForeArm"},
-    {34, 33, "L Hand"},       {35, 34, "L Finger"},    {36, 35, "L Finger01"},
-    {21, 4, "R Clavicle"},    {22, 21, "R UpperArm"},  {23, 22, "R ForeArm"},
-    {24, 23, "R Hand"},       {25, 24, "R Finger"},    {26, 25, "R Finger01"},
-    {302, 3, "L breast"},     {301, 3, "R breast"},    {201, 2, "Belly"},
-    {41, 1, "L Thigh"},       {42, 41, "L Calf"},      {43, 42, "L Foot"},
-    {44, 43, "L Toe0"},       {51, 1, "R Thigh"},      {52, 51, "R Calf"},
-    {53, 52, "R Foot"},       {54, 53, "R Toe0"},
-};
+const ped::StockBone* FindBone(int32_t id) {
+    const int index = ped::StockBoneIndex(id);
+    return index < 0 ? nullptr : &ped::kStockBones[static_cast<size_t>(index)];
+}
 
-const PedBone* FindBone(int32_t id) {
-    for (const PedBone& bone : kPedBones) {
-        if (bone.id == id) {
-            return &bone;
-        }
-    }
-    return nullptr;
+// The vanilla frame name without its leading spaces.
+std::string BoneName(const ped::StockBone& bone) {
+    std::string name = bone.name;
+    name.erase(0, name.find_first_not_of(' '));
+    return name;
 }
 
 // The boneId of a node, or -1.
 int32_t BoneIdOf(const GlbCheck& glb, const cgltf_node* node) {
-    const core::JsonValue* gtasa = glb.NodeGtasa(node);
-    const core::JsonValue* id = gtasa ? gtasa->Find("boneId") : nullptr;
-    return id && id->IsNumber() ? static_cast<int32_t>(id->AsNumber(-1.0)) : -1;
+    return glb.Document().Node(node).boneId;
 }
 
-int32_t ParentBoneId(const GlbCheck& glb, const cgltf_node* node) {
-    for (const cgltf_node* n = node->parent; n; n = n->parent) {
-        const int32_t id = BoneIdOf(glb, n);
-        if (id >= 0) {
-            return id;
-        }
-    }
-    return -1;
-}
-
+// The joints by bone ID, with unknown and repeated IDs and missing bones
+// named; the loader's own check (PedSkeleton) only reports the first.
 void CheckJoints(const GlbCheck& glb) {
     const cgltf_data& data = glb.Data();
     std::map<int32_t, const cgltf_node*> joints;
@@ -66,7 +43,7 @@ void CheckJoints(const GlbCheck& glb) {
         if (id < 0 || !glb.InModel(node)) {
             continue;
         }
-        const PedBone* bone = FindBone(id);
+        const ped::StockBone* bone = FindBone(id);
         if (!bone) {
             glb.Out().Error(glb.Node(node), "boneId " + std::to_string(id) +
                                                 " is not a bone of the ped skeleton",
@@ -75,25 +52,16 @@ void CheckJoints(const GlbCheck& glb) {
         }
         const auto [found, inserted] = joints.emplace(id, node);
         if (!inserted) {
-            glb.Out().Error(glb.Node(node), "boneId " + std::to_string(id) + " (" + bone->name +
-                                                ") is also on " + glb.Node(found->second),
+            glb.Out().Error(glb.Node(node), "boneId " + std::to_string(id) + " (" +
+                                                BoneName(*bone) + ") is also on " +
+                                                glb.Node(found->second),
                             "give every joint its own bone ID");
-            continue;
-        }
-        const int32_t parent = ParentBoneId(glb, node);
-        if (parent != bone->parent) {
-            glb.Out().Warning(glb.Node(node),
-                              std::string(bone->name) + " hangs below bone " +
-                                  std::to_string(parent) + " instead of " +
-                                  std::to_string(bone->parent) +
-                                  "; IK and ragdoll limits assume the stock shape",
-                              "parent the joint like the stock skeleton");
         }
     }
     std::vector<std::string> missing;
-    for (const PedBone& bone : kPedBones) {
-        if (joints.count(bone.id) == 0) {
-            missing.push_back(std::to_string(bone.id) + " " + bone.name);
+    for (const ped::StockBone& bone : ped::kStockBones) {
+        if (joints.count(bone.boneId) == 0) {
+            missing.push_back(std::to_string(bone.boneId) + " " + BoneName(bone));
         }
     }
     if (!missing.empty()) {
@@ -161,6 +129,39 @@ void CompareShapes(const GlbCheck& glb, const cgltf_node* normal, const cgltf_no
     }
 }
 
+// The loader's ped steps (ped_loader.cpp): skeleton plan, the skinned mesh
+// appended and welded, the Skin PLG data. Skipped messages the checks above
+// already explained.
+void CheckPedPipeline(const GlbCheck& glb) {
+    const bool quiet = glb.Out().AssetHasErrors();
+    ped::SkeletonPlan plan;
+    std::string error;
+    if (!ped::PlanSkeleton(glb.Document(), glb.Subject().modelName, plan, error)) {
+        if (!quiet) {
+            glb.Out().Error(glb.File(), "the loader rejects the ped: " + error,
+                            "keep one skinned mesh on the 32 stock joints, parented like the "
+                            "stock skeleton");
+        }
+        return;
+    }
+    model::MeshData mesh;
+    std::vector<uint8_t> skin;
+    if (!model::AppendMesh(glb.Document(), plan.meshNode->mesh, model::Identity(), mesh, error)) {
+        glb.Out().Error(glb.Node(plan.meshNode), "the loader rejects the mesh: " + error);
+        return;
+    }
+    model::WeldVertices(mesh);
+    if (mesh.positions.size() > kMaxVertices) {
+        glb.Out().Error(glb.Node(plan.meshNode),
+                        std::to_string(mesh.positions.size()) +
+                            " vertices; a geometry holds at most 65535",
+                        "reduce the vertex count");
+    } else if (!ped::SkinStream(mesh, plan.boneOfJoint, plan.inverseBinds, skin, error)) {
+        glb.Out().Error(glb.Node(plan.meshNode), "the loader rejects the skin: " + error,
+                        "limit the weights to 4 per vertex and export with skinning on");
+    }
+}
+
 }  // namespace
 
 bool IsPedBone(int32_t boneId) {
@@ -193,6 +194,7 @@ void CheckPed(const GlbCheck& glb) {
                               "delete the collision node");
         }
     }
+    CheckPedPipeline(glb);
 }
 
 void CheckClothing(const GlbCheck& glb) {

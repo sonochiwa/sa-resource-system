@@ -1,7 +1,11 @@
 #include "converter/validate/model_checks.h"
 
+#include "anim/anp3_writer.h"
+#include "anim/anpk_writer.h"
+#include "anim/library.h"
 #include "converter/validate/collision_checks.h"
 #include "converter/validate/schema_text.h"
+#include "core/file.h"
 #include "model/extras.h"
 #include "vfs/logical_path.h"
 
@@ -128,6 +132,25 @@ void CheckObject(const GlbCheck& glb) {
     }
 }
 
+// The loader's steps (anim/load_hook.cpp): the library read back with the
+// converter's rules undone, then written as the package the game's IFP
+// loader reads (ANP3, or ANPK where the vanilla file is one).
+void CheckLibraryPackage(const GlbCheck& glb) {
+    std::vector<uint8_t> bytes;
+    if (glb.Out().AssetHasErrors() || !core::ReadWholeFile(glb.Subject().physical, bytes)) {
+        return;
+    }
+    anim::Library library;
+    std::vector<uint8_t> package;
+    std::string error;
+    if (!anim::ReadLibrary(bytes.data(), bytes.size(), library, error) ||
+        !anim::WriteAnp3(library, package, error) || !anim::WriteAnpk(library, package, error)) {
+        glb.Out().Error(glb.File(), "the loader rejects the library: " + error,
+                        "clip names need 1 to 23 characters, bone names 27; keep one action "
+                        "per clip");
+    }
+}
+
 void CheckAnimationLibrary(const GlbCheck& glb) {
     const cgltf_data& data = glb.Data();
     std::map<std::string, size_t> names;
@@ -158,6 +181,7 @@ void CheckAnimationLibrary(const GlbCheck& glb) {
     if (data.meshes_count > 0) {
         glb.Out().Info(glb.File(), "meshes in an animation library are ignored");
     }
+    CheckLibraryPackage(glb);
 }
 
 }  // namespace
