@@ -158,8 +158,11 @@ bool DrawPbrMeshes(const MeshBatch& batch, game::RxD3D9InstanceData* const* mesh
     if (batch.boneRows) {
         game::SetVertexShaderConstant(kBoneRegister, batch.boneRows, batch.boneRegisters);
     }
-    const bool lit = (batch.flags & game::kRenderLight) != 0;
-    const bool prelit = (batch.flags & game::kRenderPrelit) != 0;
+    // The building pipelines pass their own flags; the geometry's say how the
+    // material colour and the lights apply.
+    const uint32_t flags = batch.flags | batch.atomic->geometry->flags;
+    const bool lit = (flags & game::kRenderLight) != 0;
+    const bool prelit = (flags & game::kRenderPrelit) != 0;
     const SceneConstants scene = GatherScene(batch.dynamic, lit, prelit, batch.vehicle);
     game::SetPixelShaderConstant(kSceneFirstRegister, &scene, kSceneRegisters);
 
@@ -183,7 +186,7 @@ bool DrawPbrMeshes(const MeshBatch& batch, game::RxD3D9InstanceData* const* mesh
         game::SetTexture(OrWhite(pbr->emissiveTexture), kStageEmissive);
         game::SetTexture(EnvironmentOf(material), kStageEnvironment);
         game::SetVertexAlpha(mesh.vertexAlpha != 0 || material->color.alpha != 255);
-        const MeshConstants constants = ConstantsFor(material, *pbr, batch.flags, scene);
+        const MeshConstants constants = ConstantsFor(material, *pbr, flags, scene);
         game::SetPixelShaderConstant(0, &constants, kMeshRegisters);
         game::DrawIndexedPrimitive(batch.header->primType, static_cast<int32_t>(mesh.minVert), 0,
                                    mesh.numVertices, mesh.startIndex, mesh.numPrimitives);
