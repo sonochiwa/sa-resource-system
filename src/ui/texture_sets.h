@@ -35,6 +35,15 @@ struct TextureSet {
     std::vector<TextureFile> files;
 };
 
+// True for a logical path where the scan looks for texture sets: ui/<name>,
+// ui/<group>/<name> and textures/<name>.
+bool IsTextureSetLocation(std::string_view logicalPath);
+
+// Reads one folder as the scan does. False with the reason the scan would
+// skip it; texture names outside 1-31 characters are logged and left out.
+bool ReadTextureSet(const std::wstring& directory, const std::string& path, TextureSet& set,
+                    std::string& error);
+
 // Scans the layers once. Runs on the initialization thread before the
 // registry scan; the lookups below wait for it.
 void ScanTextureSets(const std::wstring& gameDirectory);
