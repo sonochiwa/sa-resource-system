@@ -71,11 +71,25 @@
 
 #include <windows.h>
 
+#include <string>
+
 namespace {
 
 // Debug builds only: set to 1 to leave vanilla loading in place, so the
 // autotest dumps the DFF models for comparison.
 constexpr wchar_t kVanillaSwitch[] = L"RESOURCESYSTEM_VANILLA";
+// Debug builds only: a log file name used instead of the default one, for a
+// run beside a game process that still holds the default log open.
+constexpr wchar_t kLogNameVariable[] = L"RESOURCESYSTEM_LOG";
+
+std::wstring LogName(bool vanilla) {
+    wchar_t name[MAX_PATH] = {};
+    const DWORD length = GetEnvironmentVariableW(kLogNameVariable, name, MAX_PATH);
+    if (core::kDebugBuild && length != 0 && length < MAX_PATH) {
+        return name;
+    }
+    return vanilla ? L"ResourceSystem.vanilla.log" : L"ResourceSystem.log";
+}
 
 // Runs once every model info exists, before any vehicle is created: the
 // vehicle tables, handling records and parent behaviour new vehicles need.
@@ -109,7 +123,7 @@ bool CreateContentHooks() {
 
 DWORD WINAPI Initialize(LPVOID) {
     const bool vanilla = core::kDebugBuild && core::EnvironmentFlag(kVanillaSwitch);
-    core::OpenLog(vanilla ? L"ResourceSystem.vanilla.log" : L"ResourceSystem.log");
+    core::OpenLog(LogName(vanilla).c_str());
     if (!game::VerifyExecutable() || !core::InitializeHooks()) {
         return 0;
     }
