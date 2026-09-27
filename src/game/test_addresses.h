@@ -96,18 +96,13 @@ inline constexpr core::PatternSite kCameraBehindPlayer = {
     "56 8B F1 6A FF C6 46 1A 01|E9 ?? ?? ?? ??"};
 constexpr uintptr_t kTheCamera = 0xB6F028;
 constexpr uint16_t kFadeIn = 0;
-// CStreaming::LoadScene(const CVector&): sub esp,1Ch; push ebp.
-inline constexpr core::PatternSite kLoadScene = {"CStreaming::LoadScene", 0x40EB70,
-                                                 "83 EC 1C 55 8B 6C 24 24|E9 ?? ?? ?? ??"};
 // CWorld::FindGroundZForCoord(float x, float y): sub esp,38h.
 inline constexpr core::PatternSite kFindGroundZ = {"CWorld::FindGroundZForCoord", 0x569660,
                                                    "83 EC 38 8B 44 24 3C|E9 ?? ?? ?? ??"};
 // CPopulation::PedDensityMultiplier and CCarCtrl::CarDensityMultiplier.
 constexpr uintptr_t kPedDensityMultiplier = 0x8D2530;
 constexpr uintptr_t kCarDensityMultiplier = 0x8A5B20;
-// CEntity vtable slot of Teleport(CVector, bool); CPed::m_fCurrentRotation
-// and m_fAimingRotation.
-constexpr size_t kEntityTeleportSlot = 0x38;
+// CPed::m_fCurrentRotation and m_fAimingRotation.
 constexpr size_t kPedCurrentRotation = 0x558;
 constexpr size_t kPedAimingRotation = 0x55C;
 // The IDirect3DDevice9 RenderWare renders with, and the vtable slots of

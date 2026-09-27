@@ -11,6 +11,7 @@
 #include "game/game_api.h"
 #include "game/loader_addresses.h"
 #include "game/test_addresses.h"
+#include "game/vehicle_test_addresses.h"
 #include "streaming/convert_hook.h"
 
 #include <windows.h>
@@ -122,7 +123,7 @@ void HoldConditions(float density) {
 
 void Teleport(void* entity, const Vector& position) {
     void** vtable = *reinterpret_cast<void***>(entity);
-    reinterpret_cast<TeleportFunction>(vtable[game::kEntityTeleportSlot / sizeof(void*)])(
+    reinterpret_cast<TeleportFunction>(vtable[game::kEntityTeleportSlot])(
         entity, position, false);
 }
 
@@ -210,6 +211,8 @@ void SpawnVehicles() {
         const float y = kScene.y + kFirstVehicleRow +
                         static_cast<float>(i / kVehicleColumns) * kVehicleSpacingY;
         Teleport(vehicle, {x, y, GroundZ(x, y)});
+        At<uint8_t>(reinterpret_cast<uintptr_t>(vehicle) + game::kVehicleCreatedBy) =
+            static_cast<uint8_t>(game::kMissionVehicle);
         ++spawned;
     }
     core::Log("perf: scene: %d vehicles", spawned);
