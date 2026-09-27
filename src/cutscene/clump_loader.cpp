@@ -53,6 +53,12 @@ bool BuildAtomic(const model::GltfDocument& document, const ClumpPlan& plan,
         if (material) {
             vehicle::ApplyVehicleConventions(document.Material(material), spec);
         }
+        // Only vehicles get the white wave texture for an env map without one;
+        // a DFF of a clump leaves it empty.
+        if (spec.envMap.texture.empty()) {
+            spec.envTexture.clear();
+        }
+        spec.engineReflectionDefaults = true;
         matFx = matFx || spec.envMap.present;
         materials.push_back(std::move(spec));
     }

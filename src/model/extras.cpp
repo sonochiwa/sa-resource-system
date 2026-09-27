@@ -45,6 +45,8 @@ EnvMapExtras ParseEnvMap(const core::JsonValue* value) {
     env.shininess = static_cast<float>(value->NumberOr("shininess", 0.0));
     ReadPair(*value, "scale", env.scale);
     ReadPair(*value, "transScale", env.transScale);
+    env.reflectionValues = value->Find("shininess") || value->Find("scale") ||
+                           value->Find("transScale");
     return env;
 }
 

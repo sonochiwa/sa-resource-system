@@ -19,6 +19,10 @@ struct MaterialSpec {
     // RW name of the environment texture; empty: the engine's default.
     std::string envTexture;
     SpecularExtras specular;
+    // An env map without reflection values leaves the Reflection Material
+    // plugin at the engine's defaults instead of the format's (clumps loaded
+    // by name, whose DFF materials may lack the plugin).
+    bool engineReflectionDefaults = false;
 };
 
 // Maps a glTF material and its extras to a spec (format.md 3.6, 3.7). A null

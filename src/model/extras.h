@@ -45,6 +45,9 @@ struct EnvMapExtras {
     float scale[2] = {1.0f, 1.0f};
     float transScale[2] = {1.0f, 1.0f};
     float shininess = 0.0f;
+    // scale, transScale or shininess is given (the DFF had the Reflection
+    // Material plugin).
+    bool reflectionValues = false;
 };
 
 // The Reflection Material plugin of a material without an environment map.

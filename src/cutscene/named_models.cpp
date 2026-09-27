@@ -9,7 +9,6 @@
 #include "model/gltf_document.h"
 #include "ped/ped_loader.h"
 #include "texture/txd_builder.h"
-#include "vehicle/vehicle_materials.h"
 #include "vfs/content_index.h"
 #include "vfs/virtual_image.h"
 
@@ -203,7 +202,14 @@ bool LoadNamedClump(game::RwStream* stream, int32_t modelId) {
     bool loaded = false;
     if (game::IsPedModel(modelInfo) && asset.type == registry::AssetType::kPed) {
         loaded = ped::LoadPedClump(asset.glbPath, asset.modelName, modelId, error);
-    } else {
+        if (!loaded) {
+            // The special character's joints keep the glb's order instead of
+            // the stock one, as its DFF gave them.
+            core::Log("%s: %s; built as a clump", asset.modelName.c_str(), error.c_str());
+            error.clear();
+        }
+    }
+    if (!loaded) {
         model::GltfDocument document;
         game::RpClump* clump = nullptr;
         if (document.Load(asset.glbPath, error)) {
@@ -242,8 +248,14 @@ std::vector<uint8_t> BuildNamedTxd(int32_t txdIndex) {
     source.glbDirectory = asset.directory;
     source.contentRoot = vfs::ContentRoot();
     source.providedElsewhere = [](const std::string&) { return false; };
-    if (asset.type == registry::AssetType::kClump) {
-        source.copies = vehicle::ConventionCopies(document, source.providedElsewhere);
+    // A clump names vehicle.txd textures by uri; the game searches only the
+    // model's dictionary and its parents for them and finds none.
+    const cgltf_data& data = document.data();
+    for (cgltf_size i = 0; asset.type == registry::AssetType::kClump && i < data.images_count;
+         ++i) {
+        if (data.images[i].uri) {
+            source.excluded.push_back(&data.images[i]);
+        }
     }
     core::Log("%s: texture dictionary %d built from the asset", asset.modelName.c_str(),
               txdIndex);
