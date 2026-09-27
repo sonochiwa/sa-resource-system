@@ -1,0 +1,343 @@
+#include "autotest/new_vehicle_test.h"
+
+#include "core/log.h"
+#include "core/pattern_hook.h"
+#include "game/game_api.h"
+#include "game/parent_addresses.h"
+#include "game/test_addresses.h"
+#include "game/vehicle_test_addresses.h"
+#include "limits/handling_table.h"
+#include "limits/new_handling.h"
+#include "registry/content_scan.h"
+#include "vehicle/parent_behaviour.h"
+
+#include <algorithm>
+#include <cmath>
+#include <iterator>
+
+namespace autotest {
+namespace {
+
+// The parent first, then its clone.
+constexpr const char* kPoliceCars[] = {"vehicles/copcarla", "vehicles/testcop"};
+constexpr const char* kBoatClone = "vehicles/testboat";
+constexpr const char* kPlaneClone = "vehicles/testplane";
+
+// Frames of the police part; the boat part starts after the content test
+// saved.
+constexpr int32_t kSpawnFrame = 90;
+constexpr int32_t kSirenFrame = 100;
+constexpr int32_t kCheckFrame = 130;
+constexpr int32_t kBoatFrame = 170;
+constexpr uint32_t kMeasureMilliseconds = 6000;
+constexpr uint32_t kLogMilliseconds = 1000;
+
+// Ocean south of Santa Maria Beach; the first point with water is used.
+constexpr float kWaterCandidates[][2] = {{350.0f, -2150.0f}, {150.0f, -2250.0f},
+                                         {-150.0f, -2400.0f}};
+constexpr float kPlaneHeight = 150.0f;
+// 1.0 is 50 m/s (game speed units are 50 m/s).
+constexpr float kPlaneSpeed = 1.0f;
+// Stick units per unit of sink speed and per metre below the start height.
+constexpr float kSinkGain = 600.0f;
+constexpr float kHeightGain = 8.0f;
+constexpr float kStickLimit = 127.0f;
+constexpr float kFloatTolerance = 2.5f;
+constexpr float kAllowedDrop = 60.0f;
+constexpr int16_t kButtonDown = 255;
+constexpr uintptr_t kVehicleRecordOffset = 0x384;
+
+struct Vector {
+    float x, y, z;
+};
+
+using VehicleCheatFunction = uint8_t*(__cdecl*)(int32_t);
+using PlayerPedFunction = uint8_t*(__cdecl*)(int32_t);
+using TeleportFunction = void(__thiscall*)(void*, Vector, bool);
+using FlagFunction = bool(__thiscall*)(void*);
+using PedInCarFunction = void(__cdecl*)(void*, void*, int32_t, bool);
+using WaterLevelFunction = bool(__cdecl*)(Vector, float*, float*, float*);
+using LoadSceneFunction = void(__cdecl*)(const Vector*);
+
+enum class Phase { kPolice, kBoat, kPlane, kDone };
+
+Phase g_phase = Phase::kPolice;
+uint8_t* g_police[2] = {};
+int g_sirenCoronas[2] = {};
+uint8_t* g_boat = nullptr;
+uint8_t* g_plane = nullptr;
+Vector g_water = {};
+uint32_t g_start = 0;
+uint32_t g_lastLog = 0;
+float g_lowest = 0.0f;
+float g_startHeight = 0.0f;
+
+template <typename T>
+T& At(uintptr_t address) {
+    return *reinterpret_cast<T*>(address);
+}
+
+template <typename T>
+T& Field(void* object, size_t offset) {
+    return *reinterpret_cast<T*>(static_cast<uint8_t*>(object) + offset);
+}
+
+uint32_t Now() {
+    return At<uint32_t>(game::kGameTime);
+}
+
+int32_t AssetId(const char* path) {
+    const registry::Content* content = registry::ActiveContent();
+    const registry::Asset* asset = content ? content->assets.FindByPath(path) : nullptr;
+    return asset ? asset->Id() : -1;
+}
+
+uint8_t* Spawn(const char* path) {
+    const int32_t id = AssetId(path);
+    uint8_t* vehicle =
+        id >= 0 ? reinterpret_cast<VehicleCheatFunction>(game::kVehicleCheat.address)(id)
+                : nullptr;
+    if (vehicle) {
+        Field<uint32_t>(vehicle, game::kVehicleCreatedBy) = game::kMissionVehicle;
+    }
+    core::Log("new vehicle test: spawn %s (model %d): %s", path, id,
+              vehicle ? "created" : "FAILED");
+    return vehicle;
+}
+
+Vector& Position(void* entity) {
+    return *reinterpret_cast<Vector*>(Field<uint8_t*>(entity, game::kPlaceableMatrix) +
+                                      game::kMatrixPosition);
+}
+
+void Teleport(void* entity, const Vector& position) {
+    const auto* vtable = Field<const uintptr_t*>(entity, 0);
+    reinterpret_cast<TeleportFunction>(vtable[game::kEntityTeleportSlot])(entity, position,
+                                                                          false);
+}
+
+uint8_t* Player() {
+    return reinterpret_cast<PlayerPedFunction>(game::kFindPlayerPed.address)(-1);
+}
+
+bool Flag(const core::PatternSite& site, void* vehicle) {
+    return reinterpret_cast<FlagFunction>(site.address)(vehicle);
+}
+
+// Active coronas attached to the vehicle (lamps, siren lights).
+int CoronaCount(const void* vehicle) {
+    int count = 0;
+    for (size_t i = 0; i < game::kCoronaCount; ++i) {
+        const uintptr_t corona = game::kCoronas + i * game::kCoronaSize;
+        count += At<uint32_t>(corona + game::kCoronaId) != 0 &&
+                         At<const void*>(corona + game::kCoronaAttachedTo) == vehicle
+                     ? 1
+                     : 0;
+    }
+    return count;
+}
+
+void LogHandling(const char* path, uint8_t* vehicle) {
+    const int16_t model = Field<int16_t>(vehicle, 0x22);
+    const int32_t handlingId = limits::ModelHandlingId(model);
+    const auto* record = Field<const game::HandlingRecord*>(vehicle, kVehicleRecordOffset);
+    core::Log("new vehicle test: %s: handling ID %d, record %p (%s), record ID %d, mass %.1f "
+              "(vehicle %.1f), turn mass %.1f, top speed %.4f, traction %.3f, behaves as %d",
+              path, handlingId, static_cast<const void*>(record),
+              record == limits::CarHandling(handlingId) ? "the model's" : "OTHER",
+              record->id, record->mass, Field<float>(vehicle, game::kPhysicalMass),
+              record->turnMass, record->maxVelocity, record->tractionMultiplier,
+              vehicle::BehaviourModel(model));
+}
+
+void CheckPolice() {
+    for (size_t i = 0; i < std::size(g_police); ++i) {
+        uint8_t* vehicle = g_police[i];
+        if (!vehicle) {
+            continue;
+        }
+        core::Log("new vehicle test: %s: law enforcement %d, siren %d, at most %d coronas "
+                  "with the siren on",
+                  kPoliceCars[i], Flag(game::kIsLawEnforcementVehicle, vehicle),
+                  Flag(game::kUsesSiren, vehicle), g_sirenCoronas[i]);
+        LogHandling(kPoliceCars[i], vehicle);
+    }
+}
+
+void RunPolice(int32_t frame) {
+    if (frame == kSpawnFrame) {
+        // The cheat spawner clears the spot it uses; the parent moves aside.
+        g_police[0] = Spawn(kPoliceCars[0]);
+        if (g_police[0]) {
+            Vector aside = Position(g_police[0]);
+            aside.x += 6.0f;
+            Teleport(g_police[0], aside);
+        }
+        g_police[1] = Spawn(kPoliceCars[1]);
+    } else if (frame == kSirenFrame) {
+        for (size_t i = 0; i < std::size(g_police); ++i) {
+            if (g_police[i]) {
+                core::Log("new vehicle test: %s: %d coronas before the siren is switched on",
+                          kPoliceCars[i], CoronaCount(g_police[i]));
+                Field<uint8_t>(g_police[i], game::kVehicleSirenByte) |= game::kVehicleSirenBit;
+            }
+        }
+    } else if (frame > kSirenFrame && frame < kCheckFrame) {
+        // The lamps flash, so the count is taken over several frames.
+        for (size_t i = 0; i < std::size(g_police); ++i) {
+            if (g_police[i]) {
+                g_sirenCoronas[i] = std::max(g_sirenCoronas[i], CoronaCount(g_police[i]));
+            }
+        }
+    } else if (frame == kCheckFrame) {
+        CheckPolice();
+    } else if (frame == kBoatFrame) {
+        g_phase = Phase::kBoat;
+    }
+}
+
+bool FindWater() {
+    const auto level = reinterpret_cast<WaterLevelFunction>(game::kGetWaterLevelNoWaves.address);
+    for (const auto& candidate : kWaterCandidates) {
+        float height = 0.0f;
+        float big = 0.0f;
+        float small = 0.0f;
+        if (level({candidate[0], candidate[1], 0.0f}, &height, &big, &small)) {
+            g_water = {candidate[0], candidate[1], height};
+            core::Log("new vehicle test: water at %.1f %.1f, level %.2f", g_water.x, g_water.y,
+                      g_water.z);
+            return true;
+        }
+    }
+    core::Log("new vehicle test: no water found; boat and plane not tested");
+    return false;
+}
+
+void StartBoat() {
+    if (!FindWater()) {
+        g_phase = Phase::kDone;
+        return;
+    }
+    reinterpret_cast<LoadSceneFunction>(game::kLoadScene.address)(&g_water);
+    Teleport(Player(), {g_water.x + 8.0f, g_water.y, g_water.z + 1.0f});
+    g_boat = Spawn(kBoatClone);
+    if (!g_boat) {
+        g_phase = Phase::kPlane;
+        return;
+    }
+    Teleport(g_boat, {g_water.x, g_water.y, g_water.z + 1.0f});
+    LogHandling(kBoatClone, g_boat);
+    g_start = g_lastLog = Now();
+}
+
+void StartPlane() {
+    g_plane = Spawn(kPlaneClone);
+    if (!g_plane) {
+        g_phase = Phase::kDone;
+        return;
+    }
+    Teleport(g_plane, {g_water.x, g_water.y, g_water.z + kPlaneHeight});
+    reinterpret_cast<PedInCarFunction>(game::kSetPedInCarDirect.address)(Player(), g_plane, 0,
+                                                                          true);
+    const Vector forward = *reinterpret_cast<Vector*>(
+        Field<uint8_t*>(g_plane, game::kPlaceableMatrix) + game::kMatrixForward);
+    Field<Vector>(g_plane, game::kPhysicalMoveSpeed) = {forward.x * kPlaneSpeed,
+                                                        forward.y * kPlaneSpeed,
+                                                        forward.z * kPlaneSpeed};
+    LogHandling(kPlaneClone, g_plane);
+    core::Log("new vehicle test: %s: the player %s its driver", kPlaneClone,
+              Field<void*>(g_plane, game::kVehicleDriver) == Player() ? "is" : "is NOT");
+    g_startHeight = g_lowest = Position(g_plane).z;
+    g_start = g_lastLog = Now();
+}
+
+// Logs the vehicle once a second; true when the measurement is over.
+bool Measure(const char* path, uint8_t* vehicle) {
+    const uint32_t now = Now();
+    const Vector& position = Position(vehicle);
+    g_lowest = std::min(g_lowest, position.z);
+    if (now - g_lastLog >= kLogMilliseconds) {
+        const Vector& speed = Field<Vector>(vehicle, game::kPhysicalMoveSpeed);
+        core::Log("new vehicle test: %s at %.1f %.1f %.2f, speed %.3f", path, position.x,
+                  position.y, position.z,
+                  std::sqrt(speed.x * speed.x + speed.y * speed.y + speed.z * speed.z));
+        g_lastLog = now;
+    }
+    return now - g_start >= kMeasureMilliseconds;
+}
+
+void RunBoat() {
+    if (!g_boat) {
+        StartBoat();
+        return;
+    }
+    if (Measure(kBoatClone, g_boat)) {
+        const float z = Position(g_boat).z;
+        core::Log("new vehicle test: %s %s (%.2f against water level %.2f)", kBoatClone,
+                  std::fabs(z - g_water.z) < kFloatTolerance ? "floats" : "DOES NOT FLOAT", z,
+                  g_water.z);
+        g_phase = Phase::kPlane;
+    }
+}
+
+void RunPlane() {
+    if (!g_plane) {
+        StartPlane();
+        return;
+    }
+    if (Measure(kPlaneClone, g_plane)) {
+        const bool airborne = g_lowest > g_startHeight - kAllowedDrop;
+        core::Log("new vehicle test: %s %s (lowest %.1f, started at %.1f)", kPlaneClone,
+                  airborne ? "stays airborne" : "DOES NOT STAY AIRBORNE", g_lowest,
+                  g_startHeight);
+        g_phase = Phase::kDone;
+    }
+}
+
+}  // namespace
+
+bool PrepareNewVehicleTest() {
+    for (const core::PatternSite* site :
+         {&game::kSetPedInCarDirect, &game::kGetWaterLevelNoWaves, &game::kLoadScene,
+          &game::kFindPlayerPed, &game::kIsLawEnforcementVehicle, &game::kUsesSiren}) {
+        if (!core::VerifyPattern(*site)) {
+            core::Log("new vehicle test: unexpected code, not started");
+            return false;
+        }
+    }
+    return true;
+}
+
+bool RunNewVehicleTest(int32_t frame) {
+    switch (g_phase) {
+    case Phase::kPolice:
+        RunPolice(frame);
+        return false;
+    case Phase::kBoat:
+        RunBoat();
+        return false;
+    case Phase::kPlane:
+        RunPlane();
+        return g_phase == Phase::kDone;
+    case Phase::kDone:
+        return true;
+    }
+    return true;
+}
+
+// Full throttle; the stick pulls back (positive Y, nose up) as the plane
+// sinks below its start height or loses height, as a pilot holding level
+// flight would.
+void DriveNewVehiclePad() {
+    if (g_phase != Phase::kPlane || !g_plane) {
+        return;
+    }
+    const float sink = -Field<Vector>(g_plane, game::kPhysicalMoveSpeed).z;
+    const float below = g_startHeight - Position(g_plane).z;
+    const float stick = std::clamp(sink * kSinkGain + below * kHeightGain, -kStickLimit,
+                                   kStickLimit);
+    At<int16_t>(game::kPlayerPad + game::kPadButtonCross) = kButtonDown;
+    At<int16_t>(game::kPlayerPad + game::kPadLeftStickY) = static_cast<int16_t>(stick);
+}
+
+}  // namespace autotest

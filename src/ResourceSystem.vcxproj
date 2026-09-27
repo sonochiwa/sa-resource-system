@@ -103,6 +103,7 @@
     <ClCompile Include="autotest\collision_dump.cpp" />
     <ClCompile Include="autotest\content_test.cpp" />
     <ClCompile Include="autotest\dump_text.cpp" />
+    <ClCompile Include="autotest\new_vehicle_test.cpp" />
     <ClCompile Include="autotest\ped_dump.cpp" />
     <ClCompile Include="autotest\txd_dump.cpp" />
     <ClCompile Include="autotest\texture_set_dump.cpp" />
@@ -224,6 +225,7 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="autotest\new_vehicle_test.h" />
     <ClInclude Include="autotest\ped_dump.h" />
     <ClInclude Include="ped\ped_bones.h" />
     <ClInclude Include="ped\ped_loader.h" />
@@ -271,6 +273,7 @@
     <ClInclude Include="game\rw_types.h" />
     <ClInclude Include="game\test_addresses.h" />
     <ClInclude Include="game\ui_addresses.h" />
+    <ClInclude Include="game\vehicle_test_addresses.h" />
     <ClInclude Include="limits\handling_table.h" />
     <ClInclude Include="limits\handling_values.h" />
     <ClInclude Include="limits\kill_counter.h" />
