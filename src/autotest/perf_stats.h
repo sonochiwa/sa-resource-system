@@ -4,8 +4,8 @@
 #include <vector>
 
 // Measurements of the performance test (perf_test.h): streamed conversions
-// by resource kind, reads of the virtual image, Direct3D draw calls and
-// frame times, each logged as "perf:" lines.
+// by resource kind, reads of the virtual image and frame times, each logged
+// as "perf:" lines.
 namespace autotest {
 
 // Sorts the texture dictionary slots by the models that use them and starts
@@ -19,22 +19,15 @@ void SetLoadRecording(bool recording);
 // the slowest loads, then forgets the samples.
 void LogLoadSummary(const char* phase);
 
-// Counts the draw calls of the game's Direct3D device from now on.
-bool InstallDrawCounter();
-
-// Draw calls since the last call.
-uint32_t TakeDrawCalls();
-
 class FrameStats {
 public:
-    void Add(double milliseconds, uint32_t drawCalls);
+    void Add(double milliseconds);
     // Logs frame count, mean frame time and rate, percentiles, frames over
-    // 16.7 and 33.3 ms and the mean draw calls, then forgets the frames.
+    // 16.7 and 33.3 ms, then forgets the frames.
     void Log(const char* phase);
 
 private:
     std::vector<double> milliseconds_;
-    uint64_t drawCalls_ = 0;
 };
 
 }  // namespace autotest

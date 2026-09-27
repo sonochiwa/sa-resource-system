@@ -244,7 +244,6 @@ void FirstFrame() {
     StopWatchdog();
     QueryPerformanceFrequency(&g_frequency);
     StartLoadTiming();
-    core::Log("perf: draw counter %s", InstallDrawCounter() ? "installed" : "NOT INSTALLED");
     HoldConditions(0.0f);
     Function<FadeFunction>(game::kCameraFade)(reinterpret_cast<void*>(game::kTheCamera), 0.0f,
                                                game::kFadeIn);
@@ -252,7 +251,6 @@ void FirstFrame() {
     MovePlayer(kScene);
     SpawnVehicles();
     SpawnPeds();
-    TakeDrawCalls();
     StartPhase(Phase::kSceneSettle);
 }
 
@@ -266,7 +264,6 @@ void StartTourStop() {
 // One frame of the scene and the tour: the frame that just ended is kept
 // while a measuring phase runs.
 void MeasureFrame(double frameMilliseconds) {
-    const uint32_t drawCalls = TakeDrawCalls();
     const double elapsed = SecondsSince(g_phaseStart);
     switch (g_phase) {
     case Phase::kSceneSettle:
@@ -277,7 +274,7 @@ void MeasureFrame(double frameMilliseconds) {
         break;
     case Phase::kScene:
         HoldConditions(0.0f);
-        g_frames.Add(frameMilliseconds, drawCalls);
+        g_frames.Add(frameMilliseconds);
         if (elapsed >= kSceneSeconds) {
             g_frames.Log("scene");
             StartTourStop();
@@ -292,7 +289,7 @@ void MeasureFrame(double frameMilliseconds) {
         break;
     case Phase::kTourStop:
         HoldConditions(1.0f);
-        g_frames.Add(frameMilliseconds, drawCalls);
+        g_frames.Add(frameMilliseconds);
         if (elapsed < kTourStopSeconds) {
             break;
         }

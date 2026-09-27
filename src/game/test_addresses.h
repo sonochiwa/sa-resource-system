@@ -105,12 +105,6 @@ constexpr uintptr_t kCarDensityMultiplier = 0x8A5B20;
 // CPed::m_fCurrentRotation and m_fAimingRotation.
 constexpr size_t kPedCurrentRotation = 0x558;
 constexpr size_t kPedAimingRotation = 0x55C;
-// The IDirect3DDevice9 RenderWare renders with, and the vtable slots of
-// DrawPrimitive, DrawIndexedPrimitive, DrawPrimitiveUP and
-// DrawIndexedPrimitiveUP.
-constexpr uintptr_t kD3DDevice = 0xC97C28;
-constexpr size_t kDrawPrimitiveSlot = 81;
-constexpr size_t kDrawCallSlotCount = 4;
 // PED_TYPE_CIVMALE, the ped type the performance scene gives its peds.
 constexpr int32_t kPedTypeCivilianMale = 4;
 

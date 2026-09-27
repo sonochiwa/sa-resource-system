@@ -4,7 +4,6 @@
 #include "game/addresses.h"
 #include "game/game_api.h"
 #include "game/loader_addresses.h"
-#include "game/test_addresses.h"
 #include "streaming/convert_hook.h"
 #include "vfs/stream_reader.h"
 
@@ -13,7 +12,6 @@
 #include <algorithm>
 #include <cstdio>
 #include <numeric>
-#include <utility>
 
 namespace autotest {
 namespace {
@@ -51,23 +49,11 @@ struct Sample {
 };
 
 using FindTxdSlotFunction = int32_t(__cdecl*)(const char*);
-using DrawPrimitiveFunction = long(__stdcall*)(void*, uint32_t, uint32_t, uint32_t);
-using DrawIndexedFunction = long(__stdcall*)(void*, uint32_t, int32_t, uint32_t, uint32_t,
-                                             uint32_t, uint32_t);
-using DrawPrimitiveUpFunction = long(__stdcall*)(void*, uint32_t, uint32_t, const void*,
-                                                 uint32_t);
-using DrawIndexedUpFunction = long(__stdcall*)(void*, uint32_t, uint32_t, uint32_t, uint32_t,
-                                               const void*, uint32_t, const void*, uint32_t);
 
 std::vector<Sample> g_samples[kKindCount];
 std::vector<uint8_t> g_txdKind;
 bool g_recording = false;
 double g_millisecondsPerTick = 0.0;
-uint32_t g_drawCalls = 0;
-DrawPrimitiveFunction g_drawPrimitive = nullptr;
-DrawIndexedFunction g_drawIndexed = nullptr;
-DrawPrimitiveUpFunction g_drawPrimitiveUp = nullptr;
-DrawIndexedUpFunction g_drawIndexedUp = nullptr;
 
 Kind ModelKind(int32_t id) {
     void* modelInfo = game::ModelInfo(id);
@@ -142,31 +128,6 @@ double Percentile(const std::vector<double>& sorted, double fraction) {
     return sorted[std::min(index, sorted.size() - 1)];
 }
 
-long __stdcall DrawPrimitiveHook(void* device, uint32_t type, uint32_t start, uint32_t count) {
-    ++g_drawCalls;
-    return g_drawPrimitive(device, type, start, count);
-}
-
-long __stdcall DrawIndexedHook(void* device, uint32_t type, int32_t base, uint32_t minIndex,
-                               uint32_t vertices, uint32_t start, uint32_t count) {
-    ++g_drawCalls;
-    return g_drawIndexed(device, type, base, minIndex, vertices, start, count);
-}
-
-long __stdcall DrawPrimitiveUpHook(void* device, uint32_t type, uint32_t count, const void* data,
-                                   uint32_t stride) {
-    ++g_drawCalls;
-    return g_drawPrimitiveUp(device, type, count, data, stride);
-}
-
-long __stdcall DrawIndexedUpHook(void* device, uint32_t type, uint32_t minIndex,
-                                 uint32_t vertices, uint32_t count, const void* indices,
-                                 uint32_t format, const void* data, uint32_t stride) {
-    ++g_drawCalls;
-    return g_drawIndexedUp(device, type, minIndex, vertices, count, indices, format, data,
-                           stride);
-}
-
 }  // namespace
 
 void StartLoadTiming() {
@@ -208,37 +169,8 @@ void LogLoadSummary(const char* phase) {
     }
 }
 
-bool InstallDrawCounter() {
-    void* device = *reinterpret_cast<void**>(game::kD3DDevice);
-    if (!device) {
-        return false;
-    }
-    void** slots = *reinterpret_cast<void***>(device) + game::kDrawPrimitiveSlot;
-    DWORD protection = 0;
-    if (!VirtualProtect(slots, game::kDrawCallSlotCount * sizeof(void*), PAGE_READWRITE,
-                        &protection)) {
-        core::Log("perf: cannot patch the device vtable (error %lu)", GetLastError());
-        return false;
-    }
-    g_drawPrimitive = reinterpret_cast<DrawPrimitiveFunction>(slots[0]);
-    g_drawIndexed = reinterpret_cast<DrawIndexedFunction>(slots[1]);
-    g_drawPrimitiveUp = reinterpret_cast<DrawPrimitiveUpFunction>(slots[2]);
-    g_drawIndexedUp = reinterpret_cast<DrawIndexedUpFunction>(slots[3]);
-    slots[0] = reinterpret_cast<void*>(&DrawPrimitiveHook);
-    slots[1] = reinterpret_cast<void*>(&DrawIndexedHook);
-    slots[2] = reinterpret_cast<void*>(&DrawPrimitiveUpHook);
-    slots[3] = reinterpret_cast<void*>(&DrawIndexedUpHook);
-    VirtualProtect(slots, game::kDrawCallSlotCount * sizeof(void*), protection, &protection);
-    return true;
-}
-
-uint32_t TakeDrawCalls() {
-    return std::exchange(g_drawCalls, 0u);
-}
-
-void FrameStats::Add(double milliseconds, uint32_t drawCalls) {
+void FrameStats::Add(double milliseconds) {
     milliseconds_.push_back(milliseconds);
-    drawCalls_ += drawCalls;
 }
 
 void FrameStats::Log(const char* phase) {
@@ -255,14 +187,11 @@ void FrameStats::Log(const char* phase) {
             sorted.end() - std::upper_bound(sorted.begin(), sorted.end(), limit));
     };
     core::Log("perf: %s frames %u in %.1f s, mean %.3f ms (%.1f fps), median %.3f, p95 %.3f, "
-              "p99 %.3f, max %.3f ms, over 16.7 ms %u, over 33.3 ms %u, draw calls %.1f per "
-              "frame",
+              "p99 %.3f, max %.3f ms, over 16.7 ms %u, over 33.3 ms %u",
               phase, static_cast<unsigned>(sorted.size()), total / 1000.0, mean, 1000.0 / mean,
               Percentile(sorted, 0.5), Percentile(sorted, 0.95), Percentile(sorted, 0.99),
-              sorted.back(), over(kFrame60), over(kFrame30),
-              static_cast<double>(drawCalls_) / static_cast<double>(sorted.size()));
+              sorted.back(), over(kFrame60), over(kFrame30));
     milliseconds_.clear();
-    drawCalls_ = 0;
 }
 
 }  // namespace autotest
