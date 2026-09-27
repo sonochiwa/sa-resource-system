@@ -45,6 +45,18 @@
     <ClCompile Include="convert\asset_options.cpp">
       <Filter>convert</Filter>
     </ClCompile>
+    <ClCompile Include="convert\clothes_catalog.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
+    <ClCompile Include="convert\clothes_command.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
+    <ClCompile Include="convert\clothes_converter.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
+    <ClCompile Include="convert\clothes_scene.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
     <ClCompile Include="convert\collision_builder.cpp">
       <Filter>convert</Filter>
     </ClCompile>
@@ -269,6 +281,12 @@
       <Filter>verify</Filter>
     </ClCompile>
     <ClCompile Include="verify\anim_verifier.cpp">
+      <Filter>verify</Filter>
+    </ClCompile>
+    <ClCompile Include="verify\clothes_glb.cpp">
+      <Filter>verify</Filter>
+    </ClCompile>
+    <ClCompile Include="verify\clothes_verifier.cpp">
       <Filter>verify</Filter>
     </ClCompile>
     <ClCompile Include="verify\dff_state.cpp">
@@ -515,6 +533,18 @@
     <ClInclude Include="convert\asset_options.h">
       <Filter>convert</Filter>
     </ClInclude>
+    <ClInclude Include="convert\clothes_catalog.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\clothes_command.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\clothes_converter.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\clothes_scene.h">
+      <Filter>convert</Filter>
+    </ClInclude>
     <ClInclude Include="convert\collision_builder.h">
       <Filter>convert</Filter>
     </ClInclude>
@@ -735,6 +765,12 @@
       <Filter>verify</Filter>
     </ClInclude>
     <ClInclude Include="verify\anim_verifier.h">
+      <Filter>verify</Filter>
+    </ClInclude>
+    <ClInclude Include="verify\clothes_glb.h">
+      <Filter>verify</Filter>
+    </ClInclude>
+    <ClInclude Include="verify\clothes_verifier.h">
       <Filter>verify</Filter>
     </ClInclude>
     <ClInclude Include="verify\dff_state.h">

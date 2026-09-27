@@ -1,0 +1,435 @@
+#include "converter/verify/clothes_verifier.h"
+
+#include "converter/convert/clothes_command.h"
+#include "converter/convert/clothes_converter.h"
+#include "converter/convert/clothes_scene.h"
+#include "converter/file_io.h"
+#include "converter/verify/clothes_glb.h"
+
+#include <algorithm>
+#include <cstdio>
+
+namespace verify {
+
+namespace {
+
+constexpr double kInverseBindTolerance = 1e-4;
+// Filter and addressing the loader gives clothes textures: point, wrap, wrap.
+constexpr uint32_t kClothesTextureFilter = 0x1101;
+constexpr uint32_t kFormatA8R8G8B8 = 21;
+constexpr uint32_t kFormatX8R8G8B8 = 22;
+
+struct Report {
+    std::vector<std::string> summary;
+    std::vector<std::string> explained;
+    std::vector<std::string> differences;
+};
+
+template <typename T, size_t N>
+size_t CountDifferent(const std::vector<std::array<T, N>>& glb, const std::vector<T>& flat,
+                      size_t count) {
+    size_t different = 0;
+    for (size_t v = 0; v < count; ++v) {
+        for (size_t i = 0; i < N; ++i) {
+            if (glb[v][i] != flat[v * N + i]) {
+                ++different;
+                break;
+            }
+        }
+    }
+    return different;
+}
+
+std::vector<float> Flatten(const std::vector<formats::Vec3>& values) {
+    std::vector<float> flat;
+    for (const formats::Vec3& value : values) {
+        flat.insert(flat.end(), {value.x, value.y, value.z});
+    }
+    return flat;
+}
+
+std::vector<float> Flatten(const std::vector<formats::Vec2>& values) {
+    std::vector<float> flat;
+    for (const formats::Vec2& value : values) {
+        flat.insert(flat.end(), {value.x, value.y});
+    }
+    return flat;
+}
+
+void CheckValues(const std::string& what, size_t different, size_t count, Report& report) {
+    if (different > 0) {
+        report.differences.push_back(what + ": " + std::to_string(different) + " of " +
+                                     std::to_string(count) + " vertices differ");
+    }
+}
+
+void CompareVertices(const convert::SourceGeometry& vanilla, const ClothesShape& glb,
+                     const std::string& label, Report& report) {
+    const size_t count = vanilla.positions.size();
+    if (glb.positions.size() != count) {
+        report.differences.push_back(label + ": " + std::to_string(glb.positions.size()) +
+                                     " vertices, vanilla " + std::to_string(count));
+        return;
+    }
+    if (!glb.vertexIds) {
+        report.differences.push_back(label + ": no _VERTEX_ID; vertex order is not checked");
+    }
+    CheckValues(label + " positions", CountDifferent(glb.positions, Flatten(vanilla.positions),
+                                                     count),
+                count, report);
+    if (glb.normals.size() != vanilla.normals.size()) {
+        report.differences.push_back(label + ": normals present in one file only");
+    } else {
+        CheckValues(label + " normals",
+                    CountDifferent(glb.normals, Flatten(vanilla.normals), count), count, report);
+    }
+    for (size_t set = 0; set < 2; ++set) {
+        const std::string what = label + " texture coordinates " + std::to_string(set);
+        if (glb.texCoords[set].size() != vanilla.texCoords[set].size()) {
+            report.differences.push_back(what + ": present in one file only");
+        } else if (!vanilla.texCoords[set].empty()) {
+            CheckValues(what,
+                        CountDifferent(glb.texCoords[set], Flatten(vanilla.texCoords[set]), count),
+                        count, report);
+        }
+    }
+    size_t skin = 0;
+    for (size_t v = 0; v < count; ++v) {
+        skin += glb.joints[v] != vanilla.skin.indices[v] || glb.weights[v] != vanilla.skin.weights[v]
+                    ? 1
+                    : 0;
+    }
+    CheckValues(label + " skin indices and weights", skin, count, report);
+    report.summary.push_back(label + ": " + std::to_string(count) + " vertices" +
+                             (glb.copies > 0 ? " (" + std::to_string(glb.copies) +
+                                                   " glb copies restored through _VERTEX_ID)"
+                                             : std::string()));
+}
+
+bool SameTriangles(const ClothesShape& a, const ClothesShape& b) {
+    return a.triangles == b.triangles && a.triangleMaterials == b.triangleMaterials;
+}
+
+void CompareTriangles(const convert::ClothesModel& vanilla, const ClothesGlb& glb,
+                      Report& report) {
+    const convert::SourceGeometry& normal = vanilla.shapes[convert::kShapeNormal].geometries[0];
+    const ClothesShape& shape = glb.shapes[convert::kShapeNormal];
+    ClothesShape expected;
+    for (const convert::SourceTriangle& triangle : normal.triangles) {
+        expected.triangles.push_back({triangle.vertices[0], triangle.vertices[1],
+                                      triangle.vertices[2]});
+        expected.triangleMaterials.push_back(triangle.material);
+    }
+    if (!SameTriangles(expected, shape)) {
+        report.differences.push_back("normal: the triangles or their materials differ from "
+                                     "the DFF (" + std::to_string(shape.triangles.size()) +
+                                     " against " + std::to_string(normal.triangles.size()) + ")");
+    } else {
+        report.summary.push_back("normal: " + std::to_string(normal.triangles.size()) +
+                                 " triangles in vanilla order and material");
+    }
+    for (size_t s = convert::kShapeFat; s < convert::kShapeCount; ++s) {
+        const std::string label = convert::kBodyShapeNames[s];
+        if (!SameTriangles(glb.shapes[s], shape)) {
+            report.differences.push_back(label + ": its index buffers differ from normal's");
+        }
+        const convert::SourceGeometry& own = vanilla.shapes[s].geometries[0];
+        ClothesShape stored;
+        for (const convert::SourceTriangle& triangle : own.triangles) {
+            stored.triangles.push_back({triangle.vertices[0], triangle.vertices[1],
+                                        triangle.vertices[2]});
+            stored.triangleMaterials.push_back(triangle.material);
+        }
+        if (!SameTriangles(stored, expected)) {
+            report.explained.push_back(label + ": the DFF's own triangles differ from normal's; "
+                                       "the clothes builder draws normal's only");
+        }
+    }
+}
+
+void CompareMaterials(const convert::SourceGeometry& normal, const ClothesGlb& glb,
+                      Report& report) {
+    if (glb.materials.size() != normal.materials.size()) {
+        report.differences.push_back("normal: " + std::to_string(glb.materials.size()) +
+                                     " primitives for " +
+                                     std::to_string(normal.materials.size()) + " materials");
+        return;
+    }
+    for (size_t m = 0; m < normal.materials.size(); ++m) {
+        const convert::SourceMaterial& vanilla = normal.materials[m];
+        const ClothesMaterial& converted = glb.materials[m];
+        const std::array<uint8_t, 4> colour = {vanilla.colour.r, vanilla.colour.g,
+                                               vanilla.colour.b, vanilla.colour.a};
+        if (converted.colour != colour || converted.ambient != vanilla.ambient ||
+            converted.diffuse != vanilla.diffuse || converted.specular != vanilla.specular ||
+            converted.textured != vanilla.textured) {
+            report.differences.push_back("material " + std::to_string(m) +
+                                         ": colour, surface properties or texture differ");
+        }
+        const formats::ReflectionMaterial& reflection = vanilla.reflection;
+        const std::array<float, 5> reflectionValues = {reflection.scaleX, reflection.scaleY,
+                                                       reflection.offsetX, reflection.offsetY,
+                                                       reflection.shininess};
+        if (converted.reflection != vanilla.hasReflection ||
+            (vanilla.hasReflection && converted.reflectionValues != reflectionValues)) {
+            report.differences.push_back("material " + std::to_string(m) +
+                                         ": the reflection plugin differs");
+        }
+        if (vanilla.hasEffects || vanilla.hasSpecularMaterial) {
+            report.differences.push_back("material " + std::to_string(m) +
+                                         " has plugins the clothes check does not compare");
+        }
+    }
+    report.summary.push_back(std::to_string(normal.materials.size()) + " materials");
+}
+
+void CompareSkeleton(const convert::ClothesModel& vanilla, const ClothesGlb& glb,
+                     Report& report) {
+    const convert::SourceModel& normal = vanilla.shapes[convert::kShapeNormal];
+    convert::ClothesSkeleton skeleton;
+    std::string error;
+    if (!convert::ReadClothesSkeleton(normal, skeleton, error)) {
+        report.differences.push_back("vanilla skeleton: " + error);
+        return;
+    }
+    const formats::HAnimFrame& hanim =
+        normal.frames[static_cast<size_t>(skeleton.hierarchyFrame)].hanim;
+    std::vector<int32_t> ids;
+    for (const formats::HAnimNode& node : hanim.nodes) {
+        ids.push_back(node.id);
+    }
+    if (ids != glb.boneIds) {
+        report.differences.push_back("the skin's joint bone IDs differ from the hierarchy's "
+                                     "node IDs in node order");
+        return;
+    }
+    size_t flags = 0;
+    for (size_t i = 0; i < hanim.nodes.size(); ++i) {
+        flags += hanim.nodes[i].flags != convert::DerivedNodeFlags(glb.parents, i) ? 1 : 0;
+    }
+    if (flags > 0) {
+        report.differences.push_back(std::to_string(flags) +
+                                     " hierarchy nodes get other push/pop flags from the glb");
+    }
+    double worst = 0.0;
+    const formats::Skin& skin = normal.geometries[0].skin;
+    for (size_t i = 0; i < ids.size() && i < glb.inverseBinds.size(); ++i) {
+        convert::Matrix4 stored;
+        for (int column = 0; column < 4; ++column) {
+            for (int row = 0; row < 3; ++row) {
+                stored.At(row, column) = formats::MatrixFloat(
+                    skin.inverseBindMatrices[i][static_cast<size_t>(column * 4 + row)]);
+            }
+        }
+        worst = std::max(worst, convert::MaxDifference(stored, glb.inverseBinds[i]));
+    }
+    if (worst > kInverseBindTolerance) {
+        report.differences.push_back("inverse bind matrices differ by " + std::to_string(worst));
+    }
+    report.summary.push_back(std::to_string(ids.size()) + " bones in hierarchy order, push/pop "
+                             "flags derived, inverse bind matrices within " +
+                             std::to_string(worst));
+    for (size_t s = convert::kShapeFat; s < convert::kShapeCount; ++s) {
+        const convert::SourceModel& other = vanilla.shapes[s];
+        bool sameTree = other.frames.size() == normal.frames.size();
+        bool sameMatrices = sameTree;
+        for (size_t f = 0; sameTree && f < normal.frames.size(); ++f) {
+            const convert::SourceFrame& a = normal.frames[f];
+            const convert::SourceFrame& b = other.frames[f];
+            sameTree = a.parent == b.parent && a.hanim.id == b.hanim.id &&
+                       a.hanim.nodes.size() == b.hanim.nodes.size();
+            for (size_t n = 0; sameTree && n < a.hanim.nodes.size(); ++n) {
+                sameTree = a.hanim.nodes[n].id == b.hanim.nodes[n].id;
+            }
+            sameMatrices = sameMatrices && a.matrix == b.matrix;
+        }
+        const std::string label = convert::kBodyShapeNames[s];
+        if (!sameTree) {
+            report.explained.push_back(label + ": its frames or hierarchy differ from normal's and "
+                                       "are not kept; the clothes builder reads normal's "
+                                       "hierarchy and this shape's bone indices as stored");
+        } else if (!sameMatrices ||
+                   other.geometries[0].skin.inverseBindMatrices != skin.inverseBindMatrices) {
+            report.explained.push_back(label + ": its frame transforms and inverse bind matrices "
+                                       "differ from normal's and are not kept; the clothes "
+                                       "builder skins with the player's matrices");
+        }
+    }
+}
+
+void CompareManifest(const convert::ClothesUse& use, const std::filesystem::path& path,
+                     Report& report) {
+    std::vector<uint8_t> bytes;
+    std::string error;
+    if (!ReadFileBytes(path, bytes, error) ||
+        std::string(bytes.begin(), bytes.end()) != convert::BuildClothesManifest(use)) {
+        report.differences.push_back("asset.json does not match shopping.dat and clothes.dat");
+    } else {
+        report.summary.push_back("asset.json: clothing, shopping.dat and clothes.dat uses");
+    }
+}
+
+bool Print(const Report& report, const std::vector<std::string>& problems) {
+    for (const std::string& line : report.summary) {
+        std::printf("  %s\n", line.c_str());
+    }
+    for (const std::string& problem : problems) {
+        std::printf("  loader problem: %s\n", problem.c_str());
+    }
+    for (const std::string& line : report.explained) {
+        std::printf("  explained: %s\n", line.c_str());
+    }
+    for (const std::string& difference : report.differences) {
+        std::printf("  DIFFERENCE: %s\n", difference.c_str());
+    }
+    std::printf("  differences: %zu, explained: %zu, loader problems: %zu\n",
+                report.differences.size(), report.explained.size(), problems.size());
+    return report.differences.empty() && problems.empty();
+}
+
+void CompareTexels(const formats::NativeTexture& native, const std::vector<uint8_t>& rgba,
+                   bool alpha, Report& report) {
+    const std::vector<uint8_t>& level = native.levels.front();
+    size_t different = 0;
+    size_t unusedAlpha = 0;
+    for (size_t i = 0; i + 3 < level.size() && i + 3 < rgba.size(); i += 4) {
+        const bool same = level[i] == rgba[i + 2] && level[i + 1] == rgba[i + 1] &&
+                          level[i + 2] == rgba[i] && (!alpha || level[i + 3] == rgba[i + 3]);
+        different += same ? 0 : 1;
+        unusedAlpha += !alpha && level[i + 3] != 255 ? 1 : 0;
+    }
+    if (level.size() != rgba.size()) {
+        report.differences.push_back("the PNG holds " + std::to_string(rgba.size() / 4) +
+                                     " pixels, the raster " + std::to_string(level.size() / 4));
+    }
+    if (different > 0) {
+        report.differences.push_back(std::to_string(different) + " pixels differ");
+    }
+    if (unusedAlpha > 0) {
+        report.differences.push_back(std::to_string(unusedAlpha) +
+                                     " pixels of the X8R8G8B8 raster have an X byte other than "
+                                     "255, which the loader writes and the builder tests");
+    }
+}
+
+}
+
+bool VerifyClothesItem(convert::ClothesArchive& archive, LibrwSession& session,
+                       const std::string& item, const convert::ClothesUse& use,
+                       const std::filesystem::path& outDir,
+                       const std::filesystem::path& glbOverride) {
+    const std::filesystem::path directory = convert::ClothesItemDirectory(outDir, item);
+    const std::filesystem::path glbPath =
+        glbOverride.empty() ? directory / std::filesystem::u8path(item + ".glb") : glbOverride;
+    std::printf("verify %s/%s: %s\n", convert::kClothesModelsDir, item.c_str(),
+                PathToUtf8(glbPath).c_str());
+    std::vector<uint8_t> dff;
+    convert::ClothesModel vanilla;
+    ClothesGlb glb;
+    std::vector<std::string> problems;
+    std::string error;
+    if (!archive.Read(item + ".dff", dff, error) ||
+        !convert::LoadClothesModel(session, dff, vanilla, error) ||
+        !ReadClothesGlb(glbPath, glb, problems, error)) {
+        std::printf("  FAILED: %s\n", error.c_str());
+        return false;
+    }
+    Report report;
+    if (problems.empty()) {
+        for (size_t s = 0; s < convert::kShapeCount; ++s) {
+            CompareVertices(vanilla.shapes[s].geometries[0], glb.shapes[s],
+                            convert::kBodyShapeNames[s], report);
+        }
+        CompareTriangles(vanilla, glb, report);
+        CompareMaterials(vanilla.shapes[convert::kShapeNormal].geometries[0], glb, report);
+        CompareSkeleton(vanilla, glb, report);
+    }
+    CompareManifest(use, directory / "asset.json", report);
+    return Print(report, problems);
+}
+
+bool VerifyClothesTexture(convert::ClothesArchive& archive, LibrwSession& session,
+                          const std::string& name, const std::filesystem::path& outDir) {
+    const std::filesystem::path path = convert::ClothesTexturePath(outDir, name);
+    std::printf("verify %s/%s: %s\n", convert::kClothesTexturesDir, name.c_str(),
+                PathToUtf8(path).c_str());
+    convert::TextureDictionary dictionary;
+    std::vector<uint8_t> png;
+    std::vector<uint8_t> rgba;
+    uint32_t width = 0;
+    uint32_t height = 0;
+    bool alpha = false;
+    std::string error;
+    if (!convert::ReadClothesTexture(archive, session, name, dictionary, error) ||
+        !ReadFileBytes(path, png, error) ||
+        !convert::DecodePng(png, width, height, rgba, alpha, error)) {
+        std::printf("  FAILED: %s\n", error.c_str());
+        return false;
+    }
+    Report report;
+    const convert::TextureImage& first = dictionary.textures.front();
+    const formats::NativeTexture& native = first.native;
+    if (!first.hasNative || native.levels.empty() || native.depth != 32 ||
+        (native.direct3dFormat != kFormatA8R8G8B8 && native.direct3dFormat != kFormatX8R8G8B8)) {
+        report.differences.push_back("the raster is not 32-bit A8R8G8B8 or X8R8G8B8, the only "
+                                     "formats the loader builds for clothes");
+    } else {
+        if ((native.direct3dFormat == kFormatA8R8G8B8) != alpha) {
+            report.differences.push_back("the PNG's alpha channel does not match the raster");
+        }
+        if (width != native.width || height != native.height) {
+            report.differences.push_back("the PNG is " + std::to_string(width) + "x" +
+                                         std::to_string(height));
+        }
+        CompareTexels(native, rgba, alpha, report);
+        if (native.levels.size() != 1) {
+            report.explained.push_back("the raster has " + std::to_string(native.levels.size()) +
+                                       " levels; the loader builds one, the builder reads level 0");
+        }
+        if (dictionary.textures.size() > 1) {
+            report.explained.push_back(std::to_string(dictionary.textures.size() - 1) +
+                                       " textures after the first are not kept; the clothes "
+                                       "builder reads only the first");
+        }
+        if (native.filterAddressing != kClothesTextureFilter) {
+            report.explained.push_back("filter and addressing differ from the loader's 0x1101; "
+                                       "the builder's copy of the texture sets its own");
+        }
+        report.summary.push_back(std::to_string(width) + "x" + std::to_string(height) + " " +
+                                 (alpha ? "A8R8G8B8" : "X8R8G8B8") + ", first of " +
+                                 std::to_string(dictionary.textures.size()) + " textures");
+    }
+    return Print(report, {});
+}
+
+int VerifyClothesAssets(const convert::AssetOptions& options) {
+    convert::ClothesArchive archive;
+    LibrwSession session;
+    std::map<std::string, convert::ClothesUse> uses;
+    convert::ClothesSelection selection;
+    std::string error;
+    if (!archive.Open(options.gameDir, error) ||
+        !convert::ReadClothesUses(options.gameDir, uses, error) ||
+        !convert::SelectClothes(archive, options, selection, error) || !session.Start(error)) {
+        std::printf("error: %s\n", error.c_str());
+        return 1;
+    }
+    int failures = 0;
+    for (const std::string& item : selection.items) {
+        failures += VerifyClothesItem(archive, session, item, uses[item], options.outDir,
+                                      options.glbOverride)
+                        ? 0
+                        : 1;
+    }
+    if (options.glbOverride.empty()) {
+        for (const std::string& name : selection.textures) {
+            failures += VerifyClothesTexture(archive, session, name, options.outDir) ? 0 : 1;
+        }
+    }
+    std::printf("%zu clothes item(s) and %zu texture(s) verified, %d with differences\n",
+                selection.items.size(), options.glbOverride.empty() ? selection.textures.size() : 0,
+                failures);
+    return failures;
+}
+
+}

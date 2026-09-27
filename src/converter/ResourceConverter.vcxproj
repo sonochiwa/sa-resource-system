@@ -101,6 +101,10 @@
     <ClCompile Include="convert\anim_skeleton.cpp" />
     <ClCompile Include="convert\anim_sources.cpp" />
     <ClCompile Include="convert\asset_options.cpp" />
+    <ClCompile Include="convert\clothes_catalog.cpp" />
+    <ClCompile Include="convert\clothes_command.cpp" />
+    <ClCompile Include="convert\clothes_converter.cpp" />
+    <ClCompile Include="convert\clothes_scene.cpp" />
     <ClCompile Include="convert\collision_builder.cpp" />
     <ClCompile Include="convert\colour_space.cpp" />
     <ClCompile Include="convert\convert_command.cpp" />
@@ -196,6 +200,8 @@
     <ClCompile Include="verify\anim_key_compare.cpp" />
     <ClCompile Include="verify\anim_rebuild.cpp" />
     <ClCompile Include="verify\anim_verifier.cpp" />
+    <ClCompile Include="verify\clothes_glb.cpp" />
+    <ClCompile Include="verify\clothes_verifier.cpp" />
     <ClCompile Include="verify\dff_state.cpp" />
     <ClCompile Include="verify\ped_compare.cpp" />
     <ClCompile Include="verify\ped_state.cpp" />
@@ -504,6 +510,10 @@
     <ClInclude Include="convert\anim_skeleton.h" />
     <ClInclude Include="convert\anim_sources.h" />
     <ClInclude Include="convert\asset_options.h" />
+    <ClInclude Include="convert\clothes_catalog.h" />
+    <ClInclude Include="convert\clothes_command.h" />
+    <ClInclude Include="convert\clothes_converter.h" />
+    <ClInclude Include="convert\clothes_scene.h" />
     <ClInclude Include="convert\collision_builder.h" />
     <ClInclude Include="convert\colour_space.h" />
     <ClInclude Include="convert\convert_command.h" />
@@ -594,6 +604,8 @@
     <ClInclude Include="verify\anim_key_compare.h" />
     <ClInclude Include="verify\anim_rebuild.h" />
     <ClInclude Include="verify\anim_verifier.h" />
+    <ClInclude Include="verify\clothes_glb.h" />
+    <ClInclude Include="verify\clothes_verifier.h" />
     <ClInclude Include="verify\dff_state.h" />
     <ClInclude Include="verify\ped_compare.h" />
     <ClInclude Include="verify\ped_state.h" />

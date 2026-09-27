@@ -74,10 +74,12 @@ void PrintUsage() {
                  "  ResourceConverter inspect <gameDir> <outDir>\n"
                  "  ResourceConverter convert <gameDir> <outDir> "
                  "[--asset vehicles | vehicles/<name> | anims | anims/<name> | peds | "
-                 "peds/<name> | texturesets | texturesets/<name>]... [--verify]\n"
+                 "peds/<name> | texturesets | texturesets/<name> | clothes | clothes/<name>]... "
+                 "[--verify]\n"
                  "  ResourceConverter verify <gameDir> <outDir> "
                  "[--asset vehicles | vehicles/<name> | anims | anims/<name> | peds | "
-                 "peds/<name> | texturesets | texturesets/<name>]... [--glb <file>]\n"
+                 "peds/<name> | texturesets | texturesets/<name> | clothes | clothes/<name>]... "
+                 "[--glb <file>]\n"
                  "  ResourceConverter convert-data <gameDir> <outDir>\n");
 }
 
