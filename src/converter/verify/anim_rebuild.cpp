@@ -134,13 +134,19 @@ std::string Pair(const formats::Quat& q, const formats::IfpKeyFrame& b) {
     return text;
 }
 
+formats::Quat Negated(const formats::Quat& q) {
+    return {-q.x, -q.y, -q.z, -q.w};
+}
+
 // Why a rebuilt rotation differs from the one the game holds, or nullptr
 // when they are equal.
 const char* RotationDifference(const formats::Quat& q, const formats::Quat& b,
                                const formats::Quat& stored, bool anpk, bool compressed) {
+    // Zeros of either sign are the same component; a 16-bit zero reads as +0.
+    const auto same = [](float x, float y) { return Equal(x, y) || (x == 0.0f && y == 0.0f); };
     const auto matches = [&](float sign) {
-        return Equal(sign * q.x, b.x) && Equal(sign * q.y, b.y) && Equal(sign * q.z, b.z) &&
-               Equal(sign * q.w, b.w);
+        return same(sign * q.x, b.x) && same(sign * q.y, b.y) && same(sign * q.z, b.z) &&
+               same(sign * q.w, b.w);
     };
     if (matches(1.0f)) {
         return nullptr;
@@ -205,6 +211,10 @@ void CompareKeys(const std::string& label, const formats::IfpSequence& vanilla,
     const std::vector<const formats::IfpKeyFrame*> keys =
         CarriedKeys(vanilla, rebuilt.frames.size(), out, label);
     float previous = 0.0f;
+    // q and -q are one rotation and the engine aligns signs when it blends
+    // animations, so an editor that negates a whole sequence changes nothing;
+    // the first key decides.
+    float sign = 1.0f;
     for (size_t i = 0; i < keys.size(); ++i) {
         bool repeated = false;
         previous = convert::PlaybackTime(keys[i]->time, keys[0]->time, i == 0, previous, repeated);
@@ -212,7 +222,14 @@ void CompareKeys(const std::string& label, const formats::IfpSequence& vanilla,
         const formats::IfpKeyFrame& b = rebuilt.frames[i];
         const std::string where = label + " key " + std::to_string(i);
         ++out.keys;
-        const formats::Quat& q = a.rotation;
+        if (i == 0 && RotationDifference(a.rotation, b.rotation, keys[i]->rotation, anpk,
+                                          rebuilt.compressed) != nullptr &&
+            RotationDifference(Negated(a.rotation), b.rotation, keys[i]->rotation, anpk,
+                               rebuilt.compressed) == nullptr) {
+            sign = -1.0f;
+            out.Add("explained: sequence negated as a whole", label);
+        }
+        const formats::Quat q = sign < 0.0f ? Negated(a.rotation) : a.rotation;
         if (const char* kind = RotationDifference(q, b.rotation, keys[i]->rotation, anpk,
                                                   rebuilt.compressed)) {
             out.Add(kind, where + Pair(q, b));
