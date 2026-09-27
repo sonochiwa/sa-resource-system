@@ -67,8 +67,9 @@ int FrameAncestor(const cgltf_node* node, const Joints& joints) {
     return -1;
 }
 
+// Reads the stock bone of every skin joint.
 bool ReadJoints(const model::GltfDocument& document, const cgltf_skin& skin, Joints& joints,
-                std::vector<uint8_t>& boneOfJoint, std::string& error) {
+                std::vector<int>& stockOfJoint, std::string& error) {
     if (skin.joints_count != kStockBoneCount) {
         error = "the skin has " + std::to_string(skin.joints_count) + " joints, not the stock 32";
         return false;
@@ -81,7 +82,7 @@ bool ReadJoints(const model::GltfDocument& document, const cgltf_skin& skin, Joi
             return false;
         }
         joints.nodes[static_cast<size_t>(bone)] = skin.joints[j];
-        boneOfJoint.push_back(static_cast<uint8_t>(bone));
+        stockOfJoint.push_back(bone);
     }
     for (size_t bone = 0; bone < kStockBoneCount; ++bone) {
         joints.parents[bone] = FrameAncestor(joints.nodes[bone], joints);
@@ -89,10 +90,7 @@ bool ReadJoints(const model::GltfDocument& document, const cgltf_skin& skin, Joi
     return true;
 }
 
-// The stock order must visit the joint tree depth first, or the push and pop
-// flags of the hierarchy cannot describe it.
-bool CheckDepthFirst(const Joints& joints, const std::string& modelName, std::string& error) {
-    std::vector<int> path;
+void LogStockParents(const Joints& joints, const std::string& modelName) {
     for (size_t bone = 0; bone < kStockBoneCount; ++bone) {
         const int parent = joints.parents[bone];
         if (parent != StockBoneIndex(kStockBones[bone].parentBoneId)) {
@@ -101,32 +99,7 @@ bool CheckDepthFirst(const Joints& joints, const std::string& modelName, std::st
                       parent < 0 ? -1 : kStockBones[static_cast<size_t>(parent)].boneId,
                       kStockBones[bone].parentBoneId);
         }
-        while (!path.empty() && path.back() != parent) {
-            path.pop_back();
-        }
-        if (parent >= 0 && path.empty()) {
-            error = "the stock bone order does not visit the joint tree depth first at bone " +
-                    std::to_string(kStockBones[bone].boneId);
-            return false;
-        }
-        path.push_back(static_cast<int>(bone));
     }
-    return true;
-}
-
-// Push when a later bone shares the parent, pop when no bone hangs below.
-std::vector<HAnimNode> HierarchyNodes(const Joints& joints) {
-    std::vector<HAnimNode> nodes;
-    for (size_t bone = 0; bone < kStockBoneCount; ++bone) {
-        uint32_t flags = 0;
-        for (size_t later = bone + 1; later < kStockBoneCount; ++later) {
-            flags |= joints.parents[later] == joints.parents[bone] ? kHAnimPush : 0;
-        }
-        const bool leaf = std::find(joints.parents.begin(), joints.parents.end(),
-                                    static_cast<int>(bone)) == joints.parents.end();
-        nodes.push_back({kStockBones[bone].boneId, flags | (leaf ? kHAnimPop : 0)});
-    }
-    return nodes;
 }
 
 // Frames in the vanilla frame order, each after its parent.
@@ -148,14 +121,15 @@ std::vector<size_t> CreationOrder(const Joints& joints) {
     return order;
 }
 
-void AddFrames(const model::GltfDocument& document, const Joints& joints, SkeletonPlan& plan) {
+// The hierarchy sits on the frame of its first node.
+void AddFrames(const model::GltfDocument& document, const Joints& joints,
+               const std::vector<HAnimNode>& hierarchy, SkeletonPlan& plan) {
     const model::Mat4 toRoot = model::InverseAffine(document.World(joints.root));
     const auto relative = [&](int bone) {
         return bone < 0 ? model::Identity()
                         : model::Multiply(toRoot,
                                           document.World(joints.nodes[static_cast<size_t>(bone)]));
     };
-    const std::vector<HAnimNode> hierarchy = HierarchyNodes(joints);
     std::array<int, kStockBoneCount> frameOfBone{};
     plan.frames.push_back(model::FrameSpec{"", -1, model::Identity()});
     for (const size_t bone : CreationOrder(joints)) {
@@ -165,8 +139,10 @@ void AddFrames(const model::GltfDocument& document, const Joints& joints, Skelet
         model::FrameSpec frame{kStockBones[bone].name,
                                parent < 0 ? 0 : frameOfBone[static_cast<size_t>(parent)],
                                model::RigidPart(model::GltfToGta(local))};
-        frame.hanim = HAnimStream(kStockBones[bone].boneId,
-                                  bone == 0 ? hierarchy : std::vector<HAnimNode>());
+        const int32_t boneId = kStockBones[bone].boneId;
+        frame.hanim = HAnimStream(boneId, boneId == hierarchy.front().boneId
+                                              ? hierarchy
+                                              : std::vector<HAnimNode>());
         frameOfBone[bone] = static_cast<int>(plan.frames.size());
         plan.frames.push_back(std::move(frame));
     }
@@ -174,30 +150,79 @@ void AddFrames(const model::GltfDocument& document, const Joints& joints, Skelet
     plan.atomicFrame = meshBone < 0 ? 0 : frameOfBone[static_cast<size_t>(meshBone)];
 }
 
-void ReadInverseBinds(const cgltf_skin& skin, SkeletonPlan& plan) {
+// Renumbers the skin joints and their inverse bind matrices into node order.
+void MapSkin(const cgltf_skin& skin, const std::vector<int>& stockOfJoint,
+             const std::vector<HAnimNode>& hierarchy, SkeletonPlan& plan) {
     for (cgltf_size j = 0; j < skin.joints_count; ++j) {
+        const int32_t boneId = kStockBones[static_cast<size_t>(stockOfJoint[j])].boneId;
+        size_t node = 0;
+        while (hierarchy[node].boneId != boneId) {
+            ++node;
+        }
         model::Mat4 matrix = model::Identity();
         if (skin.inverse_bind_matrices) {
             cgltf_accessor_read_float(skin.inverse_bind_matrices, j, matrix.m, 16);
         }
-        plan.inverseBinds[plan.boneOfJoint[j]] = model::GltfToGta(matrix);
+        plan.boneOfJoint.push_back(static_cast<uint8_t>(node));
+        plan.inverseBinds[node] = model::GltfToGta(matrix);
     }
 }
 
 }  // namespace
+
+bool HierarchyOfTree(const std::array<int, kStockBoneCount>& parents,
+                     std::vector<HAnimNode>& nodes, std::string& error) {
+    std::vector<int> pending;
+    for (int bone = static_cast<int>(kStockBoneCount) - 1; bone >= 0; --bone) {
+        if (parents[static_cast<size_t>(bone)] < 0) {
+            pending.push_back(bone);
+        }
+    }
+    if (pending.size() != 1) {
+        error = std::to_string(pending.size()) +
+                " joints hang below the clump root; the engine needs one joint above all others";
+        return false;
+    }
+    std::vector<int> order;
+    while (!pending.empty()) {
+        const int bone = pending.back();
+        pending.pop_back();
+        order.push_back(bone);
+        for (int child = static_cast<int>(kStockBoneCount) - 1; child >= 0; --child) {
+            if (parents[static_cast<size_t>(child)] == bone) {
+                pending.push_back(child);
+            }
+        }
+    }
+    nodes.clear();
+    for (size_t i = 0; i < order.size(); ++i) {
+        const int parent = parents[static_cast<size_t>(order[i])];
+        uint32_t flags = 0;
+        for (size_t later = i + 1; later < order.size(); ++later) {
+            flags |= parents[static_cast<size_t>(order[later])] == parent ? kHAnimPush : 0;
+        }
+        const bool leaf = std::find(parents.begin(), parents.end(), order[i]) == parents.end();
+        nodes.push_back({kStockBones[static_cast<size_t>(order[i])].boneId,
+                         flags | (leaf ? kHAnimPop : 0)});
+    }
+    return true;
+}
 
 bool PlanSkeleton(const model::GltfDocument& document, const std::string& modelName,
                   SkeletonPlan& plan, std::string& error) {
     Joints joints;
     joints.root = FindRoot(document, error);
     plan.meshNode = joints.root ? FindSkinnedMesh(document.data(), error) : nullptr;
+    std::vector<int> stockOfJoint;
+    std::vector<HAnimNode> hierarchy;
     if (!plan.meshNode ||
-        !ReadJoints(document, *plan.meshNode->skin, joints, plan.boneOfJoint, error) ||
-        !CheckDepthFirst(joints, modelName, error)) {
+        !ReadJoints(document, *plan.meshNode->skin, joints, stockOfJoint, error) ||
+        !HierarchyOfTree(joints.parents, hierarchy, error)) {
         return false;
     }
-    AddFrames(document, joints, plan);
-    ReadInverseBinds(*plan.meshNode->skin, plan);
+    LogStockParents(joints, modelName);
+    AddFrames(document, joints, hierarchy, plan);
+    MapSkin(*plan.meshNode->skin, stockOfJoint, hierarchy, plan);
     return true;
 }
 
