@@ -29,17 +29,6 @@ bool EndsWithZip(const std::wstring& name) {
     return name.size() > 4 && _wcsicmp(name.c_str() + name.size() - 4, L".zip") == 0;
 }
 
-// A zip whose root holds exactly one directory and no files uses that
-// directory as the mod root (format.md 2.3).
-std::wstring ZipRoot(const std::wstring& directory) {
-    const std::vector<std::wstring> directories = core::ListSubdirectories(directory);
-    const std::vector<std::wstring> files = core::ListFiles(directory, L"*");
-    if (directories.size() == 1 && files.empty()) {
-        return directory + L"\\" + directories[0];
-    }
-    return directory;
-}
-
 std::vector<ModSource> FindMods(const std::wstring& modsDirectory) {
     std::vector<ModSource> found;
     for (const std::wstring& name : core::ListSubdirectories(modsDirectory)) {
@@ -54,6 +43,17 @@ std::vector<ModSource> FindMods(const std::wstring& modsDirectory) {
 }
 
 }  // namespace
+
+// A zip whose root holds exactly one directory and no files uses that
+// directory as the mod root (format.md 2.3).
+std::wstring ZipModRoot(const std::wstring& directory) {
+    const std::vector<std::wstring> directories = core::ListSubdirectories(directory);
+    const std::vector<std::wstring> files = core::ListFiles(directory, L"*");
+    if (directories.size() == 1 && files.empty()) {
+        return directory + L"\\" + directories[0];
+    }
+    return directory;
+}
 
 std::vector<ModSource> OrderMods(std::vector<ModSource> found,
                                  const std::vector<std::string>* order,
@@ -154,7 +154,7 @@ std::vector<Layer> DiscoverLayers(const std::wstring& gameDirectory,
             notes.push_back("error: mods\\" + mod.name + ": " + error + "; not loaded");
             continue;
         }
-        layers.push_back({mod.name, ZipRoot(target)});
+        layers.push_back({mod.name, ZipModRoot(target)});
     }
     return layers;
 }

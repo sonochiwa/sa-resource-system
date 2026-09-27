@@ -36,6 +36,10 @@ std::vector<ModSource> OrderMods(std::vector<ModSource> found,
 bool ReadLoadOrder(const std::wstring& path, std::vector<std::string>& order,
                    std::vector<std::string>& notes);
 
+// The mod root of an extracted zip: its only directory when the zip's root
+// holds exactly one directory and no files, else the extraction itself.
+std::wstring ZipModRoot(const std::wstring& directory);
+
 // Finds content\base and the mods of a game directory and extracts zip mods
 // into cacheDirectory\mods. Returns the layers lowest first.
 std::vector<Layer> DiscoverLayers(const std::wstring& gameDirectory,

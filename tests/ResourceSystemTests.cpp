@@ -2,14 +2,16 @@
 // virtual file system (layers, load order, zip mods, whole-asset override,
 // the index cache), the asset registry (layer fallback, model IDs and
 // mods\ids.json, the IDE lines fed to the game's loaders), the animation
-// packages written from library glbs and the PBR data path (material
-// description, tangents, the normal map swizzle). Each test works in its own
-// directory under %TEMP%; the exit code is the failure count.
+// packages written from library glbs, ResourceConverter validate with its
+// JSON Schema subset, and the PBR data path (material description, tangents,
+// the normal map swizzle). Each test works in its own directory under %TEMP%;
+// the exit code is the failure count.
 
 #include "anim_tests.h"
 #include "registry_tests.h"
 #include "render_tests.h"
 #include "test_support.h"
+#include "validate_tests.h"
 #include "vfs_tests.h"
 
 #include <cstdio>
@@ -19,6 +21,8 @@ int main() {
     tests::RunRegistryTests();
     tests::RunAnimationTests();
     tests::RunRenderTests();
+    tests::RunSchemaTests();
+    tests::RunValidateTests();
     tests::RemoveTemporaryDirectories();
     const int failures = tests::FailureCount();
     std::printf(failures == 0 ? "all tests passed\n" : "%d failure(s)\n", failures);

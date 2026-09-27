@@ -1,0 +1,52 @@
+# Blender tools for the GTA San Andreas Resource System format: import and
+# export of format glbs with the glTF options that keep their data, a
+# sidebar that edits the extras.gtasa values with the format's enums, a
+# scene check for what Blender loses, and ResourceConverter validate.
+
+import bpy
+
+from . import checker
+from . import io_ops
+from . import panels
+from . import proxies
+
+bl_info = {
+    "name": "GTA SA Resource System",
+    "author": "sonochiwa",
+    "version": (0, 1, 0),
+    "blender": (5, 2, 0),
+    "location": "File > Import/Export, 3D Viewport > Sidebar > GTA SA",
+    "description": "Edit and export GTA San Andreas Resource System glb models",
+    "category": "Import-Export",
+}
+
+
+class GTASA_Preferences(bpy.types.AddonPreferences):
+    bl_idname = __package__
+
+    converter_path: bpy.props.StringProperty(
+        name="ResourceConverter.exe", subtype="FILE_PATH",
+        description="Runs validate on every export when set")
+    game_directory: bpy.props.StringProperty(
+        name="Game directory", subtype="DIR_PATH",
+        description="Game folder with content\\base, so validate resolves base textures, IDs "
+                    "and handling lines")
+
+    def draw(self, context):
+        self.layout.prop(self, "converter_path")
+        self.layout.prop(self, "game_directory")
+
+
+modules = (proxies, panels, checker, io_ops)
+
+
+def register():
+    bpy.utils.register_class(GTASA_Preferences)
+    for module in modules:
+        module.register()
+
+
+def unregister():
+    for module in reversed(modules):
+        module.unregister()
+    bpy.utils.unregister_class(GTASA_Preferences)

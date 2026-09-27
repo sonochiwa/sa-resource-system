@@ -107,4 +107,17 @@ std::string MakeGlb(const std::string& json) {
     return std::string(reinterpret_cast<const char*>(header), sizeof(header)) + chunk;
 }
 
+std::string MakeGlb(const std::string& json, const std::string& binary) {
+    std::string bin = binary;
+    while (bin.size() % 4 != 0) {
+        bin += '\0';
+    }
+    std::string glb = MakeGlb(json);
+    const uint32_t chunk[2] = {static_cast<uint32_t>(bin.size()), 0x004E4942};
+    glb += std::string(reinterpret_cast<const char*>(chunk), sizeof(chunk)) + bin;
+    const uint32_t length = static_cast<uint32_t>(glb.size());
+    glb.replace(8, sizeof(length), reinterpret_cast<const char*>(&length), sizeof(length));
+    return glb;
+}
+
 }  // namespace tests

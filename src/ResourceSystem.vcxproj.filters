@@ -19,17 +19,17 @@
     <Filter Include="model">
       <UniqueIdentifier>{B0904E1F-6965-5E94-94FC-55D79ECB1ED9}</UniqueIdentifier>
     </Filter>
-    <Filter Include="ped">
-      <UniqueIdentifier>{5B0C2E7A-3F1D-4C6B-9A8E-2D7F1B4C6E91}</UniqueIdentifier>
-    </Filter>
     <Filter Include="registry">
       <UniqueIdentifier>{CF5D20A9-A6D4-C2F7-CBE8-BE01566FF84A}</UniqueIdentifier>
     </Filter>
+    <Filter Include="ped">
+      <UniqueIdentifier>{5B0C2E7A-3F1D-4C6B-9A8E-2D7F1B4C6E91}</UniqueIdentifier>
+    </Filter>
     <Filter Include="render">
-      <UniqueIdentifier>{5C2E8F13-9B47-4D6A-8E21-7A3F0C94D1B6}</UniqueIdentifier>
+      <UniqueIdentifier>{77D47C75-3D9D-48C6-ABCB-6800CA434D7B}</UniqueIdentifier>
     </Filter>
     <Filter Include="render\shaders">
-      <UniqueIdentifier>{A7D4163E-2F85-4B90-B3C6-18E5D2F07A49}</UniqueIdentifier>
+      <UniqueIdentifier>{55E37D60-2300-4AB9-9625-3DCDCA75656B}</UniqueIdentifier>
     </Filter>
     <Filter Include="streaming">
       <UniqueIdentifier>{9E4A6C2B-7D3F-4A1E-8B5C-6F2D9A3E7B14}</UniqueIdentifier>
@@ -106,6 +106,9 @@
     <ClCompile Include="autotest\dump_text.cpp">
       <Filter>autotest</Filter>
     </ClCompile>
+    <ClCompile Include="autotest\new_vehicle_test.cpp">
+      <Filter>autotest</Filter>
+    </ClCompile>
     <ClCompile Include="autotest\ped_dump.cpp">
       <Filter>autotest</Filter>
     </ClCompile>
@@ -169,10 +172,19 @@
     <ClCompile Include="game\rw_api.cpp">
       <Filter>game</Filter>
     </ClCompile>
+    <ClCompile Include="limits\handling_table.cpp">
+      <Filter>limits</Filter>
+    </ClCompile>
+    <ClCompile Include="limits\handling_values.cpp">
+      <Filter>limits</Filter>
+    </ClCompile>
     <ClCompile Include="limits\kill_counter.cpp">
       <Filter>limits</Filter>
     </ClCompile>
     <ClCompile Include="limits\model_infos.cpp">
+      <Filter>limits</Filter>
+    </ClCompile>
+    <ClCompile Include="limits\new_handling.cpp">
       <Filter>limits</Filter>
     </ClCompile>
     <ClCompile Include="limits\vehicle_tables.cpp">
@@ -282,6 +294,7 @@
     </ClCompile>
     <ClCompile Include="render\skin_draw.cpp">
       <Filter>render</Filter>
+    </ClCompile>
     <ClCompile Include="streaming\streaming_hooks.cpp">
       <Filter>streaming</Filter>
     </ClCompile>
@@ -325,6 +338,12 @@
       <Filter>vehicle</Filter>
     </ClCompile>
     <ClCompile Include="vehicle\paintjobs.cpp">
+      <Filter>vehicle</Filter>
+    </ClCompile>
+    <ClCompile Include="vehicle\parent_behaviour.cpp">
+      <Filter>vehicle</Filter>
+    </ClCompile>
+    <ClCompile Include="vehicle\parent_switches.cpp">
       <Filter>vehicle</Filter>
     </ClCompile>
     <ClCompile Include="vehicle\surface_names.cpp">
@@ -398,6 +417,9 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="autotest\new_vehicle_test.h">
+      <Filter>autotest</Filter>
+    </ClInclude>
     <ClInclude Include="autotest\ped_dump.h">
       <Filter>autotest</Filter>
     </ClInclude>
@@ -517,6 +539,12 @@
     <ClInclude Include="game\game_api.h">
       <Filter>game</Filter>
     </ClInclude>
+    <ClInclude Include="game\handling_addresses.h">
+      <Filter>game</Filter>
+    </ClInclude>
+    <ClInclude Include="game\handling_types.h">
+      <Filter>game</Filter>
+    </ClInclude>
     <ClInclude Include="game\limit_addresses.h">
       <Filter>game</Filter>
     </ClInclude>
@@ -535,6 +563,9 @@
     <ClInclude Include="game\render_types.h">
       <Filter>game</Filter>
     </ClInclude>
+    <ClInclude Include="game\parent_addresses.h">
+      <Filter>game</Filter>
+    </ClInclude>
     <ClInclude Include="game\rw_api.h">
       <Filter>game</Filter>
     </ClInclude>
@@ -547,10 +578,22 @@
     <ClInclude Include="game\test_addresses.h">
       <Filter>game</Filter>
     </ClInclude>
+    <ClInclude Include="game\vehicle_test_addresses.h">
+      <Filter>game</Filter>
+    </ClInclude>
+    <ClInclude Include="limits\handling_table.h">
+      <Filter>limits</Filter>
+    </ClInclude>
+    <ClInclude Include="limits\handling_values.h">
+      <Filter>limits</Filter>
+    </ClInclude>
     <ClInclude Include="limits\kill_counter.h">
       <Filter>limits</Filter>
     </ClInclude>
     <ClInclude Include="limits\model_infos.h">
+      <Filter>limits</Filter>
+    </ClInclude>
+    <ClInclude Include="limits\new_handling.h">
       <Filter>limits</Filter>
     </ClInclude>
     <ClInclude Include="limits\vehicle_tables.h">
@@ -683,6 +726,12 @@
       <Filter>vehicle</Filter>
     </ClInclude>
     <ClInclude Include="vehicle\paintjobs.h">
+      <Filter>vehicle</Filter>
+    </ClInclude>
+    <ClInclude Include="vehicle\parent_behaviour.h">
+      <Filter>vehicle</Filter>
+    </ClInclude>
+    <ClInclude Include="vehicle\parent_switches.h">
       <Filter>vehicle</Filter>
     </ClInclude>
     <ClInclude Include="vehicle\surface_names.h">

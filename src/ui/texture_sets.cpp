@@ -9,6 +9,7 @@
 
 #include <windows.h>
 
+#include <algorithm>
 #include <atomic>
 #include <map>
 #include <memory>
@@ -84,39 +85,6 @@ std::string StreamedSlotName(const std::string& legacyKey) {
     return legacyKey.substr(start, legacyKey.size() - suffix - start);
 }
 
-bool ReadSet(const Candidate& candidate, TextureSet& set, std::string& error) {
-    std::vector<uint8_t> text;
-    if (!core::ReadWholeFile(candidate.directory + L"\\" + kManifestName, text) ||
-        !core::ParseJson(reinterpret_cast<const char*>(text.data()), text.size(), set.manifest,
-                         error)) {
-        error = "asset.json cannot be read: " + error;
-        return false;
-    }
-    const core::JsonValue& manifest = set.manifest;
-    if (!manifest.IsObject() || manifest.NumberOr("formatVersion", 0.0) != 1.0 ||
-        manifest.StringOr("type", "") != "textureSet") {
-        error = "asset.json is not a textureSet of formatVersion 1";
-        return false;
-    }
-    set.path = candidate.path;
-    set.legacyKey = vfs::PathKey(manifest.StringOr("legacyTxd", ""));
-    if (set.legacyKey.empty()) {
-        error = "asset.json has no legacyTxd";
-        return false;
-    }
-    set.slotName = StreamedSlotName(set.legacyKey);
-    for (const std::wstring& file : core::ListFiles(candidate.directory, L"*.png")) {
-        const std::string name = core::Narrow(file.substr(0, file.size() - 4));
-        if (name.empty() || name.size() > kMaxTextureName) {
-            core::Log("ui: %s/%s: texture names have 1-31 characters; ignored", set.path.c_str(),
-                      core::Narrow(file).c_str());
-            continue;
-        }
-        set.files.push_back({name, candidate.directory + L"\\" + file});
-    }
-    return true;
-}
-
 // The highest layer's folder wins; an unusable one hands over to the next
 // lower layer.
 std::unique_ptr<TextureSet> Select(const std::vector<Candidate>& candidates,
@@ -125,7 +93,7 @@ std::unique_ptr<TextureSet> Select(const std::vector<Candidate>& candidates,
         auto set = std::make_unique<TextureSet>();
         set->layerName = layers[it->layer].name;
         std::string error;
-        if (ReadSet(*it, *set, error)) {
+        if (ReadTextureSet(it->directory, it->path, *set, error)) {
             return set;
         }
         core::Log("ui: %s (%s): %s; the folder is skipped", it->path.c_str(),
@@ -147,6 +115,54 @@ const Index* WaitForIndex() {
 }
 
 }  // namespace
+
+bool IsTextureSetLocation(std::string_view logicalPath) {
+    const std::string key = vfs::PathKey(logicalPath);
+    for (const Root& root : kRoots) {
+        const std::string prefix = std::string(root.path) + "/";
+        if (key.compare(0, prefix.size(), prefix) != 0 || key.size() == prefix.size()) {
+            continue;
+        }
+        const std::string rest = key.substr(prefix.size());
+        const int segments = 1 + static_cast<int>(std::count(rest.begin(), rest.end(), '/'));
+        return segments <= root.depth;
+    }
+    return false;
+}
+
+bool ReadTextureSet(const std::wstring& directory, const std::string& path, TextureSet& set,
+                    std::string& error) {
+    std::vector<uint8_t> text;
+    if (!core::ReadWholeFile(directory + L"\\" + kManifestName, text) ||
+        !core::ParseJson(reinterpret_cast<const char*>(text.data()), text.size(), set.manifest,
+                         error)) {
+        error = "asset.json cannot be read: " + error;
+        return false;
+    }
+    const core::JsonValue& manifest = set.manifest;
+    if (!manifest.IsObject() || manifest.NumberOr("formatVersion", 0.0) != 1.0 ||
+        manifest.StringOr("type", "") != "textureSet") {
+        error = "asset.json is not a textureSet of formatVersion 1";
+        return false;
+    }
+    set.path = path;
+    set.legacyKey = vfs::PathKey(manifest.StringOr("legacyTxd", ""));
+    if (set.legacyKey.empty()) {
+        error = "asset.json has no legacyTxd";
+        return false;
+    }
+    set.slotName = StreamedSlotName(set.legacyKey);
+    for (const std::wstring& file : core::ListFiles(directory, L"*.png")) {
+        const std::string name = core::Narrow(file.substr(0, file.size() - 4));
+        if (name.empty() || name.size() > kMaxTextureName) {
+            core::Log("ui: %s/%s: texture names have 1-31 characters; ignored", set.path.c_str(),
+                      core::Narrow(file).c_str());
+            continue;
+        }
+        set.files.push_back({name, directory + L"\\" + file});
+    }
+    return true;
+}
 
 void ScanTextureSets(const std::wstring& gameDirectory) {
     const DWORD start = GetTickCount();
