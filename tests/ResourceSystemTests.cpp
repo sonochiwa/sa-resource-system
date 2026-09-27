@@ -2,10 +2,12 @@
 // virtual file system (layers, load order, zip mods, whole-asset override,
 // the index cache), the asset registry (layer fallback, model IDs and
 // mods\ids.json, the IDE lines fed to the game's loaders) and the animation
-// packages written from library glbs. Each test works in its own directory
+// packages written from library glbs, the clothes keys and the clothing glb
+// plan. Each test works in its own directory
 // under %TEMP%; the exit code is the failure count.
 
 #include "anim_tests.h"
+#include "clothes_tests.h"
 #include "registry_tests.h"
 #include "test_support.h"
 #include "vfs_tests.h"
@@ -16,6 +18,7 @@ int main() {
     tests::RunVfsTests();
     tests::RunRegistryTests();
     tests::RunAnimationTests();
+    tests::RunClothesTests();
     tests::RemoveTemporaryDirectories();
     const int failures = tests::FailureCount();
     std::printf(failures == 0 ? "all tests passed\n" : "%d failure(s)\n", failures);

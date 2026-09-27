@@ -119,6 +119,17 @@ uint32_t BindFile(int32_t streamingId, const std::wstring& physical, uint64_t si
     return sectors;
 }
 
+uint32_t AddFile(const std::wstring& physical, uint64_t size, uint32_t& sectors) {
+    const uint64_t sectors64 = std::max<uint64_t>(1, (size + game::kSectorSize - 1) /
+                                                        game::kSectorSize);
+    if (!g_reserved || sectors64 > 0xFFFF) {
+        return UINT32_MAX;
+    }
+    sectors = static_cast<uint32_t>(sectors64);
+    g_files.push_back({physical, size, -1});
+    return static_cast<uint32_t>(g_files.size() - 1);
+}
+
 const StreamedFile* FileAt(uint32_t offset) {
     return offset < g_files.size() ? &g_files[offset] : nullptr;
 }
