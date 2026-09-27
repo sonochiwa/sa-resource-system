@@ -41,7 +41,7 @@ inline constexpr core::PatternSite kGetPlaneOrdnanceRateOfFire = {
 inline constexpr core::PatternSite kSetDriver = {"CVehicle::SetDriver", 0x6D16A0,
                                                  "83 EC 0C 53 56 8B F1 8B 8E|E9 ?? ?? ?? ??"};
 inline constexpr core::PatternSite kRemoveDriver = {"CVehicle::RemoveDriver", 0x6D1950,
-                                                    "53 56 57 8B F9 8A 47 36|E9 ?? ?? ?? ??"};
+                                                    "53 56 57 8B F9|E9 ?? ?? ?? ??"};
 
 // __thiscall on CVehicle, two stack arguments (a CVector returned through a
 // hidden pointer counts as the first).

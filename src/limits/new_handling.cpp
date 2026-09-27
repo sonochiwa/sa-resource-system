@@ -57,8 +57,9 @@ void Convert(uintptr_t function, void* record) {
                                                 record);
 }
 
-// Bytes compared, the ID and the padding the parser never writes excluded.
-bool SameCar(const game::HandlingRecord& a, const game::HandlingRecord& b) {
+// The offset of the first differing byte, -1 for none; the ID and the
+// padding the parser never writes are not compared.
+int32_t CarDifference(const game::HandlingRecord& a, const game::HandlingRecord& b) {
     game::HandlingRecord left = a;
     game::HandlingRecord right = b;
     left.id = right.id = 0;
@@ -66,7 +67,18 @@ bool SameCar(const game::HandlingRecord& a, const game::HandlingRecord& b) {
         std::memset(reinterpret_cast<uint8_t*>(&left) + padding[0], 0, padding[1]);
         std::memset(reinterpret_cast<uint8_t*>(&right) + padding[0], 0, padding[1]);
     }
-    return std::memcmp(&left, &right, sizeof(left)) == 0;
+    const auto* leftBytes = reinterpret_cast<const uint8_t*>(&left);
+    const auto* rightBytes = reinterpret_cast<const uint8_t*>(&right);
+    for (size_t i = 0; i < sizeof(left); ++i) {
+        if (leftBytes[i] != rightBytes[i]) {
+            return static_cast<int32_t>(i);
+        }
+    }
+    return -1;
+}
+
+bool SameCar(const game::HandlingRecord& a, const game::HandlingRecord& b) {
+    return CarDifference(a, b) < 0;
 }
 
 template <typename Record>
@@ -230,8 +242,10 @@ void CheckVanillaHandling(const registry::Content& content) {
                           (!BoatHandling(id) || SameValues(rebuilt.set.boat, *BoatHandling(id)));
         identical += same ? 1 : 0;
         if (!same) {
-            core::Log("limits: %s: asset.json handling differs from handling.cfg %s",
-                      asset.path.c_str(), asset.handlingName.c_str());
+            core::Log("limits: %s: asset.json handling differs from handling.cfg %s (car "
+                      "record byte %d)",
+                      asset.path.c_str(), asset.handlingName.c_str(),
+                      CarDifference(rebuilt.set.car, *CarHandling(id)));
         }
     }
     core::Log("limits: handling of %d of %d vanilla vehicles rebuilt bit for bit", identical,
