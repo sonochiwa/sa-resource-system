@@ -1,5 +1,6 @@
 #include "converter/convert/cutscene_command.h"
 
+#include "converter/convert/vehicle_converter.h"
 #include "converter/file_io.h"
 #include "converter/librw_session.h"
 #include "converter/verify/cutscene_verifier.h"
@@ -11,10 +12,17 @@ namespace convert {
 namespace {
 
 int ConvertClumps(const AssetOptions& options, const std::vector<NamedClumpSource>& clumps) {
+    if (clumps.empty()) {
+        return 0;
+    }
     LibrwSession session;
     NamedClumpArchives archives;
+    TextureDictionary vehicleTextures;
     std::string error;
-    if (!clumps.empty() && !session.Start(error)) {
+    GameFiles* parents = archives.For(options.gameDir, kNamedClumpParentArchive, error);
+    if (!parents || !session.Start(error) ||
+        !LoadSharedVehicleTextures(*parents, session, vehicleTextures, error) ||
+        !WriteSharedVehicleTextures(vehicleTextures, options.outDir, error)) {
         std::printf("error: %s\n", error.c_str());
         return 1;
     }
@@ -23,8 +31,8 @@ int ConvertClumps(const AssetOptions& options, const std::vector<NamedClumpSourc
         NamedClumpConversion result;
         error.clear();
         GameFiles* archive = archives.For(options.gameDir, source.archive, error);
-        if (!archive || !ConvertNamedClump(*archive, session, source, options.outDir, result,
-                                           error)) {
+        if (!archive || !ConvertNamedClump(*archive, *parents, session, vehicleTextures, source,
+                                           options.outDir, result, error)) {
             std::printf("%s/%s: FAILED: %s\n", source.directory.c_str(), source.model.c_str(),
                         error.c_str());
             ++failures;
@@ -40,7 +48,8 @@ int ConvertClumps(const AssetOptions& options, const std::vector<NamedClumpSourc
             std::printf("  note: %s\n", note.c_str());
         }
         if (options.verify &&
-            !verify::VerifyNamedClump(*archive, session, source, options.outDir, {})) {
+            !verify::VerifyNamedClump(*archive, *parents, session, vehicleTextures, source,
+                                      options.outDir, {})) {
             ++failures;
         }
     }

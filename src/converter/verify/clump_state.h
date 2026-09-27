@@ -26,9 +26,12 @@ struct ClumpState {
     std::vector<std::string> nodeFrames;
 };
 
+// modelTextures holds the own TXD's textures (the first ownCount) and its
+// parents'; vehicle.txd names stay on the materials, as shared textures.
 void BuildClumpReference(const convert::SourceModel& model,
                          const convert::ClumpSkeleton& skeleton,
-                         const convert::TextureDictionary& modelTextures, ClumpState& state,
+                         const convert::TextureDictionary& modelTextures, size_t ownCount,
+                         const convert::TextureDictionary& vehicleTextures, ClumpState& state,
                          std::vector<std::string>& explanations);
 
 // Reads a clump glb the way the loader does: the root by role; frames are

@@ -16,26 +16,24 @@ namespace verify {
 
 namespace {
 
-bool BuildReference(convert::GameFiles& archive, LibrwSession& session,
+bool BuildReference(convert::GameFiles& archive, convert::GameFiles& parents,
+                    LibrwSession& session, const convert::TextureDictionary& vehicleTextures,
                     const convert::NamedClumpSource& source,
                     convert::TextureDictionary& textures, ClumpState& state,
                     std::vector<std::string>& explanations, std::string& error) {
     std::vector<uint8_t> dff;
     convert::SourceModel model;
     convert::ClumpSkeleton skeleton;
+    size_t ownCount = 0;
     if (!archive.ReadImgEntry(source.model + ".dff", dff, error) ||
         !convert::LoadSourceModel(session, dff, model, error) ||
-        !convert::ReadClumpSkeleton(model, skeleton, error)) {
+        !convert::ReadClumpSkeleton(model, skeleton, error) ||
+        !convert::LoadNamedClumpTextures(archive, parents, session, source, textures, ownCount,
+                                         error)) {
         return false;
     }
-    if (source.hasTxd) {
-        std::vector<uint8_t> txd;
-        if (!archive.ReadImgEntry(source.model + ".txd", txd, error) ||
-            !convert::LoadTextureDictionary(session, txd, source.model, textures, error)) {
-            return false;
-        }
-    }
-    BuildClumpReference(model, skeleton, textures, state, explanations);
+    BuildClumpReference(model, skeleton, textures, ownCount, vehicleTextures, state,
+                        explanations);
     return true;
 }
 
@@ -105,7 +103,8 @@ void Print(const CompareReport& report, const std::vector<std::string>& problems
 
 }
 
-bool VerifyNamedClump(convert::GameFiles& archive, LibrwSession& session,
+bool VerifyNamedClump(convert::GameFiles& archive, convert::GameFiles& parents,
+                      LibrwSession& session, const convert::TextureDictionary& vehicleTextures,
                       const convert::NamedClumpSource& source,
                       const std::filesystem::path& outDir,
                       const std::filesystem::path& glbOverride) {
@@ -122,7 +121,8 @@ bool VerifyNamedClump(convert::GameFiles& archive, LibrwSession& session,
     std::vector<std::string> problems;
     gltf::LoadedGlb glb;
     std::string error;
-    if (!BuildReference(archive, session, source, textures, reference, explanations, error) ||
+    if (!BuildReference(archive, parents, session, vehicleTextures, source, textures, reference,
+                        explanations, error) ||
         !glb.Load(glbPath, error) ||
         !BuildClumpGlbState(glb, glbPath, outDir / convert::kTextureCacheDir, converted,
                             problems, error)) {
@@ -186,6 +186,14 @@ int VerifyCutsceneAssets(const convert::AssetOptions& options) {
         return 1;
     }
     convert::NamedClumpArchives archives;
+    convert::TextureDictionary vehicleTextures;
+    convert::GameFiles* parents =
+        archives.For(options.gameDir, convert::kNamedClumpParentArchive, error);
+    if (!parents ||
+        !convert::LoadSharedVehicleTextures(*parents, session, vehicleTextures, error)) {
+        std::printf("error: %s\n", error.c_str());
+        return 1;
+    }
     int failures = 0;
     for (const convert::NamedClumpSource& source : clumps) {
         convert::GameFiles* archive = archives.For(options.gameDir, source.archive, error);
@@ -193,7 +201,8 @@ int VerifyCutsceneAssets(const convert::AssetOptions& options) {
             std::printf("error: %s\n", error.c_str());
             return 1;
         }
-        failures += VerifyNamedClump(*archive, session, source, options.outDir,
+        failures += VerifyNamedClump(*archive, *parents, session, vehicleTextures, source,
+                                     options.outDir,
                                      options.glbOverride)
                         ? 0
                         : 1;

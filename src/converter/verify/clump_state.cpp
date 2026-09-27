@@ -9,6 +9,7 @@
 #pragma warning(pop)
 
 #include <algorithm>
+#include <cstddef>
 #include <map>
 #include <set>
 
@@ -19,10 +20,12 @@ namespace {
 // A texture the TXD lacks is found nowhere when the game loads the model (it
 // has no parent dictionary), so the material ends up without it, as the
 // converter writes it; a specular material without its texture is dropped.
-void DropMissingTextures(const convert::TextureDictionary& modelTextures, GeometryState& geometry,
+void DropMissingTextures(const convert::TextureDictionary& modelTextures,
+                         const convert::TextureDictionary& vehicleTextures, GeometryState& geometry,
                          std::vector<std::string>& explanations) {
     const auto missing = [&](const std::string& name) {
-        return !name.empty() && modelTextures.Find(name) == nullptr;
+        return !name.empty() && modelTextures.Find(name) == nullptr &&
+               vehicleTextures.Find(name) == nullptr;
     };
     for (MaterialState& material : geometry.materials) {
         if (missing(material.texture)) {
@@ -142,7 +145,8 @@ void ReadSkin(const cgltf_skin& skin, bool skinned, const cgltf_node* root, Clum
 
 void BuildClumpReference(const convert::SourceModel& model,
                          const convert::ClumpSkeleton& skeleton,
-                         const convert::TextureDictionary& modelTextures, ClumpState& state,
+                         const convert::TextureDictionary& modelTextures, size_t ownCount,
+                         const convert::TextureDictionary& vehicleTextures, ClumpState& state,
                          std::vector<std::string>& explanations) {
     ModelState& result = state.skinned.model;
     for (size_t frame = 0; frame < model.frames.size(); ++frame) {
@@ -159,14 +163,16 @@ void BuildClumpReference(const convert::SourceModel& model,
     for (const convert::SourceAtomic& atomic : model.atomics) {
         GeometryState geometry = DescribeGeometry(
             model.geometries[static_cast<size_t>(atomic.geometry)], atomic);
-        DropMissingTextures(modelTextures, geometry, explanations);
+        DropMissingTextures(modelTextures, vehicleTextures, geometry, explanations);
         result.frames[static_cast<size_t>(atomic.frame)].geometry =
             static_cast<int>(result.geometries.size());
         result.geometries.push_back(std::move(geometry));
     }
-    const convert::TextureDictionary noShared;
-    DescribeTextures(result.geometries, noShared, modelTextures, result.textures);
-    DescribeLooseTextures(result.textures, modelTextures, result.looseTextures);
+    DescribeTextures(result.geometries, vehicleTextures, modelTextures, result.textures);
+    convert::TextureDictionary own;
+    own.textures.assign(modelTextures.textures.begin(),
+                        modelTextures.textures.begin() + static_cast<std::ptrdiff_t>(ownCount));
+    DescribeLooseTextures(result.textures, own, result.looseTextures);
     for (int frame : skeleton.nodeFrames) {
         const convert::SourceFrame& source = model.frames[static_cast<size_t>(frame)];
         state.skinned.boneIds.push_back(source.hanim.id);

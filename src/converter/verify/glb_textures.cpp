@@ -15,6 +15,7 @@
 #include <map>
 #include <utility>
 #include <set>
+#include <system_error>
 
 namespace verify {
 
@@ -292,6 +293,26 @@ std::string ImageTextureName(const cgltf_image* image) {
     return image->uri != nullptr ? TextureRefName(image->uri) : std::string();
 }
 
+namespace {
+
+// The shared vehicle texture of a name only an extras reference gives: a
+// vehicle glb sits two directories below content/base, a cutscene model
+// three (cutscene/models/<name>).
+std::string SharedTextureUri(const std::filesystem::path& glbPath, const std::string& name) {
+    std::string uri = convert::kSharedVehicleTextureUri + name + ".png";
+    for (const char* up : {"", "../"}) {
+        const std::string candidate = up + uri;
+        std::error_code code;
+        if (std::filesystem::exists(glbPath.parent_path() / std::filesystem::u8path(candidate),
+                                    code)) {
+            return candidate;
+        }
+    }
+    return uri;
+}
+
+}
+
 void ReadTextures(const gltf::LoadedGlb& glb, const std::filesystem::path& glbPath,
                   const std::filesystem::path& textureCache,
                   const std::vector<GeometryState>& geometries,
@@ -308,16 +329,16 @@ void ReadTextures(const gltf::LoadedGlb& glb, const std::filesystem::path& glbPa
             }
         }
     }
-    const std::string sharedPrefix = ToLowerAscii(convert::kSharedVehicleTextureUri);
+    const std::string sharedDirectory = ToLowerAscii(convert::kSharedVehicleTexturesDir) + "/";
     for (const auto& [key, name] : names) {
         const ImageSource& source = sources[key];
         TextureState texture;
         texture.name = name;
         const std::string uri = source.image != nullptr && source.image->uri != nullptr
                                     ? std::string(source.image->uri)
-                                    : convert::kSharedVehicleTextureUri + name + ".png";
+                                    : SharedTextureUri(glbPath, name);
         texture.own = (source.image != nullptr && source.image->buffer_view != nullptr) ||
-                      ToLowerAscii(uri).compare(0, sharedPrefix.size(), sharedPrefix) != 0;
+                      ToLowerAscii(uri).find(sharedDirectory) == std::string::npos;
         std::string error;
         if (!LoadTexture(glb, glbPath, source, uri, textureCache, texture, error)) {
             problems.push_back("texture " + name + ": " + error);

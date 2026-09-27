@@ -16,7 +16,8 @@ namespace verify {
 // with their frames and bone IDs, the inverse bind matrices, and asset.json.
 // glbOverride replaces the converted glb. Prints the comparison; true when
 // nothing unexplained differs.
-bool VerifyNamedClump(convert::GameFiles& archive, LibrwSession& session,
+bool VerifyNamedClump(convert::GameFiles& archive, convert::GameFiles& parents,
+                      LibrwSession& session, const convert::TextureDictionary& vehicleTextures,
                       const convert::NamedClumpSource& source,
                       const std::filesystem::path& outDir,
                       const std::filesystem::path& glbOverride);

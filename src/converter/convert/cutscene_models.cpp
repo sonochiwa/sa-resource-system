@@ -15,6 +15,7 @@
 #include "converter/ide_catalog.h"
 #include "converter/json_writer.h"
 
+#include <algorithm>
 #include <set>
 
 namespace convert {
@@ -23,9 +24,22 @@ namespace {
 
 constexpr const char* kGenerator = "ResourceConverter";
 constexpr const char* kPedArchive = "models/gta3.img";
+constexpr const char* kVehicleTxdName = "vehicle";
+
+std::vector<std::string> ParentChain(const IdeCatalog& catalog, const std::string& txd) {
+    std::vector<std::string> chain;
+    for (auto found = catalog.txdParents.find(txd);
+         found != catalog.txdParents.end() && found->second != kVehicleTxdName &&
+         std::find(chain.begin(), chain.end(), found->second) == chain.end() &&
+         found->second != txd;
+         found = catalog.txdParents.find(found->second)) {
+        chain.push_back(found->second);
+    }
+    return chain;
+}
 
 void AddUnnamedDffs(GameFiles& files, const std::string& archive, const std::string& directory,
-                    const std::set<std::string>& named, bool skinnedOnly,
+                    const IdeCatalog& catalog, const std::set<std::string>& named, bool skinnedOnly,
                     std::vector<NamedClumpSource>& clumps, std::vector<std::string>& skipped) {
     for (const std::string& entry : files.ImgEntryNames()) {
         std::string model;
@@ -45,7 +59,8 @@ void AddUnnamedDffs(GameFiles& files, const std::string& archive, const std::str
             skipped.push_back(model + " (" + archive +
                               "): no same-name TXD; the game gives it the generic dictionary");
         }
-        clumps.push_back(NamedClumpSource{model, archive, directory, hasTxd});
+        clumps.push_back(
+            NamedClumpSource{model, archive, directory, hasTxd, ParentChain(catalog, model)});
     }
 }
 
@@ -67,8 +82,9 @@ bool ListNamedClumps(const std::filesystem::path& gameDir, std::vector<NamedClum
         !peds.Open(gameDir, error, kPedArchive)) {
         return false;
     }
-    AddUnnamedDffs(cutscene, kCutsceneArchive, kCutsceneModelsDir, named, false, clumps, skipped);
-    AddUnnamedDffs(peds, kPedArchive, kPedsDir, named, true, clumps, skipped);
+    AddUnnamedDffs(cutscene, kCutsceneArchive, kCutsceneModelsDir, catalog, named, false, clumps,
+                   skipped);
+    AddUnnamedDffs(peds, kPedArchive, kPedsDir, catalog, named, true, clumps, skipped);
     return true;
 }
 
@@ -103,40 +119,79 @@ std::string BuildNamedClumpManifest(const std::vector<const TextureImage*>& loos
     return json.Text();
 }
 
-bool ConvertNamedClump(GameFiles& archive, LibrwSession& session, const NamedClumpSource& source,
+bool LoadNamedClumpTextures(GameFiles& archive, GameFiles& parents, LibrwSession& session,
+                            const NamedClumpSource& source, TextureDictionary& textures,
+                            size_t& ownCount, std::string& error) {
+    std::vector<uint8_t> txd;
+    if (source.hasTxd && (!archive.ReadImgEntry(source.model + ".txd", txd, error) ||
+                          !LoadTextureDictionary(session, txd, source.model, textures, error))) {
+        return false;
+    }
+    textures.name = source.model;
+    ownCount = textures.textures.size();
+    for (const std::string& parent : source.parentTxds) {
+        TextureDictionary inherited;
+        if (!parents.ReadImgEntry(parent + ".txd", txd, error) ||
+            !LoadTextureDictionary(session, txd, parent, inherited, error)) {
+            return false;
+        }
+        for (TextureImage& texture : inherited.textures) {
+            if (!textures.Find(texture.name)) {
+                textures.textures.push_back(std::move(texture));
+            }
+        }
+    }
+    return true;
+}
+
+std::string SharedVehicleUri(const NamedClumpSource& source) {
+    std::string uri = "../";
+    for (const char c : source.directory) {
+        uri += c == '/' ? "../" : "";
+    }
+    return uri + "../" + kSharedVehicleTexturesDir + "/";
+}
+
+bool ConvertNamedClump(GameFiles& archive, GameFiles& parents, LibrwSession& session,
+                       const TextureDictionary& vehicleTextures, const NamedClumpSource& source,
                        const std::filesystem::path& outDir, NamedClumpConversion& result,
                        std::string& error) {
     std::vector<uint8_t> dff;
     SourceModel model;
     TextureDictionary modelTextures;
-    const TextureDictionary noSharedTextures;
+    size_t ownCount = 0;
     if (!archive.ReadImgEntry(source.model + ".dff", dff, error) ||
-        !LoadSourceModel(session, dff, model, error)) {
+        !LoadSourceModel(session, dff, model, error) ||
+        !LoadNamedClumpTextures(archive, parents, session, source, modelTextures, ownCount,
+                                error)) {
         return false;
-    }
-    if (source.hasTxd) {
-        std::vector<uint8_t> txd;
-        if (!archive.ReadImgEntry(source.model + ".txd", txd, error) ||
-            !LoadTextureDictionary(session, txd, source.model, modelTextures, error)) {
-            return false;
-        }
     }
     result.notes.insert(result.notes.end(), model.unsupported.begin(), model.unsupported.end());
     if (model.lights > 0) {
         result.notes.push_back(std::to_string(model.lights) +
                                " clump lights dropped; the game never reads them");
     }
+    for (const std::string& parent : source.parentTxds) {
+        result.notes.push_back("textures of the parent dictionary " + parent +
+                               " that materials use are copied in");
+    }
     gltf::Document document;
     document.generator = kGenerator;
-    TextureBinder binder(document, noSharedTextures, modelTextures, "", outDir / kTextureCacheDir);
+    TextureBinder binder(document, vehicleTextures, modelTextures, SharedVehicleUri(source),
+                         outDir / kTextureCacheDir);
     MaterialBuilder materials(document, binder, result.notes);
     materials.DropUnresolvedEffectTextures();
     if (!BuildClumpScene(model, source.model, materials, document, result.notes, error)) {
         return false;
     }
-    const std::vector<const TextureImage*> loose = binder.UnusedModelTextures();
-    for (const TextureImage* texture : loose) {
-        result.looseTextures.push_back(texture->name);
+    // Only the own dictionary's unused textures are kept; a parent's stay
+    // with the parent.
+    std::vector<const TextureImage*> loose;
+    for (const TextureImage* texture : binder.UnusedModelTextures()) {
+        if (texture < modelTextures.textures.data() + ownCount) {
+            loose.push_back(texture);
+            result.looseTextures.push_back(texture->name);
+        }
     }
     const std::filesystem::path directory = NamedClumpDirectory(outDir, source);
     result.glb = directory / std::filesystem::u8path(source.model + ".glb");
