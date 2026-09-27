@@ -35,6 +35,7 @@ LoadTxdFn g_finishLoadTxd = nullptr;
 // Slots whose dictionary was loaded in StartLoadTxd; the streaming code still
 // calls FinishLoadTxd for them with the second half of the TXD file.
 std::set<int32_t> g_awaitingFinish;
+bool g_backgroundCooking = true;
 
 // The TXD file of a slot built from its asset (the streamed glb when the
 // stream holds it), or from the texture folder of a streamed model-less
@@ -133,7 +134,7 @@ std::vector<uint8_t> CookResource(int32_t streamingId) {
 // Vehicle dictionaries are cooked with the names vehicle.txd provides, so the
 // cooker starts once the game has loaded it.
 void StartCooking() {
-    if (game::VehicleTxd()) {
+    if (g_backgroundCooking && game::VehicleTxd()) {
         cook::StartBackgroundCooking(&CookResource);
     }
 }
@@ -215,6 +216,10 @@ bool CreateStreamingHooks() {
     }
     core::Log("streaming hooks not installed");
     return false;
+}
+
+void DisableBackgroundCooking() {
+    g_backgroundCooking = false;
 }
 
 }  // namespace streaming

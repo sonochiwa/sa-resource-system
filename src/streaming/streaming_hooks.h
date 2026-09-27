@@ -7,4 +7,8 @@ namespace streaming {
 // created or none is; they become live with core::ApplyQueuedHooks().
 bool CreateStreamingHooks();
 
+// Leaves cooking to the loaders on the main thread: the autotests write their
+// dumps to the log, which the background cooker's messages would break up.
+void DisableBackgroundCooking();
+
 }  // namespace streaming

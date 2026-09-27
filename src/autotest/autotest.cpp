@@ -15,6 +15,7 @@
 #include "game/frontend.h"
 #include "game/game_api.h"
 #include "ped/ped_loader.h"
+#include "streaming/streaming_hooks.h"
 #include "vehicle/vehicle_loader.h"
 
 #include <windows.h>
@@ -240,6 +241,9 @@ bool CreateAutotestHooks() {
     core::Log("autotest: game state %d when the hooks were created", game::GameState());
     if (g_listSource == kAnimations) {
         StartAnimationTest();
+    }
+    if (g_listSource != kPerf) {
+        streaming::DisableBackgroundCooking();
     }
     if (g_listSource == kPerf && !StartPerfTest()) {
         core::Log("autotest: the performance test cannot start");
