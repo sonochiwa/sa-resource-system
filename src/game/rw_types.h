@@ -182,6 +182,43 @@ struct RpClump {
     void* callback;
 };
 
+struct RwMatrixWeights {
+    float w0, w1, w2, w3;
+};
+
+// RpSkin; the offsets are fixed by the RpSkinGet* accessors (addresses.h).
+struct RpSkin {
+    uint32_t numBones;
+    uint32_t numUsedBones;
+    uint8_t* usedBones;
+    RwMatrix* skinToBoneMatrices;
+    uint32_t maxWeights;
+    uint32_t* vertexBoneIndices;
+    RwMatrixWeights* vertexBoneWeights;
+};
+
+struct RpHAnimNodeInfo {
+    int32_t nodeID;
+    int32_t nodeIndex;
+    int32_t flags;
+    RwFrame* frame;
+};
+static_assert(sizeof(RpHAnimNodeInfo) == 0x10);
+
+// RpHAnimHierarchy as the HAnim frame reader fills it.
+struct RpHAnimHierarchy {
+    int32_t flags;
+    int32_t numNodes;
+    RwMatrix* matrices;
+    void* matricesUnaligned;
+    RpHAnimNodeInfo* nodeInfo;
+    RwFrame* parentFrame;
+    RpHAnimHierarchy* parentHierarchy;
+    int32_t rootParentOffset;
+    void* currentAnim;
+};
+static_assert(sizeof(RpHAnimHierarchy) == 0x24);
+
 struct RwStream {
     int32_t type;
     int32_t accessType;
@@ -222,6 +259,9 @@ constexpr uint32_t kGeometryTextured2 = 0x80;
 constexpr int32_t kGeometryLockAll = 0xFFF;
 // rpMATFXEFFECTENVMAP.
 constexpr int32_t kMatFxEnvMap = 2;
+// RpSkinType rpSKINTYPEGENERIC and rpSKINTYPEMATFX.
+constexpr int32_t kSkinTypeGeneric = 1;
+constexpr int32_t kSkinTypeMatFx = 2;
 
 // RwTextureFilterMode and RwTextureAddressMode, packed into filterAddressing
 // as filter | addressU << 8 | addressV << 12.

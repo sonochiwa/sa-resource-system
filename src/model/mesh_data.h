@@ -3,6 +3,7 @@
 #include "model/gltf_document.h"
 #include "model/transform.h"
 
+#include <array>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -37,6 +38,9 @@ struct MeshData {
     std::vector<Color> nightColors;
     // glTF TANGENT, or computed for normal mapping (model/tangents.h).
     std::vector<Tangent> tangents;
+    // JOINTS_0 (indices into the skin's joints) and WEIGHTS_0, as stored.
+    std::vector<std::array<uint8_t, 4>> joints;
+    std::vector<std::array<float, 4>> weights;
     std::vector<Triangle> triangles;
     // The glTF material of each primitive, in order; nullptr stands for "no
     // material".

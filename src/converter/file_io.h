@@ -19,4 +19,7 @@ bool WriteFileBytes(const std::filesystem::path& path, const void* data, size_t 
 
 bool WriteFileText(const std::filesystem::path& path, std::string_view text, std::string& error);
 
+// Creates the directory and its missing parents.
+bool MakeDirectories(const std::filesystem::path& directory, std::string& error);
+
 std::string PathToUtf8(const std::filesystem::path& path);

@@ -17,6 +17,30 @@ namespace {
 constexpr float kPositionTolerance = 1e-5f;
 constexpr float kNormalTolerance = 2e-2f;
 constexpr float kTexCoordTolerance = 1e-4f;
+constexpr float kWeightTolerance = 1e-4f;
+
+float WeightOf(const VertexState& vertex, uint8_t bone) {
+    for (size_t i = 0; i < 4; ++i) {
+        if (vertex.weights[i] != 0.0f && vertex.bones[i] == bone) {
+            return vertex.weights[i];
+        }
+    }
+    return 0.0f;
+}
+
+// Every bone's weight within the tolerance, a missing influence counting as
+// weight 0: Blender drops influences below about 1e-4 and renormalises.
+bool SkinClose(const VertexState& a, const VertexState& b) {
+    for (const VertexState* vertex : {&a, &b}) {
+        for (size_t i = 0; i < 4; ++i) {
+            const uint8_t bone = vertex->bones[i];
+            if (std::fabs(WeightOf(a, bone) - WeightOf(b, bone)) > kWeightTolerance) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
 
 bool Close(const VertexState& a, const VertexState& b) {
     for (size_t i = 0; i < 3; ++i) {
@@ -32,7 +56,7 @@ bool Close(const VertexState& a, const VertexState& b) {
             }
         }
     }
-    return a.prelight == b.prelight && a.night == b.night;
+    return a.prelight == b.prelight && a.night == b.night && SkinClose(a, b);
 }
 
 std::string PositionKey(const std::array<float, 3>& position) {

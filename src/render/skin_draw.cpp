@@ -41,7 +41,11 @@ game::SkinNodeCallbacks& StockCallbacks() {
 
 bool SkinFits(game::RpAtomic* atomic) {
     game::RpSkin* skin = atomic ? game::GeometrySkin(atomic->geometry) : nullptr;
-    return skin && !skin->meshBoneRLECount && skin->numBones > 0 && skin->numBones <= kMaxBones;
+    if (!skin || skin->numBones == 0 || skin->numBones > kMaxBones) {
+        return false;
+    }
+    const auto* bytes = reinterpret_cast<const uint8_t*>(skin);
+    return *reinterpret_cast<void* const*>(bytes + game::kSkinMeshBoneRleCount) == nullptr;
 }
 
 void __cdecl Begin(void* object, uint32_t type, void* descriptor) {

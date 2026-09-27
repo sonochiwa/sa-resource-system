@@ -23,6 +23,14 @@
 // materials marked with the stock magic colours. CVehicleModelInfo::SetClump
 // then processes the clump exactly as it would a DFF.
 //
+// Peds load the same way. Their joints carry the stock bone IDs; the loader
+// sorts them into the HAnim order of male01, which the engine's static
+// animation groups are bound to, creates the frames in the vanilla frame
+// order, and feeds the bone IDs, the hierarchy's node table and the skin
+// (weights, bone indices, inverse bind matrices) through the HAnim and skin
+// plugins' own stream readers, so CPedModelInfo::SetClump receives the
+// objects a ped DFF would give.
+//
 // Animation libraries are glb files with one glTF animation per clip.
 // Streamed animation blocks read their library through the virtual image,
 // ped.ifp and cutscene IFPs are swapped for their library when they load;
@@ -54,9 +62,9 @@
 #include "registry/level_hooks.h"
 #include "registry/model_feed.h"
 #include "render/pipelines.h"
+#include "streaming/streaming_hooks.h"
 #include "ui/dictionary_hooks.h"
 #include "ui/texture_sets.h"
-#include "vehicle/streaming_hooks.h"
 #include "vfs/streaming_binding.h"
 
 #include <windows.h>
@@ -100,8 +108,9 @@ DWORD WINAPI Initialize(LPVOID) {
     } else {
         queued = CreateContentHooks();
         queued = ui::CreateDictionaryHooks() || queued;
-        if (vehicle::CreateStreamingHooks()) {
+        if (streaming::CreateStreamingHooks()) {
             registry::SetServed(registry::AssetType::kVehicle);
+            registry::SetServed(registry::AssetType::kPed);
             queued = true;
         }
         queued = render::CreateRenderHooks() || queued;

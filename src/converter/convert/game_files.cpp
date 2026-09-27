@@ -28,6 +28,14 @@ bool GameFiles::HasImgEntry(const std::string& name) const {
     return entries.count(ToLowerAscii(name)) != 0;
 }
 
+std::vector<std::string> GameFiles::ImgEntryNames() const {
+    std::vector<std::string> names;
+    for (const auto& entry : entries) {
+        names.push_back(entry.first);
+    }
+    return names;
+}
+
 bool GameFiles::ReadImgEntry(const std::string& name, std::vector<uint8_t>& bytes,
                              std::string& error) {
     const auto found = entries.find(ToLowerAscii(name));

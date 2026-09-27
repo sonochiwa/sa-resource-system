@@ -22,6 +22,8 @@ struct PrimitiveInputs {
     const cgltf_accessor* color = nullptr;
     const cgltf_accessor* night = nullptr;
     const cgltf_accessor* tangent = nullptr;
+    const cgltf_accessor* joints = nullptr;
+    const cgltf_accessor* weights = nullptr;
 };
 
 PrimitiveInputs FindInputs(const cgltf_primitive& primitive) {
@@ -49,6 +51,12 @@ PrimitiveInputs FindInputs(const cgltf_primitive& primitive) {
             if (attribute.index == 0) {
                 inputs.color = attribute.data;
             }
+            break;
+        case cgltf_attribute_type_joints:
+            inputs.joints = attribute.index == 0 ? attribute.data : inputs.joints;
+            break;
+        case cgltf_attribute_type_weights:
+            inputs.weights = attribute.index == 0 ? attribute.data : inputs.weights;
             break;
         default:
             if (attribute.name && std::strcmp(attribute.name, "_NIGHT_COLOR") == 0) {
@@ -109,6 +117,24 @@ void AppendTangents(const cgltf_accessor* accessor, const Mat4& bake, size_t bas
     }
 }
 
+// A vertex without skin data is bound to the first joint.
+constexpr std::array<uint8_t, 4> kNoJoints = {0, 0, 0, 0};
+constexpr std::array<float, 4> kFirstJointOnly = {1.0f, 0.0f, 0.0f, 0.0f};
+
+void AppendSkin(const PrimitiveInputs& inputs, size_t base, MeshData& out) {
+    PadTo(out.joints, base, kNoJoints);
+    PadTo(out.weights, base, kFirstJointOnly);
+    for (cgltf_size i = 0; i < inputs.joints->count; ++i) {
+        cgltf_uint joints[4] = {};
+        std::array<float, 4> weights = {};
+        cgltf_accessor_read_uint(inputs.joints, i, joints, 4);
+        cgltf_accessor_read_float(inputs.weights, i, weights.data(), 4);
+        out.joints.push_back({static_cast<uint8_t>(joints[0]), static_cast<uint8_t>(joints[1]),
+                              static_cast<uint8_t>(joints[2]), static_cast<uint8_t>(joints[3])});
+        out.weights.push_back(weights);
+    }
+}
+
 void AppendVertices(const PrimitiveInputs& inputs, const Mat4& bake, size_t base, MeshData& out) {
     const Mat4 normalMatrix = NormalMatrix(bake);
     for (cgltf_size i = 0; i < inputs.position->count; ++i) {
@@ -138,6 +164,9 @@ void AppendVertices(const PrimitiveInputs& inputs, const Mat4& bake, size_t base
     }
     if (inputs.tangent) {
         AppendTangents(inputs.tangent, bake, base, out.tangents);
+    }
+    if (inputs.joints && inputs.weights) {
+        AppendSkin(inputs, base, out);
     }
 }
 
@@ -230,7 +259,8 @@ bool AppendMesh(const GltfDocument& document, const cgltf_mesh* mesh, const Mat4
             }
         }
         const std::vector<const cgltf_accessor*> key = {inputs.position, inputs.normal, inputs.uv0,
-                                                        inputs.uv1, inputs.color, inputs.night,
+                                                        inputs.uv1,     inputs.color,  inputs.night,
+                                                        inputs.joints,  inputs.weights,
                                                         inputs.tangent};
         const auto found = shared.find(key);
         const size_t base = found != shared.end() ? found->second : out.positions.size();
@@ -260,6 +290,10 @@ bool AppendMesh(const GltfDocument& document, const cgltf_mesh* mesh, const Mat4
     }
     if (!out.tangents.empty()) {
         PadTo(out.tangents, count, kNoTangent);
+    }
+    if (!out.joints.empty()) {
+        PadTo(out.joints, count, kNoJoints);
+        PadTo(out.weights, count, kFirstJointOnly);
     }
     return true;
 }
@@ -302,6 +336,8 @@ void WeldVertices(MeshData& mesh) {
         AppendBytes(key, mesh.colors, i, 1);
         AppendBytes(key, mesh.nightColors, i, 1);
         AppendBytes(key, mesh.tangents, i, 1);
+        AppendBytes(key, mesh.joints, i, 1);
+        AppendBytes(key, mesh.weights, i, 1);
         const auto inserted = seen.emplace(key, static_cast<uint32_t>(kept.size()));
         if (inserted.second) {
             kept.push_back(static_cast<uint32_t>(i));
@@ -320,6 +356,8 @@ void WeldVertices(MeshData& mesh) {
     Compact(mesh.colors, kept, 1);
     Compact(mesh.nightColors, kept, 1);
     Compact(mesh.tangents, kept, 1);
+    Compact(mesh.joints, kept, 1);
+    Compact(mesh.weights, kept, 1);
 }
 
 }  // namespace model

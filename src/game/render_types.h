@@ -125,15 +125,9 @@ struct RwCamera {
 };
 static_assert(offsetof(RwCamera, farPlane) == 0x84);
 
-// RpSkin: bone count, then the remap tables the vertex shader path uses when
-// an atomic has more bones than one draw can take.
-struct RpSkin {
-    uint32_t numBones;
-    uint8_t unused[0x2C];
-    void* meshBoneRemapIndices;
-    void* meshBoneRLECount;
-};
-static_assert(offsetof(RpSkin, meshBoneRemapIndices) == 0x30);
+// RpSkin.meshBoneRLECount: set when the vertex shader path splits an atomic
+// whose bones do not fit one draw into batches of remapped bones.
+constexpr size_t kSkinMeshBoneRleCount = 0x34;
 
 // rpLIGHTLIGHTATOMICS: the light is on for atomics.
 constexpr uint8_t kLightLightsAtomics = 0x01;

@@ -36,8 +36,11 @@ std::string ImageTextureName(const cgltf_image* image);
 // Texture name of an extras textureRef (an image name or a relative URI).
 std::string TextureRefName(const std::string& reference);
 
+// boneOfJoint maps the skin's joint indices to the loader's bone indices;
+// without it JOINTS_0 and WEIGHTS_0 are not read.
 GeometryState ReadGeometry(const cgltf_mesh* mesh, const JsonValue* gtasa,
-                           std::vector<std::string>& problems);
+                           std::vector<std::string>& problems,
+                           const std::vector<int>& boneOfJoint = {});
 
 // Textures named by the materials of all geometries: filter, raster, alpha and
 // pixels, the raster looked up in the texture cache as the loader does.

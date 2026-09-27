@@ -138,7 +138,7 @@ bool TextureBinder::ReferenceFor(const std::string& name, std::string& reference
                                  std::string& error) {
     const TextureImage* texture = Resolve(name);
     if (texture == nullptr) {
-        error = "texture " + name + " is in neither vehicle.txd nor the model's dictionary";
+        error = "texture " + name + " is in no dictionary the model uses";
         return false;
     }
     if (IsShared(name)) {
