@@ -18,6 +18,7 @@
     <Filter Include="vendor\librw\src\ps2" />
     <Filter Include="game" />
     <Filter Include="model" />
+    <Filter Include="clothes" />
     <Filter Include="ped" />
     <Filter Include="ui" />
     <Filter Include="registry" />
@@ -55,6 +56,21 @@
       <Filter>convert</Filter>
     </ClCompile>
     <ClCompile Include="convert\asset_options.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
+    <ClCompile Include="convert\clothes_catalog.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
+    <ClCompile Include="convert\clothes_command.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
+    <ClCompile Include="convert\clothes_converter.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
+    <ClCompile Include="convert\clothes_model.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
+    <ClCompile Include="convert\clothes_scene.cpp">
       <Filter>convert</Filter>
     </ClCompile>
     <ClCompile Include="convert\collision_builder.cpp">
@@ -281,6 +297,15 @@
       <Filter>verify</Filter>
     </ClCompile>
     <ClCompile Include="verify\anim_verifier.cpp">
+      <Filter>verify</Filter>
+    </ClCompile>
+    <ClCompile Include="verify\clothes_compare.cpp">
+      <Filter>verify</Filter>
+    </ClCompile>
+    <ClCompile Include="verify\clothes_glb.cpp">
+      <Filter>verify</Filter>
+    </ClCompile>
+    <ClCompile Include="verify\clothes_verifier.cpp">
       <Filter>verify</Filter>
     </ClCompile>
     <ClCompile Include="verify\dff_state.cpp">
@@ -568,6 +593,12 @@
     <ClCompile Include="..\ped\ped_bones.cpp">
       <Filter>ped</Filter>
     </ClCompile>
+    <ClCompile Include="..\clothes\clothes_mesh.cpp">
+      <Filter>clothes</Filter>
+    </ClCompile>
+    <ClCompile Include="..\clothes\clothes_skeleton.cpp">
+      <Filter>clothes</Filter>
+    </ClCompile>
     <ClCompile Include="..\ped\ped_skeleton.cpp">
       <Filter>ped</Filter>
     </ClCompile>
@@ -678,6 +709,21 @@
       <Filter>convert</Filter>
     </ClInclude>
     <ClInclude Include="convert\asset_options.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\clothes_catalog.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\clothes_command.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\clothes_converter.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\clothes_model.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\clothes_scene.h">
       <Filter>convert</Filter>
     </ClInclude>
     <ClInclude Include="convert\collision_builder.h">
@@ -902,6 +948,15 @@
     <ClInclude Include="verify\anim_verifier.h">
       <Filter>verify</Filter>
     </ClInclude>
+    <ClInclude Include="verify\clothes_compare.h">
+      <Filter>verify</Filter>
+    </ClInclude>
+    <ClInclude Include="verify\clothes_glb.h">
+      <Filter>verify</Filter>
+    </ClInclude>
+    <ClInclude Include="verify\clothes_verifier.h">
+      <Filter>verify</Filter>
+    </ClInclude>
     <ClInclude Include="verify\dff_state.h">
       <Filter>verify</Filter>
     </ClInclude>
@@ -1100,6 +1155,9 @@
     </ClInclude>
     <ClInclude Include="..\ped\ped_bones.h">
       <Filter>ped</Filter>
+    </ClInclude>
+    <ClInclude Include="..\clothes\clothes_plan.h">
+      <Filter>clothes</Filter>
     </ClInclude>
     <ClInclude Include="..\ped\ped_skeleton.h">
       <Filter>ped</Filter>

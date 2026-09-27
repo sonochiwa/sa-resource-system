@@ -88,6 +88,7 @@
 
   <ItemGroup>
     <ClCompile Include="anim_tests.cpp" />
+    <ClCompile Include="clothes_tests.cpp" />
     <ClCompile Include="ResourceSystemTests.cpp" />
     <ClCompile Include="ped_tests.cpp" />
     <ClCompile Include="registry_tests.cpp" />
@@ -97,6 +98,9 @@
     <ClCompile Include="..\src\anim\anpk_writer.cpp" />
     <ClCompile Include="..\src\anim\channel_keys.cpp" />
     <ClCompile Include="..\src\anim\library.cpp" />
+    <ClCompile Include="..\src\clothes\clothes_keys.cpp" />
+    <ClCompile Include="..\src\clothes\clothes_mesh.cpp" />
+    <ClCompile Include="..\src\clothes\clothes_skeleton.cpp" />
     <ClCompile Include="..\src\model\cgltf_impl.cpp">
       <WarningLevel>Level3</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
@@ -151,6 +155,7 @@
     <ClCompile Include="..\src\registry\manifest_reader.cpp" />
     <ClCompile Include="..\src\registry\ped_ide_line.cpp" />
     <ClCompile Include="..\src\registry\vehicle_ide_line.cpp" />
+    <ClCompile Include="..\src\core\patch.cpp" />
     <ClCompile Include="..\src\core\file.cpp" />
     <ClCompile Include="..\src\core\json.cpp" />
     <ClCompile Include="..\src\core\log.cpp" />
@@ -163,6 +168,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="anim_tests.h" />
+    <ClInclude Include="clothes_tests.h" />
     <ClInclude Include="ped_tests.h" />
     <ClInclude Include="registry_tests.h" />
     <ClInclude Include="test_support.h" />

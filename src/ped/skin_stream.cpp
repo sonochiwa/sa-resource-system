@@ -51,6 +51,14 @@ std::vector<uint8_t> HAnimStream(int32_t boneId, const std::vector<HAnimNode>& n
 bool SkinStream(const model::MeshData& mesh, const std::vector<uint8_t>& boneOfJoint,
                 const std::array<model::Mat4, kStockBoneCount>& inverseBinds,
                 std::vector<uint8_t>& stream, std::string& error) {
+    return SkinStream(mesh, boneOfJoint,
+                      std::vector<model::Mat4>(inverseBinds.begin(), inverseBinds.end()), stream,
+                      error);
+}
+
+bool SkinStream(const model::MeshData& mesh, const std::vector<uint8_t>& boneOfJoint,
+                const std::vector<model::Mat4>& inverseBinds, std::vector<uint8_t>& stream,
+                std::string& error) {
     if (mesh.joints.size() != mesh.positions.size()) {
         error = "the skinned mesh has no JOINTS_0 and WEIGHTS_0";
         return false;
@@ -75,7 +83,7 @@ bool SkinStream(const model::MeshData& mesh, const std::vector<uint8_t>& boneOfJ
         maxWeights = std::max(maxWeights, influences);
     }
     stream.clear();
-    Append(stream, static_cast<uint8_t>(kStockBoneCount));
+    Append(stream, static_cast<uint8_t>(inverseBinds.size()));
     Append(stream, static_cast<uint8_t>(used.size()));
     Append(stream, static_cast<uint8_t>(maxWeights));
     Append(stream, uint8_t{0});

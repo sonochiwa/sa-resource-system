@@ -1,5 +1,6 @@
 #include "converter/validate/model_checks.h"
 
+#include "clothes/clothes_plan.h"
 #include "converter/validate/schema_text.h"
 #include "model/mesh_data.h"
 #include "ped/ped_bones.h"
@@ -80,54 +81,38 @@ size_t SkinnedMeshes(const GlbCheck& glb) {
     return count;
 }
 
-// Positions, primitive layout and index buffers of one body-shape mesh.
-struct ShapeLayout {
-    std::vector<size_t> vertexCounts;
-    std::vector<int> modes;
-    std::vector<const cgltf_material*> materials;
-    std::vector<std::vector<uint32_t>> indices;
-};
-
-ShapeLayout LayoutOf(const cgltf_mesh* mesh) {
-    ShapeLayout layout;
-    for (cgltf_size p = 0; p < mesh->primitives_count; ++p) {
-        const cgltf_primitive& primitive = mesh->primitives[p];
-        size_t vertices = 0;
-        for (cgltf_size a = 0; a < primitive.attributes_count; ++a) {
-            if (primitive.attributes[a].type == cgltf_attribute_type_position) {
-                vertices = primitive.attributes[a].data->count;
-            }
+// The loader's clothing steps (clothes_loader.cpp): joints, the three body
+// shapes read through _VERTEX_ID and compared, the Skin PLG data of each.
+void CheckClothingPipeline(const GlbCheck& glb) {
+    clothes::ClothesPlan plan;
+    std::vector<std::string> warnings;
+    std::string error;
+    if (!clothes::PlanClothes(glb.Document(), plan, warnings, error)) {
+        if (!glb.Out().AssetHasErrors()) {
+            glb.Out().Error(glb.File(), "the loader rejects the item: " + error,
+                            "keep one skin for the three body shapes, the same vertices (or "
+                            "_VERTEX_ID) and triangles in each; edit positions only");
         }
-        std::vector<uint32_t> indices;
-        for (cgltf_size i = 0; primitive.indices && i < primitive.indices->count; ++i) {
-            indices.push_back(static_cast<uint32_t>(cgltf_accessor_read_index(primitive.indices,
-                                                                              i)));
-        }
-        layout.vertexCounts.push_back(vertices);
-        layout.modes.push_back(static_cast<int>(primitive.type));
-        layout.materials.push_back(primitive.material);
-        layout.indices.push_back(std::move(indices));
+        return;
     }
-    return layout;
+    for (const std::string& warning : warnings) {
+        glb.Out().Warning(glb.File(), "the loader repairs the item: " + warning);
+    }
+    std::vector<uint8_t> nodes(plan.skeleton.nodes.size());
+    for (size_t i = 0; i < nodes.size(); ++i) {
+        nodes[i] = static_cast<uint8_t>(i);
+    }
+    for (size_t shape = 0; shape < clothes::kShapeCount; ++shape) {
+        std::vector<uint8_t> skin;
+        if (!ped::SkinStream(plan.meshes[shape], nodes, plan.skeleton.inverseBinds, skin,
+                             error)) {
+            glb.Out().Error(glb.File(), std::string(clothes::kShapeNames[shape]) +
+                                            ": the loader rejects the skin: " + error,
+                            "limit the weights to 4 per vertex and export with skinning on");
+        }
+    }
 }
 
-void CompareShapes(const GlbCheck& glb, const cgltf_node* normal, const cgltf_node* other) {
-    const ShapeLayout a = LayoutOf(normal->mesh);
-    const ShapeLayout b = LayoutOf(other->mesh);
-    const char* problem = nullptr;
-    if (a.vertexCounts != b.vertexCounts) {
-        problem = "its vertex count differs from";
-    } else if (a.modes != b.modes || a.materials != b.materials) {
-        problem = "its primitive layout (count, mode, material) differs from";
-    } else if (a.indices != b.indices) {
-        problem = "its index buffer differs from";
-    }
-    if (problem) {
-        glb.Out().Error(glb.Node(other), std::string(problem) + " " + glb.Node(normal),
-                        "the three body shapes must share vertex order and triangles: edit "
-                        "positions only, or rebuild fat and ripped from normal");
-    }
-}
 
 // The loader's ped steps (ped_loader.cpp): skeleton plan, the skinned mesh
 // appended and welded, the Skin PLG data. Skipped messages the checks above
@@ -163,10 +148,6 @@ void CheckPedPipeline(const GlbCheck& glb) {
 }
 
 }  // namespace
-
-bool IsPedBone(int32_t boneId) {
-    return FindBone(boneId) != nullptr;
-}
 
 void CheckPed(const GlbCheck& glb) {
     if (glb.Subject().manifest && (glb.Subject().manifest->BoolOr("slot", false))) {
@@ -204,11 +185,6 @@ void CheckClothing(const GlbCheck& glb) {
         const cgltf_node* node = &data.nodes[i];
         const core::JsonValue* gtasa = glb.NodeGtasa(node);
         const std::string shape = gtasa ? gtasa->StringOr("bodyShape", "") : "";
-        const int32_t bone = BoneIdOf(glb, node);
-        if (bone >= 0 && !IsPedBone(bone)) {
-            glb.Out().Error(glb.Node(node), "boneId " + std::to_string(bone) +
-                                                " is not a bone of the ped skeleton");
-        }
         if (shape.empty()) {
             continue;
         }
@@ -225,13 +201,10 @@ void CheckClothing(const GlbCheck& glb) {
                             "mark three skinned meshes as normal, fat and ripped");
         }
     }
-    if (shapes.count("normal") != 0) {
-        for (const char* shape : {"fat", "ripped"}) {
-            if (shapes.count(shape) != 0) {
-                CompareShapes(glb, shapes["normal"], shapes[shape]);
-            }
-        }
+    if (glb.Out().AssetHasErrors()) {
+        return;
     }
+    CheckClothingPipeline(glb);
 }
 
 }  // namespace validate

@@ -7,6 +7,9 @@
     <Filter Include="autotest">
       <UniqueIdentifier>{2969F4B6-9880-5D73-922D-BAB6E6812E66}</UniqueIdentifier>
     </Filter>
+    <Filter Include="clothes">
+      <UniqueIdentifier>{37383295-9568-4714-919F-9CA6D2CE5816}</UniqueIdentifier>
+    </Filter>
     <Filter Include="core">
       <UniqueIdentifier>{21F4730A-AB52-510C-8870-A88E1CCDEE7D}</UniqueIdentifier>
     </Filter>
@@ -88,6 +91,9 @@
     <ClCompile Include="autotest\autotest.cpp">
       <Filter>autotest</Filter>
     </ClCompile>
+    <ClCompile Include="autotest\clothes_test.cpp">
+      <Filter>autotest</Filter>
+    </ClCompile>
     <ClCompile Include="autotest\clump_dump.cpp">
       <Filter>autotest</Filter>
     </ClCompile>
@@ -117,6 +123,27 @@
     </ClCompile>
     <ClCompile Include="autotest\watchdog.cpp">
       <Filter>autotest</Filter>
+    </ClCompile>
+    <ClCompile Include="clothes\clothes_clump.cpp">
+      <Filter>clothes</Filter>
+    </ClCompile>
+    <ClCompile Include="clothes\clothes_index.cpp">
+      <Filter>clothes</Filter>
+    </ClCompile>
+    <ClCompile Include="clothes\clothes_keys.cpp">
+      <Filter>clothes</Filter>
+    </ClCompile>
+    <ClCompile Include="clothes\clothes_loader.cpp">
+      <Filter>clothes</Filter>
+    </ClCompile>
+    <ClCompile Include="clothes\clothes_mesh.cpp">
+      <Filter>clothes</Filter>
+    </ClCompile>
+    <ClCompile Include="clothes\clothes_skeleton.cpp">
+      <Filter>clothes</Filter>
+    </ClCompile>
+    <ClCompile Include="clothes\clothes_texture.cpp">
+      <Filter>clothes</Filter>
     </ClCompile>
     <ClCompile Include="core\code_patch.cpp">
       <Filter>core</Filter>
@@ -422,6 +449,9 @@
     <ClInclude Include="autotest\autotest.h">
       <Filter>autotest</Filter>
     </ClInclude>
+    <ClInclude Include="autotest\clothes_test.h">
+      <Filter>autotest</Filter>
+    </ClInclude>
     <ClInclude Include="autotest\clump_dump.h">
       <Filter>autotest</Filter>
     </ClInclude>
@@ -445,6 +475,24 @@
     </ClInclude>
     <ClInclude Include="autotest\watchdog.h">
       <Filter>autotest</Filter>
+    </ClInclude>
+    <ClInclude Include="clothes\clothes_clump.h">
+      <Filter>clothes</Filter>
+    </ClInclude>
+    <ClInclude Include="clothes\clothes_index.h">
+      <Filter>clothes</Filter>
+    </ClInclude>
+    <ClInclude Include="clothes\clothes_keys.h">
+      <Filter>clothes</Filter>
+    </ClInclude>
+    <ClInclude Include="clothes\clothes_loader.h">
+      <Filter>clothes</Filter>
+    </ClInclude>
+    <ClInclude Include="clothes\clothes_plan.h">
+      <Filter>clothes</Filter>
+    </ClInclude>
+    <ClInclude Include="clothes\clothes_texture.h">
+      <Filter>clothes</Filter>
     </ClInclude>
     <ClInclude Include="core\code_patch.h">
       <Filter>core</Filter>
@@ -474,6 +522,9 @@
       <Filter>game</Filter>
     </ClInclude>
     <ClInclude Include="game\anim_addresses.h">
+      <Filter>game</Filter>
+    </ClInclude>
+    <ClInclude Include="game\clothes_addresses.h">
       <Filter>game</Filter>
     </ClInclude>
     <ClInclude Include="game\executable_check.h">

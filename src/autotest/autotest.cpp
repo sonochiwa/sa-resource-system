@@ -1,6 +1,7 @@
 #include "autotest/autotest.h"
 
 #include "autotest/anim_test.h"
+#include "autotest/clothes_test.h"
 #include "autotest/ped_dump.h"
 #include "autotest/texture_set_dump.h"
 #include "autotest/vehicle_dump.h"
@@ -171,6 +172,9 @@ void RunAll() {
     if (g_listSource == kTextureSetsTest) {
         core::Log("autotest: texture sets");
         DumpTextureSets();
+    } else if (g_listSource == kClothesTest) {
+        core::Log("autotest: clothes");
+        RunClothesTest();
     } else {
         const std::vector<int32_t> models = ReadModelList(g_listSource);
         core::Log("autotest: %u models", static_cast<unsigned>(models.size()));

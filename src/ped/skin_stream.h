@@ -34,4 +34,9 @@ bool SkinStream(const model::MeshData& mesh, const std::vector<uint8_t>& boneOfJ
                 const std::array<model::Mat4, kStockBoneCount>& inverseBinds,
                 std::vector<uint8_t>& stream, std::string& error);
 
+// The same for a skeleton of any size: one bone per inverse bind matrix.
+bool SkinStream(const model::MeshData& mesh, const std::vector<uint8_t>& boneOfJoint,
+                const std::vector<model::Mat4>& inverseBinds, std::vector<uint8_t>& stream,
+                std::string& error);
+
 }  // namespace ped

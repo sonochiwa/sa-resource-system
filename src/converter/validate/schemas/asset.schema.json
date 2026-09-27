@@ -482,11 +482,36 @@
       "unevaluatedProperties": false
     },
     "clothing": {
-      "description": "Clothes item model (player.img DFF). No ID; the clothes builder loads it by name (the last path segment, as used in clothes.dat and shopping.dat). The manifest selects the clothing validation profile: three skinned mesh nodes marked bodyShape normal, fat and ripped with identical vertex count, primitive layout and index buffers, bone IDs from the player skeleton, one material whose texture is replaced by the item texture (format.md 6.2).",
+      "description": "Clothes item model (player.img DFF). No ID; the clothes builder loads it by name (the last path segment, as used in clothes.dat and shopping.dat). The manifest selects the clothing validation profile: three skinned mesh nodes marked bodyShape normal, fat and ripped sharing one skin, with identical vertex count, primitive layout and index buffers once reordered by _VERTEX_ID; untextured materials, which the builder replaces with the composited item textures (format.md 6.2). The item's textures are the folders clothes/textures/<txd>/ of PNG files named after their textures.",
       "type": "object",
       "allOf": [{ "$ref": "#/$defs/common" }],
       "properties": {
-        "type": { "const": "clothing" }
+        "type": { "const": "clothing" },
+        "clothes": {
+          "description": "Informative: what data/shopping.dat and data/clothes.dat say about the item. The engine reads those files; the loader reads none of this.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "parts": {
+              "description": "Body parts the item fills, in the clothes.dat vocabulary.",
+              "type": "array",
+              "items": { "enum": ["torso", "head", "hands", "legs", "feet", "necklace", "watch", "glasses", "hat", "extra1"] },
+              "uniqueItems": true
+            },
+            "textures": {
+              "description": "Texture dictionaries (clothes/textures/<txd>) that shopping.dat and clothes.dat pair with the item.",
+              "type": "array",
+              "items": { "type": "string", "minLength": 1, "maxLength": 23 },
+              "uniqueItems": true
+            },
+            "cutsceneModel": {
+              "description": "The item clothes.dat CUTS gives the player in cutscenes instead.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 23
+            }
+          }
+        }
       },
       "unevaluatedProperties": false
     },
