@@ -83,10 +83,12 @@ constexpr wchar_t kVanillaSwitch[] = L"RESOURCESYSTEM_VANILLA";
 constexpr wchar_t kLogNameVariable[] = L"RESOURCESYSTEM_LOG";
 
 std::wstring LogName(bool vanilla) {
-    wchar_t name[MAX_PATH] = {};
-    const DWORD length = GetEnvironmentVariableW(kLogNameVariable, name, MAX_PATH);
-    if (core::kDebugBuild && length != 0 && length < MAX_PATH) {
-        return name;
+    if constexpr (core::kDebugBuild) {
+        wchar_t name[MAX_PATH] = {};
+        const DWORD length = GetEnvironmentVariableW(kLogNameVariable, name, MAX_PATH);
+        if (length != 0 && length < MAX_PATH) {
+            return name;
+        }
     }
     return vanilla ? L"ResourceSystem.vanilla.log" : L"ResourceSystem.log";
 }
