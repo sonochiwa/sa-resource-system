@@ -31,6 +31,10 @@ bool CreateFrames(game::RpClump* clump, const std::vector<FrameSpec>& frames,
         }
         SetMatrix(frame->modelling, spec.local);
         game::SetFrameName(frame, spec.name.c_str());
+        if (!spec.hanim.empty()) {
+            game::ReadHAnimPlugin(frame, spec.hanim.data(),
+                                  static_cast<uint32_t>(spec.hanim.size()));
+        }
         if (spec.parent < 0) {
             clump->object.parent = frame;
         } else {
@@ -71,6 +75,10 @@ game::RpClump* CreateClump(const std::vector<FrameSpec>& frames,
         game::RpGeometryDestroy(atomics[i].geometry);
         if (atomics[i].matFx) {
             game::RpMatFXAtomicEnableEffects(atomic);
+        }
+        if (atomics[i].skinned) {
+            game::RpSkinAtomicSetType(atomic, atomics[i].matFx ? game::kSkinTypeMatFx
+                                                               : game::kSkinTypeGeneric);
         }
         game::RpClumpAddAtomic(clump, atomic);
     }

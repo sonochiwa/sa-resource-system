@@ -32,7 +32,31 @@
 // breakable fragments, night colours, pipelines and UV animations are fed
 // through the plugins' stream readers. Weapons and hier clumps keep the
 // engine's shared collision models.
+//
+// Peds load the same way. Their joints carry the stock bone IDs; the loader
+// sorts them into the HAnim order of male01, which the engine's static
+// animation groups are bound to, creates the frames in the vanilla frame
+// order, and feeds the bone IDs, the hierarchy's node table and the skin
+// (weights, bone indices, inverse bind matrices) through the HAnim and skin
+// plugins' own stream readers, so CPedModelInfo::SetClump receives the
+// objects a ped DFF would give.
+//
+// Animation libraries are glb files with one glTF animation per clip.
+// Streamed animation blocks read their library through the virtual image,
+// ped.ifp and cutscene IFPs are swapped for their library when they load;
+// either way the library is written out as the IFP package the game's own
+// loader reads, with the converter's axis and time changes undone, so the
+// game builds the same hierarchies it builds from the IFP.
+//
+// The model-less texture dictionaries (fonts, HUD, menus, loading screens,
+// radar tiles, particles, effects, grass, script sprites) are PNG folders
+// with a textureSet manifest naming the vanilla TXD. When the game loads such
+// a TXD by path, or streams a radar tile, the dictionary is built from the
+// folder of the highest layer instead. The fonts and the HUD load while
+// RenderWare starts, so these hooks go live with the others and the folder
+// scan runs before the registry scan.
 
+#include "anim/load_hook.h"
 #include "autotest/autotest.h"
 #include "autotest/content_test.h"
 #include "core/hook.h"
@@ -48,7 +72,9 @@
 #include "registry/content_scan.h"
 #include "registry/level_hooks.h"
 #include "registry/model_feed.h"
-#include "vehicle/streaming_hooks.h"
+#include "streaming/streaming_hooks.h"
+#include "ui/dictionary_hooks.h"
+#include "ui/texture_sets.h"
 #include "vfs/streaming_binding.h"
 
 #include <windows.h>
@@ -60,7 +86,7 @@ namespace {
 constexpr wchar_t kVanillaSwitch[] = L"RESOURCESYSTEM_VANILLA";
 
 // Asset types the object loader builds; their TXDs go through the TXD hooks
-// of the vehicle streaming hooks, so they are served only with those.
+// of the streaming hooks, so they are served only with those.
 constexpr registry::AssetType kObjectTypes[] = {
     registry::AssetType::kObject, registry::AssetType::kTimedObject,
     registry::AssetType::kAnimatedObject, registry::AssetType::kClump,
@@ -98,8 +124,10 @@ DWORD WINAPI Initialize(LPVOID) {
         core::Log("%ls is set: models load from the IMG archives", kVanillaSwitch);
     } else {
         queued = CreateContentHooks();
-        if (vehicle::CreateStreamingHooks()) {
+        queued = ui::CreateDictionaryHooks() || queued;
+        if (streaming::CreateStreamingHooks()) {
             registry::SetServed(registry::AssetType::kVehicle);
+            registry::SetServed(registry::AssetType::kPed);
             queued = true;
             if (object::CreateObjectHooks()) {
                 for (const registry::AssetType type : kObjectTypes) {
@@ -108,6 +136,9 @@ DWORD WINAPI Initialize(LPVOID) {
             }
         }
     }
+    // Without content (the vanilla pass) the hooks only report each block
+    // that loads, for the autotest.
+    queued = anim::CreateAnimationHooks(!vanilla) || queued;
     if constexpr (core::kDebugBuild) {
         queued = autotest::CreateContentTestHooks() || autotest::CreateAutotestHooks() || queued;
     }
@@ -115,6 +146,7 @@ DWORD WINAPI Initialize(LPVOID) {
         core::ApplyQueuedHooks();
     }
     if (!vanilla) {
+        ui::ScanTextureSets(core::GameDirectory());
         registry::ScanContent(core::GameDirectory());
     }
     return 0;

@@ -1,6 +1,9 @@
 #include "autotest/autotest.h"
 
+#include "autotest/anim_test.h"
 #include "autotest/object_dump.h"
+#include "autotest/ped_dump.h"
+#include "autotest/texture_set_dump.h"
 #include "autotest/vehicle_dump.h"
 #include "autotest/watchdog.h"
 #include "core/file.h"
@@ -13,6 +16,7 @@
 #include "game/game_api.h"
 #include "game/object_api.h"
 #include "object/object_loader.h"
+#include "ped/ped_loader.h"
 #include "vehicle/vehicle_loader.h"
 
 #include <windows.h>
@@ -27,9 +31,16 @@ namespace {
 
 constexpr wchar_t kVariable[] = L"RESOURCESYSTEM_AUTOTEST";
 constexpr wchar_t kAllVehicles[] = L"all-vehicles";
+constexpr wchar_t kAllPeds[] = L"all-peds";
+// The animation test of anim_test.h instead of a model list.
+constexpr wchar_t kAnimations[] = L"anims";
 // The vehicle IDs of vehicles.ide.
 constexpr int32_t kFirstVehicleId = 400;
 constexpr int32_t kLastVehicleId = 611;
+// The peds.ide IDs with a DFF: 0 is the player, built from clothes, and
+// 290-299 are the special slots scripts fill by name.
+constexpr int32_t kFirstPedId = 1;
+constexpr int32_t kLastPedId = 289;
 // A list line "stay <seconds>" keeps the new game running after the dumps.
 constexpr char kStayDirective[] = "stay ";
 // How often the game time left is logged while staying.
@@ -50,11 +61,11 @@ std::wstring ReadVariable() {
     return length > 0 && length < MAX_PATH ? std::wstring(value, length) : std::wstring();
 }
 
-std::vector<int32_t> AllVehicles() {
+std::vector<int32_t> ModelsInRange(int32_t first, int32_t last, bool (*isKind)(void*)) {
     std::vector<int32_t> models;
-    for (int32_t id = kFirstVehicleId; id <= kLastVehicleId; ++id) {
+    for (int32_t id = first; id <= last; ++id) {
         void* modelInfo = game::ModelInfo(id);
-        if (modelInfo && game::IsVehicleModel(modelInfo)) {
+        if (modelInfo && isKind(modelInfo)) {
             models.push_back(id);
         }
     }
@@ -63,7 +74,10 @@ std::vector<int32_t> AllVehicles() {
 
 std::vector<int32_t> ReadModelList(const std::wstring& source) {
     if (source == kAllVehicles) {
-        return AllVehicles();
+        return ModelsInRange(kFirstVehicleId, kLastVehicleId, game::IsVehicleModel);
+    }
+    if (source == kAllPeds) {
+        return ModelsInRange(kFirstPedId, kLastPedId, game::IsPedModel);
     }
     std::vector<uint8_t> bytes;
     if (!core::ReadWholeFile(source, bytes)) {
@@ -100,8 +114,10 @@ void Release(int32_t modelId) {
         return;
     }
     const int32_t txd = game::ModelTxdIndex(modelInfo);
+    const std::vector<int32_t> remaps =
+        game::IsVehicleModel(modelInfo) ? RemapTxdSlots(modelId) : std::vector<int32_t>();
     game::RemoveModel(modelId);
-    for (const int32_t slot : RemapTxdSlots(modelId)) {
+    for (const int32_t slot : remaps) {
         if (game::TxdDictionary(slot) && game::TxdRefCount(slot) == 0) {
             game::RemoveModel(game::kTxdStreamingBase + slot);
         }
@@ -135,15 +151,28 @@ bool IsObjectModel(void* modelInfo) {
            type == game::kModelInfoTypeWeapon || type == game::kModelInfoTypeClump;
 }
 
+void TestPed(int32_t modelId) {
+    const DWORD start = GetTickCount();
+    game::RequestModel(modelId, game::kStreamingGameRequired);
+    game::LoadAllRequestedModels(false);
+    DumpPedModel(modelId, ped::LoadedFromAsset(modelId) ? "glb" : "dff");
+    Release(modelId);
+    core::Log("autotest: model %d done in %lu ms", modelId, GetTickCount() - start);
+}
+
 void TestModel(int32_t modelId) {
     void* modelInfo = game::ModelInfo(modelId);
+    if (modelInfo && game::IsPedModel(modelInfo)) {
+        TestPed(modelId);
+        return;
+    }
     if (!modelInfo || !game::IsVehicleModel(modelInfo)) {
         static const bool objectSites = game::VerifyObjectSites();
         if (modelInfo && objectSites && IsObjectModel(modelInfo)) {
             TestObject(modelId);
             return;
         }
-        core::Log("autotest: model %d is not a vehicle, skipped", modelId);
+        core::Log("autotest: model %d is no vehicle, ped, object or weapon; skipped", modelId);
         return;
     }
     const DWORD start = GetTickCount();
@@ -163,10 +192,15 @@ void TestModel(int32_t modelId) {
 void RunAll() {
     g_done = true;
     StopWatchdog();
-    const std::vector<int32_t> models = ReadModelList(g_listSource);
-    core::Log("autotest: %u models", static_cast<unsigned>(models.size()));
-    for (const int32_t modelId : models) {
-        TestModel(modelId);
+    if (g_listSource == kTextureSetsTest) {
+        core::Log("autotest: texture sets");
+        DumpTextureSets();
+    } else {
+        const std::vector<int32_t> models = ReadModelList(g_listSource);
+        core::Log("autotest: %u models", static_cast<unsigned>(models.size()));
+        for (const int32_t modelId : models) {
+            TestModel(modelId);
+        }
     }
     if (g_staySeconds > 0) {
         core::Log("autotest: staying in the game for %lu s", g_staySeconds);
@@ -230,11 +264,18 @@ void __cdecl UpdatePadsHook() {
     }
     game::SkipToNewGame();
     g_updatePads();
+    if (g_listSource == kAnimations) {
+        DriveAnimationTestPad();
+    }
 }
 
 void __cdecl GameProcessHook() {
-    if (!g_done) {
+    if (!g_done && g_listSource != kAnimations) {
         RunAll();
+    } else if (!g_done && RunAnimationTestFrame()) {
+        g_done = true;
+        core::Log("autotest: finished");
+        game::RequestQuit();
     } else if (g_stayEnd != 0) {
         Stay();
     }
@@ -257,6 +298,9 @@ bool CreateAutotestHooks() {
     // state only means the movies or the menu may already have begun, which
     // SkipToNewGame still ends.
     core::Log("autotest: game state %d when the hooks were created", game::GameState());
+    if (g_listSource == kAnimations) {
+        StartAnimationTest();
+    }
     AddVectoredExceptionHandler(0, LogAccessViolation);
     // Other plugins in the target setup detour CPad::UpdatePads too; the
     // autotest chains through theirs.

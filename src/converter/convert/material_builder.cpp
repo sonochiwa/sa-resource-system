@@ -302,7 +302,7 @@ bool MaterialBuilder::MaterialFor(const SourceMaterial& material, const std::str
         }
         if (result.baseColorTexture < 0) {
             notes.push_back(where + ": texture " + material.texture +
-                            " is in neither vehicle.txd nor the model's dictionary; dropped");
+                            " is in no dictionary the model uses; dropped");
         } else {
             textureAlpha = textures.Resolve(material.texture)->hasAlpha;
         }

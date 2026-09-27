@@ -4,8 +4,8 @@
 #include "converter/convert/mesh_builder.h"
 #include "converter/convert/object_scene.h"
 #include "converter/convert/transform.h"
+#include "converter/verify/dff_state.h"
 #include "converter/verify/object_effect_keys.h"
-#include "converter/verify/reference_state.h"
 
 #include <cmath>
 #include <map>

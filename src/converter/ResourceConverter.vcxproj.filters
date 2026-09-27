@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
+    <Filter Include="anim" />
+    <Filter Include="core" />
     <Filter Include="convert" />
     <Filter Include="formats" />
     <Filter Include="gltf" />
@@ -130,6 +132,30 @@
     <ClCompile Include="convert\paintjob_builder.cpp">
       <Filter>convert</Filter>
     </ClCompile>
+    <ClCompile Include="convert\ped_bones.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
+    <ClCompile Include="convert\ped_catalog.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
+    <ClCompile Include="convert\ped_command.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
+    <ClCompile Include="convert\ped_converter.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
+    <ClCompile Include="convert\ped_definition.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
+    <ClCompile Include="convert\ped_manifest.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
+    <ClCompile Include="convert\ped_scene.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
+    <ClCompile Include="convert\skeleton_extras.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
     <ClCompile Include="convert\surface_names.cpp">
       <Filter>convert</Filter>
     </ClCompile>
@@ -149,6 +175,15 @@
       <Filter>convert</Filter>
     </ClCompile>
     <ClCompile Include="convert\vehicle_command.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
+    <ClCompile Include="convert\ui_command.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
+    <ClCompile Include="convert\ui_sources.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
+    <ClCompile Include="convert\ui_texture_set.cpp">
       <Filter>convert</Filter>
     </ClCompile>
     <ClCompile Include="convert\vehicle_converter.cpp">
@@ -203,6 +238,9 @@
     <ClCompile Include="formats\rw_chunk.cpp">
       <Filter>formats</Filter>
     </ClCompile>
+    <ClCompile Include="formats\skin_plugins.cpp">
+      <Filter>formats</Filter>
+    </ClCompile>
     <ClCompile Include="formats\texture_native.cpp">
       <Filter>formats</Filter>
     </ClCompile>
@@ -251,7 +289,40 @@
     <ClCompile Include="verify\anim_key_compare.cpp">
       <Filter>verify</Filter>
     </ClCompile>
+    <ClCompile Include="..\anim\anp3_writer.cpp">
+      <Filter>anim</Filter>
+    </ClCompile>
+    <ClCompile Include="..\anim\anpk_writer.cpp">
+      <Filter>anim</Filter>
+    </ClCompile>
+    <ClCompile Include="..\anim\channel_keys.cpp">
+      <Filter>anim</Filter>
+    </ClCompile>
+    <ClCompile Include="..\anim\library.cpp">
+      <Filter>anim</Filter>
+    </ClCompile>
+    <ClCompile Include="..\core\json.cpp">
+      <Filter>core</Filter>
+    </ClCompile>
+    <ClCompile Include="verify\anim_rebuild.cpp">
+      <Filter>verify</Filter>
+    </ClCompile>
     <ClCompile Include="verify\anim_verifier.cpp">
+      <Filter>verify</Filter>
+    </ClCompile>
+    <ClCompile Include="verify\dff_state.cpp">
+      <Filter>verify</Filter>
+    </ClCompile>
+    <ClCompile Include="verify\ped_compare.cpp">
+      <Filter>verify</Filter>
+    </ClCompile>
+    <ClCompile Include="verify\ped_state.cpp">
+      <Filter>verify</Filter>
+    </ClCompile>
+    <ClCompile Include="verify\ped_verifier.cpp">
+      <Filter>verify</Filter>
+    </ClCompile>
+    <ClCompile Include="verify\ui_verifier.cpp">
       <Filter>verify</Filter>
     </ClCompile>
     <ClCompile Include="verify\geometry_compare.cpp">
@@ -513,6 +584,9 @@
     <ClInclude Include="convert\data_converter.h">
       <Filter>convert</Filter>
     </ClInclude>
+    <ClInclude Include="convert\data_sections.h">
+      <Filter>convert</Filter>
+    </ClInclude>
     <ClInclude Include="convert\dff_model.h">
       <Filter>convert</Filter>
     </ClInclude>
@@ -582,6 +656,30 @@
     <ClInclude Include="convert\paintjob_builder.h">
       <Filter>convert</Filter>
     </ClInclude>
+    <ClInclude Include="convert\ped_bones.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\ped_catalog.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\ped_command.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\ped_converter.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\ped_definition.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\ped_manifest.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\ped_scene.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\skeleton_extras.h">
+      <Filter>convert</Filter>
+    </ClInclude>
     <ClInclude Include="convert\surface_names.h">
       <Filter>convert</Filter>
     </ClInclude>
@@ -601,6 +699,15 @@
       <Filter>convert</Filter>
     </ClInclude>
     <ClInclude Include="convert\vehicle_command.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\ui_command.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\ui_sources.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\ui_texture_set.h">
       <Filter>convert</Filter>
     </ClInclude>
     <ClInclude Include="convert\vehicle_converter.h">
@@ -652,6 +759,9 @@
     <ClInclude Include="formats\rw_chunk.h">
       <Filter>formats</Filter>
     </ClInclude>
+    <ClInclude Include="formats\skin_plugins.h">
+      <Filter>formats</Filter>
+    </ClInclude>
     <ClInclude Include="formats\texture_native.h">
       <Filter>formats</Filter>
     </ClInclude>
@@ -696,7 +806,40 @@
     <ClInclude Include="verify\anim_key_compare.h">
       <Filter>verify</Filter>
     </ClInclude>
+    <ClInclude Include="..\anim\anp3_writer.h">
+      <Filter>anim</Filter>
+    </ClInclude>
+    <ClInclude Include="..\anim\anpk_writer.h">
+      <Filter>anim</Filter>
+    </ClInclude>
+    <ClInclude Include="..\anim\channel_keys.h">
+      <Filter>anim</Filter>
+    </ClInclude>
+    <ClInclude Include="..\anim\library.h">
+      <Filter>anim</Filter>
+    </ClInclude>
+    <ClInclude Include="..\core\json.h">
+      <Filter>core</Filter>
+    </ClInclude>
+    <ClInclude Include="verify\anim_rebuild.h">
+      <Filter>verify</Filter>
+    </ClInclude>
     <ClInclude Include="verify\anim_verifier.h">
+      <Filter>verify</Filter>
+    </ClInclude>
+    <ClInclude Include="verify\dff_state.h">
+      <Filter>verify</Filter>
+    </ClInclude>
+    <ClInclude Include="verify\ped_compare.h">
+      <Filter>verify</Filter>
+    </ClInclude>
+    <ClInclude Include="verify\ped_state.h">
+      <Filter>verify</Filter>
+    </ClInclude>
+    <ClInclude Include="verify\ped_verifier.h">
+      <Filter>verify</Filter>
+    </ClInclude>
+    <ClInclude Include="verify\ui_verifier.h">
       <Filter>verify</Filter>
     </ClInclude>
     <ClInclude Include="verify\glb_parts.h">

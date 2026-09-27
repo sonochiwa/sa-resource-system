@@ -75,6 +75,18 @@ void SetModelIsDeletable(int32_t modelId);
 // Debug autotest only (its site is verified there).
 void RemoveModel(int32_t modelId);
 
+bool IsPedModel(void* modelInfo);
+
+// HAnim frame data (bone ID, and the node table of a hierarchy) and skin
+// geometry data in the DFF stream layout, fed through the plugins' own
+// stream readers so the objects are built as from a DFF.
+void ReadHAnimPlugin(RwFrame* frame, const void* data, uint32_t length);
+void ReadSkinPlugin(RpGeometry* geometry, const void* data, uint32_t length);
+
+// A frame's HAnim bone ID (-1 without one) and the hierarchy it carries.
+int32_t FrameBoneId(const RwFrame* frame);
+RpHAnimHierarchy* FrameHierarchy(const RwFrame* frame);
+
 // Debug autotest only (the sites are verified there): locks a raster level
 // for reading, with the level's size in the raster fields, and the
 // D3DFORMAT of the raster.

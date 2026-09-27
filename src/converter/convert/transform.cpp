@@ -265,4 +265,13 @@ Matrix4 RigidPart(const Matrix4& matrix) {
     return result;
 }
 
+Matrix4 SetJointTransform(const Matrix4& gtaLocal, gltf::Node& node) {
+    SetNodeTransform(GtaToGltf(gtaLocal), node);
+    if (node.hasMatrix) {
+        node.hasMatrix = false;
+        SetNodeTransform(RigidPart(GtaToGltf(gtaLocal)), node);
+    }
+    return NodeMatrix(node);
+}
+
 }

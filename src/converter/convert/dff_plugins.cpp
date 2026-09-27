@@ -41,6 +41,12 @@ bool ReadFramePlugins(const formats::DffFrame& frame, size_t index, SourceModel&
                 return false;
             }
             target.name = name.name;
+        } else if (plugin.id == kPluginHAnim) {
+            target.hasHAnim = true;
+            if (!Check(formats::ParseHAnimFrame(plugin.data, target.hanim), Where("frame", index),
+                       "HAnim", error)) {
+                return false;
+            }
         } else {
             NoteUnsupported(model, Where("frame", index), plugin.id);
         }
@@ -60,6 +66,9 @@ bool ReadGeometryPlugins(const formats::DffGeometry& geometry, size_t index, Sou
             status = formats::ParseEffects2d(plugin.data, target.effects);
         } else if (plugin.id == kPluginBreakableModel) {
             status = formats::ParseBreakable(plugin.data, target.breakable);
+        } else if (plugin.id == kPluginSkin) {
+            target.hasSkin = true;
+            status = formats::ParseSkin(plugin.data, geometry.vertices, target.skin);
         } else if (plugin.id != kPluginBinMesh) {
             NoteUnsupported(model, where, plugin.id);
         }

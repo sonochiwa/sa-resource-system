@@ -4,11 +4,17 @@
     <Filter Include="src">
       <UniqueIdentifier>{C202D925-8342-8CAB-FBAC-54DFA101AD31}</UniqueIdentifier>
     </Filter>
+    <Filter Include="src\anim">
+      <UniqueIdentifier>{4E2A9D17-6C3B-4F58-A1D0-8B7E5C2F9A36}</UniqueIdentifier>
+    </Filter>
     <Filter Include="src\collision">
       <UniqueIdentifier>{3E8B51D2-6C47-4A09-B1F3-8D2E5A7C9B64}</UniqueIdentifier>
     </Filter>
     <Filter Include="src\core">
       <UniqueIdentifier>{B1AEBD49-B34D-C199-0EA8-5396F454F529}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\model">
+      <UniqueIdentifier>{9D6F1B28-3E4A-4C7D-8F05-2A1B6E9C4D73}</UniqueIdentifier>
     </Filter>
     <Filter Include="src\registry">
       <UniqueIdentifier>{11F294CA-48BA-09FD-B73F-F7248F16C09A}</UniqueIdentifier>
@@ -27,13 +33,26 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="ResourceSystemTests.cpp" />
+    <ClCompile Include="anim_tests.cpp" />
     <ClCompile Include="collision_tests.cpp" />
+    <ClCompile Include="ResourceSystemTests.cpp" />
     <ClCompile Include="registry_tests.cpp" />
     <ClCompile Include="test_support.cpp" />
     <ClCompile Include="vfs_tests.cpp" />
-    <ClCompile Include="..\src\collision\col_entry.cpp">
-      <Filter>src\collision</Filter>
+    <ClCompile Include="..\src\anim\anp3_writer.cpp">
+      <Filter>src\anim</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\anim\anpk_writer.cpp">
+      <Filter>src\anim</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\anim\channel_keys.cpp">
+      <Filter>src\anim</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\anim\library.cpp">
+      <Filter>src\anim</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\model\cgltf_impl.cpp">
+      <Filter>src\model</Filter>
     </ClCompile>
     <ClCompile Include="..\src\vfs\file_index.cpp">
       <Filter>src\vfs</Filter>
@@ -77,6 +96,9 @@
     <ClCompile Include="..\src\registry\vehicle_ide_line.cpp">
       <Filter>src\registry</Filter>
     </ClCompile>
+    <ClCompile Include="..\src\collision\col_entry.cpp">
+      <Filter>src\collision</Filter>
+    </ClCompile>
     <ClCompile Include="..\src\core\file.cpp">
       <Filter>src\core</Filter>
     </ClCompile>
@@ -94,6 +116,7 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="anim_tests.h" />
     <ClInclude Include="collision_tests.h" />
     <ClInclude Include="registry_tests.h" />
     <ClInclude Include="test_support.h" />

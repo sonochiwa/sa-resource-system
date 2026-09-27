@@ -133,6 +133,7 @@ AnimationKeys ConvertKeys(const formats::IfpSequence& sequence, bool anpk,
         const bool isFirst = keys.times.empty();
         if (isFirst) {
             first = frame.time;
+            keys.start = first;
             adjustments.shiftedSequences += first != 0.0f ? 1 : 0;
         }
         bool raised = false;

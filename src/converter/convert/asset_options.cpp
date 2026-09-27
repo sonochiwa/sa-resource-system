@@ -20,6 +20,8 @@ struct Category {
 const Category kCategories[] = {
     {"vehicles", &AssetOptions::allVehicles, &AssetOptions::vehicles},
     {"anims", &AssetOptions::allAnimations, &AssetOptions::animations},
+    {"peds", &AssetOptions::allPeds, &AssetOptions::peds},
+    {"texturesets", &AssetOptions::allTextureSets, &AssetOptions::textureSets},
     {"objects", &AssetOptions::allObjects, &AssetOptions::objects},
     {"weapons", &AssetOptions::allWeapons, &AssetOptions::weapons},
     {"collision", &AssetOptions::allCollision, &AssetOptions::collisionArchives},
@@ -106,6 +108,14 @@ bool SelectsVehicles(const AssetOptions& options) {
 
 bool SelectsAnimations(const AssetOptions& options) {
     return !options.assetsGiven || options.allAnimations || !options.animations.empty();
+}
+
+bool SelectsPeds(const AssetOptions& options) {
+    return !options.assetsGiven || options.allPeds || !options.peds.empty();
+}
+
+bool SelectsTextureSets(const AssetOptions& options) {
+    return !options.assetsGiven || options.allTextureSets || !options.textureSets.empty();
 }
 
 bool SelectsObjects(const AssetOptions& options) {

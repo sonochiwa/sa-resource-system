@@ -3,6 +3,8 @@
 #include "converter/convert/asset_options.h"
 #include "converter/convert/object_command.h"
 #include "converter/verify/anim_verifier.h"
+#include "converter/verify/ped_verifier.h"
+#include "converter/verify/ui_verifier.h"
 #include "converter/verify/vehicle_verifier.h"
 
 #include <cstdio>
@@ -18,8 +20,10 @@ struct AssetType {
 
 const AssetType kAssetTypes[] = {
     {convert::SelectsAnimations, verify::VerifyAnimationAssets},
+    {convert::SelectsPeds, verify::VerifyPedAssets},
     {convert::SelectsVehicles, verify::VerifyVehicleAssets},
     {convert::SelectsObjects, convert::VerifyObjectAssets},
+    {convert::SelectsTextureSets, verify::VerifyTextureSetAssets},
 };
 
 }

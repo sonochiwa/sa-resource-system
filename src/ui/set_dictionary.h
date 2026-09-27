@@ -1,0 +1,19 @@
+#pragma once
+
+#include "ui/texture_sets.h"
+
+#include <cstdint>
+#include <vector>
+
+namespace ui {
+
+// The TXD file of a texture folder, in the form CTxdStore::LoadTxd reads:
+// one texture per PNG, named like the file, its raster built by the texture
+// cache from the manifest's compression and mipmaps, its filter and
+// addressing from filter, wrapU and wrapV (asset.schema.json
+// textureSettings: the texture's entry over defaults over the built-in
+// values auto, no mipmaps, linear, repeat). A folder without PNG files is
+// an empty dictionary, as some vanilla TXDs are. Empty when no PNG decodes.
+std::vector<uint8_t> BuildSetDictionary(const TextureSet& set);
+
+}  // namespace ui

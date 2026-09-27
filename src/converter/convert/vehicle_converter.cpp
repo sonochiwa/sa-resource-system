@@ -14,7 +14,6 @@
 #include "converter/file_io.h"
 #include "converter/gltf/glb_writer.h"
 
-#include <system_error>
 
 namespace convert {
 
@@ -22,16 +21,6 @@ namespace {
 
 constexpr const char* kSharedVehicleTxd = "models/generic/vehicle.txd";
 constexpr const char* kGenerator = "ResourceConverter";
-
-bool MakeDirectories(const std::filesystem::path& directory, std::string& error) {
-    std::error_code code;
-    std::filesystem::create_directories(directory, code);
-    if (code) {
-        error = "cannot create " + PathToUtf8(directory) + ": " + code.message();
-        return false;
-    }
-    return true;
-}
 
 bool LoadModelTextures(GameFiles& files, LibrwSession& session, const std::string& txd,
                        TextureDictionary& dictionary, std::string& error) {

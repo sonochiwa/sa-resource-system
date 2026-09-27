@@ -10,6 +10,7 @@
 #include "converter/file_io.h"
 #include "converter/gltf/glb_reader.h"
 #include "converter/json_reader.h"
+#include "converter/verify/dff_state.h"
 #include "converter/verify/glb_state.h"
 #include "converter/verify/reference_state.h"
 #include "converter/verify/state_compare.h"

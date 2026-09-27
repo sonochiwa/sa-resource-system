@@ -4,8 +4,8 @@
 #include <string>
 #include <vector>
 
-// The vehicle assets of the registry in the form the vehicle loader reads:
-// every layer's vehicles after override and ID assignment.
+// The vehicle and ped assets of the registry in the form their loaders read:
+// every layer's assets after override and ID assignment.
 namespace vfs {
 
 struct VehicleAsset {
@@ -18,6 +18,13 @@ struct VehicleAsset {
     std::vector<std::vector<int>> colors;
 };
 
+struct PedAsset {
+    int32_t legacyId;
+    std::string modelName;
+    std::wstring directory;
+    std::wstring glbPath;
+};
+
 // The game directory, which holds every layer (content\base, mods and the
 // zip extractions in cache); uri images must stay inside it.
 const std::wstring& ContentRoot();
@@ -25,5 +32,8 @@ const std::wstring& ContentRoot();
 // nullptr until the content scan has finished.
 const VehicleAsset* FindVehicle(int32_t legacyId);
 const std::vector<VehicleAsset>& Vehicles();
+
+const PedAsset* FindPed(int32_t legacyId);
+const std::vector<PedAsset>& Peds();
 
 }  // namespace vfs

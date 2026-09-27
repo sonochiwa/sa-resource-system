@@ -122,6 +122,8 @@ struct Node {
     std::string name;
     std::vector<int> children;
     int mesh = -1;
+    // Skin of the mesh; skinned mesh nodes only.
+    int skin = -1;
     int light = -1;
     // A matrix (column-major) is written only for transforms that are not a
     // rotation and positive scale.
@@ -150,6 +152,7 @@ enum class AnimationPath {
 struct AnimationSampler {
     int input = -1;
     int output = -1;
+    std::string extras;
 };
 
 struct AnimationChannel {
@@ -162,6 +165,7 @@ struct Animation {
     std::string name;
     std::vector<AnimationSampler> samplers;
     std::vector<AnimationChannel> channels;
+    std::string extras;
 };
 
 class Document {

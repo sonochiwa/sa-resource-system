@@ -36,6 +36,15 @@ struct AssetOptions {
     // starting at the i-th, so n processes can share the work.
     uint32_t shard = 0;
     uint32_t shards = 1;
+    // Ped model names from --asset peds/<name>.
+    std::vector<std::string> peds;
+    // --asset peds: every ped.
+    bool allPeds = false;
+    // Texture set names from --asset texturesets/<name>: the folder name (hud,
+    // radar00, ld_beat, ...).
+    std::vector<std::string> textureSets;
+    // --asset texturesets: every model-less texture dictionary.
+    bool allTextureSets = false;
     // At least one --asset was given; without one every asset is selected.
     bool assetsGiven = false;
     bool verify = false;
@@ -48,9 +57,12 @@ struct AssetOptions {
 bool ParseAssetOptions(const std::vector<std::wstring>& args, bool allowVerify, bool allowGlb,
                        AssetOptions& options, std::string& error);
 
-// True when the options select any vehicle or animation library.
+// True when the options select any vehicle, animation library, ped or texture
+// set.
 bool SelectsVehicles(const AssetOptions& options);
 bool SelectsAnimations(const AssetOptions& options);
+bool SelectsPeds(const AssetOptions& options);
+bool SelectsTextureSets(const AssetOptions& options);
 // True when the options select any world object or weapon.
 bool SelectsObjects(const AssetOptions& options);
 // True when the options select the collision cache seed.

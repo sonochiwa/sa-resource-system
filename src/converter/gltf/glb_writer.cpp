@@ -299,8 +299,10 @@ private:
         data.lights_count = lights.size();
     }
 
+    // Skins are sized here, before FillSkins, because nodes point at them.
     void FillNodes() {
         nodes.resize(document.nodes.size());
+        skins.resize(document.skins.size());
         size_t childCount = 0;
         for (const Node& node : document.nodes) {
             childCount += node.children.size();
@@ -317,6 +319,7 @@ private:
                 children[nextChild++] = &nodes[static_cast<size_t>(child)];
             }
             target.mesh = source.mesh >= 0 ? &meshes[static_cast<size_t>(source.mesh)] : nullptr;
+            target.skin = source.skin >= 0 ? &skins[static_cast<size_t>(source.skin)] : nullptr;
             target.light = source.light >= 0 ? &lights[static_cast<size_t>(source.light)] : nullptr;
             FillTransform(source, target);
             target.extras = Extras(source.extras);
@@ -343,7 +346,6 @@ private:
     }
 
     void FillSkins() {
-        skins.resize(document.skins.size());
         size_t jointCount = 0;
         for (const Skin& skin : document.skins) {
             jointCount += skin.joints.size();
@@ -383,6 +385,7 @@ private:
             const Animation& source = document.animations[i];
             cgltf_animation& target = animations[i];
             target.name = Name(source.name);
+            target.extras = Extras(source.extras);
             target.samplers = animationSamplers.data() + nextSampler;
             target.samplers_count = source.samplers.size();
             for (const AnimationSampler& sampler : source.samplers) {
@@ -390,6 +393,7 @@ private:
                 out.input = &accessors[static_cast<size_t>(sampler.input)];
                 out.output = &accessors[static_cast<size_t>(sampler.output)];
                 out.interpolation = cgltf_interpolation_type_linear;
+                out.extras = Extras(sampler.extras);
             }
             target.channels = animationChannels.data() + nextChannel;
             target.channels_count = source.channels.size();

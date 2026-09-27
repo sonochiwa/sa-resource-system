@@ -73,6 +73,12 @@ inline constexpr core::CodeSite kRwFunctions[] = {
     Site("RwStreamFindChunk", 0x7ED2D0, "\x83\xEC\x0C\x8D\x44\x24\x04\x8D"),
     Site("RwStreamReadChunkHeaderInfo", 0x7ED590, "\x83\xEC\x0C\x8D\x44\x24\x08\x8D"),
     Site("RwStreamSkip", 0x7ECD00, "\x8B\x44\x24\x08\x83\xEC\x08\x85"),
+    // RpSkinAtomicSetType: push esi; mov esi,[esp+0Ch]; push rwID_MATERIALEFFECTSPLUGIN
+    Site("RpSkinAtomicSetType", 0x7C7830, "\x56\x8B\x74\x24\x0C\x68\x20\x01\x00\x00"),
+    // RpSkinGeometryGetSkin: mov ecx,[skinGeometryPluginOffset]
+    Site("RpSkinGeometryGetSkin", 0x7C7550, "\x8B\x44\x24\x04\x8B\x0D\xA8\x78\xC9\x00"),
+    // RpSkinAtomicGetHAnimHierarchy: mov ecx,[skinAtomicPluginOffset]
+    Site("RpSkinAtomicGetHAnimHierarchy", 0x7C7540, "\x8B\x44\x24\x04\x8B\x0D\xA4\x78\xC9\x00"),
 };
 
 // Game functions and plugin callbacks.
@@ -111,6 +117,11 @@ inline constexpr core::CodeSite kGameFunctions[] = {
     Site("RpGeometryGet2dFxCount", 0x4C4340, "\x8B\x44\x24\x04\x8B\x0D\xE0\xA1\xC3\x00"),
     // CVehicleModelInfo::FindTextureCB: mov eax,[vehicleTxd]
     Site("CVehicleModelInfo::FindTextureCB", 0x4C7510, "\xA1\x88\xE6\xB4\x00\x83\xEC\x20"),
+    // Frame plugin 0x11E (HAnim) stream reader, registered by RpHAnimPluginAttach:
+    // sub esp,0Ch; mov eax,[hAnimFramePluginOffset]; push ebx
+    Site("HAnim frame plugin stream reader", 0x7C4A00, "\x83\xEC\x0C\xA1\xC8\xB8\xC9\x00\x53"),
+    // Geometry plugin 0x116 (skin) stream reader, registered by RpSkinPluginAttach.
+    Site("Skin geometry plugin stream reader", 0x7C6D20, "\x81\xEC\x14\x02\x00\x00\x53\x55\x56"),
 };
 
 // Indices into the tables above, in the same order.
@@ -125,7 +136,8 @@ enum RwFunction : size_t {
     kRpMatFXMaterialGetEnvMapTexture, kRpMatFXMaterialGetEnvMapCoefficient, kRwTextureRead,
     kRwTextureDestroy, kRwTexDictionaryFindNamedTexture, kRwRasterGetNumLevels,
     kRwStreamOpen, kRwStreamClose, kRwStreamFindChunk, kRwStreamReadChunkHeaderInfo,
-    kRwStreamSkip, kRwFunctionCount,
+    kRwStreamSkip, kRpSkinAtomicSetType, kRpSkinGeometryGetSkin, kRpSkinAtomicGetHAnimHierarchy,
+    kRwFunctionCount,
 };
 static_assert(kRwFunctionCount == sizeof(kRwFunctions) / sizeof(kRwFunctions[0]));
 
@@ -135,7 +147,7 @@ enum GameFunction : size_t {
     kExtraVertColourStreamRead, kRequestModel, kLoadAllRequestedModels,
     kSetModelIsDeletable, kSetFrameNodeName, kGetAtomicId, kGetFrameHierarchyId,
     kGetFxEnvShininess, k2dEffectStreamRead, kGet2dFxCount, kFindVehicleTexture,
-    kGameFunctionCount,
+    kHAnimFrameStreamRead, kSkinGeometryStreamRead, kGameFunctionCount,
 };
 static_assert(kGameFunctionCount == sizeof(kGameFunctions) / sizeof(kGameFunctions[0]));
 
@@ -158,6 +170,13 @@ constexpr uintptr_t kNightColourPluginOffset = 0x8D12BC;
 constexpr uintptr_t k2dEffectPluginOffset = 0xC3A1E0;
 // vehicleTxd, the vehicle.txd dictionary, read by CVehicleModelInfo::FindTextureCB.
 constexpr uintptr_t kVehicleTxd = 0xB4E688;
+// Plugin offsets of the HAnim frame data (int32 bone ID, RpHAnimHierarchy*),
+// read by the HAnim frame reader; of the skin geometry data (RpSkin*), read
+// by RpSkinGeometryGetSkin; of the skin atomic data (RpHAnimHierarchy*), read
+// by RpSkinAtomicGetHAnimHierarchy.
+constexpr uintptr_t kHAnimFramePluginOffset = 0xC9B8C8;
+constexpr uintptr_t kSkinGeometryPluginOffset = 0xC978A8;
+constexpr uintptr_t kSkinAtomicPluginOffset = 0xC978A4;
 
 // CBaseModelInfo: uint16 m_nRefCount, int16 m_nTxdIndex, uint8 m_n2dfxCount,
 // CColModel* m_pColModel, RwObject* m_pRwObject, and the vtable slots
@@ -169,8 +188,9 @@ constexpr size_t kModelInfoColModel = 0x14;
 constexpr size_t kModelInfoRwObject = 0x1C;
 constexpr size_t kModelInfoGetModelType = 0x10;
 constexpr size_t kModelInfoSetClump = 0x40;
-// ModelInfoType MODEL_INFO_VEHICLE.
+// ModelInfoType MODEL_INFO_VEHICLE and MODEL_INFO_PED.
 constexpr uint8_t kModelInfoTypeVehicle = 6;
+constexpr uint8_t kModelInfoTypePed = 7;
 
 // CVehicleModelInfo: eVehicleType m_nVehicleType, uint8 m_nNumDoors and
 // CVehicleStructure* m_pVehicleStruct.
@@ -269,10 +289,17 @@ inline constexpr core::CodeSite kAutotestSites[] = {
     Site("RwRasterUnlock", 0x7FAEC0, "\xA1\x24\x7B\xC9\x00\x56\x8B\x74"),
     // The Direct3D 9 raster plugin destructor: mov eax,[_RwD3D9RasterExtOffset]
     Site("D3D9 raster destructor", 0x4C9A80, "\xA1\xE0\xE9\xB4\x00\x56\x57"),
+    // The RpSkin accessors, which fix the field offsets of game::RpSkin:
+    // mov eax,[esp+4]; mov eax,[eax+offset]; ret
+    Site("RpSkinGetNumBones", 0x7C77E0, "\x8B\x44\x24\x04\x8B\x00\xC3"),
+    Site("RpSkinGetSkinToBoneMatrices", 0x7C7810, "\x8B\x44\x24\x04\x8B\x40\x0C\xC3"),
+    Site("RpSkinGetVertexBoneIndices", 0x7C7800, "\x8B\x44\x24\x04\x8B\x40\x14\xC3"),
+    Site("RpSkinGetVertexBoneWeights", 0x7C77F0, "\x8B\x44\x24\x04\x8B\x40\x18\xC3"),
 };
 enum AutotestSite : size_t {
     kGameStateSwitch, kMenuActivation, kQuitCheck, kRemoveModel, kGet2dEffect, kRasterLock,
-    kRasterUnlock, kD3D9RasterDestructor, kAutotestSiteCount,
+    kRasterUnlock, kD3D9RasterDestructor, kSkinGetNumBones, kSkinGetSkinToBoneMatrices,
+    kSkinGetVertexBoneIndices, kSkinGetVertexBoneWeights, kAutotestSiteCount,
 };
 static_assert(kAutotestSiteCount == sizeof(kAutotestSites) / sizeof(kAutotestSites[0]));
 // gGameState and its values eGameState 2-4 (logo movie, title, intro movie),

@@ -2,7 +2,10 @@
 
 #include "converter/ascii_text.h"
 
+#include <algorithm>
+#include <cstddef>
 #include <cstdio>
+#include <utility>
 
 namespace verify {
 
@@ -55,6 +58,31 @@ bool NeedsModulate(const std::vector<MaterialState>& materials) {
 
 bool SameName(const std::string& a, const std::string& b) {
     return ToLowerAscii(a) == ToLowerAscii(b);
+}
+
+void SetSkin(VertexState& vertex, const std::array<uint8_t, 4>& bones,
+             const std::array<float, 4>& weights) {
+    std::array<std::pair<float, uint8_t>, 4> influences{};
+    size_t used = 0;
+    for (size_t i = 0; i < 4; ++i) {
+        if (weights[i] == 0.0f) {
+            continue;
+        }
+        size_t slot = 0;
+        while (slot < used && influences[slot].second != bones[i]) {
+            ++slot;
+        }
+        influences[slot] = {influences[slot].first + weights[i], bones[i]};
+        used = slot == used ? used + 1 : used;
+    }
+    std::sort(influences.begin(), influences.begin() + static_cast<std::ptrdiff_t>(used),
+              [](const auto& a, const auto& b) {
+                  return a.first != b.first ? a.first > b.first : a.second < b.second;
+              });
+    for (size_t i = 0; i < 4; ++i) {
+        vertex.weights[i] = influences[i].first;
+        vertex.bones[i] = influences[i].second;
+    }
 }
 
 }
