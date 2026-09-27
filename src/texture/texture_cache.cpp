@@ -12,6 +12,9 @@ namespace texture {
 namespace {
 
 constexpr wchar_t kCacheDirectory[] = L"\\cache\\textures\\";
+// Swizzled normal maps get their own entries (bc3n), apart from a colour use
+// of the same image.
+constexpr char kNormalMapSuffix[] = "n";
 
 bool FormatOf(const std::string& compression, BlockFormat& format) {
     if (compression == "bc1") {
@@ -62,11 +65,17 @@ BlockImage Compress(const RgbaImage& image, BlockFormat format, bool mipmaps) {
 }  // namespace
 
 bool BuildRaster(const std::vector<uint8_t>& file, const std::string& compression,
-                 bool mipmaps, NativeTexture& texture, CacheCounters& counters) {
+                 bool mipmaps, NativeTexture& texture, CacheCounters& counters,
+                 bool normalMap) {
     std::string resolved = compression;
     RgbaImage image;
     bool decoded = false;
-    if (resolved == "auto") {
+    if (normalMap) {
+        if (compression == "bc1" || compression == "bc2") {
+            core::Log("normal map: %s would lose the swizzled X; bc3 used", compression.c_str());
+        }
+        resolved = compression == "none" ? "none" : "bc3";
+    } else if (resolved == "auto") {
         bool alpha = false;
         if (!PeekAlpha(file.data(), file.size(), alpha)) {
             decoded = DecodeImage(file.data(), file.size(), image);
@@ -80,7 +89,8 @@ bool BuildRaster(const std::vector<uint8_t>& file, const std::string& compressio
     BlockFormat format = BlockFormat::kBc1;
     const bool compressed = FormatOf(resolved, format);
     const std::string hash = compressed ? ContentHash(file.data(), file.size()) : std::string();
-    const std::wstring path = hash.empty() ? std::wstring() : CachePath(hash, resolved, mipmaps);
+    const std::string token = normalMap ? resolved + kNormalMapSuffix : resolved;
+    const std::wstring path = hash.empty() ? std::wstring() : CachePath(hash, token, mipmaps);
     BlockImage blocks;
     if (!path.empty() && ReadCached(path, format, blocks)) {
         texture = CompressedTexture(blocks);
@@ -89,6 +99,9 @@ bool BuildRaster(const std::vector<uint8_t>& file, const std::string& compressio
     }
     if (!decoded && !DecodeImage(file.data(), file.size(), image)) {
         return false;
+    }
+    if (normalMap) {
+        SwizzleNormalMap(image);
     }
     // Direct3D 9 needs whole 4x4 blocks on the top level of a DXT texture.
     if (!compressed || image.width % 4 != 0 || image.height % 4 != 0) {

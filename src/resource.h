@@ -1,1 +1,5 @@
 #pragma once
+
+#define IDR_PBR_VERTEX_SHADER 101
+#define IDR_PBR_SKIN_VERTEX_SHADER 102
+#define IDR_PBR_PIXEL_SHADER 103

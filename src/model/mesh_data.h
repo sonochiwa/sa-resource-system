@@ -13,6 +13,12 @@ struct Color {
     uint8_t r, g, b, a;
 };
 
+// A tangent along +U and the sign w that gives the bitangent as
+// w x cross(normal, tangent), as glTF TANGENT stores it.
+struct Tangent {
+    float x, y, z, w;
+};
+
 struct Triangle {
     uint32_t vertices[3];
     // Index into MeshData::materials.
@@ -29,6 +35,8 @@ struct MeshData {
     std::vector<float> uv1;
     std::vector<Color> colors;
     std::vector<Color> nightColors;
+    // glTF TANGENT, or computed for normal mapping (model/tangents.h).
+    std::vector<Tangent> tangents;
     std::vector<Triangle> triangles;
     // The glTF material of each primitive, in order; nullptr stands for "no
     // material".

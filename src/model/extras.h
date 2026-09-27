@@ -63,12 +63,18 @@ struct TextureHint {
     // The material states compression other than auto.
     bool explicitCompression = false;
     bool mipmaps = true;
+    // The normal slot: the raster holds X in alpha and Y in green (10.2).
+    bool normalMap = false;
 };
 
 struct TextureHints {
     TextureHint baseColor;
     TextureHint envMap;
     TextureHint specular;
+    TextureHint metallicRoughness;
+    TextureHint normal;
+    TextureHint occlusion;
+    TextureHint emissive;
 };
 
 struct MaterialExtras {

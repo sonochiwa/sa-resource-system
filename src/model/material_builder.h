@@ -3,6 +3,7 @@
 #include "game/rw_types.h"
 #include "model/extras.h"
 #include "model/gltf_document.h"
+#include "model/pbr_spec.h"
 
 #include <string>
 
@@ -19,6 +20,8 @@ struct MaterialSpec {
     // RW name of the environment texture; empty: the engine's default.
     std::string envTexture;
     SpecularExtras specular;
+    // Drawn by the PBR path when present (render/material_table.h).
+    PbrSpec pbr;
 };
 
 // Maps a glTF material and its extras to a spec (format.md 3.6, 3.7). A null

@@ -18,9 +18,11 @@ struct CacheCounters {
     int uncompressed = 0;
 };
 
-// compression is auto, none, bc1, bc2 or bc3. False when the file cannot be
-// decoded.
+// compression is auto, none, bc1, bc2 or bc3. A normal map is swizzled
+// (SwizzleNormalMap) and kept as DXT5 unless compression is none; its cache
+// entries are "<hash>.bc3n.dds". False when the file cannot be decoded.
 bool BuildRaster(const std::vector<uint8_t>& file, const std::string& compression,
-                 bool mipmaps, NativeTexture& texture, CacheCounters& counters);
+                 bool mipmaps, NativeTexture& texture, CacheCounters& counters,
+                 bool normalMap = false);
 
 }  // namespace texture
