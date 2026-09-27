@@ -225,6 +225,7 @@
     <ClInclude Include="anim_tests.h" />
     <ClInclude Include="registry_tests.h" />
     <ClInclude Include="test_support.h" />
+    <ClInclude Include="resource.h" />
     <ClInclude Include="validate_tests.h" />
     <ClInclude Include="vfs_tests.h" />
   </ItemGroup>

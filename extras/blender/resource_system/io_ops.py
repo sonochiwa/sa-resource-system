@@ -1,0 +1,182 @@
+# Import and export of format glbs with the options that keep the format's
+# data, and ResourceConverter validate on the result.
+
+import os
+import subprocess
+
+import bpy
+from bpy_extras.io_utils import ExportHelper, ImportHelper
+
+from . import checker
+from . import glb_file
+from . import settings
+
+GLTF_ADDON = "io_scene_gltf2"
+REPORT_TEXT = "GTA SA validate"
+
+
+def preferences(context):
+    return context.preferences.addons[__package__].preferences
+
+
+def _has_materials(path):
+    document, _ = glb_file.read(path)
+    return bool(document.get("materials"))
+
+
+def _note_images(path, before):
+    """Stores each new image's uri, file hash and base colour sampler on the
+    Blender image, for the export to restore."""
+    noted = 0
+    by_name = {glb_file.image_name({"name": i.name}): i for i in bpy.data.images
+               if i.name not in before}
+    for name, uri, digest, sampler in glb_file.image_origins(path):
+        image = by_name.get(name)
+        if image is None:
+            continue
+        if uri and digest:
+            image[glb_file.URI] = uri
+            image[glb_file.SHA256] = digest
+            noted += 1
+        if sampler:
+            image[glb_file.SAMPLER] = sampler
+    return noted
+
+
+def _dropped_faces(path, meshes_before):
+    dropped = []
+    for name, triangles in glb_file.triangle_counts(path).items():
+        mesh = bpy.data.meshes.get(name)
+        if mesh is None or name in meshes_before:
+            continue
+        if len(mesh.polygons) < triangles:
+            dropped.append("%s (%d)" % (name, triangles - len(mesh.polygons)))
+    return dropped
+
+
+class GTASA_OT_import_glb(bpy.types.Operator, ImportHelper):
+    """Import a GTA SA Resource System glb with the options that keep its data"""
+    bl_idname = "import_scene.gtasa_glb"
+    bl_label = "Import GTA SA Resource System (.glb)"
+    bl_options = {"REGISTER", "UNDO"}
+
+    filename_ext = ".glb"
+    filter_glob: bpy.props.StringProperty(default="*.glb", options={"HIDDEN"})
+
+    def execute(self, context):
+        options, _ = settings.supported(bpy.ops.import_scene.gltf, settings.IMPORT_OPTIONS)
+        if "import_unused_materials" in options:
+            options["import_unused_materials"] = _has_materials(self.filepath)
+        images_before = {i.name for i in bpy.data.images}
+        meshes_before = {m.name for m in bpy.data.meshes}
+        result = bpy.ops.import_scene.gltf(filepath=self.filepath, **options)
+        if "FINISHED" not in result:
+            return result
+        noted = _note_images(self.filepath, images_before)
+        dropped = _dropped_faces(self.filepath, meshes_before)
+        if dropped:
+            self.report({"WARNING"}, "Blender dropped faces that reuse another face's "
+                        "vertices: " + ", ".join(dropped))
+        self.report({"INFO"}, "imported; %d shared textures will be referenced by uri again"
+                    % noted)
+        return {"FINISHED"}
+
+
+def run_validate(context, path):
+    """Runs ResourceConverter validate on a file; returns (exit code, output)
+    or None when no converter is configured."""
+    prefs = preferences(context)
+    exe = bpy.path.abspath(prefs.converter_path)
+    if not exe or not os.path.isfile(exe):
+        return None
+    command = [exe, "validate", path]
+    if prefs.game_directory:
+        command += ["--game", bpy.path.abspath(prefs.game_directory)]
+    done = subprocess.run(command, capture_output=True, text=True, errors="replace",
+                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    output = done.stdout + done.stderr
+    text = bpy.data.texts.get(REPORT_TEXT) or bpy.data.texts.new(REPORT_TEXT)
+    text.from_string(output)
+    return done.returncode, output
+
+
+def report_validate(operator, context, path):
+    result = run_validate(context, path)
+    if result is None:
+        operator.report({"INFO"}, "set the ResourceConverter path in the add-on preferences "
+                        "to validate")
+        return
+    code, output = result
+    summary = [line for line in output.splitlines() if "asset(s) checked" in line]
+    level = "INFO" if code == 0 else "ERROR"
+    operator.report({level}, (summary[-1] if summary else "validate finished") +
+                    "; details in the text block '" + REPORT_TEXT + "'")
+
+
+class GTASA_OT_export_glb(bpy.types.Operator, ExportHelper):
+    """Export the scene as a GTA SA Resource System glb and validate it"""
+    bl_idname = "export_scene.gtasa_glb"
+    bl_label = "Export GTA SA Resource System (.glb)"
+
+    filename_ext = ".glb"
+    filter_glob: bpy.props.StringProperty(default="*.glb", options={"HIDDEN"})
+    check_first: bpy.props.BoolProperty(name="Check the scene first", default=True)
+    validate: bpy.props.BoolProperty(name="Validate after export", default=True)
+
+    def execute(self, context):
+        if self.check_first:
+            for level, subject, message in checker.check_scene(context.scene):
+                self.report({"WARNING"}, level.lower() + ": " + subject + ": " + message)
+        gltf_prefs = context.preferences.addons[GLTF_ADDON].preferences
+        for key, value in settings.GLTF_PREFERENCES.items():
+            if hasattr(gltf_prefs, key):
+                setattr(gltf_prefs, key, value)
+        options, _ = settings.supported(bpy.ops.export_scene.gltf, settings.EXPORT_OPTIONS)
+        result = bpy.ops.export_scene.gltf(filepath=self.filepath, **options)
+        if "FINISHED" not in result:
+            return result
+        noted = {glb_file.image_name({"name": i.name}): dict(i.items())
+                 for i in bpy.data.images}
+        uris, samplers = glb_file.restore(self.filepath, noted)
+        self.report({"INFO"}, "exported %s; %d textures by uri, %d samplers restored"
+                    % (os.path.basename(self.filepath), len(uris), samplers))
+        if self.validate:
+            report_validate(self, context, self.filepath)
+        return {"FINISHED"}
+
+
+class GTASA_OT_validate_file(bpy.types.Operator, ImportHelper):
+    """Run ResourceConverter validate on a glb, asset folder, mod folder or zip"""
+    bl_idname = "gtasa.validate_file"
+    bl_label = "Validate File"
+
+    filter_glob: bpy.props.StringProperty(default="*.glb;*.zip;*.json", options={"HIDDEN"})
+
+    def execute(self, context):
+        report_validate(self, context, self.filepath)
+        return {"FINISHED"}
+
+
+def menu_import(self, context):
+    self.layout.operator(GTASA_OT_import_glb.bl_idname, text="GTA SA Resource System (.glb)")
+
+
+def menu_export(self, context):
+    self.layout.operator(GTASA_OT_export_glb.bl_idname, text="GTA SA Resource System (.glb)")
+
+
+classes = (GTASA_OT_import_glb, GTASA_OT_export_glb, GTASA_OT_validate_file)
+
+
+def register():
+    for cls in classes:
+        bpy.utils.register_class(cls)
+    bpy.types.TOPBAR_MT_file_import.append(menu_import)
+    bpy.types.TOPBAR_MT_file_export.append(menu_export)
+
+
+def unregister():
+    bpy.types.TOPBAR_MT_file_export.remove(menu_export)
+    bpy.types.TOPBAR_MT_file_import.remove(menu_import)
+    for cls in reversed(classes):
+        bpy.utils.unregister_class(cls)

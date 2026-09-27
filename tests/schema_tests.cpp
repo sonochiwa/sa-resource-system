@@ -1,10 +1,14 @@
 #include "validate_tests.h"
 
+#include "converter/resource.h"
 #include "converter/validate/json_schema.h"
 #include "converter/validate/schema_text.h"
 #include "converter/validate/schemas.h"
 #include "core/json.h"
+#include "resource.h"
 #include "test_support.h"
+
+#include <windows.h>
 
 #include <cstdio>
 #include <string>
@@ -183,6 +187,20 @@ void TestEmbeddedSchemas() {
           "a sphere needs a radius");
 }
 
+std::string ResourceText(int id) {
+    HRSRC resource = FindResourceW(nullptr, MAKEINTRESOURCEW(id), RT_RCDATA);
+    HGLOBAL loaded = resource ? LoadResource(nullptr, resource) : nullptr;
+    const char* bytes = loaded ? static_cast<const char*>(LockResource(loaded)) : nullptr;
+    return bytes ? std::string(bytes, SizeofResource(nullptr, resource)) : std::string();
+}
+
+// The Blender add-on reads its enums from its own copy of the schema.
+void TestAddonSchemaCopy() {
+    const std::string converter = ResourceText(IDR_EXTRAS_SCHEMA);
+    Check(!converter.empty() && converter == ResourceText(IDR_ADDON_EXTRAS_SCHEMA),
+          "extras\\blender\\resource_system\\gtasa-extras.schema.json equals the converter's");
+}
+
 }  // namespace
 
 void RunSchemaTests() {
@@ -190,6 +208,7 @@ void RunSchemaTests() {
     TestKeywords();
     TestText();
     TestEmbeddedSchemas();
+    TestAddonSchemaCopy();
 }
 
 }  // namespace tests
