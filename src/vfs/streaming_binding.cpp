@@ -83,8 +83,8 @@ void __cdecl LoadCdDirectoryHook() {
               static_cast<unsigned>(data.paths), static_cast<unsigned>(data.collisions),
               static_cast<unsigned>(data.recordings), static_cast<unsigned>(data.scripts),
               static_cast<unsigned>(animations));
-    core::Log("vfs: %u streamed texture folders read their cooked dictionaries",
-              static_cast<unsigned>(folders));
+    core::Log("vfs: %u models and dictionaries and %u texture folders read cooked files",
+              static_cast<unsigned>(models.cooked), static_cast<unsigned>(folders));
     core::Log("vfs: %u texture dictionaries shared with unserved models stay in the IMG "
               "archives; %u CD chains cut; streaming buffer %u -> %u sectors",
               static_cast<unsigned>(models.sharedDictionaries), static_cast<unsigned>(cut),

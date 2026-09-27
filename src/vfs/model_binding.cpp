@@ -18,6 +18,8 @@ namespace {
 
 constexpr int32_t kModelCount = 20000;
 
+size_t g_cookedFiles = 0;
+
 using NameFunction = int32_t(__cdecl*)(const char*);
 
 int32_t FindTxdSlot(const char* name) {
@@ -72,6 +74,7 @@ bool BindAssetFile(const registry::Content& content, int32_t streamingId,
     if (bound) {
         cook::SetTarget(streamingId, name, stamp);
     }
+    g_cookedFiles += bound && isCooked ? 1 : 0;
     return bound;
 }
 
@@ -145,6 +148,7 @@ ModelBindingCounts BindServedModels(const registry::Content& content) {
                 BindAssetFile(content, game::kTxdBase + txd, asset, "txd", true) ? 1 : 0;
         }
     }
+    counts.cooked = g_cookedFiles;
     return counts;
 }
 

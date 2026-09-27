@@ -11,6 +11,8 @@ struct ModelBindingCounts {
     size_t dictionaries = 0;
     size_t sharedDictionaries = 0;
     size_t paintjobs = 0;
+    // Resources bound to a current cooked file instead of their glb.
+    size_t cooked = 0;
 };
 
 // Binds the model and texture dictionary of every served asset to its glb.
