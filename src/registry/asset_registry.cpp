@@ -30,6 +30,23 @@ std::string Describe(const Asset& asset) {
     return asset.path + " (" + asset.layerName + ")";
 }
 
+// A handling.cfg line of each vehicle type, for the IDE column of a new
+// vehicle that names no line and has no basedOn vehicle.
+const char* DefaultHandlingName(const std::string& vehicleType) {
+    static constexpr const char* kLines[][2] = {
+        {"automobile", "LANDSTAL"}, {"monsterTruck", "MONSTER"}, {"quad", "QUADBIKE"},
+        {"heli", "MAVERICK"},       {"plane", "DODO"},           {"boat", "SPEEDER"},
+        {"train", "FREIGHT"},       {"rcHeli", "RCGOBLIN"},      {"rcPlane", "RCBARON"},
+        {"bike", "BIKE"},           {"bmx", "BMX"},              {"trailer", "ARTICT1"},
+    };
+    for (const auto& line : kLines) {
+        if (vehicleType == line[0]) {
+            return line[1];
+        }
+    }
+    return nullptr;
+}
+
 // The ID the base copy of a path pins, or -1.
 int32_t InheritedId(const vfs::AssetEntry& entry, const std::vector<vfs::Layer>& layers,
                     vfs::IndexCache& cache) {
@@ -261,15 +278,24 @@ void AssetRegistry::Index() {
     }
 }
 
-// handling.cfg keeps its vanilla lines (format.md 14.2), so a new vehicle can
-// only name a line some vehicle with a vanilla ID names. A new vehicle naming
-// another one takes its basedOn parent's line, which it then shares.
+// handling.cfg keeps its vanilla lines (format.md 14.2); the IDE column of a
+// vehicle must name one of them. A new vehicle that names no such line gets
+// its basedOn parent's, else a line of its vehicle type; its own record is
+// built from asset.json when the level loads (limits::AssignNewHandling).
 void AssetRegistry::ResolveHandlingNames(std::vector<std::string>& notes) {
     std::set<std::string> known;
-    for (const Asset& asset : assets_) {
-        if (asset.type == AssetType::kVehicle && !asset.newId) {
-            known.insert(asset.handlingName);
+    for (Asset& asset : assets_) {
+        if (asset.type != AssetType::kVehicle || asset.newId) {
+            continue;
         }
+        if (asset.handlingName.empty()) {
+            notes.push_back("error: " + Describe(asset) +
+                            ": a vehicle with a vanilla ID needs handling.legacyName; the "
+                            "asset is absent");
+            asset.ids.clear();
+            continue;
+        }
+        known.insert(asset.handlingName);
     }
     for (Asset& asset : assets_) {
         if (asset.type != AssetType::kVehicle || !asset.newId ||
@@ -279,22 +305,23 @@ void AssetRegistry::ResolveHandlingNames(std::vector<std::string>& notes) {
         const Asset* parent = FindById(asset.parentId);
         const size_t start = asset.ideTail.find(' ') + 1;
         const size_t end = asset.ideTail.find(' ', start);
-        if (!parent || parent->type != AssetType::kVehicle || start == 0 ||
-            end == std::string::npos) {
-            notes.push_back("error: " + Describe(asset) + ": handling " + asset.handlingName +
-                            " is no handling.cfg line and there is no basedOn vehicle; the "
-                            "asset is absent");
+        const char* typeLine = DefaultHandlingName(asset.vehicleType);
+        if (start == 0 || end == std::string::npos || (!parent && !typeLine)) {
+            notes.push_back("error: " + Describe(asset) + ": no handling line for the IDE "
+                            "column; the asset is absent");
             asset.ids.clear();
             continue;
         }
-        notes.push_back("warning: " + Describe(asset) + ": handling " + asset.handlingName +
-                        " is no handling.cfg line; it uses " + parent->handlingName +
-                        " of its basedOn parent");
-        asset.ideTail.replace(start, end - start, parent->handlingName);
-        asset.handlingName = parent->handlingName;
+        const std::string line = parent && parent->type == AssetType::kVehicle &&
+                                         !parent->handlingName.empty()
+                                     ? parent->handlingName
+                                     : std::string(typeLine);
+        asset.ideTail.replace(start, end - start, line);
+        asset.handlingName = line;
     }
     Index();
 }
+
 const Asset* AssetRegistry::FindById(int32_t id) const {
     auto found = byId_.find(id);
     return found != byId_.end() ? &assets_[found->second] : nullptr;

@@ -1,0 +1,262 @@
+#include "converter/validate/texture_checks.h"
+
+#include "core/file.h"
+#include "core/module.h"
+#include "model/extras.h"
+#include "vfs/logical_path.h"
+
+#include <cstdlib>
+#include <cstring>
+#include <filesystem>
+#include <map>
+#include <system_error>
+
+namespace validate {
+namespace {
+
+constexpr uint8_t kPngSignature[] = {0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'};
+constexpr uint8_t kJpegSignature[] = {0xFF, 0xD8, 0xFF};
+// Signature, IHDR length and type, then width and height big-endian.
+constexpr size_t kPngWidthOffset = 16;
+constexpr size_t kPngHeaderSize = 24;
+constexpr uint32_t kBlockSize = 4;
+
+enum class UriState { kFound, kMissing, kOutsideRoot, kDataUri };
+
+struct ImageState {
+    bool readable = false;
+    uint32_t width = 0;
+    uint32_t height = 0;
+};
+
+uint32_t BigEndian(const uint8_t* bytes) {
+    return (static_cast<uint32_t>(bytes[0]) << 24) | (static_cast<uint32_t>(bytes[1]) << 16) |
+           (static_cast<uint32_t>(bytes[2]) << 8) | bytes[3];
+}
+
+std::string DecodePercent(const std::string& uri) {
+    std::string decoded;
+    for (size_t i = 0; i < uri.size(); ++i) {
+        const std::string hex = i + 2 < uri.size() ? uri.substr(i + 1, 2) : std::string();
+        char* end = nullptr;
+        const long value = hex.empty() ? 0 : std::strtol(hex.c_str(), &end, 16);
+        if (uri[i] == '%' && !hex.empty() && end == hex.c_str() + 2) {
+            decoded += static_cast<char>(value);
+            i += 2;
+        } else {
+            decoded += uri[i];
+        }
+    }
+    return decoded;
+}
+
+bool IsUriReference(const std::string& reference) {
+    return reference.find('/') != std::string::npos ||
+           (reference.size() > 4 && reference.compare(reference.size() - 4, 4, ".png") == 0);
+}
+
+// A uri resolves against the glb's logical directory through every layer
+// (format.md 10.1); without a logical path, against the glb's folder.
+UriState ResolveUri(const GlbCheck& glb, const std::string& uri, std::wstring& physical) {
+    if (uri.compare(0, 5, "data:") == 0) {
+        return UriState::kDataUri;
+    }
+    const std::string decoded = DecodePercent(uri);
+    const std::string& logical = glb.Subject().logicalPath;
+    if (!logical.empty()) {
+        std::string target;
+        if (!vfs::ResolveRelative(vfs::ParentPath(logical), decoded, target)) {
+            return UriState::kOutsideRoot;
+        }
+        const vfs::FileEntry* file = glb.Context().index.Find(target);
+        if (file) {
+            physical = file->physical;
+            return UriState::kFound;
+        }
+        return UriState::kMissing;
+    }
+    const std::filesystem::path path =
+        std::filesystem::path(glb.Subject().physical).parent_path() / core::Widen(decoded);
+    std::error_code ignored;
+    if (std::filesystem::exists(path, ignored)) {
+        physical = path.wstring();
+        return UriState::kFound;
+    }
+    return UriState::kMissing;
+}
+
+void ReportUri(const GlbCheck& glb, UriState state, const std::string& subject,
+               const std::string& uri) {
+    switch (state) {
+    case UriState::kFound:
+        break;
+    case UriState::kMissing:
+        glb.Out().Warning(subject, "uri " + uri + " does not resolve in any layer; the texture "
+                                                  "will be missing",
+                          "check the relative path; base textures are named like "
+                          "../../textures/shared/vehicle/vehiclegeneric256.png");
+        break;
+    case UriState::kOutsideRoot:
+        glb.Out().Error(subject, "uri " + uri + " leaves the content root",
+                        "use a path relative to the glb that stays inside the mod or base");
+        break;
+    case UriState::kDataUri:
+        glb.Out().Warning(subject, "data: uris are not read; the texture will be missing",
+                          "embed the image in the glb or reference a PNG file");
+        break;
+    }
+}
+
+ImageState ReadImage(const GlbCheck& glb, const cgltf_image& image) {
+    ImageState state;
+    std::vector<uint8_t> bytes;
+    const std::string subject = glb.Image(&image);
+    if (image.buffer_view) {
+        const uint8_t* data = cgltf_buffer_view_data(image.buffer_view);
+        if (data) {
+            bytes.assign(data, data + image.buffer_view->size);
+        }
+    } else {
+        const std::string uri = image.uri ? image.uri : "";
+        std::wstring physical;
+        const UriState uriState = ResolveUri(glb, uri, physical);
+        ReportUri(glb, uriState, subject, uri);
+        if (uriState != UriState::kFound || !core::ReadWholeFile(physical, bytes)) {
+            return state;
+        }
+    }
+    if (SniffImage(bytes.data(), bytes.size()) == ImageFormat::kUnknown) {
+        glb.Out().Error(subject, "the image is neither PNG nor JPEG",
+                        "save the texture as PNG (or JPEG without alpha)");
+        return state;
+    }
+    state.readable = true;
+    PngSize(bytes.data(), bytes.size(), state.width, state.height);
+    return state;
+}
+
+void CheckNames(const GlbCheck& glb) {
+    const cgltf_data& data = glb.Data();
+    std::map<std::string, size_t> seen;
+    for (cgltf_size i = 0; i < data.images_count; ++i) {
+        const std::string name = model::ImageTextureName(&data.images[i]);
+        const std::string subject = glb.Image(&data.images[i]);
+        if (name.empty()) {
+            glb.Out().Warning(subject, "the image has no name, so its texture has none",
+                              "name the image in Blender's image editor");
+        } else if (name.size() > kMaxTextureName) {
+            glb.Out().Warning(subject, "texture name " + name + " is longer than 31 characters; "
+                                                               "the loader skips it",
+                              "rename the image to at most 31 characters");
+        } else if (!seen.emplace(vfs::PathKey(name), i).second) {
+            glb.Out().Warning(subject, "texture name " + name + " is used by another image; the "
+                                                               "loader keeps the first",
+                              "give each image its own name");
+        }
+    }
+}
+
+int ImageByName(const cgltf_data& data, const std::string& reference) {
+    const std::string name = model::TextureRefName(reference);
+    for (cgltf_size i = 0; i < data.images_count && !name.empty(); ++i) {
+        if (vfs::EqualsIgnoreCase(model::ImageTextureName(&data.images[i]), name)) {
+            return static_cast<int>(i);
+        }
+    }
+    return -1;
+}
+
+// An env map or specular reference of a material, and the image it names.
+int CheckReference(const GlbCheck& glb, const cgltf_material& material, const char* slot,
+                   const std::string& reference) {
+    if (reference.empty()) {
+        return -1;
+    }
+    const int image = ImageByName(glb.Data(), reference);
+    if (image >= 0 || !IsUriReference(reference)) {
+        if (image < 0) {
+            glb.Out().Warning(glb.Material(&material),
+                              std::string(slot) + " texture " + reference +
+                                  " is not an image of this glb; the engine uses none",
+                              "name an image of the glb or give a uri such as "
+                              "../../textures/shared/vehicle/xvehicleenv128.png");
+        }
+        return image;
+    }
+    std::wstring physical;
+    ReportUri(glb, ResolveUri(glb, reference, physical), glb.Material(&material), reference);
+    return -1;
+}
+
+}  // namespace
+
+ImageFormat SniffImage(const uint8_t* bytes, size_t size) {
+    if (size >= sizeof(kPngSignature) &&
+        std::memcmp(bytes, kPngSignature, sizeof(kPngSignature)) == 0) {
+        return ImageFormat::kPng;
+    }
+    if (size >= sizeof(kJpegSignature) &&
+        std::memcmp(bytes, kJpegSignature, sizeof(kJpegSignature)) == 0) {
+        return ImageFormat::kJpeg;
+    }
+    return ImageFormat::kUnknown;
+}
+
+bool PngSize(const uint8_t* bytes, size_t size, uint32_t& width, uint32_t& height) {
+    if (size < kPngHeaderSize || SniffImage(bytes, size) != ImageFormat::kPng) {
+        return false;
+    }
+    width = BigEndian(bytes + kPngWidthOffset);
+    height = BigEndian(bytes + kPngWidthOffset + 4);
+    return true;
+}
+
+void CheckTextures(const GlbCheck& glb) {
+    const cgltf_data& data = glb.Data();
+    std::vector<ImageState> images;
+    for (cgltf_size i = 0; i < data.images_count; ++i) {
+        images.push_back(ReadImage(glb, data.images[i]));
+    }
+    CheckNames(glb);
+    // The first material's hint of each image decides; later explicit
+    // values that differ are ignored (format.md 10.2).
+    std::map<int, std::pair<std::string, const cgltf_material*>> chosen;
+    for (cgltf_size i = 0; i < data.materials_count; ++i) {
+        const cgltf_material& material = data.materials[i];
+        const model::MaterialExtras& extras = glb.Document().Material(&material);
+        const cgltf_texture* base = material.pbr_metallic_roughness.base_color_texture.texture;
+        const int slots[3] = {
+            base && base->image ? static_cast<int>(cgltf_image_index(&data, base->image)) : -1,
+            CheckReference(glb, material, "envMap", extras.envMap.texture),
+            CheckReference(glb, material, "specular", extras.specularMap.texture)};
+        const model::TextureHint* hints[3] = {&extras.hints.baseColor, &extras.hints.envMap,
+                                              &extras.hints.specular};
+        for (int slot = 0; slot < 3; ++slot) {
+            const int image = slots[slot];
+            const model::TextureHint& hint = *hints[slot];
+            if (image < 0 || !hint.explicitCompression) {
+                continue;
+            }
+            const ImageState& state = images[static_cast<size_t>(image)];
+            if (state.readable && hint.compression != "none" &&
+                (state.width % kBlockSize != 0 || state.height % kBlockSize != 0)) {
+                glb.Out().Warning(glb.Material(&material),
+                                  "compression " + hint.compression + " needs sizes that are "
+                                  "multiples of 4; " + std::to_string(state.width) + "x" +
+                                  std::to_string(state.height) + " stays uncompressed",
+                                  "resize the image or set compression to none");
+            }
+            auto [entry, inserted] = chosen.emplace(image, std::make_pair(hint.compression,
+                                                                         &material));
+            if (!inserted && entry->second.first != hint.compression) {
+                glb.Out().Warning(glb.Material(&material),
+                                  "texture hint compression " + hint.compression +
+                                      " conflicts with " + entry->second.first + " of " +
+                                      glb.Material(entry->second.second) + "; the first wins",
+                                  "use the same compression for every material of the image");
+            }
+        }
+    }
+}
+
+}  // namespace validate

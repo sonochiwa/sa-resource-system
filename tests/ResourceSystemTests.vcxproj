@@ -106,13 +106,40 @@
       <PreprocessorDefinitions>CGLTF_IMPLEMENTATION;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ObjectFileName>$(IntDir)cgltf_%(Filename).obj</ObjectFileName>
     </ClCompile>
+    <ClCompile Include="schema_tests.cpp" />
+    <ClCompile Include="validate_tests.cpp" />
+    <ClCompile Include="..\src\converter\validate\asset_checks.cpp" />
+    <ClCompile Include="..\src\converter\validate\collision_checks.cpp" />
+    <ClCompile Include="..\src\converter\validate\extras_checks.cpp" />
+    <ClCompile Include="..\src\converter\validate\glb_check.cpp" />
+    <ClCompile Include="..\src\converter\validate\glb_validation.cpp" />
+    <ClCompile Include="..\src\converter\validate\json_schema.cpp" />
+    <ClCompile Include="..\src\converter\validate\mesh_checks.cpp" />
+    <ClCompile Include="..\src\converter\validate\model_checks.cpp" />
+    <ClCompile Include="..\src\converter\validate\ped_checks.cpp" />
+    <ClCompile Include="..\src\converter\validate\report.cpp" />
+    <ClCompile Include="..\src\converter\validate\schema_text.cpp" />
+    <ClCompile Include="..\src\converter\validate\schemas.cpp" />
+    <ClCompile Include="..\src\converter\validate\texture_checks.cpp" />
+    <ClCompile Include="..\src\converter\validate\validate_input.cpp" />
+    <ClCompile Include="..\src\converter\validate\validation.cpp" />
+    <ClCompile Include="..\src\converter\validate\vehicle_checks.cpp" />
+    <ClCompile Include="..\src\converter\validate\vehicle_pipeline.cpp" />
     <ClCompile Include="..\src\model\colour_space.cpp" />
     <ClCompile Include="..\src\model\extras.cpp" />
     <ClCompile Include="..\src\model\gltf_document.cpp" />
-    <ClCompile Include="..\src\model\material_builder.cpp" />
+    <ClCompile Include="..\src\ped\ped_bones.cpp" />
+    <ClCompile Include="..\src\ped\ped_skeleton.cpp" />
+    <ClCompile Include="..\src\ped\skin_stream.cpp" />
+    <ClCompile Include="..\src\ui\texture_sets.cpp" />
+    <ClCompile Include="..\src\model\mesh_data.cpp" />
     <ClCompile Include="..\src\model\transform.cpp" />
-    <ClCompile Include="..\src\game\game_api.cpp" />
-    <ClCompile Include="..\src\game\rw_api.cpp" />
+    <ClCompile Include="..\src\vehicle\frame_names.cpp" />
+    <ClCompile Include="..\src\vehicle\hierarchy_plan.cpp" />
+    <ClCompile Include="..\src\vehicle\surface_names.cpp" />
+    <ClCompile Include="..\src\vehicle\vehicle_classes.cpp" />
+    <ClCompile Include="..\src\vehicle\vehicle_collision.cpp" />
+    <ClCompile Include="..\src\vehicle\vehicle_tree.cpp" />
     <ClCompile Include="..\src\vfs\file_index.cpp" />
     <ClCompile Include="..\src\vfs\index_cache.cpp" />
     <ClCompile Include="..\src\vfs\layers.cpp" />
@@ -143,7 +170,12 @@
     <ClInclude Include="clothes_tests.h" />
     <ClInclude Include="registry_tests.h" />
     <ClInclude Include="test_support.h" />
+    <ClInclude Include="resource.h" />
+    <ClInclude Include="validate_tests.h" />
     <ClInclude Include="vfs_tests.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ResourceCompile Include="ResourceSystemTests.rc" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>

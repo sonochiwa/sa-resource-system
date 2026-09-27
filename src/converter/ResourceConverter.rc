@@ -1,0 +1,4 @@
+#include "resource.h"
+
+IDR_ASSET_SCHEMA RCDATA "validate\\schemas\\asset.schema.json"
+IDR_EXTRAS_SCHEMA RCDATA "validate\\schemas\\gtasa-extras.schema.json"

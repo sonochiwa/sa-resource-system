@@ -1,0 +1,64 @@
+#pragma once
+
+#include "core/pattern_hook.h"
+
+#include <cstddef>
+#include <cstdint>
+
+// Debug content test only: what the new-vehicle behaviour checks read and
+// call (companion of game/test_addresses.h). Each function is verified
+// before the test starts.
+namespace game {
+
+// CEntity::Teleport(CVector, bool resetRotation), __thiscall, in the vtable
+// of every entity class the test moves (CAutomobile, CPlane, CBoat,
+// CPlayerPed).
+constexpr size_t kEntityTeleportSlot = 14;
+// CPlaceable::m_matrix (CMatrix*), whose forward vector is at 0x10 and
+// position at 0x30.
+constexpr size_t kPlaceableMatrix = 0x14;
+constexpr size_t kMatrixForward = 0x10;
+constexpr size_t kMatrixPosition = 0x30;
+// CPhysical::m_vecMoveSpeed and m_fMass.
+constexpr size_t kPhysicalMoveSpeed = 0x44;
+constexpr size_t kPhysicalMass = 0x8C;
+// CVehicle::vehicleFlags.bSirenOrAlarm: bit 7 of the byte at 0x42D.
+constexpr size_t kVehicleSirenByte = 0x42D;
+constexpr uint8_t kVehicleSirenBit = 0x80;
+// CVehicle::m_pDriver.
+constexpr size_t kVehicleDriver = 0x460;
+// CVehicle::vehicleFlags.bEngineOn: bit 4 of the byte at 0x428; m_GasPedal.
+constexpr size_t kVehicleEngineByte = 0x428;
+constexpr uint8_t kVehicleEngineBit = 0x10;
+constexpr size_t kVehicleGasPedal = 0x49C;
+// CEntity::m_nStatus: bits 3-7 of the byte at 0x36 (0 is STATUS_PLAYER).
+constexpr size_t kEntityStatusByte = 0x36;
+constexpr uint8_t kEntityStatusKeep = 0x07;
+
+// CCoronas::aCoronas[64] of 0x3C bytes: the uint32 ID at 0xC (0 for a free
+// entry) and the entity the corona is attached to at 0x38.
+constexpr uintptr_t kCoronas = 0xC3E058;
+constexpr size_t kCoronaCount = 64;
+constexpr size_t kCoronaSize = 0x3C;
+constexpr size_t kCoronaId = 0x0C;
+constexpr size_t kCoronaAttachedTo = 0x38;
+// CVehicle::m_nCreatedBy; 2 (MISSION_VEHICLE) keeps the game from removing
+// the vehicle.
+constexpr size_t kVehicleCreatedBy = 0x4A4;
+constexpr uint32_t kMissionVehicle = 2;
+
+// CTimer::m_snTimeInMilliseconds (game time).
+constexpr uintptr_t kGameTime = 0xB7CB84;
+
+// CCarEnterExit::SetPedInCarDirect(CPed*, CVehicle*, int32 seat, bool
+// driver), relocated: nop, then a jump.
+inline constexpr core::PatternSite kSetPedInCarDirect = {"CCarEnterExit::SetPedInCarDirect",
+                                                         0x650280, "90 E9 ?? ?? ?? ??"};
+// CWaterLevel::GetWaterLevelNoWaves(CVector, float* level, float*, float*).
+inline constexpr core::PatternSite kGetWaterLevelNoWaves = {
+    "CWaterLevel::GetWaterLevelNoWaves", 0x6E8580, "51 D9 44 24 08 53 D8 0D"};
+// CStreaming::LoadScene(const CVector*).
+inline constexpr core::PatternSite kLoadScene = {"CStreaming::LoadScene", 0x40EB70,
+                                                 "83 EC 1C 55 8B 6C 24 24"};
+
+}  // namespace game

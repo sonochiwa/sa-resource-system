@@ -116,6 +116,7 @@ bool Prepare(const ClothesEntry& entry, bool model, Offer& offer, std::string& e
             !PlanClothes(document, *plan, warnings, error)) {
             return false;
         }
+        DescribeMaterials(document, *plan);
         for (const std::string& warning : warnings) {
             core::Log("clothes: %s: %s", file.path.c_str(), warning.c_str());
         }

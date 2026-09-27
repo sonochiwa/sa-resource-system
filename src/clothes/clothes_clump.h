@@ -13,4 +13,7 @@ namespace clothes {
 // the shape, carries the HAnim hierarchy and holds the shape's skinned atomic.
 game::RpClump* BuildClothesClump(const ClothesPlan& plan, std::string& error);
 
+// The RW materials of normal's primitives, which all three shapes use.
+void DescribeMaterials(const model::GltfDocument& document, ClothesPlan& plan);
+
 }  // namespace clothes

@@ -306,10 +306,6 @@ bool PlanClothes(const model::GltfDocument& document, ClothesPlan& plan,
             return false;
         }
     }
-    for (const cgltf_material* material : normal.materials) {
-        plan.materials.push_back(model::DescribeMaterial(document, material));
-        plan.matFx = plan.matFx || plan.materials.back().envMap.present;
-    }
     return true;
 }
 

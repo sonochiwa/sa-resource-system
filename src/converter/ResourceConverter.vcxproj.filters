@@ -16,6 +16,19 @@
     <Filter Include="vendor\librw\src\gl" />
     <Filter Include="vendor\librw\src\lodepng" />
     <Filter Include="vendor\librw\src\ps2" />
+    <Filter Include="game" />
+    <Filter Include="model" />
+    <Filter Include="clothes" />
+    <Filter Include="ped" />
+    <Filter Include="ui" />
+    <Filter Include="registry" />
+    <Filter Include="validate" />
+    <Filter Include="validate\schemas" />
+    <Filter Include="vehicle" />
+    <Filter Include="vfs" />
+    <Filter Include="vendor\miniz" />
+    <Filter Include="vendor\miniz\include" />
+    <Filter Include="vendor\miniz\src" />
     <Filter Include="verify" />
   </ItemGroup>
   <ItemGroup>
@@ -505,6 +518,165 @@
     <ClCompile Include="..\..\vendor\librw\src\world.cpp">
       <Filter>vendor\librw\src</Filter>
     </ClCompile>
+    <ClCompile Include="validate\asset_checks.cpp">
+      <Filter>validate</Filter>
+    </ClCompile>
+    <ClCompile Include="validate\collision_checks.cpp">
+      <Filter>validate</Filter>
+    </ClCompile>
+    <ClCompile Include="validate\extras_checks.cpp">
+      <Filter>validate</Filter>
+    </ClCompile>
+    <ClCompile Include="validate\glb_check.cpp">
+      <Filter>validate</Filter>
+    </ClCompile>
+    <ClCompile Include="validate\glb_validation.cpp">
+      <Filter>validate</Filter>
+    </ClCompile>
+    <ClCompile Include="validate\json_schema.cpp">
+      <Filter>validate</Filter>
+    </ClCompile>
+    <ClCompile Include="validate\mesh_checks.cpp">
+      <Filter>validate</Filter>
+    </ClCompile>
+    <ClCompile Include="validate\model_checks.cpp">
+      <Filter>validate</Filter>
+    </ClCompile>
+    <ClCompile Include="validate\ped_checks.cpp">
+      <Filter>validate</Filter>
+    </ClCompile>
+    <ClCompile Include="validate\report.cpp">
+      <Filter>validate</Filter>
+    </ClCompile>
+    <ClCompile Include="validate\schema_text.cpp">
+      <Filter>validate</Filter>
+    </ClCompile>
+    <ClCompile Include="validate\schemas.cpp">
+      <Filter>validate</Filter>
+    </ClCompile>
+    <ClCompile Include="validate\texture_checks.cpp">
+      <Filter>validate</Filter>
+    </ClCompile>
+    <ClCompile Include="validate\validate_command.cpp">
+      <Filter>validate</Filter>
+    </ClCompile>
+    <ClCompile Include="validate\validate_input.cpp">
+      <Filter>validate</Filter>
+    </ClCompile>
+    <ClCompile Include="validate\validation.cpp">
+      <Filter>validate</Filter>
+    </ClCompile>
+    <ClCompile Include="validate\vehicle_checks.cpp">
+      <Filter>validate</Filter>
+    </ClCompile>
+    <ClCompile Include="validate\vehicle_pipeline.cpp">
+      <Filter>validate</Filter>
+    </ClCompile>
+    <ClCompile Include="..\core\file.cpp">
+      <Filter>core</Filter>
+    </ClCompile>
+    <ClCompile Include="..\core\log.cpp">
+      <Filter>core</Filter>
+    </ClCompile>
+    <ClCompile Include="..\core\module.cpp">
+      <Filter>core</Filter>
+    </ClCompile>
+    <ClCompile Include="..\model\colour_space.cpp">
+      <Filter>model</Filter>
+    </ClCompile>
+    <ClCompile Include="..\model\extras.cpp">
+      <Filter>model</Filter>
+    </ClCompile>
+    <ClCompile Include="..\model\gltf_document.cpp">
+      <Filter>model</Filter>
+    </ClCompile>
+    <ClCompile Include="..\ped\ped_bones.cpp">
+      <Filter>ped</Filter>
+    </ClCompile>
+    <ClCompile Include="..\clothes\clothes_mesh.cpp">
+      <Filter>clothes</Filter>
+    </ClCompile>
+    <ClCompile Include="..\clothes\clothes_skeleton.cpp">
+      <Filter>clothes</Filter>
+    </ClCompile>
+    <ClCompile Include="..\ped\ped_skeleton.cpp">
+      <Filter>ped</Filter>
+    </ClCompile>
+    <ClCompile Include="..\ped\skin_stream.cpp">
+      <Filter>ped</Filter>
+    </ClCompile>
+    <ClCompile Include="..\ui\texture_sets.cpp">
+      <Filter>ui</Filter>
+    </ClCompile>
+    <ClCompile Include="..\model\mesh_data.cpp">
+      <Filter>model</Filter>
+    </ClCompile>
+    <ClCompile Include="..\model\transform.cpp">
+      <Filter>model</Filter>
+    </ClCompile>
+    <ClCompile Include="..\vehicle\frame_names.cpp">
+      <Filter>vehicle</Filter>
+    </ClCompile>
+    <ClCompile Include="..\vehicle\hierarchy_plan.cpp">
+      <Filter>vehicle</Filter>
+    </ClCompile>
+    <ClCompile Include="..\vehicle\surface_names.cpp">
+      <Filter>vehicle</Filter>
+    </ClCompile>
+    <ClCompile Include="..\vehicle\vehicle_classes.cpp">
+      <Filter>vehicle</Filter>
+    </ClCompile>
+    <ClCompile Include="..\vehicle\vehicle_collision.cpp">
+      <Filter>vehicle</Filter>
+    </ClCompile>
+    <ClCompile Include="..\vehicle\vehicle_tree.cpp">
+      <Filter>vehicle</Filter>
+    </ClCompile>
+    <ClCompile Include="..\vfs\file_index.cpp">
+      <Filter>vfs</Filter>
+    </ClCompile>
+    <ClCompile Include="..\vfs\index_cache.cpp">
+      <Filter>vfs</Filter>
+    </ClCompile>
+    <ClCompile Include="..\vfs\layers.cpp">
+      <Filter>vfs</Filter>
+    </ClCompile>
+    <ClCompile Include="..\vfs\logical_path.cpp">
+      <Filter>vfs</Filter>
+    </ClCompile>
+    <ClCompile Include="..\vfs\zip_extract.cpp">
+      <Filter>vfs</Filter>
+    </ClCompile>
+    <ClCompile Include="..\registry\asset.cpp">
+      <Filter>registry</Filter>
+    </ClCompile>
+    <ClCompile Include="..\registry\asset_registry.cpp">
+      <Filter>registry</Filter>
+    </ClCompile>
+    <ClCompile Include="..\registry\glb_facts.cpp">
+      <Filter>registry</Filter>
+    </ClCompile>
+    <ClCompile Include="..\registry\id_table.cpp">
+      <Filter>registry</Filter>
+    </ClCompile>
+    <ClCompile Include="..\registry\ide_columns.cpp">
+      <Filter>registry</Filter>
+    </ClCompile>
+    <ClCompile Include="..\registry\ide_lines.cpp">
+      <Filter>registry</Filter>
+    </ClCompile>
+    <ClCompile Include="..\registry\manifest_reader.cpp">
+      <Filter>registry</Filter>
+    </ClCompile>
+    <ClCompile Include="..\registry\ped_ide_line.cpp">
+      <Filter>registry</Filter>
+    </ClCompile>
+    <ClCompile Include="..\registry\vehicle_ide_line.cpp">
+      <Filter>registry</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\vendor\miniz\src\miniz.c">
+      <Filter>vendor\miniz\src</Filter>
+    </ClCompile>
     <ClCompile Include="..\texture\cache_key.cpp">
       <Filter>texture</Filter>
     </ClCompile>
@@ -911,12 +1083,172 @@
     <ClInclude Include="..\..\vendor\librw\src\rwuserdata.h">
       <Filter>vendor\librw\src</Filter>
     </ClInclude>
+    <ClInclude Include="resource.h" />
+    <ClInclude Include="validate\asset_checks.h">
+      <Filter>validate</Filter>
+    </ClInclude>
+    <ClInclude Include="validate\collision_checks.h">
+      <Filter>validate</Filter>
+    </ClInclude>
+    <ClInclude Include="validate\extras_checks.h">
+      <Filter>validate</Filter>
+    </ClInclude>
+    <ClInclude Include="validate\glb_check.h">
+      <Filter>validate</Filter>
+    </ClInclude>
+    <ClInclude Include="validate\glb_validation.h">
+      <Filter>validate</Filter>
+    </ClInclude>
+    <ClInclude Include="validate\json_schema.h">
+      <Filter>validate</Filter>
+    </ClInclude>
+    <ClInclude Include="validate\mesh_checks.h">
+      <Filter>validate</Filter>
+    </ClInclude>
+    <ClInclude Include="validate\model_checks.h">
+      <Filter>validate</Filter>
+    </ClInclude>
+    <ClInclude Include="validate\report.h">
+      <Filter>validate</Filter>
+    </ClInclude>
+    <ClInclude Include="validate\schema_text.h">
+      <Filter>validate</Filter>
+    </ClInclude>
+    <ClInclude Include="validate\schemas.h">
+      <Filter>validate</Filter>
+    </ClInclude>
+    <ClInclude Include="validate\texture_checks.h">
+      <Filter>validate</Filter>
+    </ClInclude>
+    <ClInclude Include="validate\validate_command.h">
+      <Filter>validate</Filter>
+    </ClInclude>
+    <ClInclude Include="validate\validate_input.h">
+      <Filter>validate</Filter>
+    </ClInclude>
+    <ClInclude Include="validate\validation.h">
+      <Filter>validate</Filter>
+    </ClInclude>
+    <ClInclude Include="validate\vehicle_checks.h">
+      <Filter>validate</Filter>
+    </ClInclude>
+    <ClInclude Include="..\core\file.h">
+      <Filter>core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\core\log.h">
+      <Filter>core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\core\module.h">
+      <Filter>core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\core\patch.h">
+      <Filter>core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\model\colour_space.h">
+      <Filter>model</Filter>
+    </ClInclude>
+    <ClInclude Include="..\model\extras.h">
+      <Filter>model</Filter>
+    </ClInclude>
+    <ClInclude Include="..\model\gltf_document.h">
+      <Filter>model</Filter>
+    </ClInclude>
+    <ClInclude Include="..\ped\ped_bones.h">
+      <Filter>ped</Filter>
+    </ClInclude>
+    <ClInclude Include="..\clothes\clothes_plan.h">
+      <Filter>clothes</Filter>
+    </ClInclude>
+    <ClInclude Include="..\ped\ped_skeleton.h">
+      <Filter>ped</Filter>
+    </ClInclude>
+    <ClInclude Include="..\ped\skin_stream.h">
+      <Filter>ped</Filter>
+    </ClInclude>
+    <ClInclude Include="..\ui\texture_sets.h">
+      <Filter>ui</Filter>
+    </ClInclude>
+    <ClInclude Include="..\model\mesh_data.h">
+      <Filter>model</Filter>
+    </ClInclude>
+    <ClInclude Include="..\model\transform.h">
+      <Filter>model</Filter>
+    </ClInclude>
+    <ClInclude Include="..\vehicle\frame_names.h">
+      <Filter>vehicle</Filter>
+    </ClInclude>
+    <ClInclude Include="..\vehicle\hierarchy_plan.h">
+      <Filter>vehicle</Filter>
+    </ClInclude>
+    <ClInclude Include="..\vehicle\surface_names.h">
+      <Filter>vehicle</Filter>
+    </ClInclude>
+    <ClInclude Include="..\vehicle\vehicle_classes.h">
+      <Filter>vehicle</Filter>
+    </ClInclude>
+    <ClInclude Include="..\vehicle\vehicle_collision.h">
+      <Filter>vehicle</Filter>
+    </ClInclude>
+    <ClInclude Include="..\vehicle\vehicle_tree.h">
+      <Filter>vehicle</Filter>
+    </ClInclude>
+    <ClInclude Include="..\vfs\file_index.h">
+      <Filter>vfs</Filter>
+    </ClInclude>
+    <ClInclude Include="..\vfs\index_cache.h">
+      <Filter>vfs</Filter>
+    </ClInclude>
+    <ClInclude Include="..\vfs\layers.h">
+      <Filter>vfs</Filter>
+    </ClInclude>
+    <ClInclude Include="..\vfs\logical_path.h">
+      <Filter>vfs</Filter>
+    </ClInclude>
+    <ClInclude Include="..\vfs\zip_extract.h">
+      <Filter>vfs</Filter>
+    </ClInclude>
+    <ClInclude Include="..\registry\asset.h">
+      <Filter>registry</Filter>
+    </ClInclude>
+    <ClInclude Include="..\registry\asset_registry.h">
+      <Filter>registry</Filter>
+    </ClInclude>
+    <ClInclude Include="..\registry\glb_facts.h">
+      <Filter>registry</Filter>
+    </ClInclude>
+    <ClInclude Include="..\registry\id_table.h">
+      <Filter>registry</Filter>
+    </ClInclude>
+    <ClInclude Include="..\registry\ide_columns.h">
+      <Filter>registry</Filter>
+    </ClInclude>
+    <ClInclude Include="..\registry\ide_lines.h">
+      <Filter>registry</Filter>
+    </ClInclude>
+    <ClInclude Include="..\registry\manifest_reader.h">
+      <Filter>registry</Filter>
+    </ClInclude>
+    <ClInclude Include="..\registry\ped_ide_line.h">
+      <Filter>registry</Filter>
+    </ClInclude>
+    <ClInclude Include="..\registry\vehicle_ide_line.h">
+      <Filter>registry</Filter>
+    </ClInclude>
+    <ClInclude Include="..\game\addresses.h">
+      <Filter>game</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\vendor\miniz\include\miniz.h">
+      <Filter>vendor\miniz\include</Filter>
+    </ClInclude>
     <ClInclude Include="..\texture\cache_key.h">
       <Filter>texture</Filter>
     </ClInclude>
     <ClInclude Include="..\texture\dds_file.h">
       <Filter>texture</Filter>
     </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <ResourceCompile Include="ResourceConverter.rc" />
   </ItemGroup>
   <ItemGroup>
     <None Include="..\..\vendor\cgltf\LICENSE">
@@ -930,6 +1262,15 @@
     </None>
     <None Include="..\..\vendor\librw\LICENSE">
       <Filter>vendor\librw</Filter>
+    </None>
+    <None Include="validate\schemas\asset.schema.json">
+      <Filter>validate\schemas</Filter>
+    </None>
+    <None Include="validate\schemas\gtasa-extras.schema.json">
+      <Filter>validate\schemas</Filter>
+    </None>
+    <None Include="..\..\vendor\miniz\LICENSE">
+      <Filter>vendor\miniz</Filter>
     </None>
     <None Include="..\..\LICENSE" />
   </ItemGroup>

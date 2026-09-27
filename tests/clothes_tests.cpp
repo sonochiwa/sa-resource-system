@@ -85,8 +85,10 @@ std::string ShapeNode(const char* shape, int mesh) {
            shape + R"("}}})";
 }
 
+}  // namespace
+
 // The skin lists Pelvis before its parent Root, so the loader must reorder.
-std::string ItemGlb(const char* rippedShape, int fatIndices) {
+std::string ClothesItemGlb(const char* rippedShape, int fatIndices) {
     const std::string json =
         R"({"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0]}],"nodes":[)"
         R"({"name":"item","children":[1,3,4,5],)"
@@ -111,6 +113,8 @@ std::string ItemGlb(const char* rippedShape, int fatIndices) {
     return MakeGlb(json);
 }
 
+namespace {
+
 bool Plan(const std::wstring& directory, const std::string& glb, clothes::ClothesPlan& plan,
           std::string& error) {
     const std::wstring path = directory + L"\\item.glb";
@@ -133,7 +137,7 @@ void TestPlan() {
     const std::wstring directory = TemporaryDirectory(L"clothes");
     clothes::ClothesPlan plan;
     std::string error;
-    const bool planned = Plan(directory, ItemGlb("ripped", 6), plan, error);
+    const bool planned = Plan(directory, ClothesItemGlb("ripped", 6), plan, error);
     Check(planned, "clothes plan: " + error);
     if (!planned) {
         return;
@@ -162,11 +166,11 @@ void TestPlan() {
                              ": triangles on vanilla vertices");
     }
     clothes::ClothesPlan rejected;
-    Check(!Plan(directory, ItemGlb("thin", 6), rejected, error) &&
+    Check(!Plan(directory, ClothesItemGlb("thin", 6), rejected, error) &&
               error.find("ripped") != std::string::npos,
           "clothes without a ripped mesh are rejected");
     clothes::ClothesPlan different;
-    Check(!Plan(directory, ItemGlb("ripped", 8), different, error) &&
+    Check(!Plan(directory, ClothesItemGlb("ripped", 8), different, error) &&
               error.find("index buffers") != std::string::npos,
           "clothes whose fat triangles differ are rejected");
 }

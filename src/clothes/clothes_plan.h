@@ -49,7 +49,7 @@ struct ClothesPlan {
     // Vanilla vertex order; JOINTS_0 values are node indices; every shape
     // holds normal's triangles.
     std::array<model::MeshData, kShapeCount> meshes;
-    // The materials of normal's primitives.
+    // The materials of normal's primitives; DescribeMaterials fills them.
     std::vector<model::MaterialSpec> materials;
     bool matFx = false;
 };
@@ -65,8 +65,8 @@ bool PlanSkeleton(const model::GltfDocument& document, const cgltf_skin& skin,
 bool ReadShapeMesh(const model::GltfDocument& document, const cgltf_node& node,
                    const ClothesSkeleton& skeleton, model::MeshData& mesh, std::string& error);
 
-// Checks the item (format.md 6.2 loader checks) and plans it. warnings
-// collects what the loader repaired.
+// Checks the item (format.md 6.2 loader checks) and plans its skeleton and
+// meshes. warnings collects what the loader repaired.
 bool PlanClothes(const model::GltfDocument& document, ClothesPlan& plan,
                  std::vector<std::string>& warnings, std::string& error);
 

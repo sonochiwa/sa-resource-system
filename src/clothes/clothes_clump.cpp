@@ -58,6 +58,13 @@ game::RpGeometry* BuildGeometry(const ClothesPlan& plan, const model::MeshData& 
 
 }  // namespace
 
+void DescribeMaterials(const model::GltfDocument& document, ClothesPlan& plan) {
+    for (const cgltf_material* material : plan.meshes[kShapeNormal].materials) {
+        plan.materials.push_back(model::DescribeMaterial(document, material));
+        plan.matFx = plan.matFx || plan.materials.back().envMap.present;
+    }
+}
+
 game::RpClump* BuildClothesClump(const ClothesPlan& plan, std::string& error) {
     const std::vector<ped::HAnimNode> hierarchy = HierarchyNodes(plan.skeleton);
     std::vector<model::FrameSpec> frames = {model::FrameSpec{"", -1, model::Identity()}};
