@@ -19,8 +19,9 @@ bool VerifyClothesItem(convert::ClothesArchive& archive, LibrwSession& session,
                        const std::filesystem::path& outDir,
                        const std::filesystem::path& glbOverride);
 
-// Compares a converted clothes texture with the first texture of its TXD, as
-// the loader builds it: size, raster format, pixels and the unused alpha byte.
+// Compares a converted clothes texture folder with its TXD, texture by
+// texture as the loader builds them: size, raster format, pixels and the
+// unused alpha byte.
 bool VerifyClothesTexture(convert::ClothesArchive& archive, LibrwSession& session,
                           const std::string& name, const std::filesystem::path& outDir);
 

@@ -80,7 +80,8 @@ bool SameSkeleton(const SourceModel& a, const SourceModel& b, bool& sameMatrices
         const SourceFrame& left = a.frames[i];
         const SourceFrame& right = b.frames[i];
         if (left.parent != right.parent || left.hasHAnim != right.hasHAnim ||
-            left.hanim.id != right.hanim.id || left.hanim.nodes.size() != right.hanim.nodes.size()) {
+            left.hanim.id != right.hanim.id ||
+            left.hanim.nodes.size() != right.hanim.nodes.size()) {
             return false;
         }
         for (size_t n = 0; n < left.hanim.nodes.size(); ++n) {
@@ -211,7 +212,8 @@ public:
             }
         }
         if (!IsIdentity(FromRwFrame(normal.frames[0].matrix), kIdentityTolerance)) {
-            notes.push_back("the clump root frame's transform is dropped; the loader's is identity");
+            notes.push_back("the clump root frame's transform is dropped; the loader's is "
+                            "identity");
         }
         return true;
     }

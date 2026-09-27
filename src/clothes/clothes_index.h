@@ -5,10 +5,12 @@
 #include <cstdint>
 #include <map>
 #include <string>
+#include <vector>
 
 // The clothes the content provides, by the key the clothes builder looks
-// them up with: clothing assets (clothes/models/<item>) and PNG files of
-// clothes/textures, the highest layer's copy of each.
+// them up with: clothing assets (clothes/models/<item>) and texture folders
+// (clothes/textures/<txd>/<texture>.png), the highest layer's copy of each
+// file.
 namespace clothes {
 
 constexpr char kTexturesDirectory[] = "clothes/textures";
@@ -20,21 +22,28 @@ struct ClothesFile {
     uint64_t size = 0;
 };
 
+// A clothes item's glb, or a texture folder: its PNG files in name order,
+// the texture names the file stems. The folder streams as its first file.
+struct ClothesEntry {
+    ClothesFile file;
+    std::vector<ClothesFile> textures;
+};
+
 class ClothesIndex {
 public:
     void Build(const registry::Content& content);
 
     // By the builder's key of <name>.DFF or <name>.TXD; nullptr when the
     // content has no such item or texture.
-    const ClothesFile* FindModel(uint32_t fileKey) const;
-    const ClothesFile* FindTexture(uint32_t fileKey) const;
+    const ClothesEntry* FindModel(uint32_t fileKey) const;
+    const ClothesEntry* FindTexture(uint32_t fileKey) const;
 
     size_t ModelCount() const { return models_.size(); }
     size_t TextureCount() const { return textures_.size(); }
 
 private:
-    std::map<uint32_t, ClothesFile> models_;
-    std::map<uint32_t, ClothesFile> textures_;
+    std::map<uint32_t, ClothesEntry> models_;
+    std::map<uint32_t, ClothesEntry> textures_;
 };
 
 }  // namespace clothes

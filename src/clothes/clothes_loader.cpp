@@ -94,9 +94,9 @@ std::vector<uint8_t> PlayerImgBytes(uint32_t fileKey) {
     LARGE_INTEGER position = {};
     position.QuadPart = static_cast<LONGLONG>(offset) * game::kSectorSize;
     DWORD read = 0;
+    const DWORD length = static_cast<DWORD>(bytes.size());
     const bool ok = SetFilePointerEx(file, position, nullptr, FILE_BEGIN) &&
-                    ReadFile(file, bytes.data(), static_cast<DWORD>(bytes.size()), &read, nullptr) &&
-                    read == bytes.size();
+                    ReadFile(file, bytes.data(), length, &read, nullptr) && read == length;
     if (!ok) {
         core::Log("clothes: reading player.img failed (error %lu)", GetLastError());
     }
@@ -104,7 +104,8 @@ std::vector<uint8_t> PlayerImgBytes(uint32_t fileKey) {
     return ok ? bytes : std::vector<uint8_t>();
 }
 
-bool Prepare(const ClothesFile& file, bool model, Offer& offer, std::string& error) {
+bool Prepare(const ClothesEntry& entry, bool model, Offer& offer, std::string& error) {
+    const ClothesFile& file = entry.file;
     offer.name = file.name;
     offer.path = file.path;
     if (model) {
@@ -121,14 +122,17 @@ bool Prepare(const ClothesFile& file, bool model, Offer& offer, std::string& err
         offer.plan = std::move(plan);
         return true;
     }
-    std::vector<uint8_t> png;
-    if (!core::ReadWholeFile(file.physical, png)) {
-        error = "the file cannot be read";
-        return false;
+    std::vector<TextureFile> textures;
+    for (const ClothesFile& texture : entry.textures) {
+        textures.push_back({texture.name, {}});
+        if (!core::ReadWholeFile(texture.physical, textures.back().png)) {
+            error = texture.path + " cannot be read";
+            return false;
+        }
     }
-    offer.txd = BuildTextureTxd(png, file.name);
+    offer.txd = BuildTextureTxd(textures);
     if (offer.txd.empty()) {
-        error = "the image cannot be decoded";
+        error = "an image cannot be decoded";
     }
     return !offer.txd.empty();
 }
@@ -162,17 +166,18 @@ bool Offered(uint32_t key, uint32_t* offset, uint32_t* size) {
     if (!index || g_fallback.count(key) != 0) {
         return false;
     }
-    const ClothesFile* model = index->FindModel(key);
-    const ClothesFile* file = model ? model : index->FindTexture(key);
-    if (!file) {
+    const ClothesEntry* model = index->FindModel(key);
+    const ClothesEntry* entry = model ? model : index->FindTexture(key);
+    if (!entry) {
         return false;
     }
+    const ClothesFile* file = &entry->file;
     Offer offer;
     offer.fileKey = key;
     uint32_t placed = 0;
     uint32_t sectors = 0;
     std::string error;
-    if (!Prepare(*file, model != nullptr, offer, error) || !Place(*file, placed, sectors, error)) {
+    if (!Prepare(*entry, model != nullptr, offer, error) || !Place(*file, placed, sectors, error)) {
         core::Log("clothes: %s: %s; loading player.img instead", file->path.c_str(),
                   error.c_str());
         g_fallback.insert(key);
@@ -252,7 +257,8 @@ bool LoadClump(game::RwStream* stream, int32_t modelId, LoadClumpFileFunction or
     g_requests.erase(found);
     void* modelInfo = game::ModelInfo(modelId);
     std::string error = "model " + std::to_string(modelId) + " has no model info";
-    game::RpClump* clump = modelInfo && offer.plan ? BuildClothesClump(*offer.plan, error) : nullptr;
+    game::RpClump* clump =
+        modelInfo && offer.plan ? BuildClothesClump(*offer.plan, error) : nullptr;
     if (!clump) {
         core::Log("clothes: %s: %s; loading player.img instead", offer.path.c_str(),
                   error.c_str());
@@ -271,7 +277,7 @@ std::vector<uint8_t> BuildTxd(int32_t txdIndex) {
     }
     const Offer offer = std::move(found->second);
     g_requests.erase(found);
-    core::Log("clothes: %s: texture dictionary %d built from the PNG", offer.path.c_str(),
+    core::Log("clothes: %s: texture dictionary %d built from the PNG files", offer.path.c_str(),
               txdIndex);
     return offer.txd;
 }

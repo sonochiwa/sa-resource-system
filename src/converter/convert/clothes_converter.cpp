@@ -1,5 +1,6 @@
 #include "converter/convert/clothes_converter.h"
 
+#include "converter/ascii_text.h"
 #include "converter/convert/clothes_scene.h"
 #include "converter/convert/material_builder.h"
 #include "converter/convert/texture_binder.h"
@@ -7,6 +8,8 @@
 #include "converter/file_io.h"
 #include "converter/gltf/glb_writer.h"
 #include "converter/json_writer.h"
+
+#include <set>
 
 namespace convert {
 
@@ -22,10 +25,10 @@ std::filesystem::path ClothesItemDirectory(const std::filesystem::path& outDir,
            std::filesystem::u8path(kClothesModelsDir) / std::filesystem::u8path(item);
 }
 
-std::filesystem::path ClothesTexturePath(const std::filesystem::path& outDir,
-                                         const std::string& name) {
+std::filesystem::path ClothesTextureDirectory(const std::filesystem::path& outDir,
+                                              const std::string& name) {
     return outDir / std::filesystem::u8path(kBaseContentDir) /
-           std::filesystem::u8path(kClothesTexturesDir) / std::filesystem::u8path(name + ".png");
+           std::filesystem::u8path(kClothesTexturesDir) / std::filesystem::u8path(name);
 }
 
 std::string BuildClothesManifest(const ClothesUse& use) {
@@ -103,16 +106,31 @@ bool ConvertClothesTexture(ClothesArchive& archive, LibrwSession& session,
     if (!ReadClothesTexture(archive, session, name, dictionary, error)) {
         return false;
     }
-    const TextureImage& first = dictionary.textures.front();
-    for (size_t i = 1; i < dictionary.textures.size(); ++i) {
-        result.notes.push_back("texture " + dictionary.textures[i].name +
-                               " follows the first; the clothes builder never reads it");
+    std::set<std::string> names;
+    for (const TextureImage& texture : dictionary.textures) {
+        if (texture.name.empty() || !names.insert(ToLowerAscii(texture.name)).second) {
+            error = "texture name '" + texture.name + "' is empty or repeated";
+            return false;
+        }
     }
-    std::vector<uint8_t> png;
-    result.png = ClothesTexturePath(outDir, name);
-    return EncodePng(first, png, error) &&
-           MakeDirectories(result.png.parent_path(), error) &&
-           WriteFileBytes(result.png, png.data(), png.size(), error);
+    if (dictionary.textures.size() > 1) {
+        result.notes.push_back(std::to_string(dictionary.textures.size()) +
+                               " textures; the loader adds them in name order, the clothes "
+                               "builder reads the first or looks them up by name");
+    }
+    result.png = ClothesTextureDirectory(outDir, name);
+    if (!MakeDirectories(result.png, error)) {
+        return false;
+    }
+    for (const TextureImage& texture : dictionary.textures) {
+        std::vector<uint8_t> png;
+        if (!EncodePng(texture, png, error) ||
+            !WriteFileBytes(result.png / std::filesystem::u8path(texture.name + ".png"),
+                            png.data(), png.size(), error)) {
+            return false;
+        }
+    }
+    return true;
 }
 
 }

@@ -85,7 +85,7 @@ int ConvertClothesAssets(const AssetOptions& options) {
             ++failures;
             continue;
         }
-        std::printf("%s/%s.png\n", kClothesTexturesDir, name.c_str());
+        std::printf("%s/%s/\n", kClothesTexturesDir, name.c_str());
         PrintNotes(result.notes);
         if (options.verify &&
             !verify::VerifyClothesTexture(archive, session, name, options.outDir)) {

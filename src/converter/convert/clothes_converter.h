@@ -13,6 +13,7 @@ namespace convert {
 struct ClothesConversion {
     std::filesystem::path glb;
     std::filesystem::path manifest;
+    // The texture folder.
     std::filesystem::path png;
     std::vector<std::string> notes;
 };
@@ -23,8 +24,10 @@ bool ConvertClothesItem(ClothesArchive& archive, LibrwSession& session, const st
                         const ClothesUse& use, const std::filesystem::path& outDir,
                         ClothesConversion& result, std::string& error);
 
-// Converts one player.img TXD into <outDir>/content/base/clothes/textures/<name>.png:
-// the dictionary's first texture, the only one the clothes builder reads.
+// Converts one player.img TXD into the folder
+// <outDir>/content/base/clothes/textures/<name>/: a PNG file per texture under
+// its texture name. The builder reads a dictionary's first texture, and the
+// body textures (torso, torso_fat, torso_ripped, legs..., face) by name.
 bool ConvertClothesTexture(ClothesArchive& archive, LibrwSession& session,
                            const std::string& name, const std::filesystem::path& outDir,
                            ClothesConversion& result, std::string& error);
@@ -35,10 +38,10 @@ std::string BuildClothesManifest(const ClothesUse& use);
 
 std::filesystem::path ClothesItemDirectory(const std::filesystem::path& outDir,
                                            const std::string& item);
-std::filesystem::path ClothesTexturePath(const std::filesystem::path& outDir,
-                                         const std::string& name);
+std::filesystem::path ClothesTextureDirectory(const std::filesystem::path& outDir,
+                                              const std::string& name);
 
-// Reads a clothes TXD and returns its first texture.
+// Reads a clothes TXD; fails when it has no texture.
 bool ReadClothesTexture(ClothesArchive& archive, LibrwSession& session, const std::string& name,
                         TextureDictionary& dictionary, std::string& error);
 

@@ -32,7 +32,9 @@ Inputs FindInputs(const cgltf_primitive& primitive) {
             inputs.uv0 = first ? attribute.data : inputs.uv0;
             inputs.uv1 = attribute.index == 1 ? attribute.data : inputs.uv1;
             break;
-        case cgltf_attribute_type_joints: inputs.joints = first ? attribute.data : inputs.joints; break;
+        case cgltf_attribute_type_joints:
+            inputs.joints = first ? attribute.data : inputs.joints;
+            break;
         case cgltf_attribute_type_weights:
             inputs.weights = first ? attribute.data : inputs.weights;
             break;
@@ -72,8 +74,9 @@ public:
                 inputs.position, inputs.normal, inputs.uv0,     inputs.uv1,
                 inputs.joints,   inputs.weights, inputs.vertexIds};
             const auto found = shared.find(key);
-            const uint32_t base =
-                found != shared.end() ? found->second : static_cast<uint32_t>(mesh.positions.size());
+            const uint32_t base = found != shared.end()
+                                      ? found->second
+                                      : static_cast<uint32_t>(mesh.positions.size());
             if (found == shared.end()) {
                 shared.emplace(key, base);
                 if (!Append(inputs, error)) {
@@ -93,10 +96,12 @@ private:
     bool Append(const Inputs& inputs, std::string& error) {
         const size_t count = inputs.position->count;
         const bool first = mesh.positions.empty();
-        if ((inputs.normal != nullptr) != (first ? inputs.normal != nullptr : !mesh.normals.empty()) ||
-            (inputs.uv0 != nullptr) != (first ? inputs.uv0 != nullptr : !mesh.uv0.empty()) ||
-            (inputs.uv1 != nullptr) != (first ? inputs.uv1 != nullptr : !mesh.uv1.empty()) ||
-            (inputs.vertexIds != nullptr) != (first ? inputs.vertexIds != nullptr : !ids.empty())) {
+        const auto differs = [first](const cgltf_accessor* input, bool stored) {
+            return !first && (input != nullptr) != stored;
+        };
+        if (differs(inputs.normal, !mesh.normals.empty()) ||
+            differs(inputs.uv0, !mesh.uv0.empty()) || differs(inputs.uv1, !mesh.uv1.empty()) ||
+            differs(inputs.vertexIds, !ids.empty())) {
             error = "the primitives carry different attributes";
             return false;
         }
@@ -108,7 +113,8 @@ private:
             if (inputs.normal) {
                 cgltf_accessor_read_float(inputs.normal, v, &value.x, 3);
                 value = model::GltfToGta(value);
-                mesh.normals.push_back(rebind ? model::TransformNormal(normalMatrix, value) : value);
+                mesh.normals.push_back(rebind ? model::TransformNormal(normalMatrix, value)
+                                              : value);
             }
             const cgltf_accessor* sets[2] = {inputs.uv0, inputs.uv1};
             std::vector<float>* targets[2] = {&mesh.uv0, &mesh.uv1};
@@ -139,10 +145,10 @@ private:
     void AppendTriangles(const cgltf_primitive& primitive, uint32_t base, uint32_t count,
                          uint32_t material) {
         std::vector<uint32_t> indices;
-        for (cgltf_size i = 0; i < (primitive.indices ? primitive.indices->count : count); ++i) {
-            indices.push_back(primitive.indices
-                                  ? static_cast<uint32_t>(cgltf_accessor_read_index(primitive.indices, i))
-                                  : static_cast<uint32_t>(i));
+        const cgltf_accessor* source = primitive.indices;
+        for (cgltf_size i = 0; i < (source ? source->count : count); ++i) {
+            indices.push_back(static_cast<uint32_t>(source ? cgltf_accessor_read_index(source, i)
+                                                           : i));
         }
         for (size_t i = 0; i + 2 < indices.size(); i += 3) {
             if (indices[i] < count && indices[i + 1] < count && indices[i + 2] < count) {

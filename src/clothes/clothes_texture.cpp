@@ -13,15 +13,19 @@ constexpr size_t kMaxTextureName = 31;
 
 }  // namespace
 
-std::vector<uint8_t> BuildTextureTxd(const std::vector<uint8_t>& png, const std::string& name) {
-    texture::NativeTexture raster;
+std::vector<uint8_t> BuildTextureTxd(const std::vector<TextureFile>& files) {
+    std::vector<texture::NativeTexture> rasters;
     texture::CacheCounters counters;
-    if (!texture::BuildRaster(png, "none", false, raster, counters)) {
-        return {};
+    for (const TextureFile& file : files) {
+        texture::NativeTexture raster;
+        if (!texture::BuildRaster(file.png, "none", false, raster, counters)) {
+            return {};
+        }
+        raster.name = file.name.substr(0, kMaxTextureName);
+        raster.filterAddressing = kFilterAddressing;
+        rasters.push_back(std::move(raster));
     }
-    raster.name = name.substr(0, kMaxTextureName);
-    raster.filterAddressing = kFilterAddressing;
-    return texture::WriteTxd({raster});
+    return rasters.empty() ? std::vector<uint8_t>() : texture::WriteTxd(rasters);
 }
 
 }  // namespace clothes

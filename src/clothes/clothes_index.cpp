@@ -10,26 +10,21 @@ namespace {
 
 constexpr char kPngSuffix[] = ".png";
 constexpr size_t kPngSuffixLength = sizeof(kPngSuffix) - 1;
+constexpr size_t kMaxTextureName = 31;
 
-// The stem of a PNG file directly inside the textures directory, or empty.
-std::string TextureName(const std::string& path) {
+// Splits clothes/textures/<folder>/<texture>.png; false for other files.
+bool SplitTexturePath(const std::string& path, std::string& folder, std::string& texture) {
     const size_t start = sizeof(kTexturesDirectory);
-    if (path.size() <= start + kPngSuffixLength ||
-        path.find('/', start) != std::string::npos ||
+    const size_t slash = path.find('/', start);
+    if (slash == std::string::npos || slash == start ||
+        path.find('/', slash + 1) != std::string::npos ||
+        path.size() <= slash + 1 + kPngSuffixLength ||
         _stricmp(path.c_str() + path.size() - kPngSuffixLength, kPngSuffix) != 0) {
-        return std::string();
+        return false;
     }
-    return path.substr(start, path.size() - kPngSuffixLength - start);
-}
-
-template <typename Describe>
-void Add(std::map<uint32_t, ClothesFile>& files, uint32_t key, ClothesFile file,
-         Describe&& describe) {
-    const auto [found, inserted] = files.emplace(key, std::move(file));
-    if (!inserted) {
-        core::Log("clothes: %s and %s have the same key; %s is used", found->second.path.c_str(),
-                  describe().c_str(), found->second.path.c_str());
-    }
+    folder = path.substr(start, slash - start);
+    texture = path.substr(slash + 1, path.size() - kPngSuffixLength - slash - 1);
+    return texture.size() <= kMaxTextureName;
 }
 
 }  // namespace
@@ -39,25 +34,41 @@ void ClothesIndex::Build(const registry::Content& content) {
         if (asset.type != registry::AssetType::kClothing || asset.glbPath.empty()) {
             continue;
         }
-        ClothesFile file{asset.modelName, asset.path, asset.glbPath, asset.glbSize};
-        Add(models_, ModelFileKey(asset.modelName), std::move(file), [&] { return asset.path; });
+        ClothesEntry entry;
+        entry.file = {asset.modelName, asset.path, asset.glbPath, asset.glbSize};
+        const auto [found, inserted] = models_.emplace(ModelFileKey(asset.modelName), entry);
+        if (!inserted) {
+            core::Log("clothes: %s and %s have the same key; %s is used",
+                      found->second.file.path.c_str(), asset.path.c_str(),
+                      found->second.file.path.c_str());
+        }
     }
-    for (const vfs::FileEntry* entry : content.files.LooseFilesUnder(kTexturesDirectory)) {
-        const std::string name = TextureName(entry->path);
-        if (name.empty()) {
+    std::map<std::string, std::string> folders;
+    for (const vfs::FileEntry* file : content.files.LooseFilesUnder(kTexturesDirectory)) {
+        std::string folder;
+        std::string texture;
+        if (!SplitTexturePath(file->path, folder, texture)) {
             continue;
         }
-        ClothesFile file{name, entry->path, entry->physical, entry->size};
-        Add(textures_, TextureFileKey(name), std::move(file), [&] { return entry->path; });
+        ClothesEntry& entry = textures_[TextureFileKey(folder)];
+        if (entry.textures.empty()) {
+            const std::string path = file->path.substr(0, file->path.rfind('/'));
+            entry.file = {folder, path, file->physical, file->size};
+        } else if (_stricmp(entry.file.name.c_str(), folder.c_str()) != 0) {
+            core::Log("clothes: %s and %s have the same key; %s is used", entry.file.path.c_str(),
+                      file->path.c_str(), entry.file.path.c_str());
+            continue;
+        }
+        entry.textures.push_back({texture, file->path, file->physical, file->size});
     }
 }
 
-const ClothesFile* ClothesIndex::FindModel(uint32_t fileKey) const {
+const ClothesEntry* ClothesIndex::FindModel(uint32_t fileKey) const {
     const auto found = models_.find(fileKey);
     return found != models_.end() ? &found->second : nullptr;
 }
 
-const ClothesFile* ClothesIndex::FindTexture(uint32_t fileKey) const {
+const ClothesEntry* ClothesIndex::FindTexture(uint32_t fileKey) const {
     const auto found = textures_.find(fileKey);
     return found != textures_.end() ? &found->second : nullptr;
 }

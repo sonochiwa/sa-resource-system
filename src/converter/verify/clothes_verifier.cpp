@@ -3,6 +3,7 @@
 #include "converter/convert/clothes_command.h"
 #include "converter/convert/clothes_converter.h"
 #include "converter/convert/clothes_scene.h"
+#include "converter/ascii_text.h"
 #include "converter/file_io.h"
 #include "converter/verify/clothes_glb.h"
 
@@ -386,8 +387,8 @@ void CompareHierarchy(const convert::SourceModel& normal, const convert::Clothes
     for (size_t i = 0; i < ids.size(); ++i) {
         const auto found = std::find(glb.boneIds.begin(), glb.boneIds.end(), ids[i]);
         const size_t joint = static_cast<size_t>(found - glb.boneIds.begin());
-        worst = std::max(worst, convert::MaxDifference(StoredInverseBind(skin.inverseBindMatrices[i]),
-                                                       glb.inverseBinds[joint]));
+        const convert::Matrix4 stored = StoredInverseBind(skin.inverseBindMatrices[i]);
+        worst = std::max(worst, convert::MaxDifference(stored, glb.inverseBinds[joint]));
     }
     if (worst > kInverseBindTolerance) {
         report.differences.push_back("inverse bind matrices differ by " + std::to_string(worst));
@@ -547,60 +548,89 @@ bool VerifyClothesItem(convert::ClothesArchive& archive, LibrwSession& session,
     return Print(report, problems);
 }
 
-bool VerifyClothesTexture(convert::ClothesArchive& archive, LibrwSession& session,
-                          const std::string& name, const std::filesystem::path& outDir) {
-    const std::filesystem::path path = convert::ClothesTexturePath(outDir, name);
-    std::printf("verify %s/%s: %s\n", convert::kClothesTexturesDir, name.c_str(),
-                PathToUtf8(path).c_str());
-    convert::TextureDictionary dictionary;
+// One texture of the dictionary against its PNG, as the loader builds it.
+void CompareTexture(const convert::TextureImage& texture, const std::filesystem::path& path,
+                    Report& report) {
     std::vector<uint8_t> png;
     std::vector<uint8_t> rgba;
     uint32_t width = 0;
     uint32_t height = 0;
     bool alpha = false;
     std::string error;
-    if (!convert::ReadClothesTexture(archive, session, name, dictionary, error) ||
-        !ReadFileBytes(path, png, error) ||
+    const std::string label = "texture " + texture.name;
+    if (!ReadFileBytes(path, png, error) ||
         !convert::DecodePng(png, width, height, rgba, alpha, error)) {
+        report.differences.push_back(label + ": " + error);
+        return;
+    }
+    const formats::NativeTexture& native = texture.native;
+    if (!texture.hasNative || native.levels.empty() || native.depth != 32 ||
+        (native.direct3dFormat != kFormatA8R8G8B8 && native.direct3dFormat != kFormatX8R8G8B8)) {
+        report.differences.push_back(label + ": the raster is not 32-bit A8R8G8B8 or X8R8G8B8, "
+                                     "the only formats the loader builds for clothes");
+        return;
+    }
+    if ((native.direct3dFormat == kFormatA8R8G8B8) != alpha) {
+        report.differences.push_back(label + ": the PNG's alpha channel does not match the raster");
+    }
+    if (width != native.width || height != native.height) {
+        report.differences.push_back(label + ": the PNG is " + std::to_string(width) + "x" +
+                                     std::to_string(height));
+    }
+    const size_t before = report.differences.size();
+    CompareTexels(native, rgba, alpha, report);
+    for (size_t i = before; i < report.differences.size(); ++i) {
+        report.differences[i] = label + ": " + report.differences[i];
+    }
+    if (native.levels.size() != 1) {
+        report.explained.push_back(label + ": the raster has " +
+                                   std::to_string(native.levels.size()) +
+                                   " levels; the loader builds one, the builder reads level 0");
+    }
+    if (native.filterAddressing != kClothesTextureFilter) {
+        report.explained.push_back(label + ": filter and addressing differ from the loader's "
+                                   "0x1101; the builder's copies set their own");
+    }
+    report.summary.push_back(label + ": " + std::to_string(width) + "x" + std::to_string(height) +
+                             " " + (alpha ? "A8R8G8B8" : "X8R8G8B8"));
+}
+
+bool VerifyClothesTexture(convert::ClothesArchive& archive, LibrwSession& session,
+                          const std::string& name, const std::filesystem::path& outDir) {
+    const std::filesystem::path directory = convert::ClothesTextureDirectory(outDir, name);
+    std::printf("verify %s/%s: %s\n", convert::kClothesTexturesDir, name.c_str(),
+                PathToUtf8(directory).c_str());
+    convert::TextureDictionary dictionary;
+    std::string error;
+    if (!convert::ReadClothesTexture(archive, session, name, dictionary, error)) {
         std::printf("  FAILED: %s\n", error.c_str());
         return false;
     }
     Report report;
-    const convert::TextureImage& first = dictionary.textures.front();
-    const formats::NativeTexture& native = first.native;
-    if (!first.hasNative || native.levels.empty() || native.depth != 32 ||
-        (native.direct3dFormat != kFormatA8R8G8B8 && native.direct3dFormat != kFormatX8R8G8B8)) {
-        report.differences.push_back("the raster is not 32-bit A8R8G8B8 or X8R8G8B8, the only "
-                                     "formats the loader builds for clothes");
-    } else {
-        if ((native.direct3dFormat == kFormatA8R8G8B8) != alpha) {
-            report.differences.push_back("the PNG's alpha channel does not match the raster");
-        }
-        if (width != native.width || height != native.height) {
-            report.differences.push_back("the PNG is " + std::to_string(width) + "x" +
-                                         std::to_string(height));
-        }
-        CompareTexels(native, rgba, alpha, report);
-        if (native.levels.size() != 1) {
-            report.explained.push_back("the raster has " + std::to_string(native.levels.size()) +
-                                       " levels; the loader builds one, the builder reads level 0");
-        }
-        if (dictionary.textures.size() > 1) {
-            report.explained.push_back(std::to_string(dictionary.textures.size() - 1) +
-                                       " textures after the first are not kept; the clothes "
-                                       "builder reads only the first");
-        }
-        if (native.filterAddressing != kClothesTextureFilter) {
-            report.explained.push_back("filter and addressing differ from the loader's 0x1101; "
-                                       "the builder's copy of the texture sets its own");
-        }
-        report.summary.push_back(std::to_string(width) + "x" + std::to_string(height) + " " +
-                                 (alpha ? "A8R8G8B8" : "X8R8G8B8") + ", first of " +
-                                 std::to_string(dictionary.textures.size()) + " textures");
+    std::vector<std::string> names;
+    for (const convert::TextureImage& texture : dictionary.textures) {
+        CompareTexture(texture,
+                       directory / std::filesystem::u8path(texture.name + ".png"), report);
+        names.push_back(ToLowerAscii(texture.name));
+    }
+    size_t files = 0;
+    std::error_code code;
+    for (const auto& entry : std::filesystem::directory_iterator(directory, code)) {
+        files += entry.path().extension() == ".png" ? 1 : 0;
+    }
+    if (files != dictionary.textures.size()) {
+        report.differences.push_back(std::to_string(files) + " PNG files for " +
+                                     std::to_string(dictionary.textures.size()) + " textures");
+    }
+    std::vector<std::string> sorted = names;
+    std::sort(sorted.begin(), sorted.end());
+    if (sorted != names) {
+        report.explained.push_back("the dictionary's texture order differs from name order, "
+                                   "in which the loader adds them; the builder reads these by "
+                                   "name");
     }
     return Print(report, {});
 }
-
 int VerifyClothesAssets(const convert::AssetOptions& options) {
     convert::ClothesArchive archive;
     LibrwSession session;
