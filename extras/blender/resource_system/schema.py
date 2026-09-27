@@ -1,0 +1,175 @@
+# The extras.gtasa vocabulary, read from the schema file next to this module
+# (the same gtasa-extras.schema.json that ResourceConverter embeds), so the
+# panel's enums, ranges and required keys are the format's.
+
+import json
+import os
+
+SCHEMA_FILE = os.path.join(os.path.dirname(__file__), "gtasa-extras.schema.json")
+
+_schema = None
+
+
+def schema():
+    global _schema
+    if _schema is None:
+        with open(SCHEMA_FILE, encoding="utf-8") as f:
+            _schema = json.load(f)
+    return _schema
+
+
+def resolve(node):
+    """Follows a local $ref ("#/$defs/name") until a schema without one."""
+    while isinstance(node, dict) and "$ref" in node:
+        target = schema()
+        for part in node["$ref"].lstrip("#/").split("/"):
+            target = target[part]
+        node = target
+    return node
+
+
+def flatten(node):
+    """The referenced schema with the referring node's own keys (its
+    description) laid over it."""
+    if not isinstance(node, dict) or "$ref" not in node:
+        return node
+    merged = dict(resolve(node))
+    merged.update({k: v for k, v in node.items() if k != "$ref"})
+    return merged
+
+
+def definition(name):
+    return resolve({"$ref": "#/$defs/" + name})
+
+
+def properties(node):
+    return resolve(node).get("properties", {})
+
+
+def enum_values(node):
+    """The allowed values of an enum or const property, or None."""
+    node = resolve(node)
+    if "enum" in node:
+        return list(node["enum"])
+    if "const" in node:
+        return [node["const"]]
+    return None
+
+
+def kind(node):
+    """What editor a property gets: enum, flags, bool, int, float, string,
+    vector, intvector, lines, object or unsupported."""
+    node = resolve(node)
+    if enum_values(node) is not None:
+        return "enum"
+    types = node.get("type")
+    if isinstance(types, list):
+        types = [t for t in types if t != "null"][0]
+    if types == "boolean":
+        return "bool"
+    if types == "integer":
+        return "int"
+    if types == "number":
+        return "float"
+    if types == "string":
+        return "string"
+    if types == "object":
+        return "object"
+    if types == "array":
+        items = resolve(node.get("items", {}))
+        fixed = node.get("minItems") is not None and node.get("minItems") == node.get("maxItems")
+        if enum_values(items) is not None and node.get("uniqueItems"):
+            return "flags"
+        if fixed and items.get("type") == "number":
+            return "vector"
+        if fixed and items.get("type") == "integer":
+            return "intvector"
+        if items.get("type") == "string":
+            return "lines"
+    return "unsupported"
+
+
+def default_value(node):
+    """A value that satisfies the property's schema, for required keys."""
+    node = resolve(node)
+    values = enum_values(node)
+    if values:
+        return values[0]
+    k = kind(node)
+    if k == "bool":
+        return False
+    if k in ("int", "float"):
+        low = node.get("minimum", node.get("exclusiveMinimum", 0))
+        value = max(low, 0) if "maximum" not in node else min(max(low, 0), node["maximum"])
+        if "exclusiveMinimum" in node and value <= node["exclusiveMinimum"]:
+            value = node["exclusiveMinimum"] + 1
+        return int(value) if k == "int" else float(value)
+    if k in ("vector", "intvector"):
+        size = node["minItems"]
+        return [0] * size if k == "intvector" else [0.0] * size
+    if k in ("flags", "lines"):
+        return [""] if k == "lines" and node.get("minItems") else []
+    if k == "object":
+        result = {}
+        for key in node.get("required", []):
+            result[key] = default_value(node["properties"][key])
+        return result
+    return ""
+
+
+def _condition_matches(condition, values):
+    for key in condition.get("required", []):
+        if key not in values:
+            return False
+    for key, rule in condition.get("properties", {}).items():
+        allowed = enum_values(rule)
+        if allowed is not None and key in values and values[key] not in allowed:
+            return False
+    return True
+
+
+def _condition_keys(condition):
+    return set(condition.get("required", [])) | set(condition.get("properties", {}))
+
+
+def _forbidden(branch):
+    keys = []
+    for option in resolve(branch).get("not", {}).get("anyOf", []):
+        keys += option.get("required", [])
+    keys += resolve(branch).get("not", {}).get("required", [])
+    return keys
+
+
+def apply_rules(node, values, changed):
+    """Makes `values` (a dict) follow the if/then/else rules of the schema
+    node that depend on the key just changed: adds keys a branch requires,
+    removes keys it forbids, and drops keys a closed subtype does not have.
+    Returns the keys that were removed."""
+    removed = []
+    for rule in resolve(node).get("allOf", []):
+        condition = rule.get("if")
+        if not condition or changed not in _condition_keys(condition):
+            continue
+        branch = rule.get("then") if _condition_matches(condition, values) else rule.get("else")
+        if not branch:
+            continue
+        target = resolve(branch)
+        for key in target.get("required", []):
+            if key not in values:
+                values[key] = default_value(properties(node).get(key) or
+                                            target.get("properties", {}).get(key, {}))
+        for key in _forbidden(branch):
+            if key in values and key != changed:
+                del values[key]
+                removed.append(key)
+        if "$ref" in branch and target.get("additionalProperties") is False:
+            for key in list(values.keys()):
+                if key not in target.get("properties", {}):
+                    del values[key]
+                    removed.append(key)
+    return removed
+
+
+def unknown_keys(node, values):
+    known = set(properties(node))
+    return [k for k in values.keys() if k not in known and not k.startswith("gltf2_")]

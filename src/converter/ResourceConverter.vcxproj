@@ -54,7 +54,7 @@
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp17</LanguageStandard>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
-      <AdditionalIncludeDirectories>$(SolutionDir)src;$(SolutionDir)vendor\librw;$(SolutionDir)vendor\cgltf\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(SolutionDir)src;$(SolutionDir)vendor\librw;$(SolutionDir)vendor\cgltf\include;$(SolutionDir)vendor\miniz\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>WIN32;_DEBUG;_CONSOLE;_CRT_SECURE_NO_WARNINGS;WIN32_LEAN_AND_MEAN;NOMINMAX;RW_NULL;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
     </ClCompile>
@@ -73,7 +73,7 @@
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp17</LanguageStandard>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
-      <AdditionalIncludeDirectories>$(SolutionDir)src;$(SolutionDir)vendor\librw;$(SolutionDir)vendor\cgltf\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(SolutionDir)src;$(SolutionDir)vendor\librw;$(SolutionDir)vendor\cgltf\include;$(SolutionDir)vendor\miniz\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <IntrinsicFunctions>true</IntrinsicFunctions>
       <PreprocessorDefinitions>WIN32;NDEBUG;_CONSOLE;_CRT_SECURE_NO_WARNINGS;WIN32_LEAN_AND_MEAN;NOMINMAX;RW_NULL;%(PreprocessorDefinitions)</PreprocessorDefinitions>
@@ -505,6 +505,124 @@
       <PreprocessorDefinitions>LODEPNG_NO_COMPILE_CPP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ObjectFileName>$(IntDir)librw_%(Filename).obj</ObjectFileName>
     </ClCompile>
+    <ClCompile Include="validate\asset_checks.cpp" />
+    <ClCompile Include="validate\collision_checks.cpp" />
+    <ClCompile Include="validate\extras_checks.cpp" />
+    <ClCompile Include="validate\glb_check.cpp" />
+    <ClCompile Include="validate\glb_validation.cpp" />
+    <ClCompile Include="validate\json_schema.cpp" />
+    <ClCompile Include="validate\mesh_checks.cpp" />
+    <ClCompile Include="validate\model_checks.cpp" />
+    <ClCompile Include="validate\ped_checks.cpp" />
+    <ClCompile Include="validate\report.cpp" />
+    <ClCompile Include="validate\schema_text.cpp" />
+    <ClCompile Include="validate\schemas.cpp" />
+    <ClCompile Include="validate\texture_checks.cpp" />
+    <ClCompile Include="validate\validate_command.cpp" />
+    <ClCompile Include="validate\validate_input.cpp" />
+    <ClCompile Include="validate\validation.cpp" />
+    <ClCompile Include="validate\vehicle_checks.cpp" />
+    <ClCompile Include="validate\vehicle_pipeline.cpp" />
+    <ClCompile Include="..\core\file.cpp">
+      <ObjectFileName>$(IntDir)core_%(Filename).obj</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\core\log.cpp">
+      <ObjectFileName>$(IntDir)core_%(Filename).obj</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\core\module.cpp">
+      <ObjectFileName>$(IntDir)core_%(Filename).obj</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\model\colour_space.cpp">
+      <ObjectFileName>$(IntDir)model_%(Filename).obj</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\model\extras.cpp">
+      <ObjectFileName>$(IntDir)model_%(Filename).obj</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\model\gltf_document.cpp">
+      <ObjectFileName>$(IntDir)model_%(Filename).obj</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\ped\ped_bones.cpp">
+      <ObjectFileName>$(IntDir)ped_%(Filename).obj</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\ped\ped_skeleton.cpp">
+      <ObjectFileName>$(IntDir)ped_%(Filename).obj</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\ped\skin_stream.cpp">
+      <ObjectFileName>$(IntDir)ped_%(Filename).obj</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\ui\texture_sets.cpp">
+      <ObjectFileName>$(IntDir)ui_%(Filename).obj</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\model\mesh_data.cpp">
+      <ObjectFileName>$(IntDir)model_%(Filename).obj</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\model\transform.cpp">
+      <ObjectFileName>$(IntDir)model_%(Filename).obj</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\vehicle\frame_names.cpp">
+      <ObjectFileName>$(IntDir)vehicle_%(Filename).obj</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\vehicle\hierarchy_plan.cpp">
+      <ObjectFileName>$(IntDir)vehicle_%(Filename).obj</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\vehicle\surface_names.cpp">
+      <ObjectFileName>$(IntDir)vehicle_%(Filename).obj</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\vehicle\vehicle_classes.cpp">
+      <ObjectFileName>$(IntDir)vehicle_%(Filename).obj</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\vehicle\vehicle_collision.cpp">
+      <ObjectFileName>$(IntDir)vehicle_%(Filename).obj</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\vehicle\vehicle_tree.cpp">
+      <ObjectFileName>$(IntDir)vehicle_%(Filename).obj</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\vfs\file_index.cpp">
+      <ObjectFileName>$(IntDir)vfs_%(Filename).obj</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\vfs\index_cache.cpp">
+      <ObjectFileName>$(IntDir)vfs_%(Filename).obj</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\vfs\layers.cpp">
+      <ObjectFileName>$(IntDir)vfs_%(Filename).obj</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\vfs\logical_path.cpp">
+      <ObjectFileName>$(IntDir)vfs_%(Filename).obj</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\vfs\zip_extract.cpp">
+      <ObjectFileName>$(IntDir)vfs_%(Filename).obj</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\registry\asset.cpp">
+      <ObjectFileName>$(IntDir)registry_%(Filename).obj</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\registry\asset_registry.cpp">
+      <ObjectFileName>$(IntDir)registry_%(Filename).obj</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\registry\glb_facts.cpp">
+      <ObjectFileName>$(IntDir)registry_%(Filename).obj</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\registry\id_table.cpp">
+      <ObjectFileName>$(IntDir)registry_%(Filename).obj</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\registry\ide_columns.cpp">
+      <ObjectFileName>$(IntDir)registry_%(Filename).obj</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\registry\ide_lines.cpp">
+      <ObjectFileName>$(IntDir)registry_%(Filename).obj</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\registry\manifest_reader.cpp">
+      <ObjectFileName>$(IntDir)registry_%(Filename).obj</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\registry\ped_ide_line.cpp">
+      <ObjectFileName>$(IntDir)registry_%(Filename).obj</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\registry\vehicle_ide_line.cpp">
+      <ObjectFileName>$(IntDir)registry_%(Filename).obj</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\vendor\miniz\src\miniz.c">
+      <WarningLevel>Level3</WarningLevel>
+      <ObjectFileName>$(IntDir)miniz_%(Filename).obj</ObjectFileName>
+    </ClCompile>
     <ClCompile Include="..\texture\cache_key.cpp" />
     <ClCompile Include="..\texture\dds_file.cpp" />
   </ItemGroup>
@@ -671,14 +789,72 @@
     <ClInclude Include="..\..\vendor\librw\src\rwplugins.h" />
     <ClInclude Include="..\..\vendor\librw\src\rwrender.h" />
     <ClInclude Include="..\..\vendor\librw\src\rwuserdata.h" />
+    <ClInclude Include="resource.h" />
+    <ClInclude Include="validate\asset_checks.h" />
+    <ClInclude Include="validate\collision_checks.h" />
+    <ClInclude Include="validate\extras_checks.h" />
+    <ClInclude Include="validate\glb_check.h" />
+    <ClInclude Include="validate\glb_validation.h" />
+    <ClInclude Include="validate\json_schema.h" />
+    <ClInclude Include="validate\mesh_checks.h" />
+    <ClInclude Include="validate\model_checks.h" />
+    <ClInclude Include="validate\report.h" />
+    <ClInclude Include="validate\schema_text.h" />
+    <ClInclude Include="validate\schemas.h" />
+    <ClInclude Include="validate\texture_checks.h" />
+    <ClInclude Include="validate\validate_command.h" />
+    <ClInclude Include="validate\validate_input.h" />
+    <ClInclude Include="validate\validation.h" />
+    <ClInclude Include="validate\vehicle_checks.h" />
+    <ClInclude Include="..\core\file.h" />
+    <ClInclude Include="..\core\log.h" />
+    <ClInclude Include="..\core\module.h" />
+    <ClInclude Include="..\core\patch.h" />
+    <ClInclude Include="..\model\colour_space.h" />
+    <ClInclude Include="..\model\extras.h" />
+    <ClInclude Include="..\model\gltf_document.h" />
+    <ClInclude Include="..\ped\ped_bones.h" />
+    <ClInclude Include="..\ped\ped_skeleton.h" />
+    <ClInclude Include="..\ped\skin_stream.h" />
+    <ClInclude Include="..\ui\texture_sets.h" />
+    <ClInclude Include="..\model\mesh_data.h" />
+    <ClInclude Include="..\model\transform.h" />
+    <ClInclude Include="..\vehicle\frame_names.h" />
+    <ClInclude Include="..\vehicle\hierarchy_plan.h" />
+    <ClInclude Include="..\vehicle\surface_names.h" />
+    <ClInclude Include="..\vehicle\vehicle_classes.h" />
+    <ClInclude Include="..\vehicle\vehicle_collision.h" />
+    <ClInclude Include="..\vehicle\vehicle_tree.h" />
+    <ClInclude Include="..\vfs\file_index.h" />
+    <ClInclude Include="..\vfs\index_cache.h" />
+    <ClInclude Include="..\vfs\layers.h" />
+    <ClInclude Include="..\vfs\logical_path.h" />
+    <ClInclude Include="..\vfs\zip_extract.h" />
+    <ClInclude Include="..\registry\asset.h" />
+    <ClInclude Include="..\registry\asset_registry.h" />
+    <ClInclude Include="..\registry\glb_facts.h" />
+    <ClInclude Include="..\registry\id_table.h" />
+    <ClInclude Include="..\registry\ide_columns.h" />
+    <ClInclude Include="..\registry\ide_lines.h" />
+    <ClInclude Include="..\registry\manifest_reader.h" />
+    <ClInclude Include="..\registry\ped_ide_line.h" />
+    <ClInclude Include="..\registry\vehicle_ide_line.h" />
+    <ClInclude Include="..\game\addresses.h" />
+    <ClInclude Include="..\..\vendor\miniz\include\miniz.h" />
     <ClInclude Include="..\texture\cache_key.h" />
     <ClInclude Include="..\texture\dds_file.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ResourceCompile Include="ResourceConverter.rc" />
   </ItemGroup>
   <ItemGroup>
     <None Include="..\..\vendor\cgltf\LICENSE" />
     <None Include="..\..\vendor\librw\src\base.err" />
     <None Include="..\..\vendor\librw\src\vgafont.inc" />
     <None Include="..\..\vendor\librw\LICENSE" />
+    <None Include="validate\schemas\asset.schema.json" />
+    <None Include="validate\schemas\gtasa-extras.schema.json" />
+    <None Include="..\..\vendor\miniz\LICENSE" />
     <None Include="..\..\LICENSE" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

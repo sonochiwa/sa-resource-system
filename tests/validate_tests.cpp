@@ -1,0 +1,278 @@
+#include "validate_tests.h"
+
+#include "converter/validate/report.h"
+#include "converter/validate/schemas.h"
+#include "converter/validate/validate_input.h"
+#include "converter/validate/validation.h"
+#include "test_support.h"
+
+#include <cstdint>
+#include <cstdio>
+#include <string>
+#include <vector>
+
+namespace tests {
+namespace {
+
+using validate::Severity;
+
+// Three positions, a u16 index list and u8 colours of one triangle.
+std::string Binary() {
+    const float positions[9] = {0, 0, 0, 1, 0, 0, 0, 1, 0};
+    const uint16_t indices[4] = {0, 1, 2, 0};
+    const uint8_t colours[12] = {255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255};
+    std::string bin(reinterpret_cast<const char*>(positions), sizeof(positions));
+    bin.append(reinterpret_cast<const char*>(indices), sizeof(indices));
+    bin.append(reinterpret_cast<const char*>(colours), sizeof(colours));
+    return bin;
+}
+
+const char kGlbTail[] = R"(
+  "accessors": [
+    {"bufferView":0,"componentType":5126,"type":"VEC3","count":3,"min":[0,0,0],"max":[1,1,0]},
+    {"bufferView":1,"componentType":5123,"type":"SCALAR","count":3},
+    {"bufferView":2,"componentType":5121,"normalized":true,"type":"VEC4","count":3}],
+  "bufferViews": [{"buffer":0,"byteOffset":0,"byteLength":36},
+    {"buffer":0,"byteOffset":36,"byteLength":6},{"buffer":0,"byteOffset":44,"byteLength":12}],
+  "buffers": [{"byteLength":56}],
+  "meshes": [
+    {"name":"tri","primitives":[{"attributes":{"POSITION":0},"indices":1,"material":0}]},
+    {"name":"tri_u8","primitives":[{"attributes":{"POSITION":0,"COLOR_0":2},"indices":1,
+     "material":0}]},
+    {"name":"col","primitives":[{"attributes":{"POSITION":0},"indices":1,"material":1}]},
+    {"name":"col_bad","primitives":[{"attributes":{"POSITION":0},"indices":1,"material":0}]}],
+  "materials": [{"name":"body"},{"name":"collision","extras":{"gtasa":{"surface":"CAR"}}}],
+  "scene": 0)";
+
+// A glb whose node 0 is the root (with the given extras) and parent of the
+// other nodes.
+std::string Glb(const std::string& rootExtras, const std::vector<std::string>& nodes,
+                const std::string& extra = std::string()) {
+    std::string children;
+    std::string list;
+    for (size_t i = 0; i < nodes.size(); ++i) {
+        children += (i == 0 ? "" : ",") + std::to_string(i + 1);
+        list += "," + nodes[i];
+    }
+    const std::string json = R"({"asset":{"version":"2.0"},"scenes":[{"nodes":[0]}],)"
+                             R"("nodes":[{"name":"model","children":[)" +
+                             children + R"(],"extras":{"gtasa":)" + rootExtras + "}}" + list +
+                             "]," + extra + kGlbTail + "}";
+    return MakeGlb(json, Binary());
+}
+
+const char kRoot[] = R"({"role":"root","formatVersion":1})";
+
+std::vector<std::string> CarNodes() {
+    return {
+        R"({"name":"chassis","mesh":0,"extras":{"gtasa":{"role":"chassis"}}})",
+        R"({"name":"wheel_rf","mesh":0,"translation":[1,0,-1],)"
+        R"("extras":{"gtasa":{"role":"wheel","side":"rf"}}})",
+        R"({"name":"wheel_lf","translation":[-1,0,-1],)"
+        R"("extras":{"gtasa":{"role":"wheel","side":"lf"}}})",
+        R"({"name":"wheel_rr","translation":[1,0,1],)"
+        R"("extras":{"gtasa":{"role":"wheel","side":"rr"}}})",
+        R"({"name":"wheel_lr","translation":[-1,0,1],)"
+        R"("extras":{"gtasa":{"role":"wheel","side":"lr"}}})",
+        R"({"name":"sphere","extras":{"gtasa":{"collision":)"
+        R"({"shape":"sphere","radius":1,"surface":"CAR"}}}})",
+    };
+}
+
+const char kCarManifest[] = R"({
+  "formatVersion": 1, "type": "vehicle", "vehicleType": "automobile", "gameName": "TESTCAR",
+  "vehicleClass": "executive", "frequency": 1, "basedOn": "vehicles/infernus",
+  "colors": [[1, 1]],
+  "handling": {"legacyName":"INFERNUS","mass":1400,"turnMass":2725.3,"dragMultiplier":1.5,
+    "centreOfMass":[0,0,-0.25],"percentSubmerged":70,"tractionMultiplier":0.7,
+    "tractionLoss":0.8,"tractionBias":0.5,"transmission":{"gears":5,"maxVelocity":240,
+    "engineAcceleration":30,"engineInertia":10,"driveType":"fourWheel","engineType":"petrol"},
+    "brakeDeceleration":11,"brakeBias":0.51,"abs":false,"steeringLock":30,
+    "suspension":{"forceLevel":1.2,"dampingLevel":0.19,"highSpeedComDamp":0,"upperLimit":0.25,
+    "lowerLimit":-0.1,"frontRearBias":0.5,"antiDiveMultiplier":0.4},"seatOffsetDistance":0.37,
+    "collisionDamageMultiplier":0.72,"monetaryValue":95000,"frontLights":"small",
+    "rearLights":"small","animGroup":1}
+})";
+
+const char kObjectManifest[] = R"({"formatVersion":1,"type":"object","drawDistance":100})";
+
+const char kPedManifest[] = R"({"formatVersion":1,"type":"ped","pedType":"CIVMALE",
+  "statType":"STAT_SENSIBLE_GUY","animGroup":"man","radio":["kRose","sfUr"],
+  "voice":{"type":"PED_TYPE_GEN","min":"VOICE_GEN_MALE01","max":"VOICE_GEN_MALE01"}})";
+
+// Writes <mod>\<path>\asset.json and <path>\<name>.glb.
+void WriteAsset(const std::wstring& mod, const std::string& path, const std::string& manifest,
+                const std::string& glb) {
+    std::wstring directory = mod + L"\\" + std::wstring(path.begin(), path.end());
+    for (wchar_t& c : directory) {
+        c = c == L'/' ? L'\\' : c;
+    }
+    const std::string name = path.substr(path.find_last_of('/') + 1);
+    WriteFile(directory + L"\\asset.json", manifest);
+    if (!glb.empty()) {
+        WriteFile(directory + L"\\" + std::wstring(name.begin(), name.end()) + L".glb", glb);
+    }
+}
+
+struct Result {
+    validate::Report report;
+    size_t assets = 0;
+    std::string error;
+
+    bool Has(Severity severity, const std::string& text) const {
+        for (const validate::Diagnostic& d : report.Diagnostics()) {
+            if (d.severity == severity &&
+                (d.message.find(text) != std::string::npos ||
+                 d.subject.find(text) != std::string::npos)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    std::string Dump() const {
+        std::string text;
+        for (const validate::Diagnostic& d : report.Diagnostics()) {
+            text += "\n    [" + d.asset + "] " + d.subject + ": " + d.message;
+        }
+        return text + "\n    " + error;
+    }
+};
+
+void Run(const std::wstring& path, Result& result) {
+    validate::Schemas schemas;
+    validate::InputOptions options;
+    options.path = path;
+    validate::ValidationInput input;
+    if (!validate::LoadSchemas(schemas, result.error) ||
+        !validate::ResolveInput(options, input, result.error)) {
+        return;
+    }
+    result.assets = validate::Validate(input, schemas, result.report);
+    validate::ReleaseInput(input);
+}
+
+void TestValidVehicle() {
+    const std::wstring mod = TemporaryDirectory(L"validate_valid");
+    WriteAsset(mod, "vehicles/testcar", kCarManifest, Glb(kRoot, CarNodes()));
+    Result result;
+    Run(mod, result);
+    Check(result.assets == 1 && result.report.Count(Severity::kError) == 0,
+          "a complete vehicle validates without errors" + result.Dump());
+}
+
+void TestVehicleRules() {
+    const std::wstring mod = TemporaryDirectory(L"validate_vehicle");
+    std::vector<std::string> noWheel = CarNodes();
+    noWheel.erase(noWheel.begin() + 4);
+    WriteAsset(mod, "vehicles/nowheel", kCarManifest, Glb(kRoot, noWheel));
+    std::vector<std::string> door = CarNodes();
+    door.push_back(R"({"name":"door","extras":{"gtasa":{"role":"door","side":"lm"}}})");
+    door.push_back(R"({"name":"door2","extras":{"gtasa":{"role":"door","side":"lx"}}})");
+    WriteAsset(mod, "vehicles/doorcar", kCarManifest, Glb(kRoot, door));
+    std::vector<std::string> noCollision = CarNodes();
+    noCollision.pop_back();
+    WriteAsset(mod, "vehicles/nocol", kCarManifest, Glb(kRoot, noCollision));
+    Result result;
+    Run(mod, result);
+    Check(result.Has(Severity::kError, "without wheel lr"), "a missing wheel" + result.Dump());
+    Check(result.Has(Severity::kError, "role door side lm is not in the automobile class table"),
+          "a side the class table lacks" + result.Dump());
+    Check(result.Has(Severity::kError, "\"lx\" is not an allowed value"),
+          "a side outside the enum" + result.Dump());
+    Check(result.Has(Severity::kError, "the vehicle has no collision"),
+          "a vehicle without collision" + result.Dump());
+}
+
+void TestMeshAndCollision() {
+    const std::wstring mod = TemporaryDirectory(L"validate_mesh");
+    WriteAsset(mod, "objects/colours", kObjectManifest,
+               Glb(kRoot, {R"({"name":"body","mesh":1})",
+                           R"({"name":"colmesh","mesh":3,"extras":{"gtasa":{"collision":)"
+                           R"({"shape":"mesh"}}}})"}));
+    WriteAsset(mod, "objects/noroot", kObjectManifest,
+               Glb(R"({"role":"chassis"})", {R"({"name":"body","mesh":0})"}));
+    Result result;
+    Run(mod, result);
+    Check(result.Has(Severity::kError, "COLOR_0 is stored as 8-bit"), "u8 colours" +
+                                                                         result.Dump());
+    Check(result.Has(Severity::kError, "has no collision material"),
+          "a collision mesh with a render material" + result.Dump());
+    Check(result.Has(Severity::kError, "no node has role root"), "a glb without root" +
+                                                                    result.Dump());
+}
+
+void TestManifestAndNames() {
+    const std::wstring mod = TemporaryDirectory(L"validate_manifest");
+    WriteAsset(mod, "objects/broken", "{\n  \"formatVersion\": 1,\n  \"type\": \"object\"\n  x\n}",
+               Glb(kRoot, {}));
+    WriteAsset(mod, "objects/a_name_longer_than_23_chars", kObjectManifest, Glb(kRoot, {}));
+    Result result;
+    Run(mod, result);
+    Check(result.Has(Severity::kError, "invalid JSON at line 4"), "JSON syntax with the line" +
+                                                                     result.Dump());
+    Check(result.Has(Severity::kError, "longer than 23 characters"),
+          "the registry's name limit" + result.Dump());
+}
+
+void TestPedAndTextures() {
+    const std::wstring mod = TemporaryDirectory(L"validate_ped");
+    WriteAsset(mod, "peds/testped", kPedManifest,
+               Glb(kRoot, {R"({"name":"hip","extras":{"gtasa":{"boneId":1}}})",
+                           R"({"name":"odd","extras":{"gtasa":{"boneId":9}}})"}));
+    const std::string image = R"("images":[{"uri":"../../../../outside.png"}],)"
+                              R"("textures":[{"source":0}],)";
+    WriteAsset(mod, "objects/uri", kObjectManifest, Glb(kRoot, {}, image));
+    Result result;
+    Run(mod, result);
+    Check(result.Has(Severity::kError, "a ped needs a skinned mesh"), "ped mesh" + result.Dump());
+    Check(result.Has(Severity::kError, "lacks bone IDs 0 Root"), "missing bones" + result.Dump());
+    Check(result.Has(Severity::kError, "boneId 9 is not a bone of the ped skeleton"),
+          "an animation-only bone on a ped" + result.Dump());
+    Check(result.Has(Severity::kError, "leaves the content root"), "uri outside the root" +
+                                                                      result.Dump());
+}
+
+void TestInputs() {
+    const std::wstring folder = TemporaryDirectory(L"validate_zip_source");
+    const std::string glb = Glb(kRoot, CarNodes());
+    const std::wstring zip = folder + L"\\carmod.zip";
+    WriteZip(zip,
+             {{"carmod/vehicles/testcar/asset.json", kCarManifest},
+              {"carmod/vehicles/testcar/testcar.glb", glb}},
+             6);
+    Result zipped;
+    Run(zip, zipped);
+    Check(zipped.assets == 1 && zipped.report.Count(Severity::kError) == 0,
+          "a zip whose root holds one folder" + zipped.Dump());
+
+    const std::wstring loose = TemporaryDirectory(L"validate_loose");
+    WriteFile(loose + L"\\thing.glb", Glb(kRoot, {R"({"name":"body","mesh":1})"}));
+    Result single;
+    Run(loose + L"\\thing.glb", single);
+    Check(single.Has(Severity::kWarning, "no asset.json next to the glb") &&
+              single.Has(Severity::kError, "COLOR_0 is stored as 8-bit"),
+          "a glb on its own" + single.Dump());
+
+    const std::wstring asset = TemporaryDirectory(L"validate_asset");
+    WriteAsset(asset, "vehicles/testcar", kCarManifest, Glb(kRoot, CarNodes()));
+    WriteAsset(asset, "vehicles/other", "{}", "");
+    Result one;
+    Run(asset + L"\\vehicles\\testcar", one);
+    Check(one.assets == 1 && one.report.Count(Severity::kError) == 0,
+          "one asset folder is checked alone" + one.Dump());
+}
+
+}  // namespace
+
+void RunValidateTests() {
+    std::printf("validate\n");
+    TestValidVehicle();
+    TestVehicleRules();
+    TestMeshAndCollision();
+    TestManifestAndNames();
+    TestPedAndTextures();
+    TestInputs();
+}
+
+}  // namespace tests

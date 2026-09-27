@@ -101,9 +101,26 @@ void WriteVector(JsonWriter& json, const char* key, const std::vector<std::strin
     json.EndArray();
 }
 
+// The game reads the flag columns with sscanf %x, which keeps the low 32 bits
+// of a longer number (TORNADO's model flags 400220000 are 0x220000).
+uint32_t ParseFlags(const std::string& hex) {
+    uint32_t bits = 0;
+    for (const char c : hex) {
+        const int digit = c >= '0' && c <= '9'   ? c - '0'
+                          : c >= 'a' && c <= 'f' ? c - 'a' + 10
+                          : c >= 'A' && c <= 'F' ? c - 'A' + 10
+                                                   : -1;
+        if (digit < 0) {
+            break;
+        }
+        bits = (bits << 4) | static_cast<uint32_t>(digit);
+    }
+    return bits;
+}
+
 bool WriteFlags(JsonWriter& json, const char* key, const std::string& hex,
                 const char* const (&names)[32], std::string& error) {
-    const uint32_t bits = static_cast<uint32_t>(std::strtoul(hex.c_str(), nullptr, 16));
+    const uint32_t bits = ParseFlags(hex);
     json.BeginArrayField(key);
     for (uint32_t bit = 0; bit < 32; ++bit) {
         if ((bits & (1u << bit)) == 0) {
