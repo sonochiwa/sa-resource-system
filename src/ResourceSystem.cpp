@@ -55,8 +55,10 @@
 #include "game/addresses.h"
 #include "game/executable_check.h"
 #include "game/loader_addresses.h"
+#include "limits/handling_table.h"
 #include "limits/kill_counter.h"
 #include "limits/model_infos.h"
+#include "limits/new_handling.h"
 #include "limits/vehicle_tables.h"
 #include "registry/content_scan.h"
 #include "registry/level_hooks.h"
@@ -74,6 +76,13 @@ namespace {
 // autotest dumps the DFF models for comparison.
 constexpr wchar_t kVanillaSwitch[] = L"RESOURCESYSTEM_VANILLA";
 
+// Runs once every model info exists, before any vehicle is created: the
+// vehicle tables and handling records a new vehicle needs.
+void PrepareNewModels(const registry::Content& content) {
+    limits::ExtendVehicleTables(content);
+    limits::AssignNewHandling(content);
+}
+
 // The level hooks must be live before CGame::Initialise (game state 8) runs
 // LoadLevel; the hooks are installed before the content scan starts, so
 // only a thread starved until the player starts a game arrives too late.
@@ -88,9 +97,10 @@ bool CreateContentHooks() {
     if (!registry::CreateLevelHooks()) {
         return ownedModels;
     }
-    registry::CreateModelFeedHooks(&limits::ClaimModelInfo, &limits::ExtendVehicleTables);
+    registry::CreateModelFeedHooks(&limits::ClaimModelInfo, &PrepareNewModels);
     vfs::CreateStreamingHooks();
     limits::CreateKillCounterPatches();
+    limits::CreateHandlingHooks();
     return true;
 }
 

@@ -151,10 +151,19 @@
     <ClCompile Include="game\rw_api.cpp">
       <Filter>game</Filter>
     </ClCompile>
+    <ClCompile Include="limits\handling_table.cpp">
+      <Filter>limits</Filter>
+    </ClCompile>
+    <ClCompile Include="limits\handling_values.cpp">
+      <Filter>limits</Filter>
+    </ClCompile>
     <ClCompile Include="limits\kill_counter.cpp">
       <Filter>limits</Filter>
     </ClCompile>
     <ClCompile Include="limits\model_infos.cpp">
+      <Filter>limits</Filter>
+    </ClCompile>
+    <ClCompile Include="limits\new_handling.cpp">
       <Filter>limits</Filter>
     </ClCompile>
     <ClCompile Include="limits\vehicle_tables.cpp">
@@ -464,6 +473,12 @@
     <ClInclude Include="game\game_api.h">
       <Filter>game</Filter>
     </ClInclude>
+    <ClInclude Include="game\handling_addresses.h">
+      <Filter>game</Filter>
+    </ClInclude>
+    <ClInclude Include="game\handling_types.h">
+      <Filter>game</Filter>
+    </ClInclude>
     <ClInclude Include="game\limit_addresses.h">
       <Filter>game</Filter>
     </ClInclude>
@@ -482,10 +497,19 @@
     <ClInclude Include="game\test_addresses.h">
       <Filter>game</Filter>
     </ClInclude>
+    <ClInclude Include="limits\handling_table.h">
+      <Filter>limits</Filter>
+    </ClInclude>
+    <ClInclude Include="limits\handling_values.h">
+      <Filter>limits</Filter>
+    </ClInclude>
     <ClInclude Include="limits\kill_counter.h">
       <Filter>limits</Filter>
     </ClInclude>
     <ClInclude Include="limits\model_infos.h">
+      <Filter>limits</Filter>
+    </ClInclude>
+    <ClInclude Include="limits\new_handling.h">
       <Filter>limits</Filter>
     </ClInclude>
     <ClInclude Include="limits\vehicle_tables.h">
