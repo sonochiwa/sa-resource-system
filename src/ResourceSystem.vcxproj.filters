@@ -749,6 +749,9 @@
     <ClInclude Include="game\cutscene_addresses.h">
       <Filter>game</Filter>
     </ClInclude>
+    <ClInclude Include="game\debug_addresses.h">
+      <Filter>game</Filter>
+    </ClInclude>
     <ClInclude Include="game\executable_check.h">
       <Filter>game</Filter>
     </ClInclude>

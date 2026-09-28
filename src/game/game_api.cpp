@@ -1,6 +1,7 @@
 #include "game/game_api.h"
 
 #include "game/addresses.h"
+#include "game/debug_addresses.h"
 #include "game/rw_api.h"
 
 #include <cstring>

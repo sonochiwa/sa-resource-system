@@ -364,6 +364,7 @@
     <ClInclude Include="game\audit_addresses.h" />
     <ClInclude Include="game\clothes_addresses.h" />
     <ClInclude Include="game\cutscene_addresses.h" />
+    <ClInclude Include="game\debug_addresses.h" />
     <ClInclude Include="game\executable_check.h" />
     <ClInclude Include="game\frontend.h" />
     <ClInclude Include="game\game_api.h" />

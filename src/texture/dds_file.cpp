@@ -5,7 +5,8 @@
 namespace texture {
 namespace {
 
-constexpr uint32_t kMagic = 0x20534444;  // "DDS "
+// The file magic, "DDS " read as a little-endian uint32.
+constexpr uint32_t kMagic = 0x20534444;
 constexpr uint32_t kHeaderSize = 124;
 constexpr uint32_t kPixelFormatSize = 32;
 constexpr size_t kFileHeaderSize = 4 + kHeaderSize;
