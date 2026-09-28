@@ -4,6 +4,7 @@
 #include "anim/anpk_writer.h"
 #include "anim/library.h"
 #include "converter/validate/collision_checks.h"
+#include "converter/validate/cutscene_checks.h"
 #include "converter/validate/schema_text.h"
 #include "core/file.h"
 #include "model/extras.h"
@@ -52,6 +53,12 @@ void CheckRoles(const GlbCheck& glb, std::initializer_list<const char*> allowed)
                                           : "use " + Join(names, ", ") + " or no role");
         }
     }
+}
+
+bool NamedClump(const GlbCheck& glb) {
+    const core::JsonValue* manifest = glb.Subject().manifest;
+    return glb.Subject().type == "clump" && manifest &&
+           manifest->BoolOr("loadedByName", false);
 }
 
 // Vehicle material keys do nothing on other models, except named clumps
@@ -202,6 +209,8 @@ void CheckModelRules(const GlbCheck& glb) {
         CheckClothing(glb);
     } else if (type == "animationLibrary") {
         CheckAnimationLibrary(glb);
+    } else if (NamedClump(glb)) {
+        CheckNamedClump(glb);
     }
 }
 

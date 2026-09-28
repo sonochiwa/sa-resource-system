@@ -59,6 +59,10 @@ bool SkinStream(const model::MeshData& mesh, const std::vector<uint8_t>& boneOfJ
 bool SkinStream(const model::MeshData& mesh, const std::vector<uint8_t>& boneOfJoint,
                 const std::vector<model::Mat4>& inverseBinds, std::vector<uint8_t>& stream,
                 std::string& error) {
+    if (inverseBinds.empty() || inverseBinds.size() > UINT8_MAX) {
+        error = "the skin has " + std::to_string(inverseBinds.size()) + " bones";
+        return false;
+    }
     if (mesh.joints.size() != mesh.positions.size()) {
         error = "the skinned mesh has no JOINTS_0 and WEIGHTS_0";
         return false;

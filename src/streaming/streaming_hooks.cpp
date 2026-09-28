@@ -5,8 +5,10 @@
 #include "cook/background_cook.h"
 #include "cook/cook_store.h"
 #include "cook/cooked_file.h"
+#include "cutscene/named_models.h"
 #include "core/hook.h"
 #include "core/log.h"
+#include "cutscene/named_models.h"
 #include "game/addresses.h"
 #include "game/game_api.h"
 #include "game/loader_addresses.h"
@@ -62,6 +64,9 @@ std::vector<uint8_t> BuildDictionary(int32_t index, game::RwStream* stream,
         file = ped::BuildTxd(index, glb);
     }
     if (file.empty()) {
+        file = cutscene::BuildNamedTxd(index);
+    }
+    if (file.empty()) {
         file = ui::BuildStreamedDictionary(index);
     }
     if (file.empty()) {
@@ -115,17 +120,24 @@ int32_t DictionaryOwner(int32_t index) {
     return owner;
 }
 
+// The copy a resource was built from failed: it is marked failed, so later
+// starts begin at the next copy, and the resources of the model cook to the
+// next copy's names. Always true, so it chains in a loop condition.
+bool FailCopy(int32_t streamingId) {
+    cook::FailTarget(streamingId);
+    return true;
+}
+
 // A dictionary built from content: the selected layer's glb, then the lower
-// layers' copies of the owning asset (format.md 2.3). A lower copy is not
-// cooked: the cooked file stands for the selected layer.
+// layers' copies of the owning asset (format.md 2.3), each cooked under its
+// own name.
 bool InstallFromContent(int32_t index, game::RwStream* stream, LoadTxdFn load) {
     if (InstallDictionary(index, stream, load)) {
         return true;
     }
     const int32_t streamingId = game::kTxdStreamingBase + index;
     const int32_t owner = vfs::IsBound(streamingId) ? DictionaryOwner(index) : -1;
-    while (owner >= 0 && vfs::UseLowerLayer(owner)) {
-        cook::DropTarget(streamingId);
+    while (owner >= 0 && FailCopy(streamingId) && vfs::UseLowerLayer(owner)) {
         if (InstallDictionary(index, nullptr, load)) {
             return true;
         }
@@ -191,7 +203,8 @@ std::vector<uint8_t> CookResource(int32_t streamingId) {
         if (!file.empty()) {
             return file;
         }
-        file = object::BuildObjectTxd(index);
+        file = cutscene::BuildNamedTxd(index);
+        file = file.empty() ? object::BuildObjectTxd(index) : file;
         return file.empty() ? file
                             : cook::WriteCooked(cook::Kind::kTextureDictionary, {}, file);
     }
@@ -211,12 +224,13 @@ void StartCooking() {
 
 bool LoadServedClump(game::RwStream* stream, int32_t id) {
     return vehicle::LoadClump(stream, id) || ped::LoadClump(stream, id) ||
+           cutscene::LoadNamedClump(stream, id) ||
            clothes::LoadClump(stream, id, g_loadClumpFile) || object::LoadClumpModel(id, stream);
 }
 
 // A glb that cannot be built falls back to the lower layers' copies, read
-// from their files and not cooked, then to the model's IMG archive entry
-// (format.md 2.3).
+// from their files and each cooked under its own name, then to the model's
+// IMG archive entry (format.md 2.3).
 bool __cdecl LoadClumpFileHook(game::RwStream* stream, uint32_t modelId) {
     StartCooking();
     const auto id = static_cast<int32_t>(modelId);
@@ -226,8 +240,7 @@ bool __cdecl LoadClumpFileHook(game::RwStream* stream, uint32_t modelId) {
     if (!vfs::IsBound(id)) {
         return g_loadClumpFile(stream, modelId);
     }
-    while (vfs::UseLowerLayer(id)) {
-        cook::DropTarget(id);
+    while (FailCopy(id) && vfs::UseLowerLayer(id)) {
         if (LoadServedClump(nullptr, id)) {
             return true;
         }

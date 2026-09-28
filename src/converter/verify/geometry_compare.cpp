@@ -212,7 +212,10 @@ void CompareFlags(const std::string& where, const GeometryState& a, const Geomet
     flag("night colours", a.night, b.night);
     flag("modulate (derived from material colours)", a.modulate, b.modulate);
     if (a.texCoordSets != b.texCoordSets || a.pipeline != b.pipeline) {
-        report.differences.push_back(where + ": texture coordinate sets or pipeline differ");
+        report.differences.push_back(where + ": texture coordinate sets or pipeline differ (" +
+                                     std::to_string(a.texCoordSets) + " '" + a.pipeline +
+                                     "' in the DFF, " + std::to_string(b.texCoordSets) + " '" +
+                                     b.pipeline + "' in the glb)");
     }
 }
 

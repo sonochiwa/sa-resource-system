@@ -20,6 +20,7 @@ namespace {
 std::atomic<const Content*> g_content = nullptr;
 std::atomic<const Content*> g_active = nullptr;
 std::atomic<uint32_t> g_servedTypes = 0;
+std::atomic<bool> g_namedModelsServed = false;
 
 HANDLE ReadyEvent() {
     static const HANDLE event = CreateEventW(nullptr, TRUE, FALSE, nullptr);
@@ -103,6 +104,14 @@ void SetServed(AssetType type) {
 
 bool IsServed(AssetType type) {
     return (g_servedTypes.load() & (1u << static_cast<uint32_t>(type))) != 0;
+}
+
+void SetNamedModelsServed() {
+    g_namedModelsServed = true;
+}
+
+bool NamedModelsServed() {
+    return g_namedModelsServed.load();
 }
 
 bool ResolveContentUri(const std::wstring& glbDirectory, const std::string& uri,

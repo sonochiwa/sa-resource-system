@@ -14,6 +14,9 @@ namespace anim {
 struct BoundBlock {
     int32_t index = -1;
     std::string name;
+    // The copy of the library the block reads (0 is the current copy, then
+    // the lower layers'), past the copies that failed in an earlier start.
+    size_t copy = 0;
     std::wstring glbPath;
     // The IMG binding the block had, kept for the fallback to the IFP:
     // ms_files slot, offset and size in sectors; no sectors for a new block.

@@ -90,6 +90,7 @@
     <ClCompile Include="anim_tests.cpp" />
     <ClCompile Include="collision_tests.cpp" />
     <ClCompile Include="clothes_tests.cpp" />
+    <ClCompile Include="model_tests.cpp" />
     <ClCompile Include="ResourceSystemTests.cpp" />
     <ClCompile Include="ped_tests.cpp" />
     <ClCompile Include="registry_tests.cpp" />
@@ -119,6 +120,7 @@
     <ClCompile Include="validate_tests.cpp" />
     <ClCompile Include="..\src\converter\validate\asset_checks.cpp" />
     <ClCompile Include="..\src\converter\validate\collision_checks.cpp" />
+    <ClCompile Include="..\src\converter\validate\cutscene_checks.cpp" />
     <ClCompile Include="..\src\converter\validate\extras_checks.cpp" />
     <ClCompile Include="..\src\converter\validate\glb_check.cpp" />
     <ClCompile Include="..\src\converter\validate\glb_validation.cpp" />
@@ -181,12 +183,14 @@
       <TreatWarningAsError>false</TreatWarningAsError>
       <ObjectFileName>$(IntDir)miniz_%(Filename).obj</ObjectFileName>
     </ClCompile>
+    <ClCompile Include="..\src\cutscene\clump_plan.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="anim_tests.h" />
     <ClInclude Include="collision_tests.h" />
     <ClInclude Include="clothes_tests.h" />
     <ClInclude Include="ped_tests.h" />
+    <ClInclude Include="model_tests.h" />
     <ClInclude Include="registry_tests.h" />
     <ClInclude Include="record_tests.h" />
     <ClInclude Include="render_tests.h" />

@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 // <game>\cache\cooked: the cooked files, one per resource name (an asset key
@@ -45,20 +46,44 @@ bool Load(const std::string& name, uint64_t stamp, std::vector<uint8_t>& bytes);
 void Save(const std::string& name, uint64_t stamp, std::vector<uint8_t> bytes,
           int32_t streamingId = -1);
 
+// A cooked file by name and stamp.
+struct Target {
+    std::string name;
+    uint64_t stamp = 0;
+};
+
 // The cooked file a streamed resource should read, set when it is bound:
 // its loader cooks it after building the resource from content. The first
 // target set for a resource stays.
 void SetTarget(int32_t streamingId, const std::string& name, uint64_t stamp);
 
-// Forgets the target of a resource that now builds from other content (a
-// lower layer), so that build is not cooked under the target's stamp.
-void DropTarget(int32_t streamingId);
+// The same for a resource with copies in several layers: the targets of the
+// copy it builds from first, then of the copies it falls back to. The
+// resources of one model (its model, dictionary and paintjobs) name it as
+// their owner, since they all move to the model's next copy together.
+void SetTargets(int32_t streamingId, std::vector<Target> copies, int32_t owner = -1);
+
+// The copy a resource builds from failed: it is marked (MarkFailed), and the
+// resource, or every resource of its owner, cooks to the next copy's target
+// from now on; one without a next copy no longer cooks.
+void FailTarget(int32_t streamingId);
+
+// Keeps a copy that failed to build from being chosen again while its files
+// and the plugin build stay the same. A failed copy never gets a cooked file.
+void MarkFailed(const Target& target);
+
+// True when a copy was marked failed with this stamp.
+bool Failed(const Target& target);
 
 // Saves the cooked file of a resource that has a target; false without one.
-bool SaveTarget(int32_t streamingId, std::vector<uint8_t> bytes);
+// With expected, only while the resource still cooks to that target: a build
+// made off the main thread may predate a fallback to another copy.
+bool SaveTarget(int32_t streamingId, std::vector<uint8_t> bytes,
+                const Target* expected = nullptr);
 
-// The resources with a target whose cooked file does not exist yet.
-std::vector<int32_t> TargetsWithoutFile();
+// The resources with a target whose cooked file does not exist yet, and the
+// target each cooks to.
+std::vector<std::pair<int32_t, Target>> TargetsWithoutFile();
 
 // Main thread: rebinds the resources whose cooked files have been written
 // since the last call, when they are not being read.

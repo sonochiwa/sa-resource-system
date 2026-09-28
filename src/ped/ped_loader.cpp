@@ -118,6 +118,26 @@ bool LoadClump(game::RwStream* stream, int32_t modelId) {
     return true;
 }
 
+bool LoadPedClump(const std::wstring& glbPath, const std::string& modelName, int32_t modelId,
+                  std::string& error) {
+    g_loadedFromAsset.erase(modelId);
+    void* modelInfo = game::ModelInfo(modelId);
+    model::GltfDocument document;
+    model::ClumpRecord record;
+    game::RpClump* clump = modelInfo && document.Load(glbPath, error) &&
+                                   PlanRecord(document, modelName, record, error)
+                               ? model::CreateClumpFromRecord(record, error)
+                               : nullptr;
+    if (!clump) {
+        return false;
+    }
+    game::SetModelClump(modelInfo, clump);
+    g_loadedFromAsset.insert(modelId);
+    core::Log("%s: model %d loaded from %s", modelName.c_str(), modelId,
+              core::Narrow(glbPath).c_str());
+    return true;
+}
+
 std::vector<uint8_t> BuildTxd(int32_t txdIndex, const model::GlbView& glb) {
     for (const vfs::PedAsset& asset : vfs::Peds()) {
         void* modelInfo = game::ModelInfo(asset.legacyId);

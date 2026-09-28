@@ -36,22 +36,6 @@ size_t HierarchyNodes(const formats::DffClump& clump) {
     return 0;
 }
 
-// Node count of the HAnim hierarchy of a DFF with one skinned clump; 0 for
-// any other DFF.
-size_t SkinnedHierarchyNodes(GameFiles& files, const std::string& entry) {
-    std::vector<uint8_t> bytes;
-    std::string error;
-    formats::DffFile dff;
-    if (!files.ReadImgEntry(entry, bytes, error) ||
-        !formats::ReadDffFile({bytes.data(), bytes.size()}, dff).Ok() || dff.clumps.size() != 1) {
-        return 0;
-    }
-    bool skinned = false;
-    for (const formats::DffGeometry& geometry : dff.clumps[0].geometries) {
-        skinned = skinned || HasPlugin(geometry.plugins, kPluginSkin);
-    }
-    return skinned ? HierarchyNodes(dff.clumps[0]) : 0;
-}
 bool AddIdePeds(GameFiles& files, std::vector<PedSource>& peds, std::vector<std::string>& skipped,
                 std::string& error) {
     std::vector<PedDefinition> definitions;
@@ -70,6 +54,21 @@ bool AddIdePeds(GameFiles& files, std::vector<PedSource>& peds, std::vector<std:
     return true;
 }
 
+}
+
+size_t SkinnedHierarchyNodes(GameFiles& files, const std::string& entry) {
+    std::vector<uint8_t> bytes;
+    std::string error;
+    formats::DffFile dff;
+    if (!files.ReadImgEntry(entry, bytes, error) ||
+        !formats::ReadDffFile({bytes.data(), bytes.size()}, dff).Ok() || dff.clumps.size() != 1) {
+        return 0;
+    }
+    bool skinned = false;
+    for (const formats::DffGeometry& geometry : dff.clumps[0].geometries) {
+        skinned = skinned || HasPlugin(geometry.plugins, kPluginSkin);
+    }
+    return skinned ? HierarchyNodes(dff.clumps[0]) : 0;
 }
 
 bool ListPedSources(GameFiles& files, const std::filesystem::path& gameDir,

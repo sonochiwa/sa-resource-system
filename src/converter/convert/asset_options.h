@@ -49,6 +49,11 @@ struct AssetOptions {
     std::vector<std::string> clothes;
     // --asset clothes: every clothes item and texture of player.img.
     bool allClothes = false;
+    // Cutscene model or cutscene names from --asset cutscenes/<name>.
+    std::vector<std::string> cutscenes;
+    // --asset cutscenes: every model loaded by name the ped conversion leaves
+    // out, and every cutscene's data files.
+    bool allCutscenes = false;
     // At least one --asset was given; without one every asset is selected.
     bool assetsGiven = false;
     bool verify = false;
@@ -62,7 +67,7 @@ bool ParseAssetOptions(const std::vector<std::wstring>& args, bool allowVerify, 
                        AssetOptions& options, std::string& error);
 
 // True when the options select any vehicle, animation library, ped, texture
-// set or clothes asset.
+// set, clothes asset or cutscene.
 bool SelectsVehicles(const AssetOptions& options);
 bool SelectsAnimations(const AssetOptions& options);
 bool SelectsPeds(const AssetOptions& options);
@@ -72,5 +77,7 @@ bool SelectsClothes(const AssetOptions& options);
 bool SelectsObjects(const AssetOptions& options);
 // True when the options select the collision cache seed.
 bool SelectsCollision(const AssetOptions& options);
+// True when the options select any cutscene model or cutscene.
+bool SelectsCutscenes(const AssetOptions& options);
 
 }

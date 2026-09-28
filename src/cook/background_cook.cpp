@@ -28,11 +28,11 @@ DWORD WINAPI CookAll(LPVOID) {
     __control87_2(g_x87, _MCW_PC | _MCW_RC, &x87, nullptr);
     __control87_2(g_sse, _MCW_RC | _MCW_DN, nullptr, &sse);
     const DWORD start = GetTickCount();
-    const std::vector<int32_t> targets = TargetsWithoutFile();
+    const std::vector<std::pair<int32_t, Target>> targets = TargetsWithoutFile();
     size_t cooked = 0;
-    for (const int32_t streamingId : targets) {
+    for (const auto& [streamingId, target] : targets) {
         std::vector<uint8_t> file = g_builder(streamingId);
-        if (!file.empty() && SaveTarget(streamingId, std::move(file))) {
+        if (!file.empty() && SaveTarget(streamingId, std::move(file), &target)) {
             ++cooked;
         }
     }

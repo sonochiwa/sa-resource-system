@@ -19,6 +19,9 @@
     <Filter Include="core">
       <UniqueIdentifier>{21F4730A-AB52-510C-8870-A88E1CCDEE7D}</UniqueIdentifier>
     </Filter>
+    <Filter Include="cutscene">
+      <UniqueIdentifier>{83B47DE5-348F-42F7-B160-44960F8B1375}</UniqueIdentifier>
+    </Filter>
     <Filter Include="game">
       <UniqueIdentifier>{8D0B0711-882B-5903-B892-A9958C63B28B}</UniqueIdentifier>
     </Filter>
@@ -118,6 +121,12 @@
     <ClCompile Include="autotest\content_test.cpp">
       <Filter>autotest</Filter>
     </ClCompile>
+    <ClCompile Include="autotest\cutscene_dump.cpp">
+      <Filter>autotest</Filter>
+    </ClCompile>
+    <ClCompile Include="autotest\cutscene_test.cpp">
+      <Filter>autotest</Filter>
+    </ClCompile>
     <ClCompile Include="autotest\dump_text.cpp">
       <Filter>autotest</Filter>
     </ClCompile>
@@ -188,6 +197,9 @@
       <Filter>collision</Filter>
     </ClCompile>
     <ClCompile Include="core\byte_stream.cpp">
+      <Filter>core</Filter>
+    </ClCompile>
+    <ClCompile Include="core\call_redirect.cpp">
       <Filter>core</Filter>
     </ClCompile>
     <ClCompile Include="core\code_patch.cpp">
@@ -511,6 +523,18 @@
     <ClCompile Include="..\vendor\miniz\src\miniz.c">
       <Filter>vendor\miniz\src</Filter>
     </ClCompile>
+    <ClCompile Include="cutscene\clump_loader.cpp">
+      <Filter>cutscene</Filter>
+    </ClCompile>
+    <ClCompile Include="cutscene\clump_plan.cpp">
+      <Filter>cutscene</Filter>
+    </ClCompile>
+    <ClCompile Include="cutscene\cutscene_files.cpp">
+      <Filter>cutscene</Filter>
+    </ClCompile>
+    <ClCompile Include="cutscene\named_models.cpp">
+      <Filter>cutscene</Filter>
+    </ClCompile>
     <ClCompile Include="cook\asset_stamps.cpp">
       <Filter>cook</Filter>
     </ClCompile>
@@ -525,6 +549,12 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="autotest\cutscene_dump.h">
+      <Filter>autotest</Filter>
+    </ClInclude>
+    <ClInclude Include="autotest\cutscene_test.h">
+      <Filter>autotest</Filter>
+    </ClInclude>
     <ClInclude Include="autotest\new_vehicle_test.h">
       <Filter>autotest</Filter>
     </ClInclude>
@@ -686,6 +716,9 @@
     <ClInclude Include="core\byte_stream.h">
       <Filter>core</Filter>
     </ClInclude>
+    <ClInclude Include="core\call_redirect.h">
+      <Filter>core</Filter>
+    </ClInclude>
     <ClInclude Include="core\code_patch.h">
       <Filter>core</Filter>
     </ClInclude>
@@ -717,6 +750,9 @@
       <Filter>game</Filter>
     </ClInclude>
     <ClInclude Include="game\clothes_addresses.h">
+      <Filter>game</Filter>
+    </ClInclude>
+    <ClInclude Include="game\cutscene_addresses.h">
       <Filter>game</Filter>
     </ClInclude>
     <ClInclude Include="game\executable_check.h">
@@ -979,6 +1015,18 @@
     </ClInclude>
     <ClInclude Include="vfs\zip_extract.h">
       <Filter>vfs</Filter>
+    </ClInclude>
+    <ClInclude Include="cutscene\clump_loader.h">
+      <Filter>cutscene</Filter>
+    </ClInclude>
+    <ClInclude Include="cutscene\clump_plan.h">
+      <Filter>cutscene</Filter>
+    </ClInclude>
+    <ClInclude Include="cutscene\cutscene_files.h">
+      <Filter>cutscene</Filter>
+    </ClInclude>
+    <ClInclude Include="cutscene\named_models.h">
+      <Filter>cutscene</Filter>
     </ClInclude>
     <ClInclude Include="cook\asset_stamps.h">
       <Filter>cook</Filter>

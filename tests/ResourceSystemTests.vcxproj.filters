@@ -55,11 +55,15 @@
     <Filter Include="vendor\miniz\src">
       <UniqueIdentifier>{969475EE-7140-B196-EC9F-E02AB25D5687}</UniqueIdentifier>
     </Filter>
+    <Filter Include="src\cutscene">
+      <UniqueIdentifier>{2D04AF84-CC41-424D-B696-B63A50BC8264}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="anim_tests.cpp" />
     <ClCompile Include="collision_tests.cpp" />
     <ClCompile Include="clothes_tests.cpp" />
+    <ClCompile Include="model_tests.cpp" />
     <ClCompile Include="ResourceSystemTests.cpp" />
     <ClCompile Include="ped_tests.cpp" />
     <ClCompile Include="registry_tests.cpp" />
@@ -73,6 +77,9 @@
       <Filter>src\converter\validate</Filter>
     </ClCompile>
     <ClCompile Include="..\src\converter\validate\collision_checks.cpp">
+      <Filter>src\converter\validate</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\converter\validate\cutscene_checks.cpp">
       <Filter>src\converter\validate</Filter>
     </ClCompile>
     <ClCompile Include="..\src\converter\validate\extras_checks.cpp">
@@ -273,12 +280,16 @@
     <ClCompile Include="..\vendor\miniz\src\miniz.c">
       <Filter>vendor\miniz\src</Filter>
     </ClCompile>
+    <ClCompile Include="..\src\cutscene\clump_plan.cpp">
+      <Filter>src\cutscene</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="anim_tests.h" />
     <ClInclude Include="collision_tests.h" />
     <ClInclude Include="clothes_tests.h" />
     <ClInclude Include="ped_tests.h" />
+    <ClInclude Include="model_tests.h" />
     <ClInclude Include="registry_tests.h" />
     <ClInclude Include="record_tests.h" />
     <ClInclude Include="render_tests.h" />

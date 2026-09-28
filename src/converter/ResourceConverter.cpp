@@ -32,6 +32,10 @@
 // IPL LOD links, and shared PNGs for every texture two or more models use;
 // --shard splits that work between processes by texture dictionary. The
 // collision cache is seeded with the vanilla COL archives.
+// Models the game loads only by name (cutscene.img, and the gta3.img specials
+// without the stock ped skeleton) become clumps whose frames keep their names
+// and bone IDs, and the cutscene definition and camera path files of cuts.img
+// are copied as data files.
 //
 // verify reads a converted glb back with cgltf, regenerates the vanilla frame
 // names, material colours and texture names the loader would produce, and
@@ -99,7 +103,7 @@ void PrintUsage() {
                  "| game or mods folder> [--game <gameDir>] [--base <contentBaseDir>] "
                  "[--verbose]\n"
                  "  <selection>: vehicles | anims | peds | texturesets | clothes | objects | "
-                 "weapons | collision, or <category>/<name>\n");
+                 "weapons | collision | cutscenes, or <category>/<name>\n");
 }
 
 }

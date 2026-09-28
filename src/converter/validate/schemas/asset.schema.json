@@ -478,9 +478,11 @@
       "unevaluatedProperties": false
     },
     "clump": {
-      "description": "Hierarchical model without type-specific data (IDE hier; cutscene models).",
+      "description": "Hierarchical model without type-specific data (IDE hier; cutscene models). A clump loaded by name keeps its DFF's frames, HAnim nodes and skin (format.md 6.5) and has no ID of its own.",
       "type": "object",
       "allOf": [{ "$ref": "#/$defs/common" }],
+      "if": { "properties": { "loadedByName": { "const": true } }, "required": ["loadedByName"] },
+      "then": { "not": { "anyOf": [{ "required": ["legacyId"] }, { "required": ["slot"] }] } },
       "properties": {
         "type": { "const": "clump" },
         "legacyId": {

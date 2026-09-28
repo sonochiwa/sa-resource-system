@@ -11,6 +11,7 @@
 #include <condition_variable>
 #include <cstdio>
 #include <deque>
+#include <iterator>
 #include <map>
 #include <mutex>
 #include <thread>
@@ -50,7 +51,15 @@ std::wstring g_root;
 std::map<std::string, std::vector<Entry>> g_entries;
 std::deque<Job> g_jobs;
 std::vector<Saved> g_saved;
-std::map<int32_t, std::pair<std::string, uint64_t>> g_targets;
+// Per resource: the targets of its copies, the copy it builds from and the
+// model it moves with.
+struct Targets {
+    std::vector<Target> copies;
+    size_t current = 0;
+    int32_t owner = -1;
+};
+std::map<int32_t, Targets> g_targets;
+constexpr char kFailedSuffix[] = ".failed";
 bool g_writerStarted = false;
 
 uint64_t BuildIdentity() {
@@ -229,40 +238,76 @@ void Save(const std::string& name, uint64_t stamp, std::vector<uint8_t> bytes,
 }
 
 void SetTarget(int32_t streamingId, const std::string& name, uint64_t stamp) {
-    std::lock_guard<std::mutex> lock(g_mutex);
-    g_targets.emplace(streamingId, std::make_pair(name, stamp));
+    SetTargets(streamingId, {{name, stamp}});
 }
 
-void DropTarget(int32_t streamingId) {
+void SetTargets(int32_t streamingId, std::vector<Target> copies, int32_t owner) {
+    if (copies.empty()) {
+        return;
+    }
     std::lock_guard<std::mutex> lock(g_mutex);
-    g_targets.erase(streamingId);
+    g_targets.emplace(streamingId, Targets{std::move(copies), 0, owner});
 }
 
-bool SaveTarget(int32_t streamingId, std::vector<uint8_t> bytes) {
-    std::pair<std::string, uint64_t> target;
+void FailTarget(int32_t streamingId) {
+    Target failed;
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        const auto found = g_targets.find(streamingId);
+        if (found == g_targets.end()) {
+            return;
+        }
+        failed = found->second.copies[found->second.current];
+        const int32_t owner = found->second.owner;
+        for (auto it = g_targets.begin(); it != g_targets.end();) {
+            Targets& targets = it->second;
+            const bool moves = owner >= 0 ? targets.owner == owner : it->first == streamingId;
+            it = moves && ++targets.current == targets.copies.size() ? g_targets.erase(it)
+                                                                     : std::next(it);
+        }
+    }
+    MarkFailed(failed);
+}
+
+void MarkFailed(const Target& target) {
+    Save(target.name + kFailedSuffix, target.stamp, {0});
+}
+
+bool Failed(const Target& target) {
+    CookedFile file;
+    return Find(target.name + kFailedSuffix, target.stamp, file);
+}
+
+bool SaveTarget(int32_t streamingId, std::vector<uint8_t> bytes, const Target* expected) {
+    Target target;
     {
         std::lock_guard<std::mutex> lock(g_mutex);
         const auto found = g_targets.find(streamingId);
         if (found == g_targets.end()) {
             return false;
         }
-        target = found->second;
+        target = found->second.copies[found->second.current];
     }
-    Save(target.first, target.second, std::move(bytes), streamingId);
+    if (expected && (expected->name != target.name || expected->stamp != target.stamp)) {
+        return false;
+    }
+    Save(target.name, target.stamp, std::move(bytes), streamingId);
     return true;
 }
 
-std::vector<int32_t> TargetsWithoutFile() {
-    std::map<int32_t, std::pair<std::string, uint64_t>> targets;
+std::vector<std::pair<int32_t, Target>> TargetsWithoutFile() {
+    std::map<int32_t, Target> targets;
     {
         std::lock_guard<std::mutex> lock(g_mutex);
-        targets = g_targets;
+        for (const auto& [streamingId, copies] : g_targets) {
+            targets[streamingId] = copies.copies[copies.current];
+        }
     }
-    std::vector<int32_t> missing;
+    std::vector<std::pair<int32_t, Target>> missing;
     for (const auto& [streamingId, target] : targets) {
         CookedFile file;
-        if (!Find(target.first, target.second, file)) {
-            missing.push_back(streamingId);
+        if (!Find(target.name, target.stamp, file)) {
+            missing.emplace_back(streamingId, target);
         }
     }
     return missing;

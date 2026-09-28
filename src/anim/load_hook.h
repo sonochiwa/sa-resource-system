@@ -27,4 +27,10 @@ void SetLoadObserver(LoadObserver observer);
 // main thread; empty for other blocks.
 std::vector<uint8_t> CookBlock(int32_t index);
 
+// Writes the served library of a cutscene as the ANPK package the cutscene
+// manager hands to CAnimManager::LoadAnimFile (floats; the cutscene decides
+// the compression); the hook then loads that package as it is. False when no
+// library of that name is served or it cannot be read.
+bool BuildCutscenePackage(const char* name, std::vector<uint8_t>& package);
+
 }  // namespace anim

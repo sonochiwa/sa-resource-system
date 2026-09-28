@@ -2,6 +2,7 @@
 
 #include "autotest/anim_test.h"
 #include "autotest/clothes_test.h"
+#include "autotest/cutscene_test.h"
 #include "autotest/object_dump.h"
 #include "autotest/ped_dump.h"
 #include "autotest/perf_test.h"
@@ -28,6 +29,7 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <iterator>
 #include <map>
 #include <string>
 #include <vector>
@@ -82,6 +84,7 @@ GameFunction g_updatePads = nullptr;
 GameFunction g_gameProcess = nullptr;
 std::wstring g_listSource;
 bool g_done = false;
+bool g_cutsceneTest = false;
 DWORD g_staySeconds = 0;
 DWORD g_stayEnd = 0;
 // Special character slots the model list names ("290 hern"): the slot is
@@ -298,8 +301,13 @@ void __cdecl UpdatePadsHook() {
 }
 
 void __cdecl GameProcessHook() {
-    const bool frameTest = g_listSource == kAnimations || g_listSource == kPerf;
-    if (!g_done && !frameTest) {
+    if (!g_done && g_cutsceneTest) {
+        if (RunCutsceneTestFrame()) {
+            g_done = true;
+            core::Log("autotest: finished");
+            game::RequestQuit();
+        }
+    } else if (!g_done && g_listSource != kAnimations && g_listSource != kPerf) {
         RunAll();
     } else if (!g_done && (g_listSource == kPerf ? RunPerfTestFrame() : RunAnimationTestFrame())) {
         g_done = true;
@@ -336,6 +344,15 @@ bool CreateAutotestHooks() {
     if (g_listSource == kPerf && !StartPerfTest()) {
         core::Log("autotest: the performance test cannot start");
         return false;
+    }
+    const std::wstring cutscenePrefix(std::begin(kCutsceneTestPrefix),
+                                      std::end(kCutsceneTestPrefix) - 1);
+    if (g_listSource.compare(0, cutscenePrefix.size(), cutscenePrefix) == 0) {
+        g_cutsceneTest = StartCutsceneTest(g_listSource.substr(cutscenePrefix.size()));
+        if (!g_cutsceneTest) {
+            core::Log("autotest: cutscene test not started");
+            return false;
+        }
     }
     AddVectoredExceptionHandler(0, LogAccessViolation);
     // Other plugins in the target setup detour CPad::UpdatePads too; the
