@@ -74,6 +74,11 @@ bool IsDamageAtomicModel(void* modelInfo) {
     return cast(modelInfo) != nullptr;
 }
 
+bool UsesCommonVehicleTxd(void* modelInfo) {
+    const auto* flags = static_cast<const uint8_t*>(modelInfo) + kModelInfoFlagsHigh;
+    return (*flags & kModelInfoCommonVehicleTxd) != 0;
+}
+
 uint32_t UppercaseKey(const char* name) {
     return At<uint32_t(const char*)>(kGetUppercaseKey)(name);
 }

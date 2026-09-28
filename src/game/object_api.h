@@ -18,6 +18,9 @@ uint8_t ModelType(void* modelInfo);
 uint32_t ModelKey(void* modelInfo);
 // CBaseModelInfo::AsDamageAtomicModelInfoPtr() != nullptr.
 bool IsDamageAtomicModel(void* modelInfo);
+// bUseCommonVehicleDictionary: a vehicle upgrade part, whose textures
+// CFileLoader::LoadAtomicFile looks up in vehicle.txd first.
+bool UsesCommonVehicleTxd(void* modelInfo);
 // CKeyGen::GetUppercaseKey.
 uint32_t UppercaseKey(const char* name);
 

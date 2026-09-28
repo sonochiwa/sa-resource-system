@@ -173,9 +173,20 @@ bool LoadAtomicModel(int32_t modelId) {
     ObjectTree tree;
     std::vector<GeometryResult> results;
     std::string error;
-    if (!document.Load(asset->glbPath, error) ||
-        !BuildObjectTree(document, ModelKind::kAtomic, asset->modelName, tree, error) ||
-        !BuildAtomics(*asset, modelInfo, document, tree, results, error)) {
+    // Upgrade parts find their textures in vehicle.txd before their own
+    // dictionary, as CFileLoader::LoadAtomicFile reads them.
+    const bool vehicleTxdFirst = game::UsesCommonVehicleTxd(modelInfo);
+    if (vehicleTxdFirst) {
+        game::UseCommonVehicleTexDictionary();
+    }
+    const bool built =
+        document.Load(asset->glbPath, error) &&
+        BuildObjectTree(document, ModelKind::kAtomic, asset->modelName, tree, error) &&
+        BuildAtomics(*asset, modelInfo, document, tree, results, error);
+    if (vehicleTxdFirst) {
+        game::StopUsingCommonVehicleTexDictionary();
+    }
+    if (!built) {
         core::Log("%s: %s", asset->modelName.c_str(), error.c_str());
         return false;
     }
