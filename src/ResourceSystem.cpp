@@ -92,6 +92,7 @@
 #include "vehicle/parent_behaviour.h"
 #include "vfs/stream_probe.h"
 #include "vfs/streaming_binding.h"
+#include "vfs/version_stamp.h"
 
 #include <windows.h>
 
@@ -177,6 +178,7 @@ DWORD WINAPI Initialize(LPVOID) {
     } else {
         queued = CreateContentHooks();
         queued = ui::CreateDictionaryHooks() || queued;
+        queued = vfs::CreateVersionHook() || queued;
         if (streaming::CreateStreamingHooks()) {
             registry::SetServed(registry::AssetType::kVehicle);
             registry::SetServed(registry::AssetType::kPed);

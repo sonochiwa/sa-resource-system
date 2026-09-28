@@ -184,6 +184,17 @@ constexpr size_t kStreamProbePathOperand = 1;
 // in the CdStreamOpen flags.
 constexpr uintptr_t kOverlappedIo = 0x8E3FE8;
 
+// ValidateVersion(), the first call of CGame::InitialiseRenderWare: decodes
+// "grandtheftauto3Version 1.0" from every 100th byte of models\coll\peds.col
+// and copies the part after "grandtheftauto3" into the version text; when
+// the file is missing it shows "Invalid version" and hangs. sub esp,80h;
+// push ebx; push edi.
+inline constexpr PatternSite kValidateVersion = {"ValidateVersion", 0x5BA060,
+                                                 "81 EC 80 00 00 00 53 57|E9 ?? ?? ?? ??"};
+// The version text ValidateVersion fills: char[64].
+constexpr uintptr_t kVersionText = 0xB72C28;
+constexpr size_t kVersionTextSize = 64;
+
 // gGameState value GAME_STATE_LOADING_STARTED: CGame::Initialise runs, and
 // with it LoadLevel and LoadCdDirectory, once per process.
 constexpr int32_t kGameStateLoadingStarted = 8;
