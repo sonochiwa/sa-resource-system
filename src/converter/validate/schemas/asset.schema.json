@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://gtasa-resources.invalid/schema/asset.schema.json",
   "title": "GTA SA asset manifest (asset.json)",
-  "description": "Per-asset manifest that replaces IDE entries, handling.cfg lines, carcols.dat car/car4 lines, carmods.dat lines and gta.dat/default.dat model lists. Specification draft 0.2; formatVersion 1. The asset's logical path is its identity; the last path segment is the engine model name. Vectors are in GTA axes (X right, Y forward, Z up) and metres unless stated.",
+  "description": "Per-asset manifest that replaces IDE entries, handling.cfg lines, carcols.dat car/car4 lines, carmods.dat lines and gta.dat/default.dat model lists. Specification 0.4; formatVersion 1. The asset's logical path is its identity; the last path segment is the engine model name. Vectors are in GTA axes (X right, Y forward, Z up) and metres unless stated.",
   "type": "object",
   "required": ["formatVersion", "type"],
   "properties": {
@@ -29,10 +29,10 @@
       "type": "object",
       "properties": {
         "$schema": { "description": "Optional schema reference for editors. Ignored by the loader.", "type": "string" },
-        "formatVersion": { "description": "Manifest format version. Draft 0.2 still defines 1. A loader rejects a greater major version.", "const": 1 },
+        "formatVersion": { "description": "Manifest format version. Specification 0.4 still defines 1. A loader rejects a greater major version.", "const": 1 },
         "type": { "description": "Asset type; see the root enum.", "type": "string" },
         "model": { "description": "File name of the model glb inside the asset directory. Default: <asset name>.glb, where the asset name is the last segment of the logical path. Not used by slot and textureSet assets.", "type": "string", "maxLength": 64, "pattern": "^[A-Za-z0-9_.-]+\\.[Gg][Ll][Bb]$" },
-        "basedOn": { "description": "Asset path of an existing asset whose engine behaviour a new model copies: audio, kill-count mapping and, for a vehicle whose handling.legacyName names no handling.cfg line, the handling line. A path that is no known asset is ignored with a warning.", "type": "string", "pattern": "^[A-Za-z0-9_-]+(/[A-Za-z0-9_.-]+)*$" },
+        "basedOn": { "description": "Asset path of an existing asset whose engine behaviour a new model copies: audio, kill-count mapping and, for a vehicle whose handling.legacyName names no handling.cfg line, the handling line. A path that is no known asset is ignored with a warning.", "type": "string", "pattern": "^(?!\\.\\.?(/|$))[A-Za-z0-9_.-]+(/(?!\\.\\.?(/|$))[A-Za-z0-9_.-]+)*$" },
         "textureDictionary": { "description": "Engine texture dictionary the model shares instead of its own (the TXD pool has about 1350 free slots, so new objects cannot each own one). Default: the model's own dictionary, or the vanilla one when the asset replaces a vanilla IDE line.", "type": "string", "minLength": 1, "maxLength": 23 },
         "modelName": { "description": "Engine model name when it holds characters a logical path cannot ('(' or '+', vanilla CJ_FIREBIN_(L0)); the path segment then carries a mapped name. Default: the last path segment.", "type": "string", "minLength": 1, "maxLength": 23 },
         "textures": {
@@ -56,9 +56,9 @@
       "exclusiveMinimum": 0
     },
     "assetPath": {
-      "description": "Logical asset path: lowercase or mixed-case ASCII segments separated by '/', no leading or trailing '/', no '.' or '..' segments. Compared case-insensitively. Example: vehicles/infernus.",
+      "description": "Logical asset path: lowercase or mixed-case ASCII segments of A-Z a-z 0-9 _ - . separated by '/', no leading or trailing '/', no empty, '.' or '..' segments. Compared case-insensitively. Example: vehicles/infernus.",
       "type": "string",
-      "pattern": "^[A-Za-z0-9_-]+(/[A-Za-z0-9_.-]+)*$"
+      "pattern": "^(?!\\.\\.?(/|$))[A-Za-z0-9_.-]+(/(?!\\.\\.?(/|$))[A-Za-z0-9_.-]+)*$"
     },
     "animationBlock": {
       "description": "Name of an animation block (the last path segment of an animationLibrary asset, at most 15 characters), or null for none. Kept as a name because blocks form a flat engine namespace (IDE anim-file column). A name with no matching library is a warning; the engine treats it as none.",
@@ -157,7 +157,7 @@
         "timeOn": { "description": "Game hour (0-24) at which the model appears. timeOn greater than timeOff spans midnight.", "type": "integer", "minimum": 0, "maximum": 24 },
         "timeOff": { "description": "Game hour (0-24) at which the model disappears.", "type": "integer", "minimum": 0, "maximum": 24 },
         "timePair": {
-          "description": "Asset path of the model that replaces this one outside its hours (the other half of a day/night pair). The stock engine pairs by swapping _dy and _nt in the model name; the loader sets the pair from this field, and the converter writes it for every vanilla pair.",
+          "description": "Asset path of the model that replaces this one outside its hours (the other half of a day/night pair). The stock engine pairs by swapping _dy and _nt in the model name; the loader does not read this field (informative), and the converter writes it when the partner model is converted.",
           "$ref": "#/$defs/assetPath"
         }
       },
@@ -173,7 +173,7 @@
         "flags": { "description": "IDE flags as names; clump models read only the render flags.", "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/baseFlag" } },
         "animationBlock": { "$ref": "#/$defs/animationBlock" },
         "animation": {
-          "description": "Clip name inside the block. Default: the model name, which is what the stock engine looks up (anim name hash == model name hash).",
+          "description": "Informative, not read by the loader: clip name inside the block. The stock engine plays the clip named like the model (anim name hash == model name hash).",
           "type": "string",
           "maxLength": 23
         }
@@ -221,12 +221,11 @@
     },
     "vec3": { "description": "Three numbers [x, y, z] in GTA axes.", "type": "array", "minItems": 3, "maxItems": 3, "items": { "type": "number" } },
     "handling": {
-      "description": "One handling.cfg car line (columns A-aj) plus the optional boat (%), bike (!) and flying ($) lines. Boats reuse some car fields with a different meaning (handling.cfg comment): tractionMultiplier = bank force multiplier, tractionLoss = rudder turn force, tractionBias = speed steer falloff, suspension.antiDiveMultiplier and seatOffsetDistance keep their slots; the JSON keeps the car names so values round-trip unchanged.",
+      "description": "One handling.cfg car line (columns A-aj) plus the optional boat (%), bike (!) and flying ($) lines. The car keys are required only without a base line (handling.legacyName or basedOn); with one, missing car keys come from the base line (format.md 5.7). Boats reuse some car fields with a different meaning (handling.cfg comment): tractionMultiplier = bank force multiplier, tractionLoss = rudder turn force, tractionBias = speed steer falloff, suspension.antiDiveMultiplier and seatOffsetDistance keep their slots; the JSON keeps the car names so values round-trip unchanged.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["mass", "turnMass", "dragMultiplier", "centreOfMass", "percentSubmerged", "tractionMultiplier", "tractionLoss", "tractionBias", "transmission", "brakeDeceleration", "brakeBias", "abs", "steeringLock", "suspension", "seatOffsetDistance", "collisionDamageMultiplier", "monetaryValue", "frontLights", "rearLights", "animGroup"],
       "properties": {
-        "legacyName": { "description": "handling.cfg identifier (column A, at most 14 characters). Kept for vanilla vehicles because the engine allocates handling slots from a fixed name table; new vehicles omit it and the loader allocates a slot.", "type": "string", "maxLength": 14, "pattern": "^[A-Z0-9_]+$" },
+        "legacyName": { "description": "handling.cfg identifier (column A), at most 13 characters: the engine's handling name table holds 13 and the terminator. Required for a vehicle with a vanilla ID, where it names the line of the vehicles.ide handling column; optional for a new vehicle, where it names the base line (format.md 5.7).", "type": "string", "maxLength": 13, "pattern": "^[A-Z0-9_]+$" },
         "mass": { "description": "Column B. Mass in kg. Vanilla: 100 (RCBANDIT) to 60000 (AT400).", "type": "number", "minimum": 1, "maximum": 60000 },
         "turnMass": { "description": "Column C. Rotational inertia (kg·m²). Vanilla: 24.1 (RCBANDIT) to 9000000 (AT400).", "type": "number", "exclusiveMinimum": 0 },
         "dragMultiplier": { "description": "Column D. Aerodynamic drag multiplier. Vanilla: 0.05 to 120.", "type": "number", "minimum": 0 },
@@ -239,7 +238,6 @@
           "description": "Columns M-R.",
           "type": "object",
           "additionalProperties": false,
-          "required": ["gears", "maxVelocity", "engineAcceleration", "engineInertia", "driveType", "engineType"],
           "properties": {
             "gears": { "description": "Column M. Number of gears. Vanilla: 1 to 5.", "type": "integer", "minimum": 1, "maximum": 5 },
             "maxVelocity": { "description": "Column N. Top speed in km/h. Vanilla: 60 to 240.", "type": "number", "exclusiveMinimum": 0 },
@@ -257,7 +255,6 @@
           "description": "Columns a-g.",
           "type": "object",
           "additionalProperties": false,
-          "required": ["forceLevel", "dampingLevel", "highSpeedComDamp", "upperLimit", "lowerLimit", "frontRearBias", "antiDiveMultiplier"],
           "properties": {
             "forceLevel": { "description": "Column a. Spring force level. Vanilla: 0.4 to 4.", "type": "number" },
             "dampingLevel": { "description": "Column b. Damping level. Vanilla: 0.02 to 5.", "type": "number" },
@@ -279,6 +276,14 @@
         "boat": { "$ref": "#/$defs/boatHandling" },
         "bike": { "$ref": "#/$defs/bikeHandling" },
         "flying": { "$ref": "#/$defs/flyingHandling" }
+      }
+    },
+    "completeCarHandling": {
+      "description": "The complete car group of handling, required when the vehicle has no base line (format.md 5.7).",
+      "required": ["mass", "turnMass", "dragMultiplier", "centreOfMass", "percentSubmerged", "tractionMultiplier", "tractionLoss", "tractionBias", "transmission", "brakeDeceleration", "brakeBias", "abs", "steeringLock", "suspension", "seatOffsetDistance", "collisionDamageMultiplier", "monetaryValue", "frontLights", "rearLights", "animGroup"],
+      "properties": {
+        "transmission": { "required": ["gears", "maxVelocity", "engineAcceleration", "engineInertia", "driveType", "engineType"] },
+        "suspension": { "required": ["forceLevel", "dampingLevel", "highSpeedComDamp", "upperLimit", "lowerLimit", "frontRearBias", "antiDiveMultiplier"] }
       }
     },
     "boatHandling": {
@@ -350,7 +355,13 @@
     "vehicle": {
       "description": "Vehicle (vehicles.ide cars, handling.cfg, carcols.dat, carmods.dat mods line). Paintjobs are KHR_materials_variants in the glb, not manifest data.",
       "type": "object",
-      "allOf": [{ "$ref": "#/$defs/common" }],
+      "allOf": [
+        { "$ref": "#/$defs/common" },
+        {
+          "if": { "not": { "anyOf": [{ "required": ["basedOn"] }, { "required": ["handling"], "properties": { "handling": { "required": ["legacyName"] } } }] } },
+          "then": { "properties": { "handling": { "$ref": "#/$defs/completeCarHandling" } } }
+        }
+      ],
       "required": ["vehicleType", "gameName", "vehicleClass", "frequency", "handling"],
       "properties": {
         "type": { "const": "vehicle" },
@@ -477,7 +488,7 @@
           "oneOf": [{ "$ref": "#/$defs/legacyId" }, { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/legacyId" } }]
         },
         "slot": { "description": "The asset reserves one or more IDs and has no glb; the engine loads models into it at runtime (cutobj01-20, clothes01). Default false.", "type": "boolean" },
-        "loadedByName": { "description": "Model without an ID that the cutscene manager loads by name into a cutobj slot (cutscene.img content). Default false.", "type": "boolean" }
+        "loadedByName": { "description": "Model without an ID that the game loads by name into a special slot: cutscene.img models for the cutscene manager, and gta3.img skinned models without an IDE line whose skeleton is not the 32-bone ped skeleton (format.md 6.5). Default false.", "type": "boolean" }
       },
       "unevaluatedProperties": false
     },
