@@ -1,14 +1,13 @@
 #include "autotest/collision_dump.h"
 
+#include "game/debug_addresses.h"
+
 #include <algorithm>
 #include <cstring>
 
 namespace autotest {
 namespace {
 
-// CColModel: CBoundingBox (min, max), CSphere (centre, radius), then
-// CCollisionData* at 0x2C.
-constexpr size_t kColDataPointer = 0x2C;
 
 // CCollisionData, 0x30 bytes.
 struct CollisionData {
@@ -107,7 +106,7 @@ Lines CollisionBlock(const uint8_t* colModel) {
                    Vector(VectorAt(colModel, 12)) + " sphere " + Vector(VectorAt(colModel, 24)) +
                    " r=" + Number(FloatAt(colModel, 36))};
     const CollisionData* data = nullptr;
-    std::memcpy(&data, colModel + kColDataPointer, sizeof(data));
+    std::memcpy(&data, colModel + game::kColDataPointer, sizeof(data));
     if (!data) {
         lines.push_back("col data none");
         return lines;

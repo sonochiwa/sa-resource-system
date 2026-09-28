@@ -3,6 +3,7 @@
 #include "core/log.h"
 #include "core/pattern_hook.h"
 #include "game/game_api.h"
+#include "game/handling_addresses.h"
 #include "game/parent_addresses.h"
 #include "game/test_addresses.h"
 #include "game/vehicle_test_addresses.h"
@@ -53,7 +54,6 @@ constexpr float kAllowedDrop = 60.0f;
 // CPlane::ProcessControlInputs makes a held accelerate button 1.
 constexpr float kFullThrottle = 0.99f;
 constexpr int16_t kButtonDown = 255;
-constexpr uintptr_t kVehicleRecordOffset = 0x384;
 
 struct Vector {
     float x, y, z;
@@ -173,7 +173,7 @@ std::string IdList(const std::set<uint32_t>& ids) {
 void LogHandling(const char* path, uint8_t* vehicle) {
     const int16_t model = Field<int16_t>(vehicle, 0x22);
     const int32_t handlingId = limits::ModelHandlingId(model);
-    const auto* record = Field<const game::HandlingRecord*>(vehicle, kVehicleRecordOffset);
+    const auto* record = Field<const game::HandlingRecord*>(vehicle, game::kVehicleHandlingData);
     core::Log("new vehicle test: %s: handling ID %d, record %p (%s), record ID %d, mass %.1f "
               "(vehicle %.1f), turn mass %.1f, top speed %.4f, traction %.3f, behaves as %d",
               path, handlingId, static_cast<const void*>(record),
