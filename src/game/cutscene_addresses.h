@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/patch.h"
+#include "game/render_test_addresses.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -100,11 +101,11 @@ inline constexpr auto kScriptsProcess =
     Site("CTheScripts::Process", 0x46A000, "\xA0\x88\x30\xA4\x00\x83\xEC\x10");
 
 // CCutsceneMgr state: ms_cutsceneLoadStatus (0 not loaded, 1 loading, 2
-// loaded), ms_animLoaded, ms_running, dataFileLoaded, ms_cutsceneTimerS.
+// loaded), ms_animLoaded, dataFileLoaded, ms_cutsceneTimerS (ms_running is in
+// render_test_addresses.h).
 constexpr uintptr_t kCutsceneLoadStatus = 0xB5F84C;
 constexpr int32_t kCutsceneLoaded = 2;
 constexpr uintptr_t kCutsceneAnimLoaded = 0xB5F850;
-constexpr uintptr_t kCutsceneRunning = 0xB5F851;
 constexpr uintptr_t kCutsceneDataFileLoaded = 0xBC4006;
 constexpr uintptr_t kCutsceneTimer = 0xBC3F08;
 // The parsed definition: ms_cutsceneOffset (CVector); ms_numLoadObjectNames,
@@ -144,11 +145,8 @@ constexpr size_t kCutsceneEffectSize = 0x6C;
 // TheCamera and its cutscene camera paths m_arrPathArray[4] at 0x960
 // (released by CCamera::DeleteCutSceneCamDataMemory 0x5B24A0): each a float
 // array whose first element is the count read from the .dat; the position
-// and target paths hold 4 floats per count, the others 10. The camera's
-// CMatrix* at 0x14, position at 0x30 of the matrix.
-constexpr uintptr_t kTheCamera = 0xB6F028;
+// and target paths hold 4 floats per count, the others 10 (TheCamera, its
+// matrix and position are in render_test_addresses.h).
 constexpr size_t kCameraPathArrays = 0x960;
 constexpr size_t kCameraPathCount = 4;
-constexpr size_t kPlaceableMatrix = 0x14;
-constexpr size_t kMatrixPosition = 0x30;
 }  // namespace game

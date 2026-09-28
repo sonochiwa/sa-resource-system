@@ -7,6 +7,7 @@
 #include "core/pattern_hook.h"
 #include "game/addresses.h"
 #include "game/audit_addresses.h"
+#include "game/cutscene_addresses.h"
 #include "game/frontend.h"
 #include "game/render_test_addresses.h"
 #include "game/test_addresses.h"
@@ -48,6 +49,12 @@ constexpr size_t kLoadPlaces = 3;
 constexpr Vector kClothesShop = {207.7f, -109.0f, 1005.1f};
 constexpr uint8_t kClothesShopArea = 15;
 
+// Cutscenes from every part of the story: definitions, animations, camera
+// paths and the models they load by name.
+constexpr const char* kCutscenes[] = {"intro1a", "sweet1a", "ryder1a", "cas_1a", "desert1"};
+constexpr DWORD kCutsceneMs = 8000;
+constexpr DWORD kCutsceneLoadMs = 60000;
+
 // A Sultan: four doors, common in traffic, drives well on any road.
 constexpr int32_t kCarModel = 560;
 constexpr DWORD kSettleMs = 5000;
@@ -64,7 +71,7 @@ constexpr int32_t kGameStateFrontendIdle = 7;
 constexpr int32_t kGameStatePlaying = 9;
 
 enum class Mode { kTour, kLoad };
-enum class Step { kStart, kSettle, kWalk, kClothes, kDrive, kDone };
+enum class Step { kStart, kSettle, kWalk, kClothes, kCutscenes, kDrive, kDone };
 
 using GameFunction = void(__cdecl*)();
 using VehicleCheatFunction = uint8_t*(__cdecl*)(int32_t);
@@ -78,6 +85,7 @@ using CameraFunction = void(__thiscall*)(void*);
 using SlotFunction = bool(__cdecl*)(int32_t);
 using SaveSlotFunction = uint32_t(__thiscall*)(void*, int32_t);
 using MenuFunction = void(__thiscall*)(void*);
+using NameFunction = void(__cdecl*)(const char*);
 
 Mode g_mode = Mode::kTour;
 Step g_step = Step::kStart;
@@ -90,6 +98,9 @@ DWORD g_lastReport = 0;
 size_t g_place = 0;
 bool g_placeStarted = false;
 uint8_t* g_car = nullptr;
+// The cutscene being loaded or played, and whether it plays.
+size_t g_cutscene = 0;
+bool g_cutscenePlaying = false;
 
 template <typename T>
 T& At(uintptr_t address) {
@@ -227,6 +238,41 @@ void VisitClothesShop() {
     core::Log("audit tour: outfits %s", RunClothesTest() ? "done" : "FAILED");
 }
 
+void StartCutscene(DWORD now) {
+    SetArea(0);
+    core::Log("audit tour: cutscene %s loading", kCutscenes[g_cutscene]);
+    reinterpret_cast<NameFunction>(game::kLoadCutsceneData.address)(kCutscenes[g_cutscene]);
+    g_cutscenePlaying = false;
+    g_stepStart = now;
+}
+
+// Loads and plays the cutscenes one after another; returns true when the
+// last one is done.
+bool PlayCutscenes(DWORD now) {
+    if (!g_cutscenePlaying) {
+        const bool loaded = At<int32_t>(game::kCutsceneLoadStatus) == game::kCutsceneLoaded;
+        if (!loaded && now - g_stepStart < kCutsceneLoadMs) {
+            return false;
+        }
+        if (loaded) {
+            reinterpret_cast<GameFunction>(game::kStartCutscene.address)();
+            g_cutscenePlaying = true;
+            g_stepStart = now;
+            core::Log("audit tour: cutscene %s playing", kCutscenes[g_cutscene]);
+            return false;
+        }
+        core::Log("audit tour: cutscene %s NOT LOADED", kCutscenes[g_cutscene]);
+    } else if (now - g_stepStart < kCutsceneMs) {
+        return false;
+    }
+    reinterpret_cast<GameFunction>(game::kDeleteCutsceneData.address)();
+    if (++g_cutscene >= std::size(kCutscenes)) {
+        return true;
+    }
+    StartCutscene(now);
+    return false;
+}
+
 void Finish() {
     g_step = Step::kDone;
     SetAuditPhase("finish");
@@ -262,7 +308,14 @@ void Advance() {
         }
         break;
     case Step::kClothes:
-        StartDriving();
+        StartStep(Step::kCutscenes, "cutscenes");
+        StartCutscene(now);
+        break;
+    case Step::kCutscenes:
+        if (PlayCutscenes(now)) {
+            MoveTo(Player(), Ground(kPlaces[0], kAboveGround));
+            StartDriving();
+        }
         break;
     case Step::kDrive:
         if (Visit(kDriveMs, true)) {
@@ -345,6 +398,13 @@ bool CreateAuditTourHooks() {
             return false;
         }
     }
+    for (const core::CodeSite* site :
+         {&game::kLoadCutsceneData, &game::kStartCutscene, &game::kDeleteCutsceneData}) {
+        if (!core::VerifySite(*site)) {
+            core::Log("audit tour: unexpected code, not started");
+            return false;
+        }
+    }
     if (!game::VerifyAutotestSites() ||
         !core::CreateHook(game::kUpdatePads, reinterpret_cast<void*>(&UpdatePadsHook),
                           reinterpret_cast<void**>(&g_updatePads), true)) {
@@ -355,8 +415,8 @@ bool CreateAuditTourHooks() {
         core::RemoveHook(game::kUpdatePads);
         return false;
     }
-    if (!core::CreatePatternHook(game::kScriptsProcess, reinterpret_cast<void*>(&ScriptsProcessHook),
-                                 reinterpret_cast<void**>(&g_scriptsProcess))) {
+    if (!core::CreateHook(game::kScriptsProcess, reinterpret_cast<void*>(&ScriptsProcessHook),
+                          reinterpret_cast<void**>(&g_scriptsProcess), true)) {
         core::RemoveHook(game::kGameProcess);
         core::RemoveHook(game::kUpdatePads);
         return false;

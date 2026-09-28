@@ -17,10 +17,6 @@ inline constexpr core::PatternSite kCrtFopen = {"fopen", 0x8232D8,
 // CdStreamOpen(const char* path): a jump into the relocated Hoodlum body.
 inline constexpr core::PatternSite kCdStreamOpen = {"CdStreamOpen", 0x4067B0, "E9 ?? ?? ?? ??"};
 
-// CTheScripts::Process(): mov al,[...]; hooked to keep the mission scripts
-// from moving the player or the camera during the tour.
-inline constexpr core::PatternSite kScriptsProcess = {"CTheScripts::Process", 0x46A000,
-                                                      "A0 ?? ?? ?? ?? 83 EC 10|E9 ?? ?? ?? ??"};
 // CWorld::FindGroundZForCoord(float x, float y): sub esp,38h.
 inline constexpr core::PatternSite kFindGroundZ = {"CWorld::FindGroundZForCoord", 0x569660,
                                                    "83 EC 38 8B 44 24 3C|E9 ?? ?? ?? ??"};
