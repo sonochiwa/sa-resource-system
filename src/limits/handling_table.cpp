@@ -326,4 +326,27 @@ const game::BoatHandlingRecord* BoatHandling(int32_t handlingId) {
     return set && set->hasBoat ? &set->boat : nullptr;
 }
 
+bool ReplaceVanillaHandling(int32_t handlingId, const HandlingSet& set) {
+    if (handlingId < 0 || handlingId >= game::kVehicleHandlingCount ||
+        (set.hasBike && !BikeHandling(handlingId)) ||
+        (set.hasFlying && !FlyingHandling(handlingId)) ||
+        (set.hasBoat && !BoatHandling(handlingId))) {
+        return false;
+    }
+    reinterpret_cast<game::HandlingRecord*>(game::kVehicleHandling)[handlingId] = set.car;
+    if (set.hasBike) {
+        reinterpret_cast<game::BikeHandlingRecord*>(
+            game::kBikeHandling)[handlingId - game::kFirstBikeHandling] = set.bike;
+    }
+    if (set.hasFlying) {
+        reinterpret_cast<game::FlyingHandlingRecord*>(
+            game::kFlyingHandling)[handlingId - game::kFirstFlyingHandling] = set.flying;
+    }
+    if (set.hasBoat) {
+        reinterpret_cast<game::BoatHandlingRecord*>(
+            game::kBoatHandling)[handlingId - game::kFirstBoatHandling] = set.boat;
+    }
+    return true;
+}
+
 }  // namespace limits

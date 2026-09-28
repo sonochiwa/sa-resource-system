@@ -6,12 +6,12 @@
 
 // Handling records of new vehicles live in plugin memory under handling IDs
 // 210-255, past the four full arrays of cHandlingDataMgr, which stay where
-// they are and keep their vanilla records. The game indexes those arrays by
-// handling ID at 16 sites and reaches bike records at two more; each such
-// instruction calls into plugin code that returns the vanilla offset for
-// IDs below 210 and the plugin record above. GetFlyingPointer,
-// GetBoatPointer and the mod garage check (relocated by Hoodlum) are hooked
-// at their entries.
+// they are; only a vanilla vehicle's asset.json changes their records. The
+// game indexes those arrays by handling ID at 16 sites and reaches bike
+// records at two more; each such instruction calls into plugin code that
+// returns the vanilla offset for IDs below 210 and the plugin record above.
+// GetFlyingPointer, GetBoatPointer and the mod garage check (relocated by
+// Hoodlum) are hooked at their entries.
 namespace limits {
 
 struct HandlingSet {
@@ -43,5 +43,10 @@ const game::HandlingRecord* CarHandling(int32_t handlingId);
 const game::BikeHandlingRecord* BikeHandling(int32_t handlingId);
 const game::FlyingHandlingRecord* FlyingHandling(int32_t handlingId);
 const game::BoatHandlingRecord* BoatHandling(int32_t handlingId);
+
+// Writes a set over the records of a vanilla handling line (IDs below 210).
+// False, writing nothing, when the set has a bike, flying or boat record the
+// line has no slot for.
+bool ReplaceVanillaHandling(int32_t handlingId, const HandlingSet& set);
 
 }  // namespace limits
