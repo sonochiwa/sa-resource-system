@@ -114,6 +114,7 @@
     <ClCompile Include="anim\channel_keys.cpp" />
     <ClCompile Include="anim\library.cpp" />
     <ClCompile Include="anim\load_hook.cpp" />
+    <ClCompile Include="anim\ped_package.cpp" />
     <ClCompile Include="autotest\anim_dump.cpp" />
     <ClCompile Include="autotest\anim_test.cpp" />
     <ClCompile Include="autotest\audit_tour.cpp" />
@@ -317,6 +318,7 @@
     <ClInclude Include="anim\channel_keys.h" />
     <ClInclude Include="anim\library.h" />
     <ClInclude Include="anim\load_hook.h" />
+    <ClInclude Include="anim\ped_package.h" />
     <ClInclude Include="autotest\anim_dump.h" />
     <ClInclude Include="autotest\anim_test.h" />
     <ClInclude Include="autotest\audit_tour.h" />

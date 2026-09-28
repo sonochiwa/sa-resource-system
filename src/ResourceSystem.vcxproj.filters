@@ -94,6 +94,9 @@
     <ClCompile Include="anim\load_hook.cpp">
       <Filter>anim</Filter>
     </ClCompile>
+    <ClCompile Include="anim\ped_package.cpp">
+      <Filter>anim</Filter>
+    </ClCompile>
     <ClCompile Include="autotest\anim_dump.cpp">
       <Filter>autotest</Filter>
     </ClCompile>
@@ -603,6 +606,9 @@
       <Filter>anim</Filter>
     </ClInclude>
     <ClInclude Include="anim\load_hook.h">
+      <Filter>anim</Filter>
+    </ClInclude>
+    <ClInclude Include="anim\ped_package.h">
       <Filter>anim</Filter>
     </ClInclude>
     <ClInclude Include="autotest\anim_dump.h">

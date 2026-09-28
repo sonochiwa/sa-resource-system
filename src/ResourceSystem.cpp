@@ -64,6 +64,7 @@
 // scan runs before the registry scan.
 
 #include "anim/load_hook.h"
+#include "anim/ped_package.h"
 #include "autotest/audit_tour.h"
 #include "autotest/autotest.h"
 #include "autotest/content_test.h"
@@ -181,6 +182,7 @@ DWORD WINAPI Initialize(LPVOID) {
         queued = ui::CreateDictionaryHooks() || queued;
         queued = vfs::CreateVersionHook() || queued;
         object::RedirectPlantModels();
+        anim::RedirectPedPackage();
         if (streaming::CreateStreamingHooks()) {
             registry::SetServed(registry::AssetType::kVehicle);
             registry::SetServed(registry::AssetType::kPed);
