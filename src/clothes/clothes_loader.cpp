@@ -45,7 +45,9 @@ struct Offer {
 
 FindItemFunction g_findItem = nullptr;
 RequestFileFunction g_requestFile = nullptr;
-ReadDirFileFunction g_readDirFile = nullptr;
+// The directory reads of CClothesBuilder::LoadCdDirectory and
+// CreateSkinnedClump.
+ReadDirFileFunction g_readDirFile[2] = {};
 AddImageFunction g_addImage = nullptr;
 std::unique_ptr<ClothesIndex> g_index;
 bool g_indexTried = false;
@@ -201,9 +203,10 @@ void __cdecl RequestFileHook(int32_t id, int32_t position, uint32_t size, int32_
 
 // With content the builder's player.img directory stays empty: FindItem
 // answers every item from the content. Without content the game reads it.
+template <size_t Site>
 void __fastcall ReadPlayerImgDirectoryHook(void* directory, void*, const char* path) {
     if (!Index()) {
-        g_readDirFile(directory, path);
+        g_readDirFile[Site](directory, path);
     }
 }
 
@@ -220,6 +223,7 @@ int32_t __cdecl AddPlayerImageHook(const char* path, bool notPlayerImg) {
 
 bool CreateClothesHooks() {
     if (!core::CallSiteUsable(game::kReadPlayerImgDirectory) ||
+        !core::CallSiteUsable(game::kReadPlayerImgDirectoryInBuild) ||
         !core::CallSiteUsable(game::kAddPlayerImage) ||
         !core::CreatePatternHook(game::kDirectoryFindItem, reinterpret_cast<void*>(&FindItemHook),
                                  reinterpret_cast<void**>(&g_findItem))) {
@@ -232,10 +236,13 @@ bool CreateClothesHooks() {
         core::Log("clothes: hooks not installed; clothes load from player.img");
         return false;
     }
-    // Both calls run at state 8, long after this; they are live at once.
+    // The calls run at state 8 and later, long after this; they are live at once.
     core::RedirectCall(game::kReadPlayerImgDirectory,
-                       reinterpret_cast<void*>(&ReadPlayerImgDirectoryHook),
-                       reinterpret_cast<void**>(&g_readDirFile));
+                       reinterpret_cast<void*>(&ReadPlayerImgDirectoryHook<0>),
+                       reinterpret_cast<void**>(&g_readDirFile[0]));
+    core::RedirectCall(game::kReadPlayerImgDirectoryInBuild,
+                       reinterpret_cast<void*>(&ReadPlayerImgDirectoryHook<1>),
+                       reinterpret_cast<void**>(&g_readDirFile[1]));
     core::RedirectCall(game::kAddPlayerImage, reinterpret_cast<void*>(&AddPlayerImageHook),
                        reinterpret_cast<void**>(&g_addImage));
     return true;
