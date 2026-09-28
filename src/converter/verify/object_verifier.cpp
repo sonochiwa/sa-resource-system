@@ -172,6 +172,7 @@ bool VerifyObject(convert::ObjectContext& context, const convert::ModelDefinitio
     std::vector<uint8_t> dff;
     convert::SourceModel model;
     convert::TextureDictionary textures;
+    convert::TextureDictionary vehicleTextures;
     ObjectState reference;
     ObjectState converted;
     CompareReport report;
@@ -183,7 +184,7 @@ bool VerifyObject(convert::ObjectContext& context, const convert::ModelDefinitio
     const bool loaded =
         context.archives.Read(definition.lower + ".dff", dff, error) &&
         convert::LoadSourceModel(context.session, dff, model, error) &&
-        convert::ReferencedTextures(context, definition, textures, error) &&
+        convert::ReferencedTextures(context, definition, textures, vehicleTextures, error) &&
         glb.Load(glbPath, error) &&
         BuildObjectGlbState(glb, glbPath, context.outDir / convert::kTextureCacheDir, definition,
                             converted, problems, error) &&
@@ -195,7 +196,8 @@ bool VerifyObject(convert::ObjectContext& context, const convert::ModelDefinitio
     }
     const formats::ColModel* collision =
         convert::ObjectCollision(context, definition, model, notes);
-    BuildObjectReference(model, definition, collision, textures, reference, report.explained);
+    BuildObjectReference(model, definition, collision, textures, vehicleTextures, reference,
+                         report.explained);
     CompareStates(reference.model, converted.model, report);
     CompareLines("2dfx", reference.effects, converted.effects, true, report);
     CompareLines("breakable", reference.breakables, converted.breakables, false, report);

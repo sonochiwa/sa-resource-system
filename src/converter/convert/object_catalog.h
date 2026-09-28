@@ -66,6 +66,11 @@ public:
     const std::map<std::string, std::string>& TxdParents() const { return txdParents; }
     // The dictionary chain the engine searches for a TXD: itself, then its parents.
     std::vector<std::string> TxdChain(const std::string& txd) const;
+    // The dictionaries a model's textures are looked up in: its TXD chain,
+    // with vehicle.txd first for a vehicle upgrade part, whose model info
+    // carmods.dat marks to use the common vehicle dictionary
+    // (CAtomicModelInfo::SetupVehicleUpgradeFlags, CFileLoader::LoadAtomicFile).
+    std::vector<std::string> TextureSearch(const ModelDefinition& definition) const;
     const std::vector<std::string>& IdeFiles() const { return ideFiles; }
     // IDE 2dfx lines per model ID; the engine adds them from the IDE.
     const std::map<int32_t, size_t>& Ide2dEffects() const { return ide2dEffects; }

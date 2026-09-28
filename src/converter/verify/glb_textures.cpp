@@ -180,6 +180,18 @@ bool LoadTexture(const gltf::LoadedGlb& glb, const std::filesystem::path& glbPat
     return true;
 }
 
+// A uri into the vehicle.txd folder, from any depth (vehicles sit two
+// levels below the content root, upgrade parts three): the game finds the
+// texture in vehicle.txd, not in the model's own dictionary.
+bool IsVehicleTxdUri(const std::string& uri) {
+    const std::string folder = std::string(convert::kSharedVehicleTexturesDir) + "/";
+    std::string rest = ToLowerAscii(uri);
+    while (rest.compare(0, 3, "../") == 0) {
+        rest.erase(0, 3);
+    }
+    return rest.compare(0, folder.size(), folder) == 0;
+}
+
 // The filter and addressing of asset.json textureSettings (format.md 3.8):
 // nearest and linear take the mip mode the raster allows.
 uint32_t SettingsFilter(const JsonValue* settings, bool mipmaps) {
@@ -314,7 +326,6 @@ void ReadTextures(const gltf::LoadedGlb& glb, const std::filesystem::path& glbPa
             }
         }
     }
-    const std::string sharedPrefix = ToLowerAscii(convert::kSharedVehicleTextureUri);
     for (const auto& [key, name] : names) {
         const ImageSource& source = sources[key];
         TextureState texture;
@@ -324,7 +335,7 @@ void ReadTextures(const gltf::LoadedGlb& glb, const std::filesystem::path& glbPa
                                     : !source.uri.empty() ? source.uri
                                     : convert::kSharedVehicleTextureUri + name + ".png";
         texture.own = (source.image != nullptr && source.image->buffer_view != nullptr) ||
-                      ToLowerAscii(uri).compare(0, sharedPrefix.size(), sharedPrefix) != 0;
+                      !IsVehicleTxdUri(uri);
         std::string error;
         if (!LoadTexture(glb, glbPath, source, uri, textureCache, texture, error)) {
             problems.push_back("texture " + name + ": " + error);

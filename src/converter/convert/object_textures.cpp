@@ -98,9 +98,9 @@ bool ObjectTextures::ScanDictionaries(ArchiveSet& archives, std::string& error) 
     return true;
 }
 
-void ObjectTextures::CountModel(const ModelCatalog& catalog, const std::string& txd,
+void ObjectTextures::CountModel(const ModelCatalog& catalog, const ModelDefinition& definition,
                                 const std::vector<std::string>& references) {
-    const std::vector<std::string> chain = catalog.TxdChain(txd);
+    const std::vector<std::string> chain = catalog.TextureSearch(definition);
     for (const std::string& reference : references) {
         for (const std::string& dictionary : chain) {
             const auto found = dictionaries.find(dictionary);
@@ -123,9 +123,9 @@ void ObjectTextures::CountModel(const ModelCatalog& catalog, const std::string& 
 }
 
 const ObjectTextures::Resolved* ObjectTextures::Resolve(const ModelCatalog& catalog,
-                                                        const std::string& txd,
+                                                        const ModelDefinition& definition,
                                                         const std::string& name) const {
-    for (const std::string& dictionary : catalog.TxdChain(txd)) {
+    for (const std::string& dictionary : catalog.TextureSearch(definition)) {
         const auto found = uses.find(Key(dictionary, name));
         if (found != uses.end()) {
             return &found->second;
@@ -141,8 +141,17 @@ const ObjectTextures::Resolved* ObjectTextures::Resolve(const ModelCatalog& cata
     return nullptr;
 }
 
+void ObjectTextures::AddLooseDictionary(const std::string& txd, std::vector<uint8_t> bytes) {
+    std::vector<std::string>& names = dictionaries[txd];
+    for (const NativeTexture& texture : ScanRwFile(bytes).nativeTextures) {
+        names.push_back(texture.name);
+    }
+    loose[txd] = std::move(bytes);
+}
+
 bool ObjectTextures::IsShared(const Resolved& texture) const {
-    return texture.models >= 2 && IsLogicalName(texture.name) && IsLogicalName(texture.txd);
+    return (texture.models >= 2 || loose.count(texture.txd) != 0) &&
+           IsLogicalName(texture.name) && IsLogicalName(texture.txd);
 }
 
 std::vector<std::string> ObjectTextures::SharedOf(const std::string& txd) const {
@@ -170,8 +179,13 @@ const TextureDictionary* ObjectTextures::Dictionary(ArchiveSet& archives, LibrwS
     }
     std::vector<uint8_t> bytes;
     TextureDictionary dictionary;
-    if (!archives.Read(txd + ".txd", bytes, error) ||
-        !LoadTextureDictionary(session, bytes, txd, dictionary, error)) {
+    const auto path = loose.find(txd);
+    if (path != loose.end()) {
+        bytes = path->second;
+    } else if (!archives.Read(txd + ".txd", bytes, error)) {
+        return nullptr;
+    }
+    if (!LoadTextureDictionary(session, bytes, txd, dictionary, error)) {
         return nullptr;
     }
     cache.push_front(std::move(dictionary));

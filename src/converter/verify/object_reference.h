@@ -17,12 +17,14 @@ namespace verify {
 // tree with its atomics; the 2dfx the engine reads, the breakable fragment
 // meshes, UV animations, the tag layer material, the collision the engine
 // binds and the textures the materials resolve to (textures holds every
-// texture the model references, decoded from its dictionaries).
-// Explanations list vanilla data the format drops on purpose.
+// texture the model references from its own dictionaries, vehicleTextures
+// those vehicle.txd gives it). Explanations list vanilla data the format
+// drops on purpose.
 void BuildObjectReference(const convert::SourceModel& model,
                           const convert::ModelDefinition& definition,
                           const formats::ColModel* collision,
-                          const convert::TextureDictionary& textures, ObjectState& state,
+                          const convert::TextureDictionary& textures,
+                          const convert::TextureDictionary& vehicleTextures, ObjectState& state,
                           std::vector<std::string>& explanations);
 
 // Shared with the glb side: one line per breakable triangle.

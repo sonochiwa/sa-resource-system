@@ -22,8 +22,10 @@ namespace {
 constexpr const char* kGenerator = "ResourceConverter";
 constexpr const char* kIconSuffix = "icon";
 constexpr const char* kCrosshairSuffix = "crosshair";
-// veh_mods.ide: upgrade parts, converted with the vehicles (format.md 2.2).
-constexpr const char* kUpgradeArea = "veh_mods";
+// The parent dictionary of every vehicle dictionary, which the game loads by
+// path; vehicle upgrades use its textures.
+constexpr const char* kVehicleTxd = "vehicle";
+constexpr const char* kVehicleTxdFile = "models/generic/vehicle.txd";
 
 bool InScope(ObjectKind kind) {
     return kind == ObjectKind::Object || kind == ObjectKind::TimedObject ||
@@ -62,7 +64,7 @@ public:
         }
         for (const std::string& name : references->second) {
             const ObjectTextures::Resolved* resolved =
-                context.textures.Resolve(context.catalog, definition.txd, name);
+                context.textures.Resolve(context.catalog, definition, name);
             if (resolved == nullptr) {
                 continue;
             }
@@ -132,14 +134,15 @@ const formats::ColModel* ObjectCollision(const ObjectContext& context,
 }
 
 bool ReferencedTextures(ObjectContext& context, const ModelDefinition& definition,
-                        TextureDictionary& textures, std::string& error) {
+                        TextureDictionary& textures, TextureDictionary& vehicleTextures,
+                        std::string& error) {
     const auto references = context.references.find(definition.id);
     if (references == context.references.end()) {
         return true;
     }
     for (const std::string& name : references->second) {
         const ObjectTextures::Resolved* resolved =
-            context.textures.Resolve(context.catalog, definition.txd, name);
+            context.textures.Resolve(context.catalog, definition, name);
         if (resolved == nullptr) {
             continue;
         }
@@ -148,7 +151,7 @@ bool ReferencedTextures(ObjectContext& context, const ModelDefinition& definitio
         if (image == nullptr) {
             return false;
         }
-        textures.textures.push_back(*image);
+        (resolved->txd == kVehicleTxd ? vehicleTextures : textures).textures.push_back(*image);
     }
     return true;
 }
@@ -205,23 +208,22 @@ bool OpenObjectContext(const std::filesystem::path& gameDir, const std::filesyst
                        ObjectContext& context, std::string& error) {
     context.gameDir = gameDir;
     context.outDir = outDir;
+    std::vector<uint8_t> vehicleTxd;
     if (!context.catalog.Load(gameDir, error) || !context.archives.Open(gameDir, error) ||
         !context.collisions.Load(gameDir, context.archives, context.catalog, error) ||
         !context.lods.Load(gameDir, context.archives, error) ||
         !context.textures.ScanDictionaries(context.archives, error) ||
+        !ReadFileBytes(gameDir / std::filesystem::u8path(kVehicleTxdFile), vehicleTxd, error) ||
         !context.session.Start(error)) {
         return false;
     }
+    context.textures.AddLooseDictionary(kVehicleTxd, std::move(vehicleTxd));
     for (const ModelDefinition& definition : context.catalog.Definitions()) {
         if (!InScope(definition.kind) || context.catalog.ById(definition.id) != &definition) {
             continue;
         }
         if (!context.archives.Has(definition.lower + ".dff")) {
             context.withoutDff.push_back(&definition);
-            continue;
-        }
-        if (definition.area == kUpgradeArea) {
-            context.upgrades.push_back(&definition);
             continue;
         }
         std::vector<uint8_t> bytes;
@@ -237,7 +239,7 @@ bool OpenObjectContext(const std::filesystem::path& gameDir, const std::filesyst
             continue;
         }
         context.references[definition.id] = references;
-        context.textures.CountModel(context.catalog, definition.txd, references);
+        context.textures.CountModel(context.catalog, definition, references);
         context.models.push_back(&definition);
     }
     return true;

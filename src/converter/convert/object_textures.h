@@ -30,12 +30,16 @@ public:
 
     // Reads the texture names of every TXD in the archives.
     bool ScanDictionaries(ArchiveSet& archives, std::string& error);
+    // Adds a dictionary the game loads by path (vehicle.txd, which the
+    // vehicle upgrades' dictionaries have as their parent). Its textures are
+    // always shared: its folder holds every one of them.
+    void AddLooseDictionary(const std::string& txd, std::vector<uint8_t> bytes);
     // Counts one model's references (lower-case names, each once).
-    void CountModel(const ModelCatalog& catalog, const std::string& txd,
+    void CountModel(const ModelCatalog& catalog, const ModelDefinition& definition,
                     const std::vector<std::string>& references);
 
-    // The texture a name resolves to from a model TXD, or nullptr.
-    const Resolved* Resolve(const ModelCatalog& catalog, const std::string& txd,
+    // The texture a name resolves to for a model, or nullptr.
+    const Resolved* Resolve(const ModelCatalog& catalog, const ModelDefinition& definition,
                             const std::string& name) const;
     // Shared textures go to a file; names outside the logical path
     // characters (format.md 2.4) are always embedded.
@@ -54,6 +58,8 @@ private:
 
     // Lower-case TXD name -> texture names as stored.
     std::map<std::string, std::vector<std::string>> dictionaries;
+    // The file bytes of the dictionaries added by path.
+    std::map<std::string, std::vector<uint8_t>> loose;
     // "txd|lower name" -> resolution with its use count.
     std::map<std::string, Resolved> uses;
     std::list<TextureDictionary> cache;

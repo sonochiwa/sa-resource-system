@@ -18,6 +18,23 @@ constexpr const char* kDatFiles[] = {"data/default.dat", "data/gta.dat"};
 constexpr float kLegacyDrawDistance = 4.0f;
 // Reading a cars line parents the vehicle TXD to the shared vehicle.txd.
 constexpr const char* kVehicleTxd = "vehicle";
+// The upgrade parts of veh_mods.ide, every one named in carmods.dat.
+constexpr const char* kUpgradeArea = "veh_mods";
+// The name prefixes CAtomicModelInfo::SetupVehicleUpgradeFlags knows; a
+// match marks the model to use the common vehicle dictionary.
+constexpr std::string_view kUpgradePrefixes[] = {
+    "bnt_", "bntl_", "bntr_", "spl_",  "wg_l_", "wg_r",     "fbb_",   "bbb_",   "lgt_",
+    "rf_",  "nto_",  "hydralics", "stereo", "chss_", "wheel_", "exh_", "fbmp_", "rbmp_",
+    "misc_a_", "misc_b_", "misc_c_"};
+
+bool HasUpgradePrefix(const std::string& lowerName) {
+    for (const std::string_view prefix : kUpgradePrefixes) {
+        if (lowerName.compare(0, prefix.size(), prefix) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
 
 std::string NormalizeRelative(std::string_view path) {
     std::string result = ToLowerAscii(path);
@@ -258,6 +275,16 @@ const ModelDefinition* ModelCatalog::ByName(const std::string& name) const {
         return nullptr;
     }
     return ById(found->second.front());
+}
+
+std::vector<std::string> ModelCatalog::TextureSearch(const ModelDefinition& definition) const {
+    std::vector<std::string> chain = TxdChain(definition.txd);
+    if (definition.area != kUpgradeArea || !HasUpgradePrefix(definition.lower)) {
+        return chain;
+    }
+    chain.erase(std::remove(chain.begin(), chain.end(), kVehicleTxd), chain.end());
+    chain.insert(chain.begin(), kVehicleTxd);
+    return chain;
 }
 
 std::vector<std::string> ModelCatalog::TxdChain(const std::string& txd) const {

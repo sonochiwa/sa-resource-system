@@ -79,7 +79,7 @@ std::vector<std::string> SharedDictionaries(const ObjectContext& context,
     for (const ModelDefinition* definition : everyModel ? users : selected) {
         for (const std::string& name : context.references.at(definition->id)) {
             const ObjectTextures::Resolved* resolved =
-                context.textures.Resolve(context.catalog, definition->txd, name);
+                context.textures.Resolve(context.catalog, *definition, name);
             if (resolved != nullptr && context.textures.IsShared(*resolved) &&
                 (!everyModel || ShardOf(resolved->txd, options.shards) == options.shard)) {
                 dictionaries.insert(resolved->txd);
@@ -106,8 +106,7 @@ void PrintContext(const ObjectContext& context, ULONGLONG elapsed) {
         std::printf("  no DFF: %s %d %s\n", ObjectKindName(definition->kind), definition->id,
                     definition->name.c_str());
     }
-    std::printf("left to the DFF: %zu skinned clumps, %zu vehicle upgrades\n",
-                context.skinned.size(), context.upgrades.size());
+    std::printf("left to the DFF: %zu skinned clumps\n", context.skinned.size());
     for (const ModelDefinition* definition : context.skinned) {
         std::printf("  skinned: %s %d %s\n", ObjectKindName(definition->kind), definition->id,
                     definition->name.c_str());

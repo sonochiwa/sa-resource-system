@@ -388,18 +388,25 @@ std::string BreakableTriangleKey(const std::string& owner,
 void BuildObjectReference(const convert::SourceModel& model,
                           const convert::ModelDefinition& definition,
                           const formats::ColModel* collision,
-                          const convert::TextureDictionary& textures, ObjectState& state,
+                          const convert::TextureDictionary& textures,
+                          const convert::TextureDictionary& vehicleTextures, ObjectState& state,
                           std::vector<std::string>& explanations) {
+    convert::TextureDictionary resolved = textures;
+    resolved.textures.insert(resolved.textures.end(), vehicleTextures.textures.begin(),
+                             vehicleTextures.textures.end());
     std::vector<GeometryState> fragments;
     if (definition.kind == convert::ObjectKind::Object ||
         definition.kind == convert::ObjectKind::TimedObject) {
-        DescribeAtomicModel(model, definition, textures, state, fragments, explanations);
+        DescribeAtomicModel(model, definition, resolved, state, fragments, explanations);
     } else {
-        DescribeClumpModel(model, definition, textures, state, explanations);
+        DescribeClumpModel(model, definition, resolved, state, explanations);
     }
     std::vector<GeometryState> all = state.model.geometries;
     all.insert(all.end(), fragments.begin(), fragments.end());
-    DescribeTextures(all, textures, state.model.textures);
+    DescribeTextures(all, resolved, state.model.textures);
+    for (TextureState& texture : state.model.textures) {
+        texture.own = vehicleTextures.Find(texture.name) == nullptr;
+    }
     if (collision != nullptr) {
         DescribeCollision(*collision, state.model.collision);
     }

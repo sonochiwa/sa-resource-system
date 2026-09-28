@@ -15,6 +15,7 @@ namespace convert {
 std::string AssetSegment(const std::string& modelName);
 
 // The logical path of a converted model: weapons/<segment> for weap lines,
+// vehicles/upgrades/<segment> for the upgrade parts of veh_mods.ide,
 // objects/<ide stem>/<segment> for the others (directory names lower case,
 // the segment as the IDE writes the model name).
 std::string ObjectAssetPath(const ModelDefinition& definition);
