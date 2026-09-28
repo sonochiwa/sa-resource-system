@@ -168,7 +168,10 @@ size_t CheckCutsceneData(const CheckContext& context, const ValidationInput& inp
     for (const vfs::FileEntry* entry : context.index.LooseFilesUnder(kDataDirectory)) {
         const std::string key = vfs::PathKey(entry->path);
         const std::string_view directory = vfs::ParentPath(key);
-        if (!input.IsTarget(entry->layer) || vfs::ParentPath(directory) != kDataDirectory) {
+        // One asset directory selected: only a cutscene of that path.
+        const bool selected = input.assetPath.empty() || vfs::PathKey(input.assetPath) == directory;
+        if (!input.IsTarget(entry->layer) || vfs::ParentPath(directory) != kDataDirectory ||
+            !selected) {
             continue;
         }
         const std::string name(vfs::LastSegment(directory));
