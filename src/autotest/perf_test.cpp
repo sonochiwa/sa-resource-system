@@ -256,9 +256,13 @@ void FirstFrame() {
     StartPhase(Phase::kSceneSettle);
 }
 
+// The loads of LoadScene at each stop are logged apart from those while the
+// player stands there: they are the burst a teleport or a fast drive causes.
 void StartTourStop() {
     const Place& place = kTour[g_tourStop];
+    SetLoadRecording(true);
     MovePlayer(place);
+    SetLoadRecording(false);
     core::Log("perf: tour stop %s", place.name);
     StartPhase(Phase::kTourSettle);
 }
