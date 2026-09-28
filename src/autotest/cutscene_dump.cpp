@@ -134,7 +134,8 @@ Lines PipelineLines(int32_t modelId) {
         auto* atomic = const_cast<game::RpAtomic*>(stored);
         const auto* frame = static_cast<const game::RwFrame*>(atomic->object.parent);
         lines.push_back(Format("atomic on '%s' pipeline 0x%08X",
-                               frame ? game::FrameName(frame) : "-", game::AtomicPipelineId(atomic)));
+                               frame ? game::FrameName(frame) : "-",
+                               game::AtomicPipelineId(atomic)));
     }
     std::sort(lines.begin(), lines.end());
     return lines;
