@@ -31,6 +31,10 @@ public:
     // following new vehicles; -1 when the chain leaves the vehicles or ends
     // without one.
     int32_t VanillaVehicleParent(const Asset& asset) const;
+    // Moves the asset of a model ID to its next lower layer's copy (directory
+    // and glb); nullptr when it has none left. Manifest data registered from
+    // the selected copy stays.
+    const Asset* UseLowerSource(int32_t modelId);
 
 private:
     struct Candidate;

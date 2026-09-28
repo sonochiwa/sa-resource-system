@@ -66,6 +66,26 @@ int32_t InheritedId(const vfs::AssetEntry& entry, const std::vector<vfs::Layer>&
     return base.legacyIds.front();
 }
 
+// The copies below the selected one whose manifests read and name a glb of
+// the same asset type.
+void AddLowerSources(const vfs::AssetEntry& entry, size_t selected,
+                     const std::vector<vfs::Layer>& layers, vfs::IndexCache& cache,
+                     Asset& asset) {
+    if (asset.glbPath.empty()) {
+        return;
+    }
+    for (size_t i = selected + 1; i < entry.sources.size(); ++i) {
+        ManifestRead read;
+        std::string error;
+        if (!ReadAssetSource(entry, i, layers, cache, read, error) ||
+            read.asset.type != asset.type || read.asset.glbPath.empty()) {
+            continue;
+        }
+        asset.lower.push_back({read.asset.layer, read.asset.layerName, read.asset.directory,
+                               read.asset.glbPath, read.asset.glbSize, read.asset.glbWriteTime});
+    }
+}
+
 }  // namespace
 
 void AssetRegistry::Build(vfs::FileIndex& index, vfs::IndexCache& cache, IdTable& ids,
@@ -106,6 +126,7 @@ void AssetRegistry::SelectSources(vfs::FileIndex& index, vfs::IndexCache& cache,
                 continue;
             }
             entry.selected = i;
+            AddLowerSources(entry, i, layers, cache, candidate.read.asset);
             candidates.push_back(std::move(candidate));
             break;
         }
@@ -339,6 +360,26 @@ const Asset* AssetRegistry::FindByPath(std::string_view path) const {
 const Asset* AssetRegistry::FindByModelName(std::string_view name) const {
     auto found = byName_.find(vfs::PathKey(name));
     return found != byName_.end() ? &assets_[found->second] : nullptr;
+}
+
+const Asset* AssetRegistry::UseLowerSource(int32_t modelId) {
+    auto found = byId_.find(modelId);
+    if (found == byId_.end()) {
+        return nullptr;
+    }
+    Asset& asset = assets_[found->second];
+    if (asset.lower.empty()) {
+        return nullptr;
+    }
+    LowerSource next = std::move(asset.lower.front());
+    asset.lower.erase(asset.lower.begin());
+    asset.layer = next.layer;
+    asset.layerName = std::move(next.layerName);
+    asset.directory = std::move(next.directory);
+    asset.glbPath = std::move(next.glbPath);
+    asset.glbSize = next.glbSize;
+    asset.glbWriteTime = next.glbWriteTime;
+    return &asset;
 }
 
 int32_t AssetRegistry::VanillaVehicleParent(const Asset& asset) const {

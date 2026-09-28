@@ -206,6 +206,13 @@ void TestRegistry() {
     Check(infernus && infernus->ideTail.find("executive 9") != std::string::npos,
           "the replacing manifest's data is used");
     Check(infernus && infernus->paintjobs == 0, "the replacing glb's variants are counted");
+    Check(infernus && infernus->lower.size() == 1 && infernus->lower[0].layerName == "base",
+          "the lower layer's copy is kept for a glb that cannot be built");
+    const registry::Asset* lowered = assets.UseLowerSource(411);
+    Check(lowered && lowered->layerName == "base" && lowered->lower.empty() &&
+              lowered->glbPath.find(L"content\\base") != std::wstring::npos &&
+              !assets.UseLowerSource(411),
+          "the model moves to the lower layer's glb once");
     Check(newCar && newCar->Id() == 11682 && newCar->newId, "a new path gets a new ID");
     Check(newCar && newCar->parentId == 411, "basedOn resolves to the parent ID");
     const registry::Asset* grandcar = assets.FindByPath("vehicles/grandcar");

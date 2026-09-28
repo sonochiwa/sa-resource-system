@@ -52,4 +52,9 @@ bool ResolveContentUri(const std::wstring& glbDirectory, const std::string& uri,
 // A served asset of the active content that owns the model ID, or nullptr.
 const Asset* ServedAsset(int32_t modelId);
 
+// A served model whose glb cannot be built moves to the next lower layer's
+// copy of its asset (AssetRegistry::UseLowerSource). Runs on the game's
+// main thread, where the streamed models are built.
+const Asset* UseLowerSource(int32_t modelId);
+
 }  // namespace registry

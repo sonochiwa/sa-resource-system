@@ -33,6 +33,18 @@ const char* IdeSection(AssetType type);
 // Model names are the engine's IDE names (format.md 2.4).
 constexpr size_t kMaxModelName = 23;
 
+// A lower layer's copy of an asset whose manifest reads: the model falls
+// back to its glb when the selected copy's glb cannot be built (format.md
+// 2.3).
+struct LowerSource {
+    uint32_t layer = 0;
+    std::string layerName;
+    std::wstring directory;
+    std::wstring glbPath;
+    uint64_t glbSize = 0;
+    uint64_t glbWriteTime = 0;
+};
+
 struct Asset {
     // Logical path in the case found on disk, and its comparison key.
     std::string path;
@@ -57,6 +69,8 @@ struct Asset {
     std::wstring glbPath;
     uint64_t glbSize = 0;
     uint64_t glbWriteTime = 0;
+    // Lower layers' copies with a glb, highest first.
+    std::vector<LowerSource> lower;
 
     // The IDE columns after the texture dictionary column.
     std::string ideTail;

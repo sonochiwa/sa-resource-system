@@ -191,7 +191,7 @@ bool LoadClump(game::RwStream* stream, int32_t modelId) {
     std::string error;
     if (!document.Load(asset->glbPath, error) ||
         !BuildModel(*asset, vehicleClass, document, clump, collision, error)) {
-        core::Log("%s: %s; loading the DFF instead", asset->modelName.c_str(), error.c_str());
+        core::Log("%s: %s", asset->modelName.c_str(), error.c_str());
         return false;
     }
     // The DFF reader builds the collision before SetClump runs.
@@ -231,7 +231,7 @@ std::vector<uint8_t> BuildTxd(int32_t txdIndex) {
         model::GltfDocument document;
         std::string error;
         if (!document.Load(asset.glbPath, error)) {
-            core::Log("%s: %s; loading the TXD instead", asset.modelName.c_str(), error.c_str());
+            core::Log("%s: %s", asset.modelName.c_str(), error.c_str());
             return {};
         }
         if (!own) {
