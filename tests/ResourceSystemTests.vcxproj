@@ -88,6 +88,7 @@
 
   <ItemGroup>
     <ClCompile Include="anim_tests.cpp" />
+    <ClCompile Include="collision_tests.cpp" />
     <ClCompile Include="clothes_tests.cpp" />
     <ClCompile Include="ResourceSystemTests.cpp" />
     <ClCompile Include="ped_tests.cpp" />
@@ -169,6 +170,7 @@
       <ObjectFileName>$(IntDir)stb_%(Filename).obj</ObjectFileName>
     </ClCompile>
     <ClCompile Include="..\src\core\patch.cpp" />
+    <ClCompile Include="..\src\collision\col_entry.cpp" />
     <ClCompile Include="..\src\core\file.cpp" />
     <ClCompile Include="..\src\core\json.cpp" />
     <ClCompile Include="..\src\core\log.cpp" />
@@ -181,6 +183,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="anim_tests.h" />
+    <ClInclude Include="collision_tests.h" />
     <ClInclude Include="clothes_tests.h" />
     <ClInclude Include="ped_tests.h" />
     <ClInclude Include="registry_tests.h" />

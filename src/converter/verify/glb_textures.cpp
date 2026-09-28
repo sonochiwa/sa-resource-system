@@ -44,6 +44,9 @@ struct Hint {
 
 struct ImageSource {
     const cgltf_image* image = nullptr;
+    // The file an extras reference names by uri (object textures shared from a
+    // dictionary's folder) when no image of the glb holds the texture.
+    std::string uri;
     const cgltf_sampler* sampler = nullptr;
     bool used = false;
     Hint hint;
@@ -96,8 +99,11 @@ std::map<std::string, ImageSource> CollectSources(const cgltf_data* data) {
         for (const auto& [slot, name] : slots) {
             const std::string reference = slot != nullptr ? slot->StringOr("texture", "") : "";
             if (!reference.empty()) {
-                NoteUse(sources[ToLowerAscii(TextureRefName(reference))], nullptr,
-                        ReadHint(gtasa, name));
+                ImageSource& source = sources[ToLowerAscii(TextureRefName(reference))];
+                if (reference.find('/') != std::string::npos) {
+                    source.uri = reference;
+                }
+                NoteUse(source, nullptr, ReadHint(gtasa, name));
             }
         }
     }
@@ -315,6 +321,7 @@ void ReadTextures(const gltf::LoadedGlb& glb, const std::filesystem::path& glbPa
         texture.name = name;
         const std::string uri = source.image != nullptr && source.image->uri != nullptr
                                     ? std::string(source.image->uri)
+                                    : !source.uri.empty() ? source.uri
                                     : convert::kSharedVehicleTextureUri + name + ".png";
         texture.own = (source.image != nullptr && source.image->buffer_view != nullptr) ||
                       ToLowerAscii(uri).compare(0, sharedPrefix.size(), sharedPrefix) != 0;

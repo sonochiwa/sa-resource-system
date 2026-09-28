@@ -6,10 +6,12 @@
 #include "game/addresses.h"
 #include "game/game_api.h"
 #include "game/loader_addresses.h"
+#include "game/object_api.h"
 #include "vfs/virtual_image.h"
 
 #include <algorithm>
 #include <map>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -78,6 +80,18 @@ bool BindAssetFile(const registry::Content& content, int32_t streamingId,
     return bound;
 }
 
+// Models of a child dictionary look textures up in its parent by name, so a
+// parent is built from assets only when the models of its children are
+// served too.
+bool ChildrenServed(int32_t txd, const std::map<int32_t, std::vector<int32_t>>& users) {
+    for (const auto& [slot, models] : users) {
+        if (game::TxdParentSlot(slot) == txd && !AllServed(models)) {
+            return false;
+        }
+    }
+    return true;
+}
+
 // The paintjob dictionaries of a vehicle: the slots the IMG pass assigned in
 // directory order, then new slots named <model><n> for further variants.
 size_t BindPaintjobs(const registry::Content& content, const registry::Asset& asset,
@@ -114,6 +128,9 @@ size_t BindPaintjobs(const registry::Content& content, const registry::Asset& as
 ModelBindingCounts BindServedModels(const registry::Content& content) {
     ModelBindingCounts counts;
     const std::map<int32_t, std::vector<int32_t>> users = DictionaryUsers();
+    // Slots already bound or kept in the IMG archives: world objects share
+    // dictionaries, and the first served user binds it.
+    std::set<int32_t> decided;
     for (const registry::Asset& asset : content.assets.Assets()) {
         if (!registry::IsServed(asset.type) || asset.glbPath.empty()) {
             continue;
@@ -131,13 +148,14 @@ ModelBindingCounts BindServedModels(const registry::Content& content) {
             }
             const int16_t txd = game::ModelTxdIndex(modelInfo);
             auto found = users.find(txd);
-            if (txd < 0 || found == users.end()) {
+            if (txd < 0 || found == users.end() || !decided.insert(txd).second) {
                 continue;
             }
-            if (!AllServed(found->second)) {
+            if (!AllServed(found->second) || !ChildrenServed(txd, users)) {
                 ++counts.sharedDictionaries;
-                core::Log("vfs: %s: its texture dictionary is shared with %u models of types "
-                          "without a loader; it stays in the IMG archives",
+                core::Log("vfs: %s: its texture dictionary is shared with %u models, or has "
+                          "child dictionaries, of types without a loader; it stays in the IMG "
+                          "archives",
                           asset.path.c_str(), static_cast<unsigned>(found->second.size()));
                 // The loader builds it from the glb all the same; once cooked it
                 // streams from the cooked file.

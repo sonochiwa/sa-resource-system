@@ -1,0 +1,71 @@
+#pragma once
+
+#include "converter/convert/object_archives.h"
+#include "converter/convert/object_catalog.h"
+#include "converter/convert/texture_library.h"
+#include "converter/librw_session.h"
+
+#include <cstdint>
+#include <list>
+#include <map>
+#include <string>
+#include <vector>
+
+namespace convert {
+
+// The textures of the converted objects: which dictionary each material
+// texture name resolves to (the model's TXD, then its txdp parents, as
+// RwTextureRead searches), how many models use each texture, and the decoded
+// images. A texture used by two or more models is shared: it is written once
+// to textures/shared/<txd>/<name>.png and referenced by uri; the others are
+// embedded in the model's glb (format.md 10.1).
+class ObjectTextures {
+public:
+    struct Resolved {
+        std::string txd;
+        // The texture's name in its dictionary.
+        std::string name;
+        uint32_t models = 0;
+    };
+
+    // Reads the texture names of every TXD in the archives.
+    bool ScanDictionaries(ArchiveSet& archives, std::string& error);
+    // Counts one model's references (lower-case names, each once).
+    void CountModel(const ModelCatalog& catalog, const std::string& txd,
+                    const std::vector<std::string>& references);
+
+    // The texture a name resolves to from a model TXD, or nullptr.
+    const Resolved* Resolve(const ModelCatalog& catalog, const std::string& txd,
+                            const std::string& name) const;
+    // Shared textures go to a file; names outside the logical path
+    // characters (format.md 2.4) are always embedded.
+    bool IsShared(const Resolved& texture) const;
+    // Every shared texture of one dictionary.
+    std::vector<std::string> SharedOf(const std::string& txd) const;
+    const std::vector<std::string>* NamesOf(const std::string& txd) const;
+
+    // The decoded texture; dictionaries stay cached while they are used.
+    const TextureImage* Image(ArchiveSet& archives, LibrwSession& session, const std::string& txd,
+                              const std::string& name, std::string& error);
+
+private:
+    const TextureDictionary* Dictionary(ArchiveSet& archives, LibrwSession& session,
+                                        const std::string& txd, std::string& error);
+
+    // Lower-case TXD name -> texture names as stored.
+    std::map<std::string, std::vector<std::string>> dictionaries;
+    // "txd|lower name" -> resolution with its use count.
+    std::map<std::string, Resolved> uses;
+    std::list<TextureDictionary> cache;
+};
+
+// Lower-case texture names a DFF's materials, MatFX slots, specular
+// materials and breakable fragments reference, each once, in first-use order,
+// and whether a geometry carries the Skin plugin.
+bool ScanModelSource(const std::vector<uint8_t>& dff, std::vector<std::string>& names,
+                     bool& skinned, std::string& error);
+
+// True when every character is one a logical path segment allows.
+bool IsLogicalName(const std::string& name);
+
+}

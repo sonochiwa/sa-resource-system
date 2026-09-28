@@ -10,6 +10,9 @@
     <Filter Include="clothes">
       <UniqueIdentifier>{37383295-9568-4714-919F-9CA6D2CE5816}</UniqueIdentifier>
     </Filter>
+    <Filter Include="collision">
+      <UniqueIdentifier>{7A3E1C52-9B4D-4F2A-8E61-2C5D7B9F0A13}</UniqueIdentifier>
+    </Filter>
     <Filter Include="cook">
       <UniqueIdentifier>{6C1D2E3F-4A5B-4C6D-8E7F-9A0B1C2D3E4F}</UniqueIdentifier>
     </Filter>
@@ -27,6 +30,9 @@
     </Filter>
     <Filter Include="registry">
       <UniqueIdentifier>{CF5D20A9-A6D4-C2F7-CBE8-BE01566FF84A}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="object">
+      <UniqueIdentifier>{5C1B7E4A-2D3F-4E8B-9A6C-0F1E2D3C4B5A}</UniqueIdentifier>
     </Filter>
     <Filter Include="ped">
       <UniqueIdentifier>{5B0C2E7A-3F1D-4C6B-9A8E-2D7F1B4C6E91}</UniqueIdentifier>
@@ -118,6 +124,9 @@
     <ClCompile Include="autotest\new_vehicle_test.cpp">
       <Filter>autotest</Filter>
     </ClCompile>
+    <ClCompile Include="autotest\object_dump.cpp">
+      <Filter>autotest</Filter>
+    </ClCompile>
     <ClCompile Include="autotest\ped_dump.cpp">
       <Filter>autotest</Filter>
     </ClCompile>
@@ -169,6 +178,15 @@
     <ClCompile Include="clothes\clothes_texture.cpp">
       <Filter>clothes</Filter>
     </ClCompile>
+    <ClCompile Include="collision\col_entry.cpp">
+      <Filter>collision</Filter>
+    </ClCompile>
+    <ClCompile Include="collision\collision_cache.cpp">
+      <Filter>collision</Filter>
+    </ClCompile>
+    <ClCompile Include="collision\glb_collision.cpp">
+      <Filter>collision</Filter>
+    </ClCompile>
     <ClCompile Include="core\byte_stream.cpp">
       <Filter>core</Filter>
     </ClCompile>
@@ -203,6 +221,9 @@
       <Filter>game</Filter>
     </ClCompile>
     <ClCompile Include="game\game_api.cpp">
+      <Filter>game</Filter>
+    </ClCompile>
+    <ClCompile Include="game\object_api.cpp">
       <Filter>game</Filter>
     </ClCompile>
     <ClCompile Include="game\render_api.cpp">
@@ -267,6 +288,30 @@
     </ClCompile>
     <ClCompile Include="model\transform.cpp">
       <Filter>model</Filter>
+    </ClCompile>
+    <ClCompile Include="model\uv_animations.cpp">
+      <Filter>model</Filter>
+    </ClCompile>
+    <ClCompile Include="object\object_breakable.cpp">
+      <Filter>object</Filter>
+    </ClCompile>
+    <ClCompile Include="object\object_effects.cpp">
+      <Filter>object</Filter>
+    </ClCompile>
+    <ClCompile Include="object\object_geometry.cpp">
+      <Filter>object</Filter>
+    </ClCompile>
+    <ClCompile Include="object\object_hooks.cpp">
+      <Filter>object</Filter>
+    </ClCompile>
+    <ClCompile Include="object\object_loader.cpp">
+      <Filter>object</Filter>
+    </ClCompile>
+    <ClCompile Include="object\object_tree.cpp">
+      <Filter>object</Filter>
+    </ClCompile>
+    <ClCompile Include="object\object_txd.cpp">
+      <Filter>object</Filter>
     </ClCompile>
     <ClCompile Include="ped\ped_bones.cpp">
       <Filter>ped</Filter>
@@ -483,6 +528,9 @@
     <ClInclude Include="autotest\new_vehicle_test.h">
       <Filter>autotest</Filter>
     </ClInclude>
+    <ClInclude Include="autotest\object_dump.h">
+      <Filter>autotest</Filter>
+    </ClInclude>
     <ClInclude Include="autotest\ped_dump.h">
       <Filter>autotest</Filter>
     </ClInclude>
@@ -497,6 +545,48 @@
     </ClInclude>
     <ClInclude Include="autotest\screenshot.h">
       <Filter>autotest</Filter>
+    </ClInclude>
+    <ClInclude Include="collision\col_entry.h">
+      <Filter>collision</Filter>
+    </ClInclude>
+    <ClInclude Include="collision\collision_cache.h">
+      <Filter>collision</Filter>
+    </ClInclude>
+    <ClInclude Include="collision\glb_collision.h">
+      <Filter>collision</Filter>
+    </ClInclude>
+    <ClInclude Include="game\object_api.h">
+      <Filter>game</Filter>
+    </ClInclude>
+    <ClInclude Include="model\clump_record.h">
+      <Filter>model</Filter>
+    </ClInclude>
+    <ClInclude Include="model\record_clump.h">
+      <Filter>model</Filter>
+    </ClInclude>
+    <ClInclude Include="model\uv_animations.h">
+      <Filter>model</Filter>
+    </ClInclude>
+    <ClInclude Include="object\object_breakable.h">
+      <Filter>object</Filter>
+    </ClInclude>
+    <ClInclude Include="object\object_effects.h">
+      <Filter>object</Filter>
+    </ClInclude>
+    <ClInclude Include="object\object_geometry.h">
+      <Filter>object</Filter>
+    </ClInclude>
+    <ClInclude Include="object\object_hooks.h">
+      <Filter>object</Filter>
+    </ClInclude>
+    <ClInclude Include="object\object_loader.h">
+      <Filter>object</Filter>
+    </ClInclude>
+    <ClInclude Include="object\object_tree.h">
+      <Filter>object</Filter>
+    </ClInclude>
+    <ClInclude Include="object\object_txd.h">
+      <Filter>object</Filter>
     </ClInclude>
     <ClInclude Include="ped\ped_bones.h">
       <Filter>ped</Filter>
@@ -701,9 +791,6 @@
     <ClInclude Include="model\clump_builder.h">
       <Filter>model</Filter>
     </ClInclude>
-    <ClInclude Include="model\clump_record.h">
-      <Filter>model</Filter>
-    </ClInclude>
     <ClInclude Include="model\colour_space.h">
       <Filter>model</Filter>
     </ClInclude>
@@ -723,9 +810,6 @@
       <Filter>model</Filter>
     </ClInclude>
     <ClInclude Include="model\pbr_spec.h">
-      <Filter>model</Filter>
-    </ClInclude>
-    <ClInclude Include="model\record_clump.h">
       <Filter>model</Filter>
     </ClInclude>
     <ClInclude Include="model\tangents.h">

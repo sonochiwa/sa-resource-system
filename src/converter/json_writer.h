@@ -26,6 +26,8 @@ public:
     void Null();
     // Finite values only; JSON has no NaN or infinity.
     void Double(double value);
+    // Seventeen significant digits: reads back as the same double.
+    void ExactDouble(double value);
     // The shortest decimal that reads back as the same single-precision value.
     void Float(float value);
 

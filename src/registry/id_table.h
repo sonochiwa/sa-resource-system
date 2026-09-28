@@ -28,8 +28,9 @@ private:
     bool dirty_ = false;
 };
 
-// The first ID of the free vanilla ranges that is not in `used`: 18631-19999
-// first, then the larger gaps between vanilla IDs. -1 when all are taken.
+// The first ID of the free vanilla ranges that is not in `used`: the gaps
+// between vanilla IDs first, SA-MP's object range 18631-19999 last. -1 when
+// all are taken.
 int32_t AllocateId(const std::set<int32_t>& used);
 
 // IDs the engine or SA-MP reserve even though no vanilla IDE line uses them:

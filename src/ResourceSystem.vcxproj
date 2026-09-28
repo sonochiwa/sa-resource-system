@@ -123,6 +123,7 @@
     <ClCompile Include="autotest\content_test.cpp" />
     <ClCompile Include="autotest\dump_text.cpp" />
     <ClCompile Include="autotest\new_vehicle_test.cpp" />
+    <ClCompile Include="autotest\object_dump.cpp" />
     <ClCompile Include="autotest\ped_dump.cpp" />
     <ClCompile Include="autotest\perf_stats.cpp" />
     <ClCompile Include="autotest\perf_test.cpp" />
@@ -140,6 +141,9 @@
     <ClCompile Include="clothes\clothes_mesh.cpp" />
     <ClCompile Include="clothes\clothes_skeleton.cpp" />
     <ClCompile Include="clothes\clothes_texture.cpp" />
+    <ClCompile Include="collision\col_entry.cpp" />
+    <ClCompile Include="collision\collision_cache.cpp" />
+    <ClCompile Include="collision\glb_collision.cpp" />
     <ClCompile Include="core\byte_stream.cpp" />
     <ClCompile Include="core\code_patch.cpp" />
     <ClCompile Include="core\file.cpp" />
@@ -152,6 +156,7 @@
     <ClCompile Include="game\executable_check.cpp" />
     <ClCompile Include="game\frontend.cpp" />
     <ClCompile Include="game\game_api.cpp" />
+    <ClCompile Include="game\object_api.cpp" />
     <ClCompile Include="game\render_api.cpp" />
     <ClCompile Include="game\rw_api.cpp" />
     <ClCompile Include="limits\handling_table.cpp" />
@@ -178,6 +183,14 @@
     <ClCompile Include="model\record_clump.cpp" />
     <ClCompile Include="model\tangents.cpp" />
     <ClCompile Include="model\transform.cpp" />
+    <ClCompile Include="model\uv_animations.cpp" />
+    <ClCompile Include="object\object_breakable.cpp" />
+    <ClCompile Include="object\object_effects.cpp" />
+    <ClCompile Include="object\object_geometry.cpp" />
+    <ClCompile Include="object\object_hooks.cpp" />
+    <ClCompile Include="object\object_loader.cpp" />
+    <ClCompile Include="object\object_tree.cpp" />
+    <ClCompile Include="object\object_txd.cpp" />
     <ClCompile Include="ped\ped_bones.cpp" />
     <ClCompile Include="ped\ped_loader.cpp" />
     <ClCompile Include="ped\ped_skeleton.cpp" />
@@ -276,11 +289,26 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="autotest\new_vehicle_test.h" />
+    <ClInclude Include="autotest\object_dump.h" />
     <ClInclude Include="autotest\ped_dump.h" />
     <ClInclude Include="autotest\perf_stats.h" />
     <ClInclude Include="autotest\perf_test.h" />
     <ClInclude Include="autotest\render_test.h" />
     <ClInclude Include="autotest\screenshot.h" />
+    <ClInclude Include="collision\col_entry.h" />
+    <ClInclude Include="collision\collision_cache.h" />
+    <ClInclude Include="collision\glb_collision.h" />
+    <ClInclude Include="game\object_api.h" />
+    <ClInclude Include="model\clump_record.h" />
+    <ClInclude Include="model\record_clump.h" />
+    <ClInclude Include="model\uv_animations.h" />
+    <ClInclude Include="object\object_breakable.h" />
+    <ClInclude Include="object\object_effects.h" />
+    <ClInclude Include="object\object_geometry.h" />
+    <ClInclude Include="object\object_hooks.h" />
+    <ClInclude Include="object\object_loader.h" />
+    <ClInclude Include="object\object_tree.h" />
+    <ClInclude Include="object\object_txd.h" />
     <ClInclude Include="ped\ped_bones.h" />
     <ClInclude Include="ped\ped_loader.h" />
     <ClInclude Include="ped\ped_skeleton.h" />
@@ -350,7 +378,6 @@
     <ClInclude Include="limits\new_handling.h" />
     <ClInclude Include="limits\vehicle_tables.h" />
     <ClInclude Include="model\clump_builder.h" />
-    <ClInclude Include="model\clump_record.h" />
     <ClInclude Include="model\colour_space.h" />
     <ClInclude Include="model\extras.h" />
     <ClInclude Include="model\geometry_builder.h" />
@@ -358,7 +385,6 @@
     <ClInclude Include="model\material_builder.h" />
     <ClInclude Include="model\mesh_data.h" />
     <ClInclude Include="model\pbr_spec.h" />
-    <ClInclude Include="model\record_clump.h" />
     <ClInclude Include="model\tangents.h" />
     <ClInclude Include="model\transform.h" />
     <ClInclude Include="registry\asset_registry.h" />

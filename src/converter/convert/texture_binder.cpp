@@ -70,6 +70,15 @@ bool TextureBinder::IsShared(const std::string& name) const {
     return shared.Find(name) != nullptr;
 }
 
+void TextureBinder::SetSharedUri(const std::string& name, const std::string& uri) {
+    sharedUris[ToLowerAscii(name)] = uri;
+}
+
+std::string TextureBinder::SharedUri(const TextureImage& texture) const {
+    const auto found = sharedUris.find(ToLowerAscii(texture.name));
+    return found != sharedUris.end() ? found->second : sharedUriPrefix + texture.name + ".png";
+}
+
 int TextureBinder::SamplerFor(uint32_t filterAddressing) {
     const gltf::Sampler sampler = SamplerFromRw(filterAddressing);
     const std::string key = std::to_string(sampler.magFilter) + "/" +
@@ -94,7 +103,7 @@ int TextureBinder::ImageFor(const TextureImage& texture, bool isShared, std::str
     gltf::Image image;
     image.name = texture.name;
     if (isShared) {
-        image.uri = sharedUriPrefix + texture.name + ".png";
+        image.uri = SharedUri(texture);
     } else {
         std::vector<uint8_t> png;
         if (!EncodePng(texture, png, error) ||
@@ -142,7 +151,7 @@ bool TextureBinder::ReferenceFor(const std::string& name, std::string& reference
         return false;
     }
     if (IsShared(name)) {
-        reference = sharedUriPrefix + texture->name + ".png";
+        reference = SharedUri(*texture);
         return true;
     }
     if (ImageFor(*texture, false, error) < 0) {

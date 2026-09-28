@@ -3,6 +3,8 @@
 #include "converter/ascii_text.h"
 #include "converter/file_io.h"
 
+#include <cstdlib>
+
 namespace convert {
 
 namespace {
@@ -21,7 +23,20 @@ const Category kCategories[] = {
     {"peds", &AssetOptions::allPeds, &AssetOptions::peds},
     {"texturesets", &AssetOptions::allTextureSets, &AssetOptions::textureSets},
     {"clothes", &AssetOptions::allClothes, &AssetOptions::clothes},
+    {"objects", &AssetOptions::allObjects, &AssetOptions::objects},
+    {"weapons", &AssetOptions::allWeapons, &AssetOptions::weapons},
+    {"collision", &AssetOptions::allCollision, &AssetOptions::collisionArchives},
 };
+
+bool ParseShard(const std::string& text, AssetOptions& options) {
+    const size_t slash = text.find('/');
+    if (slash == std::string::npos) {
+        return false;
+    }
+    options.shard = static_cast<uint32_t>(std::strtoul(text.c_str(), nullptr, 10));
+    options.shards = static_cast<uint32_t>(std::strtoul(text.c_str() + slash + 1, nullptr, 10));
+    return options.shards > 0 && options.shard < options.shards;
+}
 
 bool AddAsset(const std::string& path, AssetOptions& options, std::string& error) {
     options.assetsGiven = true;
@@ -59,6 +74,11 @@ bool ParseAssetOptions(const std::vector<std::wstring>& args, bool allowVerify, 
         const bool hasValue = i + 1 < args.size();
         if (option == L"--asset" && hasValue) {
             if (!AddAsset(PathToUtf8(args[++i]), options, error)) {
+                return false;
+            }
+        } else if (option == L"--shard" && hasValue) {
+            if (!ParseShard(PathToUtf8(args[++i]), options)) {
+                error = "--shard needs <i>/<n> with i < n";
                 return false;
             }
         } else if (option == L"--glb" && allowGlb && hasValue) {
@@ -101,6 +121,15 @@ bool SelectsTextureSets(const AssetOptions& options) {
 
 bool SelectsClothes(const AssetOptions& options) {
     return !options.assetsGiven || options.allClothes || !options.clothes.empty();
+}
+
+bool SelectsObjects(const AssetOptions& options) {
+    return !options.assetsGiven || options.allObjects || options.allWeapons ||
+           !options.objects.empty() || !options.weapons.empty();
+}
+
+bool SelectsCollision(const AssetOptions& options) {
+    return !options.assetsGiven || options.allCollision || !options.collisionArchives.empty();
 }
 
 }

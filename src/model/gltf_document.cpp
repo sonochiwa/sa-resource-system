@@ -35,6 +35,25 @@ const char* ResultName(cgltf_result result) {
     }
 }
 
+// cgltf records a mesh's extras only as offsets into the JSON chunk (it scans
+// them for targetNames), unlike every other object's, which it copies into
+// extras.data. Copies them the same way, with cgltf's allocator, so
+// cgltf_free releases them.
+void CopyMeshExtras(cgltf_data* data) {
+    for (cgltf_size i = 0; i < data->meshes_count; ++i) {
+        cgltf_extras& extras = data->meshes[i].extras;
+        if (extras.data || !data->json || extras.end_offset <= extras.start_offset ||
+            extras.end_offset > data->json_size) {
+            continue;
+        }
+        const cgltf_size size = extras.end_offset - extras.start_offset;
+        extras.data = static_cast<char*>(data->memory.alloc_func(data->memory.user_data, size + 1));
+        if (extras.data) {
+            std::memcpy(extras.data, data->json + extras.start_offset, size);
+            extras.data[size] = '\0';
+        }
+    }
+}
 }  // namespace
 
 GltfDocument::~GltfDocument() {
@@ -55,6 +74,7 @@ bool GltfDocument::Load(const std::wstring& path, std::string& error, const GlbV
     options.type = cgltf_file_type_glb;
     cgltf_result result = cgltf_parse(&options, bytes_.data(), bytes_.size(), &data_);
     if (result == cgltf_result_success) {
+        CopyMeshExtras(data_);
         result = cgltf_load_buffers(&options, data_, core::Narrow(path).c_str());
     }
     if (result == cgltf_result_success) {

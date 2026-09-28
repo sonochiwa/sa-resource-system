@@ -13,6 +13,8 @@
 #include "game/rw_api.h"
 #include "game/rw_types.h"
 #include "model/gltf_document.h"
+#include "object/object_loader.h"
+#include "object/object_txd.h"
 #include "ped/ped_loader.h"
 #include "streaming/convert_hook.h"
 #include "ui/dictionary_hooks.h"
@@ -57,6 +59,9 @@ std::vector<uint8_t> BuildDictionary(int32_t index, game::RwStream* stream,
     }
     if (file.empty()) {
         file = ui::BuildStreamedDictionary(index);
+    }
+    if (file.empty()) {
+        file = object::BuildObjectTxd(index);
     }
     return file;
 }
@@ -147,7 +152,7 @@ bool __cdecl LoadClumpFileHook(game::RwStream* stream, uint32_t modelId) {
     StartCooking();
     const auto id = static_cast<int32_t>(modelId);
     if (vehicle::LoadClump(stream, id) || ped::LoadClump(stream, id) ||
-        clothes::LoadClump(stream, id, g_loadClumpFile)) {
+        clothes::LoadClump(stream, id, g_loadClumpFile) || object::LoadClumpModel(id)) {
         return true;
     }
     return g_loadClumpFile(stream, modelId);

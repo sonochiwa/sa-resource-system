@@ -2,6 +2,7 @@
 
 #include "autotest/anim_test.h"
 #include "autotest/clothes_test.h"
+#include "autotest/object_dump.h"
 #include "autotest/ped_dump.h"
 #include "autotest/perf_test.h"
 #include "autotest/texture_set_dump.h"
@@ -16,7 +17,9 @@
 #include "game/addresses.h"
 #include "game/frontend.h"
 #include "game/game_api.h"
+#include "game/object_api.h"
 #include "game/test_addresses.h"
+#include "object/object_loader.h"
 #include "ped/ped_loader.h"
 #include "streaming/streaming_hooks.h"
 #include "vehicle/vehicle_loader.h"
@@ -67,6 +70,10 @@ constexpr int32_t kLastVehicleId = 611;
 // 290-299 are the special slots scripts fill by name.
 constexpr int32_t kFirstPedId = 1;
 constexpr int32_t kLastPedId = 289;
+// A list line "stay <seconds>" keeps the new game running after the dumps.
+constexpr char kStayDirective[] = "stay ";
+// How often the game time left is logged while staying.
+constexpr DWORD kStayReportMs = 30000;
 
 using GameFunction = void(__cdecl*)();
 using RequestNamedFunction = void(__cdecl*)(int32_t, const char*, int32_t);
@@ -75,6 +82,8 @@ GameFunction g_updatePads = nullptr;
 GameFunction g_gameProcess = nullptr;
 std::wstring g_listSource;
 bool g_done = false;
+DWORD g_staySeconds = 0;
+DWORD g_stayEnd = 0;
 // Special character slots the model list names ("290 hern"): the slot is
 // loaded with that IMG model, as a script's LOAD_SPECIAL_CHARACTER does.
 std::map<int32_t, std::string> g_slotNames;
@@ -116,6 +125,11 @@ std::vector<int32_t> ReadModelList(const std::wstring& source) {
         end = end == std::string::npos ? text.size() : end;
         std::string line = text.substr(start, end - start);
         line.erase(std::min(line.find('#'), line.size()));
+        if (line.rfind(kStayDirective, 0) == 0) {
+            g_staySeconds = std::strtoul(line.c_str() + sizeof(kStayDirective) - 1, nullptr, 10);
+            start = end + 1;
+            continue;
+        }
         char* parsed = nullptr;
         const long id = std::strtol(line.c_str(), &parsed, 10);
         if (parsed != line.c_str()) {
@@ -130,6 +144,30 @@ std::vector<int32_t> ReadModelList(const std::wstring& source) {
         start = end + 1;
     }
     return models;
+}
+
+// World objects and weapons: load, dump and release the model and its TXD.
+void TestObject(int32_t modelId) {
+    const DWORD start = GetTickCount();
+    game::RequestModel(modelId, game::kStreamingGameRequired);
+    game::LoadAllRequestedModels(false);
+    DumpObjectModel(modelId, object::LoadedFromAsset(modelId) ? "glb" : "dff");
+    void* modelInfo = game::ModelInfo(modelId);
+    game::SetModelIsDeletable(modelId);
+    if (game::ModelRefCount(modelInfo) == 0) {
+        const int32_t txd = game::ModelTxdIndex(modelInfo);
+        game::RemoveModel(modelId);
+        if (game::TxdDictionary(txd) && game::TxdRefCount(txd) == 0) {
+            game::RemoveModel(game::kTxdStreamingBase + txd);
+        }
+    }
+    core::Log("autotest: model %d done in %lu ms", modelId, GetTickCount() - start);
+}
+
+bool IsObjectModel(void* modelInfo) {
+    const uint8_t type = game::ModelType(modelInfo);
+    return type == game::kModelInfoTypeAtomic || type == game::kModelInfoTypeTime ||
+           type == game::kModelInfoTypeWeapon || type == game::kModelInfoTypeClump;
 }
 
 void TestPed(int32_t modelId) {
@@ -154,7 +192,12 @@ void TestModel(int32_t modelId) {
         return;
     }
     if (!modelInfo || !game::IsVehicleModel(modelInfo)) {
-        core::Log("autotest: model %d is neither a vehicle nor a ped, skipped", modelId);
+        static const bool objectSites = game::VerifyObjectSites();
+        if (modelInfo && objectSites && IsObjectModel(modelInfo)) {
+            TestObject(modelId);
+            return;
+        }
+        core::Log("autotest: model %d is no vehicle, ped, object or weapon; skipped", modelId);
         return;
     }
     const DWORD start = GetTickCount();
@@ -187,8 +230,28 @@ void RunAll() {
             TestModel(modelId);
         }
     }
+    if (g_staySeconds > 0) {
+        core::Log("autotest: staying in the game for %lu s", g_staySeconds);
+        g_stayEnd = GetTickCount() + g_staySeconds * 1000;
+        return;
+    }
     core::Log("autotest: finished");
     game::RequestQuit();
+}
+
+// The game plays on with the world streaming around the player; the loader
+// logs every model it builds meanwhile.
+void Stay() {
+    static DWORD lastReport = GetTickCount();
+    const DWORD now = GetTickCount();
+    if (static_cast<int32_t>(now - g_stayEnd) >= 0) {
+        g_stayEnd = 0;
+        core::Log("autotest: finished");
+        game::RequestQuit();
+    } else if (now - lastReport >= kStayReportMs) {
+        lastReport = now;
+        core::Log("autotest: %lu s left in the game", (g_stayEnd - now) / 1000);
+    }
 }
 
 // Logs where an access violation happened, with the code addresses found on
@@ -242,6 +305,8 @@ void __cdecl GameProcessHook() {
         g_done = true;
         core::Log("autotest: finished");
         game::RequestQuit();
+    } else if (g_stayEnd != 0) {
+        Stay();
     }
     g_gameProcess();
 }

@@ -89,12 +89,16 @@ void TestIdeLines() {
 }
 
 void TestIdAllocation() {
-    Check(registry::AllocateId({}) == 18631, "allocation starts above the vanilla IDs");
+    Check(registry::AllocateId({}) == 11682, "allocation starts in the largest vanilla gap");
     std::set<int32_t> used;
-    for (int32_t id = 18631; id <= 19999; ++id) {
+    for (int32_t id = 11682; id <= 12799; ++id) {
         used.insert(id);
     }
-    Check(registry::AllocateId(used) == 11682, "then the largest vanilla gap");
+    Check(registry::AllocateId(used) == 6526, "then the other gaps in ascending order");
+    for (int32_t id = 0; id <= 18199; ++id) {
+        used.insert(id);
+    }
+    Check(registry::AllocateId(used) == 18631, "the SA-MP object range comes last");
     Check(registry::IsReservedId(0) && registry::IsReservedId(999) &&
               registry::IsReservedId(2000) && !registry::IsReservedId(18631),
           "reserved IDs");
@@ -141,6 +145,12 @@ std::wstring MakeRegistryGame() {
     std::string clash = kNewCar;
     WriteFile(game + L"\\mods\\zbroken\\vehicles2\\newcar\\asset.json", clash);
     WriteFile(game + L"\\mods\\zbroken\\vehicles2\\newcar\\newcar.glb", MakeGlb("{}"));
+    // An engine name with a character logical paths do not allow.
+    const std::wstring planter = game + L"\\content\\base\\objects\\vegepart\\kb_planter_bush";
+    WriteFile(planter + L"\\asset.json",
+              R"({"formatVersion": 1, "type": "object", "legacyId": 3533, "drawDistance": 100,)"
+              R"( "textureDictionary": "vegepart", "modelName": "kb_planter+bush"})");
+    WriteFile(planter + L"\\kb_planter_bush.glb", MakeGlb("{}"));
     // New vehicles that name no handling.cfg line.
     const std::string named = "{\"legacyName\": \"INFERNUS\"}";
     std::string ownLine = kNewCar;
@@ -191,11 +201,14 @@ void TestRegistry() {
     Check(infernus && infernus->ideTail.find("executive 9") != std::string::npos,
           "the replacing manifest's data is used");
     Check(infernus && infernus->paintjobs == 0, "the replacing glb's variants are counted");
-    Check(newCar && newCar->Id() == 18631 && newCar->newId, "a new path gets a new ID");
+    Check(newCar && newCar->Id() == 11682 && newCar->newId, "a new path gets a new ID");
     Check(newCar && newCar->parentId == 411, "basedOn resolves to the parent ID");
     const registry::Asset* duplicate = assets.FindByPath("vehicles/duplicate");
-    Check(duplicate && duplicate->Id() == 18632, "a second new path gets the next ID");
+    Check(duplicate && duplicate->Id() == 11683, "a second new path gets the next ID");
     Check(assets.FindByPath("vehicles2/newcar") == nullptr, "a duplicate model name is rejected");
+    const registry::Asset* planter = assets.FindById(3533);
+    Check(planter && planter->modelName == "kb_planter+bush" && !planter->glbPath.empty(),
+          "modelName names the model; the glb follows the path segment");
     const registry::Asset* ownLine = assets.FindByPath("vehicles/ownline");
     Check(ownLine && ownLine->handlingName == "INFERNUS" &&
               ownLine->ideTail.find(" INFERNUS ") != std::string::npos,
@@ -209,7 +222,7 @@ void TestRegistry() {
     registry::AssetRegistry again;
     notes.clear();
     const registry::Asset* reloaded = Build(game, again, notes);
-    Check(reloaded && reloaded->Id() == 18631, "the new ID persists through mods\\ids.json");
+    Check(reloaded && reloaded->Id() == 11682, "the new ID persists through mods\\ids.json");
 }
 
 }  // namespace

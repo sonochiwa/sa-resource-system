@@ -38,6 +38,18 @@ struct DictionarySource {
 std::vector<uint8_t> BuildDictionary(const model::GltfDocument& document,
                                      const DictionarySource& source);
 
+// One glb of a dictionary that several fill.
+struct DictionaryPart {
+    const model::GltfDocument* document;
+    DictionarySource source;
+};
+
+// A dictionary several glbs share, as world objects share the engine's TXDs:
+// each glb's images, the environment and specular textures its materials
+// name by uri, and its loose PNG files. The first glb to add a name wins.
+// Empty without parts or on failure.
+std::vector<uint8_t> BuildSharedDictionary(const std::vector<DictionaryPart>& parts);
+
 // A dictionary with a single image under its name (a paintjob TXD).
 std::vector<uint8_t> BuildImageDictionary(const model::GltfDocument& document,
                                           const cgltf_image& image,

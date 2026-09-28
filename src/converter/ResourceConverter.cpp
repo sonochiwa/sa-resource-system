@@ -25,7 +25,13 @@
 // their vanilla index, and each clothes TXD a folder of PNG files.
 // Every model-less texture dictionary (HUD, fonts, menus, loading screens,
 // radar tiles, particles, effects, grass, script sprites) becomes a folder of
-// PNG files with a textureSet manifest.
+// PNG files with a textureSet manifest. The world objects (objs, tobj, anim,
+// hier) and weapons of every IDE file become a glb each with its atomic or
+// frame tree, 2dfx, breakable fragments, UV animations and the collision the
+// engine binds from the COL archives, an asset.json from the IDE line and the
+// IPL LOD links, and shared PNGs for every texture two or more models use;
+// --shard splits that work between processes by texture dictionary. The
+// collision cache is seeded with the vanilla COL archives.
 //
 // verify reads a converted glb back with cgltf, regenerates the vanilla frame
 // names, material colours and texture names the loader would produce, and
@@ -33,7 +39,8 @@
 // animation libraries it compares every clip, bone and key with the IFP; for
 // peds the skeleton, the skin weights and the inverse bind matrices. For
 // texture sets it compares the dictionary the loader builds from the PNG
-// files, the manifest and the texture cache with the TXD.
+// files, the manifest and the texture cache with the TXD. For objects and
+// weapons it also compares the 2dfx, breakable data and the IDE fields.
 //
 // convert-data copies the map, path node, collision, car recording and script
 // files the game loads from data\gta.dat or streams from IMG archives unchanged
@@ -83,18 +90,16 @@ void PrintUsage() {
     std::fprintf(stderr,
                  "Usage:\n"
                  "  ResourceConverter inspect <gameDir> <outDir>\n"
-                 "  ResourceConverter convert <gameDir> <outDir> "
-                 "[--asset vehicles | vehicles/<name> | anims | anims/<name> | peds | "
-                 "peds/<name> | texturesets | texturesets/<name> | clothes | clothes/<name>]... "
-                 "[--verify]\n"
-                 "  ResourceConverter verify <gameDir> <outDir> "
-                 "[--asset vehicles | vehicles/<name> | anims | anims/<name> | peds | "
-                 "peds/<name> | texturesets | texturesets/<name> | clothes | clothes/<name>]... "
-                 "[--glb <file>]\n"
+                 "  ResourceConverter convert <gameDir> <outDir> [--asset <selection>]... "
+                 "[--shard <i>/<n>] [--verify]\n"
+                 "  ResourceConverter verify <gameDir> <outDir> [--asset <selection>]... "
+                 "[--shard <i>/<n>] [--glb <file>]\n"
                  "  ResourceConverter convert-data <gameDir> <outDir>\n"
                  "  ResourceConverter validate <mod folder | mod.zip | asset folder | model.glb "
                  "| game or mods folder> [--game <gameDir>] [--base <contentBaseDir>] "
-                 "[--verbose]\n");
+                 "[--verbose]\n"
+                 "  <selection>: vehicles | anims | peds | texturesets | clothes | objects | "
+                 "weapons | collision, or <category>/<name>\n");
 }
 
 }

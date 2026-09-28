@@ -6,6 +6,8 @@
 #include <cgltf.h>
 #pragma warning(pop)
 
+#include <cstring>
+
 namespace gltf {
 
 namespace {
@@ -29,6 +31,25 @@ std::string ResultText(cgltf_result result) {
     }
 }
 
+// cgltf records a mesh's extras only as offsets into the JSON chunk (it scans
+// them for targetNames), unlike every other object's, which it copies into
+// extras.data. Copies them the same way, with cgltf's allocator, so
+// cgltf_free releases them.
+void CopyMeshExtras(cgltf_data* data) {
+    for (cgltf_size i = 0; i < data->meshes_count; ++i) {
+        cgltf_extras& extras = data->meshes[i].extras;
+        if (extras.data != nullptr || data->json == nullptr ||
+            extras.end_offset <= extras.start_offset || extras.end_offset > data->json_size) {
+            continue;
+        }
+        const cgltf_size size = extras.end_offset - extras.start_offset;
+        extras.data = static_cast<char*>(data->memory.alloc_func(data->memory.user_data, size + 1));
+        if (extras.data != nullptr) {
+            std::memcpy(extras.data, data->json + extras.start_offset, size);
+            extras.data[size] = '\0';
+        }
+    }
+}
 }
 
 LoadedGlb::~LoadedGlb() {
@@ -44,6 +65,7 @@ bool LoadedGlb::Load(const std::filesystem::path& path, std::string& error) {
     cgltf_options options{};
     cgltf_result result = cgltf_parse(&options, bytes.data(), bytes.size(), &data);
     if (result == cgltf_result_success) {
+        CopyMeshExtras(data);
         // Every buffer of a converter glb is the GLB binary chunk, so no path is needed.
         result = cgltf_load_buffers(&options, data, "");
     }

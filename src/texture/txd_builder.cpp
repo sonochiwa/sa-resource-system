@@ -12,6 +12,7 @@
 #include <windows.h>
 
 #include <algorithm>
+#include <cctype>
 #include <cstring>
 #include <set>
 #include <utility>
@@ -226,16 +227,46 @@ bool ReadImageFile(const cgltf_image& image, const DictionarySource& source,
 class Builder {
 public:
     Builder(const model::GltfDocument& document, const DictionarySource& source)
-        : document_(document), source_(source), uses_(CollectUses(document)) {
+        : document_(&document), source_(&source), uses_(CollectUses(document)) {
         QueryPerformanceCounter(&start_);
     }
 
+    // The next glb of a dictionary that several fill; names an earlier glb
+    // added are kept without a word.
+    void Bind(const model::GltfDocument& document, const DictionarySource& source) {
+        document_ = &document;
+        source_ = &source;
+        uses_ = CollectUses(document);
+        shared_ = true;
+    }
+
+    // Environment and specular textures the materials name by uri without an
+    // image of the glb: object textures shared from a dictionary's folder.
+    void AddExtrasUris() {
+        const cgltf_data& data = document_->data();
+        for (cgltf_size i = 0; i < data.materials_count; ++i) {
+            const model::MaterialExtras& extras = document_->Material(&data.materials[i]);
+            const std::pair<const std::string*, const model::TextureHint*> slots[] = {
+                {&extras.envMap.texture, &extras.hints.envMap},
+                {&extras.specularMap.texture, &extras.hints.specular}};
+            for (const auto& [reference, hint] : slots) {
+                const std::string name = model::TextureRefName(*reference);
+                std::vector<uint8_t> file;
+                if (reference->find('/') != std::string::npos && !Known(name) &&
+                    ImageByName(data, *reference) < 0 &&
+                    ReadUri(reference->c_str(), *source_, file)) {
+                    Add(name, file, ImageUse{true, Sampling{}, *hint});
+                }
+            }
+        }
+    }
+
     void AddImages() {
-        const cgltf_data& data = document_.data();
+        const cgltf_data& data = document_->data();
         for (cgltf_size i = 0; i < data.images_count; ++i) {
             const std::string name = model::ImageTextureName(&data.images[i]);
-            const auto& excluded = source_.excluded;
-            if (source_.providedElsewhere(name) ||
+            const auto& excluded = source_->excluded;
+            if (source_->providedElsewhere(name) ||
                 std::find(excluded.begin(), excluded.end(), &data.images[i]) != excluded.end()) {
                 continue;
             }
@@ -245,19 +276,19 @@ public:
 
     void AddImage(const std::string& name, const cgltf_image& image) {
         std::vector<uint8_t> file;
-        if (ReadImageFile(image, source_, file)) {
-            Add(name, file, uses_[cgltf_image_index(&document_.data(), &image)]);
+        if (!Known(name) && ReadImageFile(image, *source_, file)) {
+            Add(name, file, uses_[cgltf_image_index(&document_->data(), &image)]);
         }
     }
 
     void AddCopies() {
-        for (const TextureCopy& copy : source_.copies) {
+        for (const TextureCopy& copy : source_->copies) {
             std::vector<uint8_t> file;
             if (copy.image) {
                 AddImage(copy.name, *copy.image);
             } else if (copy.uri.empty()) {
                 AddWhite(copy.name);
-            } else if (ReadUri(copy.uri.c_str(), source_, file)) {
+            } else if (ReadUri(copy.uri.c_str(), *source_, file)) {
                 Add(copy.name, file, ImageUse{});
             }
         }
@@ -265,7 +296,7 @@ public:
 
     // Loose PNG files take their settings from the asset's manifest.
     void AddLoosePngs() {
-        const std::wstring& directory = source_.glbDirectory;
+        const std::wstring& directory = source_->glbDirectory;
         const std::vector<std::wstring> names = core::ListFiles(directory, L"*.png");
         core::JsonValue manifest;
         std::vector<uint8_t> text;
@@ -279,7 +310,7 @@ public:
         for (const std::wstring& name : names) {
             const std::string textureName = core::Narrow(name.substr(0, name.size() - 4));
             std::vector<uint8_t> file;
-            if (core::ReadWholeFile(directory + L"\\" + name, file)) {
+            if (!Known(textureName) && core::ReadWholeFile(directory + L"\\" + name, file)) {
                 Add(textureName, file,
                     LooseUse(settings ? settings->Find(textureName.c_str()) : nullptr));
             }
@@ -302,8 +333,21 @@ public:
     }
 
 private:
+    // A name the dictionary already holds, when several glbs fill it; the
+    // engine looks textures up without regard to case.
+    bool Known(const std::string& name) const {
+        return shared_ && names_.count(LowerName(name)) != 0;
+    }
+
+    static std::string LowerName(std::string name) {
+        std::transform(name.begin(), name.end(), name.begin(),
+                       [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        return name;
+    }
+
     bool Reserve(const std::string& name) {
-        if (name.empty() || name.size() > kMaxTextureNameLength || !names_.insert(name).second) {
+        if (name.empty() || name.size() > kMaxTextureNameLength ||
+            !names_.insert(LowerName(name)).second) {
             core::Log("texture name %s: empty, too long or duplicate; skipped", name.c_str());
             return false;
         }
@@ -339,13 +383,14 @@ private:
         textures_.push_back(std::move(texture));
     }
 
-    const model::GltfDocument& document_;
-    const DictionarySource& source_;
+    const model::GltfDocument* document_;
+    const DictionarySource* source_;
     std::vector<ImageUse> uses_;
     std::set<std::string> names_;
     std::vector<NativeTexture> textures_;
     CacheCounters counters_;
     LARGE_INTEGER start_ = {};
+    bool shared_ = false;
 };
 
 }  // namespace
@@ -365,6 +410,20 @@ std::vector<uint8_t> BuildImageDictionary(const model::GltfDocument& document,
     Builder builder(document, source);
     builder.AddImage(model::ImageTextureName(&image), image);
     return builder.Finish("paintjob dictionary");
+}
+
+std::vector<uint8_t> BuildSharedDictionary(const std::vector<DictionaryPart>& parts) {
+    if (parts.empty()) {
+        return {};
+    }
+    Builder builder(*parts.front().document, parts.front().source);
+    for (const DictionaryPart& part : parts) {
+        builder.Bind(*part.document, part.source);
+        builder.AddImages();
+        builder.AddExtrasUris();
+        builder.AddLoosePngs();
+    }
+    return builder.Finish("shared dictionary");
 }
 
 }  // namespace texture

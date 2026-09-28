@@ -23,6 +23,16 @@
 // materials marked with the stock magic colours. CVehicleModelInfo::SetClump
 // then processes the clump exactly as it would a DFF.
 //
+// World objects and weapons follow the same pattern. A texture dictionary
+// slot whose models all have assets is loaded from a TXD file written in
+// memory from their glb images, so the game's own reader builds it. An objs
+// or tobj model is read into a temporary clump whose atomics go to the model
+// info through the game's SetRelatedModelInfoCB, as LoadAtomicFile does; anim
+// and hier models and weapons get their frame tree and SetClump. 2dfx,
+// breakable fragments, night colours, pipelines and UV animations are fed
+// through the plugins' stream readers. Weapons and hier clumps keep the
+// engine's shared collision models.
+//
 // Peds load the same way. Their joints carry the stock bone IDs; the loader
 // sorts them into the HAnim order of male01, which the engine's static
 // animation groups are bound to, creates the frames in the vanilla frame
@@ -70,6 +80,7 @@
 #include "limits/model_infos.h"
 #include "limits/new_handling.h"
 #include "limits/vehicle_tables.h"
+#include "object/object_hooks.h"
 #include "registry/content_scan.h"
 #include "registry/level_hooks.h"
 #include "registry/model_feed.h"
@@ -111,6 +122,13 @@ void PrepareNewModels(const registry::Content& content) {
     limits::AssignNewHandling(content);
     vehicle::AdoptParentBehaviour(content);
 }
+
+// Asset types the object loader builds; their TXDs go through the TXD hooks
+// of the streaming hooks, so they are served only with those.
+constexpr registry::AssetType kObjectTypes[] = {
+    registry::AssetType::kObject, registry::AssetType::kTimedObject,
+    registry::AssetType::kAnimatedObject, registry::AssetType::kClump,
+    registry::AssetType::kWeapon};
 
 // The level hooks must be live before CGame::Initialise (game state 8) runs
 // LoadLevel; the hooks are installed before the content scan starts, so
@@ -154,6 +172,11 @@ DWORD WINAPI Initialize(LPVOID) {
                 registry::SetServed(registry::AssetType::kClothing);
             }
             queued = true;
+            if (object::CreateObjectHooks()) {
+                for (const registry::AssetType type : kObjectTypes) {
+                    registry::SetServed(type);
+                }
+            }
         }
         queued = render::CreateRenderHooks() || queued;
     }
