@@ -8,8 +8,9 @@
 // wherever the game decides behaviour by model ID (game/parent_addresses.h):
 // law enforcement and sirens, siren and roof lights, aircraft weapons and
 // audio, boat buoyancy, towing, police occupants and road blocks, the
-// player's rewards in special vehicles. SilentPatch's special vehicle
-// features of the parent are registered for it too.
+// player's rewards in special vehicles, the kill frenzy target check and
+// the kill counter. SilentPatch's special vehicle features of the parent
+// are registered for it too.
 namespace vehicle {
 
 // Verifies the sites and queues the entry hooks (live after

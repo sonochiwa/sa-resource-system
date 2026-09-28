@@ -16,6 +16,9 @@
     <Filter Include="src\core">
       <UniqueIdentifier>{B1AEBD49-B34D-C199-0EA8-5396F454F529}</UniqueIdentifier>
     </Filter>
+    <Filter Include="src\limits">
+      <UniqueIdentifier>{6A3C8E41-2B7D-4F90-9C15-7E4D2B8A1F63}</UniqueIdentifier>
+    </Filter>
     <Filter Include="src\model">
       <UniqueIdentifier>{9D6F1B28-3E4A-4C7D-8F05-2A1B6E9C4D73}</UniqueIdentifier>
     </Filter>
@@ -196,6 +199,9 @@
     </ClCompile>
     <ClCompile Include="..\src\model\cgltf_impl.cpp">
       <Filter>src\model</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\limits\handling_values.cpp">
+      <Filter>src\limits</Filter>
     </ClCompile>
     <ClCompile Include="..\src\model\pbr_spec.cpp">
       <Filter>src\model</Filter>

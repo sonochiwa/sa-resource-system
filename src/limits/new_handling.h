@@ -4,14 +4,16 @@
 
 #include <cstdint>
 
-// Handling of vehicles with new IDs (format.md 14.2, pending-changes.md):
-// each column group of asset.json handling (the car line, bike, flying,
-// boat) is built as handling.cfg's parser and cHandlingDataMgr would build
-// it; a group the manifest leaves out comes from the base line, the
-// handling.cfg line legacyName names, else the basedOn parent's. A vehicle
-// whose records all equal its base line's uses that line; any other gets
-// its own handling ID (limits/handling_table.h). Vanilla records are never
-// written.
+// Handling from asset.json (format.md 5.7, 14.2): each column group of
+// asset.json handling (the car line, bike, flying, boat) is built as
+// handling.cfg's parser and cHandlingDataMgr would build it over a base
+// line; a group the manifest leaves out or breaks comes from the base line.
+// A vehicle with a vanilla ID builds over its own handling.cfg line; records
+// that differ are written over that line, or become the vehicle's own records
+// when another model shares the line. A new vehicle builds over the line
+// legacyName names, else the basedOn parent's; when its records all equal
+// that line's it uses the line, else it gets its own handling ID
+// (limits/handling_table.h).
 namespace limits {
 
 // Runs once the registry's model infos exist, before any vehicle is

@@ -164,6 +164,12 @@
     <ClCompile Include="effect_validation.cpp" />
     <ClCompile Include="file_io.cpp" />
     <ClCompile Include="format_stats.cpp" />
+    <ClCompile Include="..\collision\col_entry.cpp">
+      <ObjectFileName>$(IntDir)collision_%(Filename).obj</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\limits\handling_values.cpp">
+      <ObjectFileName>$(IntDir)limits_%(Filename).obj</ObjectFileName>
+    </ClCompile>
     <ClCompile Include="..\anim\anp3_writer.cpp" />
     <ClCompile Include="..\anim\anpk_writer.cpp" />
     <ClCompile Include="..\anim\channel_keys.cpp" />
@@ -717,6 +723,8 @@
     <ClInclude Include="effect_validation.h" />
     <ClInclude Include="file_io.h" />
     <ClInclude Include="format_stats.h" />
+    <ClInclude Include="..\collision\col_entry.h" />
+    <ClInclude Include="..\limits\handling_values.h" />
     <ClInclude Include="..\anim\anp3_writer.h" />
     <ClInclude Include="..\anim\anpk_writer.h" />
     <ClInclude Include="..\anim\channel_keys.h" />

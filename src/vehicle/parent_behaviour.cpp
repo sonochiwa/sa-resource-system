@@ -16,8 +16,6 @@ namespace vehicle {
 namespace {
 
 constexpr int32_t kModelCount = 20000;
-constexpr int32_t kFirstVehicle = 400;
-constexpr int32_t kLastVanillaVehicle = 611;
 
 // Parent model by model ID, -1 for none; empty until parents are known.
 std::vector<int16_t> g_parents;
@@ -58,7 +56,7 @@ enum HookIndex : size_t {
     kLaw, kSiren, kAutoAim, kNumGuns, kGunsRate, kFireGuns, kWeapons, kOrdnanceRate,
     kSetDriver, kRemoveDriver, kGunsPosition, kOrdnancePosition, kSelectWeapon, kFireMissile,
     kFiringStatus, kTowBar, kTowHitch, kAudioInitialise, kAircraftAudio, kPoliceOccupants,
-    kRoadBlockPeds, kPedInCar, kHookCount,
+    kRoadBlockPeds, kPedInCar, kCarBlownUp, kHookCount,
 };
 
 void* g_originals[kHookCount] = {};
@@ -149,25 +147,10 @@ const Hook kHooks[] = {
     {game::kAddPedInCar,
      reinterpret_cast<void*>(&VehicleFunction<kPedInCar, void*, uint32_t, uint32_t, uint32_t,
                                               uint32_t, uint32_t>)},
+    {game::kRegisterCarBlownUpByPlayer,
+     reinterpret_cast<void*>(&VehicleFunction<kCarBlownUp, void, uint32_t>)},
 };
 static_assert(std::size(kHooks) == kHookCount);
-
-// The vanilla vehicle a new vehicle's basedOn chain ends at, or -1.
-int32_t VanillaParent(const registry::Content& content, const registry::Asset& asset) {
-    const registry::Asset* current = &asset;
-    for (size_t depth = 0; depth < content.assets.Assets().size(); ++depth) {
-        const int32_t parent = current->parentId;
-        const registry::Asset* next = content.assets.FindById(parent);
-        if (parent < 0 || (next && next->type != registry::AssetType::kVehicle)) {
-            return -1;
-        }
-        if (!next || !next->newId) {
-            return parent >= kFirstVehicle && parent <= kLastVanillaVehicle ? parent : -1;
-        }
-        current = next;
-    }
-    return -1;
-}
 
 void RegisterSpecialFeatures(int32_t modelId, int32_t parent) {
     using RegisterFunction = int32_t(__cdecl*)(int32_t, const char*);
@@ -220,7 +203,7 @@ void AdoptParentBehaviour(const registry::Content& content) {
             asset.parentId < 0) {
             continue;
         }
-        const int32_t parent = VanillaParent(content, asset);
+        const int32_t parent = content.assets.VanillaVehicleParent(asset);
         if (parent < 0) {
             core::Log("vehicle: %s: basedOn %s leads to no vanilla vehicle; it behaves as its "
                       "own model", asset.path.c_str(), asset.basedOn.c_str());

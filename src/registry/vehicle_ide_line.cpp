@@ -29,6 +29,9 @@ constexpr const char* kVehicleClasses[] = {
 constexpr const char* kRuleNames[] = {"always", "onlyWhenRaining", "maybeHide", "fullRandom"};
 constexpr uint32_t kNoExtra = 0xF;
 constexpr size_t kExtrasPerRule = 3;
+// The engine's handling name table (VehicleNames[210][14]) holds 13
+// characters and the terminator; a longer name matches no line.
+constexpr size_t kMaxHandlingName = 13;
 
 std::string LowerAscii(std::string text) {
     for (char& c : text) {
@@ -128,8 +131,8 @@ bool BuildVehicleTail(const core::JsonValue& manifest, const IdLookup& lookup, s
         !RequireNumber(manifest, "frequency", frequency, error)) {
         return false;
     }
-    if (!handling || !handling->IsObject() || handlingName.size() > 15) {
-        error = "handling is missing or its legacyName is longer than 15 characters";
+    if (!handling || !handling->IsObject() || handlingName.size() > kMaxHandlingName) {
+        error = "handling is missing or its legacyName is longer than 13 characters";
         return false;
     }
     if (IndexOfName(vehicleClass, kVehicleClasses, std::size(kVehicleClasses)) < 0) {

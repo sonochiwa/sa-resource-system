@@ -2,6 +2,7 @@
 
 #include "core/log.h"
 #include "game/game_api.h"
+#include "game/object_api.h"
 #include "game/rw_api.h"
 
 namespace model {
@@ -75,6 +76,9 @@ game::RpClump* CreateClump(const std::vector<FrameSpec>& frames,
         game::RpGeometryDestroy(atomics[i].geometry);
         if (atomics[i].matFx) {
             game::RpMatFXAtomicEnableEffects(atomic);
+        }
+        if (atomics[i].pipeline != 0) {
+            game::ReadPipelinePlugin(atomic, &atomics[i].pipeline, sizeof(atomics[i].pipeline));
         }
         if (atomics[i].skinned) {
             game::RpSkinAtomicSetType(atomic, atomics[i].matFx ? game::kSkinTypeMatFx

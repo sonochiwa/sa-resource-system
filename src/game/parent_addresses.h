@@ -83,6 +83,10 @@ inline constexpr core::PatternSite kGenerateRoadBlockPedsForCar = {
     "CRoadBlocks::GenerateRoadBlockPedsForCar", 0x461170, "6A FF 68 07 7C 83 00|E9 ?? ?? ?? ??"};
 inline constexpr core::PatternSite kAddPedInCar = {"CPopulation::AddPedInCar", 0x613A00,
                                                    "83 EC 18 53 56 57 8D 44|E9 ?? ?? ?? ??"};
+// CDarkel::RegisterCarBlownUpByPlayer(CVehicle&, int32 player), __cdecl: the
+// kill frenzy target check and the kill counter (RegisteredKills) by model.
+inline constexpr core::PatternSite kRegisterCarBlownUpByPlayer = {
+    "CDarkel::RegisterCarBlownUpByPlayer", 0x43DF20, "56 8B 74 24 08 56 E8|E9 ?? ?? ?? ??"};
 
 // Model switches inside functions that must keep the vehicle's own model
 // info. CAutomobile::PreRender picks the siren and roof lights: movsx

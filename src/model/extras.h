@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <string>
 
 // The extras.gtasa vocabulary of format version 1 that the loader reads.
@@ -31,8 +32,10 @@ struct NodeExtras {
 struct MeshExtras {
     bool normals = true;
     bool lit = true;
-    // "building", "buildingDayNight" or "vehicle"; empty for the default.
-    std::string pipeline;
+    // Pipeline Set plugin ID of "building", "buildingDayNight" or "vehicle";
+    // 0 for "default", which writes no plugin data so the engine chooses as
+    // for a DFF atomic without the plugin (format.md 4.4).
+    uint32_t pipeline = 0;
 };
 
 struct EnvMapExtras {
@@ -43,12 +46,14 @@ struct EnvMapExtras {
     std::string texture;
     float coefficient = 1.0f;
     bool frameBufferAlpha = false;
-    // The extras carry Reflection Material values; without them the engine
-    // keeps the plugin's defaults, as for a DFF material without its chunk.
+    // Any of scale, transScale and shininess is present: the Reflection
+    // Material plugin is attached, the absent ones at the engine defaults
+    // below. None present: no plugin data, so the engine keeps those same
+    // defaults, as for a DFF material without the chunk (format.md 4.5).
     bool reflection = false;
     float scale[2] = {1.0f, 1.0f};
     float transScale[2] = {1.0f, 1.0f};
-    float shininess = 0.0f;
+    float shininess = 1.0f;
 };
 
 // The Reflection Material plugin of a material without an environment map.
@@ -56,7 +61,7 @@ struct ReflectionExtras {
     bool present = false;
     float scale[2] = {1.0f, 1.0f};
     float transScale[2] = {1.0f, 1.0f};
-    float shininess = 0.0f;
+    float shininess = 1.0f;
 };
 
 struct SpecularExtras {
