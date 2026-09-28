@@ -11,8 +11,6 @@
 #include "registry/content_scan.h"
 #include "vfs/logical_path.h"
 
-#include <windows.h>
-
 #include <algorithm>
 #include <cstring>
 #include <vector>
@@ -57,10 +55,6 @@ StreamCloseFunction g_closeCut = nullptr;
 StreamCloseFunction g_closeIfp = nullptr;
 FileOpenFunction g_openDat = nullptr;
 FileCloseFunction g_closeDat = nullptr;
-// The archive's directory was read into the cutscene directory since the
-// last Clear (only when the content lacks a file).
-bool g_archiveRead = false;
-
 std::string CutsceneName() {
     const char* name = reinterpret_cast<const char*>(game::kCutsceneName);
     return std::string(name, strnlen(name, game::kCutsceneNameSize));
@@ -105,30 +99,26 @@ void Prepare(Kind kind) {
         served.sectors = Sectors(static_cast<size_t>(file->size) + 1);
     }
     if (kind != kDat) {
+        // Without the file the stream is a stand-in the game opens but finds
+        // nothing in: one zero sector.
         served.sectors = Sectors(served.bytes.size() + (kind == kCut ? 1 : 0));
-        served.bytes.resize(kind == kCut ? static_cast<size_t>(served.sectors) * game::kSectorSize
-                                         : served.bytes.size());
+        served.bytes.resize(kind == kCut || !served.fromContent
+                                ? static_cast<size_t>(served.sectors) * game::kSectorSize
+                                : served.bytes.size());
     }
-    SourceOf(kind) = served.fromContent ? "content" : "cuts.img";
+    SourceOf(kind) = served.fromContent ? "content" : "none";
     if (served.fromContent) {
         core::Log("cutscene %s: %s from the content", name.c_str(), kExtensions[kind]);
-    } else {
-        core::Log("cutscene %s: no %s in the content; reading %s", name.c_str(),
-                  kExtensions[kind], kArchive);
+    } else if (ContentHasCutscenes()) {
+        core::Log("cutscene %s: ERROR: no layer has its %s; the cutscene plays without it",
+                  name.c_str(), kExtensions[kind]);
     }
 }
 
-// The fallback reads anim\cuts.img, whose directory is then needed.
-void ReadArchiveDirectory(void* directory) {
-    if (g_archiveRead) {
-        return;
-    }
-    g_archiveRead = true;
-    if (GetFileAttributesA(kArchive) == INVALID_FILE_ATTRIBUTES) {
-        core::Log("cutscene: %s is missing", kArchive);
-        return;
-    }
-    g_readDir[0](directory, kArchive);
+// Without cutscenes in the content the game reads anim\cuts.img as always;
+// with them it never opens the archive.
+bool ArchiveInUse() {
+    return !ContentHasCutscenes();
 }
 
 bool Answer(Kind kind, FindFunction original, void* directory, const char* name,
@@ -139,7 +129,9 @@ bool Answer(Kind kind, FindFunction original, void* directory, const char* name,
         *size = served.sectors;
         return true;
     }
-    ReadArchiveDirectory(directory);
+    if (!ArchiveInUse()) {
+        return false;
+    }
     const bool found = original(directory, name, offset, size);
     SourceOf(kind) = found ? "cuts.img" : "none";
     return found;
@@ -170,12 +162,9 @@ int32_t CloseStream(Kind kind, StreamCloseFunction original, game::RwStream* str
 // the directory stays empty; a file the content lacks reads it on demand.
 template <size_t Site>
 void __fastcall ReadDirHook(void* directory, void*, const char* path) {
-    g_archiveRead = false;
-    if (ContentHasCutscenes()) {
-        return;
+    if (ArchiveInUse()) {
+        g_readDir[Site](directory, path);
     }
-    g_archiveRead = true;
-    g_readDir[Site](directory, path);
 }
 
 bool __fastcall FindCutHook(void* directory, void*, const char* name, uint32_t* offset,
@@ -185,7 +174,8 @@ bool __fastcall FindCutHook(void* directory, void*, const char* name, uint32_t* 
 }
 
 game::RwStream* __cdecl OpenCutHook(int32_t type, int32_t access, const void* data) {
-    return g_served[kCut].fromContent ? OpenMemory(kCut) : g_openCut(type, access, data);
+    return !ArchiveInUse() || g_served[kCut].fromContent ? OpenMemory(kCut)
+                                                         : g_openCut(type, access, data);
 }
 
 int32_t __cdecl CloseCutHook(game::RwStream* stream, void* data) {
@@ -194,7 +184,8 @@ int32_t __cdecl CloseCutHook(game::RwStream* stream, void* data) {
 
 game::RwStream* __cdecl OpenIfpHook(int32_t type, int32_t access, const void* data) {
     Prepare(kIfp);
-    return g_served[kIfp].fromContent ? OpenMemory(kIfp) : g_openIfp(type, access, data);
+    return !ArchiveInUse() || g_served[kIfp].fromContent ? OpenMemory(kIfp)
+                                                         : g_openIfp(type, access, data);
 }
 
 bool __fastcall FindIfpHook(void* directory, void*, const char* name, uint32_t* offset,
@@ -214,10 +205,10 @@ void* __cdecl OpenDatHook(const char* path, const char* mode) {
         if (file) {
             return file;
         }
-        core::Log("cutscene: cannot open %s; reading %s", served.path.c_str(), kArchive);
+        core::Log("cutscene: ERROR: cannot open %s", served.path.c_str());
         served.fromContent = false;
     }
-    return g_openDat(path, mode);
+    return ArchiveInUse() ? g_openDat(path, mode) : nullptr;
 }
 
 bool __fastcall FindDatHook(void* directory, void*, const char* name, uint32_t* offset,
