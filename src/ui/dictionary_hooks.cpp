@@ -16,6 +16,7 @@
 
 #include <windows.h>
 
+#include <algorithm>
 #include <map>
 #include <string>
 
@@ -31,10 +32,10 @@ using FindTxdSlotFunction = int32_t(__cdecl*)(const char*);
 LoadTxdFileFunction g_loadTxdFile = nullptr;
 LoadTexDictionaryFunction g_loadTexDictionary = nullptr;
 
-// Streamed dictionaries by TXD slot, filled once the IMG directories have
-// registered their slots.
 // Set once the hooks exist, so the game functions they call are verified.
 bool g_active = false;
+// Streamed dictionaries by TXD slot, filled once maps/streaming.json has
+// registered their slots.
 std::map<int32_t, const TextureSet*> g_streamedSlots;
 bool g_streamedSlotsBound = false;
 
@@ -125,8 +126,8 @@ game::RwTexDictionary* __cdecl LoadTexDictionaryHook(const char* path) {
     return g_loadTexDictionary(path);
 }
 
-// Binds the streamed folders to their slots once CStreaming::LoadCdDirectory
-// has registered any of them; until then no slot is a streamed folder's.
+// Binds the streamed folders to their slots once the streaming order has
+// registered any of them; until then no slot is a streamed folder's.
 void BindStreamedSlots() {
     const auto findTxdSlot = reinterpret_cast<FindTxdSlotFunction>(game::kFindTxdSlot.address);
     std::map<int32_t, const TextureSet*> slots;
@@ -191,10 +192,19 @@ size_t BindStreamedDictionaries() {
         const int32_t streamingId = game::kTxdBase + slot;
         const std::string name = SetCookName(*set);
         const uint64_t stamp = SetCookStamp(*set);
+        // Without a cooked file the slot streams the folder's smallest PNG
+        // file; the TXD loader ignores those bytes and builds the folder.
+        const auto smallest = std::min_element(
+            set->files.begin(), set->files.end(),
+            [](const TextureFile& a, const TextureFile& b) { return a.size < b.size; });
         cook::CookedFile cooked;
         if (cook::Find(name, stamp, cooked) &&
             vfs::BindFile(streamingId, cooked.path, cooked.size) != 0) {
             ++bound;
+        } else if (smallest == set->files.end() ||
+                   vfs::BindFile(streamingId, smallest->path, smallest->size) == 0) {
+            core::Log("ui: ERROR: %s has no file to stream; the dictionary is not loaded",
+                      set->path.c_str());
         }
         cook::SetTarget(streamingId, name, stamp);
     }
