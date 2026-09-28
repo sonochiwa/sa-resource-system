@@ -96,7 +96,8 @@ with the right options and edits their game data.
 ## Release Integrity
 
 Releases are built by GitHub Actions from the tagged commit and carry a
-SHA-256 file and a build-provenance attestation:
+SHA-256 file. Releases of the public repository also carry a
+build-provenance attestation:
 
 ```text
 gh attestation verify ResourceSystem-vX.Y.Z.zip -R sonochiwa/sa-resource-system

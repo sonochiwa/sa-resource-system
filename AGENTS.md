@@ -44,3 +44,5 @@ named here follows the guide.
 - With no INI, `release.yml` checks `src\version.h` against the tag in its
   place. The version-bearing files are `src\version.h`, the `CHANGELOG.md`
   top heading and the README `Release Integrity` example.
+- GitHub keeps no attestations for private user-owned repositories, so the
+  attest step runs only while the repository is public.
