@@ -10,8 +10,12 @@
 #include "game/game_api.h"
 #include "game/loader_addresses.h"
 #include "game/ui_addresses.h"
+#include "ui/dictionary_hooks.h"
+#include "ui/texture_sets.h"
 
+#include <algorithm>
 #include <cstdio>
+#include <cstring>
 #include <iterator>
 #include <string>
 #include <vector>
@@ -74,18 +78,41 @@ void DumpEngineSlots() {
     }
 }
 
+bool Listed(const std::vector<std::string>& files, const std::string& file) {
+    for (const std::string& listed : files) {
+        if (_stricmp(listed.c_str(), file.c_str()) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// The script dictionaries of the game directory, and with content those of
+// texture folders, which stand for them once the files are gone.
 std::vector<std::string> TxdFiles() {
     std::vector<std::string> files(std::begin(kFiles), std::end(kFiles));
     for (const std::wstring& name :
          core::ListFiles(core::GameDirectory() + kScriptDirectory, L"*.txd")) {
         files.push_back(kScriptPrefix + core::Narrow(name));
     }
+    if (!ui::DictionaryHooksCreated()) {
+        return files;
+    }
+    for (const ui::TextureSet* set : ui::FileSets()) {
+        std::string file = set->manifest.StringOr("legacyTxd", "");
+        std::replace(file.begin(), file.end(), '/', '\\');
+        if (_strnicmp(file.c_str(), kScriptPrefix, std::strlen(kScriptPrefix)) == 0 &&
+            !Listed(files, file)) {
+            files.push_back(file);
+        }
+    }
     return files;
 }
 
 void DumpFiles() {
     for (const std::string& file : TxdFiles()) {
-        if (!core::FileExists(core::GameDirectory() + L"\\" +
+        if (!(ui::DictionaryHooksCreated() && ui::FindByFile(file)) &&
+            !core::FileExists(core::GameDirectory() + L"\\" +
                               std::wstring(file.begin(), file.end()))) {
             Emit({"file " + file + ": missing"});
             continue;

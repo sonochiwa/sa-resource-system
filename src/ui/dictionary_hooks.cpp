@@ -180,6 +180,10 @@ bool CreateDictionaryHooks() {
     return true;
 }
 
+bool DictionaryHooksCreated() {
+    return g_active;
+}
+
 size_t BindStreamedDictionaries() {
     if (!g_active) {
         return 0;

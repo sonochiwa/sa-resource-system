@@ -260,4 +260,15 @@ std::vector<const TextureSet*> StreamedSets() {
     return sets;
 }
 
+std::vector<const TextureSet*> FileSets() {
+    std::vector<const TextureSet*> sets;
+    const Index* index = WaitForIndex();
+    for (size_t i = 0; index && i < index->sets.size(); ++i) {
+        if (index->sets[i]->slotName.empty()) {
+            sets.push_back(index->sets[i].get());
+        }
+    }
+    return sets;
+}
+
 }  // namespace ui
