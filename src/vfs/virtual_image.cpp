@@ -173,6 +173,7 @@ uint32_t AddFile(const std::wstring& physical, uint64_t size, uint32_t& sectors)
     }
     sectors = static_cast<uint32_t>(sectors64);
     g_files.push_back({physical, size, -1});
+    g_largest = std::max(g_largest, sectors);
     return static_cast<uint32_t>(g_files.size() - 1);
 }
 

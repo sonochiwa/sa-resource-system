@@ -15,6 +15,7 @@
 #include <map>
 #include <utility>
 #include <set>
+#include <system_error>
 
 namespace verify {
 
@@ -180,18 +181,6 @@ bool LoadTexture(const gltf::LoadedGlb& glb, const std::filesystem::path& glbPat
     return true;
 }
 
-// A uri into the vehicle.txd folder, from any depth (vehicles sit two
-// levels below the content root, upgrade parts three): the game finds the
-// texture in vehicle.txd, not in the model's own dictionary.
-bool IsVehicleTxdUri(const std::string& uri) {
-    const std::string folder = std::string(convert::kSharedVehicleTexturesDir) + "/";
-    std::string rest = ToLowerAscii(uri);
-    while (rest.compare(0, 3, "../") == 0) {
-        rest.erase(0, 3);
-    }
-    return rest.compare(0, folder.size(), folder) == 0;
-}
-
 // The filter and addressing of asset.json textureSettings (format.md 3.8):
 // nearest and linear take the mip mode the raster allows.
 uint32_t SettingsFilter(const JsonValue* settings, bool mipmaps) {
@@ -310,6 +299,26 @@ std::string ImageTextureName(const cgltf_image* image) {
     return image->uri != nullptr ? TextureRefName(image->uri) : std::string();
 }
 
+namespace {
+
+// The shared vehicle texture of a name only an extras reference gives: a
+// vehicle glb sits two directories below content/base, a cutscene model
+// three (cutscene/models/<name>).
+std::string SharedTextureUri(const std::filesystem::path& glbPath, const std::string& name) {
+    std::string uri = convert::kSharedVehicleTextureUri + name + ".png";
+    for (const char* up : {"", "../"}) {
+        const std::string candidate = up + uri;
+        std::error_code code;
+        if (std::filesystem::exists(glbPath.parent_path() / std::filesystem::u8path(candidate),
+                                    code)) {
+            return candidate;
+        }
+    }
+    return uri;
+}
+
+}
+
 void ReadTextures(const gltf::LoadedGlb& glb, const std::filesystem::path& glbPath,
                   const std::filesystem::path& textureCache,
                   const std::vector<GeometryState>& geometries,
@@ -326,6 +335,7 @@ void ReadTextures(const gltf::LoadedGlb& glb, const std::filesystem::path& glbPa
             }
         }
     }
+    const std::string sharedDirectory = ToLowerAscii(convert::kSharedVehicleTexturesDir) + "/";
     for (const auto& [key, name] : names) {
         const ImageSource& source = sources[key];
         TextureState texture;
@@ -333,9 +343,9 @@ void ReadTextures(const gltf::LoadedGlb& glb, const std::filesystem::path& glbPa
         const std::string uri = source.image != nullptr && source.image->uri != nullptr
                                     ? std::string(source.image->uri)
                                     : !source.uri.empty() ? source.uri
-                                    : convert::kSharedVehicleTextureUri + name + ".png";
+                                    : SharedTextureUri(glbPath, name);
         texture.own = (source.image != nullptr && source.image->buffer_view != nullptr) ||
-                      !IsVehicleTxdUri(uri);
+                      ToLowerAscii(uri).find(sharedDirectory) == std::string::npos;
         std::string error;
         if (!LoadTexture(glb, glbPath, source, uri, textureCache, texture, error)) {
             problems.push_back("texture " + name + ": " + error);

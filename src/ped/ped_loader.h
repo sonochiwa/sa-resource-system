@@ -3,6 +3,7 @@
 #include "game/rw_types.h"
 
 #include <cstdint>
+#include <string>
 #include <vector>
 
 namespace ped {
@@ -13,6 +14,12 @@ namespace ped {
 // the stream untouched when the model has no asset or the asset fails, so the
 // caller can load the DFF as usual.
 bool LoadClump(game::RwStream* stream, int32_t modelId);
+
+// Builds a ped glb for a ped model info (a special character loaded by name)
+// and hands it to SetClump. False with the reason when the glb does not load
+// or lacks the stock skeleton.
+bool LoadPedClump(const std::wstring& glbPath, const std::string& modelName, int32_t modelId,
+                  std::string& error);
 
 // The TXD file of a ped asset's TXD slot, built from the glb's images and the
 // loose PNG files beside it; empty for other slots and on failure.

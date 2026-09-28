@@ -123,6 +123,8 @@
     <ClCompile Include="autotest\clump_dump.cpp" />
     <ClCompile Include="autotest\collision_dump.cpp" />
     <ClCompile Include="autotest\content_test.cpp" />
+    <ClCompile Include="autotest\cutscene_dump.cpp" />
+    <ClCompile Include="autotest\cutscene_test.cpp" />
     <ClCompile Include="autotest\dump_text.cpp" />
     <ClCompile Include="autotest\file_audit.cpp" />
     <ClCompile Include="autotest\legacy_files.cpp" />
@@ -285,8 +287,14 @@
       <TreatWarningAsError>false</TreatWarningAsError>
       <ObjectFileName>$(IntDir)miniz_%(Filename).obj</ObjectFileName>
     </ClCompile>
+    <ClCompile Include="cutscene\clump_loader.cpp" />
+    <ClCompile Include="cutscene\clump_plan.cpp" />
+    <ClCompile Include="cutscene\cutscene_files.cpp" />
+    <ClCompile Include="cutscene\named_models.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="autotest\cutscene_dump.h" />
+    <ClInclude Include="autotest\cutscene_test.h" />
     <ClInclude Include="autotest\new_vehicle_test.h" />
     <ClInclude Include="autotest\object_dump.h" />
     <ClInclude Include="autotest\ped_dump.h" />
@@ -342,6 +350,7 @@
     <ClInclude Include="clothes\clothes_loader.h" />
     <ClInclude Include="clothes\clothes_plan.h" />
     <ClInclude Include="clothes\clothes_texture.h" />
+    <ClInclude Include="core\call_redirect.h" />
     <ClInclude Include="core\code_patch.h" />
     <ClInclude Include="core\file.h" />
     <ClInclude Include="core\hook.h" />
@@ -354,6 +363,7 @@
     <ClInclude Include="game\anim_addresses.h" />
     <ClInclude Include="game\audit_addresses.h" />
     <ClInclude Include="game\clothes_addresses.h" />
+    <ClInclude Include="game\cutscene_addresses.h" />
     <ClInclude Include="game\executable_check.h" />
     <ClInclude Include="game\frontend.h" />
     <ClInclude Include="game\game_api.h" />
@@ -445,6 +455,10 @@
     <ClInclude Include="vfs\version_stamp.h" />
     <ClInclude Include="vfs\virtual_image.h" />
     <ClInclude Include="vfs\zip_extract.h" />
+    <ClInclude Include="cutscene\clump_loader.h" />
+    <ClInclude Include="cutscene\clump_plan.h" />
+    <ClInclude Include="cutscene\cutscene_files.h" />
+    <ClInclude Include="cutscene\named_models.h" />
   </ItemGroup>
   <ItemGroup>
     <FxCompile Include="render\shaders\pbr.ps.hlsl">

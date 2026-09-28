@@ -119,8 +119,13 @@ void CheckFrameNames(const GlbCheck& glb) {
     for (cgltf_size i = 0; i < data.nodes_count; ++i) {
         const cgltf_node* node = &data.nodes[i];
         const model::NodeExtras& extras = glb.Document().Node(node);
+        // A mesh node without extras of a clump loaded by name is an atomic,
+        // not a frame (format.md 6.4).
+        const bool atomicOnly = !extras.present && glb.Subject().type == "clump" &&
+                                glb.Subject().manifest &&
+                                glb.Subject().manifest->BoolOr("loadedByName", false);
         if (!glb.InModel(node) || (!extras.present && !node->mesh) || extras.collision ||
-            extras.effect || extras.corona) {
+            extras.effect || extras.corona || atomicOnly) {
             continue;
         }
         const std::string name = model::StripBlenderSuffix(node->name ? node->name : "");

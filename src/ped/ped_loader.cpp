@@ -82,20 +82,30 @@ bool LoadClump(game::RwStream* stream, int32_t modelId) {
                   modelId);
         return false;
     }
-    model::GltfDocument document;
     std::string error;
+    if (!LoadPedClump(asset->glbPath, asset->modelName, modelId, error)) {
+        core::Log("%s: %s; loading the DFF instead", asset->modelName.c_str(), error.c_str());
+        return false;
+    }
+    return true;
+}
+
+bool LoadPedClump(const std::wstring& glbPath, const std::string& modelName, int32_t modelId,
+                  std::string& error) {
+    g_loadedFromAsset.erase(modelId);
+    void* modelInfo = game::ModelInfo(modelId);
+    model::GltfDocument document;
     game::RpClump* clump = nullptr;
-    if (document.Load(asset->glbPath, error)) {
-        clump = BuildClump(document, asset->modelName, error);
+    if (modelInfo && document.Load(glbPath, error)) {
+        clump = BuildClump(document, modelName, error);
     }
     if (!clump) {
-        core::Log("%s: %s", asset->modelName.c_str(), error.c_str());
         return false;
     }
     game::SetModelClump(modelInfo, clump);
     g_loadedFromAsset.insert(modelId);
-    core::Log("%s: model %d loaded from %s", asset->modelName.c_str(), modelId,
-              core::Narrow(asset->glbPath).c_str());
+    core::Log("%s: model %d loaded from %s", modelName.c_str(), modelId,
+              core::Narrow(glbPath).c_str());
     return true;
 }
 

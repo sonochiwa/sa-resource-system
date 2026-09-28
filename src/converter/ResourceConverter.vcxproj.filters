@@ -32,6 +32,9 @@
     <Filter Include="vendor\miniz\include" />
     <Filter Include="vendor\miniz\src" />
     <Filter Include="verify" />
+    <Filter Include="cutscene">
+      <UniqueIdentifier>{25BA2CD6-C624-4378-AF81-E4549D507D02}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="ResourceConverter.cpp" />
@@ -88,6 +91,18 @@
       <Filter>convert</Filter>
     </ClCompile>
     <ClCompile Include="convert\convert_command.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
+    <ClCompile Include="convert\cutscene_command.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
+    <ClCompile Include="convert\cutscene_data.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
+    <ClCompile Include="convert\cutscene_models.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
+    <ClCompile Include="convert\cutscene_scene.cpp">
       <Filter>convert</Filter>
     </ClCompile>
     <ClCompile Include="convert\data_converter.cpp">
@@ -187,6 +202,9 @@
       <Filter>convert</Filter>
     </ClCompile>
     <ClCompile Include="convert\skeleton_extras.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
+    <ClCompile Include="convert\skin_data.cpp">
       <Filter>convert</Filter>
     </ClCompile>
     <ClCompile Include="convert\surface_names.cpp">
@@ -356,6 +374,12 @@
       <Filter>verify</Filter>
     </ClCompile>
     <ClCompile Include="verify\clothes_verifier.cpp">
+      <Filter>verify</Filter>
+    </ClCompile>
+    <ClCompile Include="verify\clump_state.cpp">
+      <Filter>verify</Filter>
+    </ClCompile>
+    <ClCompile Include="verify\cutscene_verifier.cpp">
       <Filter>verify</Filter>
     </ClCompile>
     <ClCompile Include="verify\dff_state.cpp">
@@ -586,6 +610,9 @@
     <ClCompile Include="validate\collision_checks.cpp">
       <Filter>validate</Filter>
     </ClCompile>
+    <ClCompile Include="validate\cutscene_checks.cpp">
+      <Filter>validate</Filter>
+    </ClCompile>
     <ClCompile Include="validate\extras_checks.cpp">
       <Filter>validate</Filter>
     </ClCompile>
@@ -745,6 +772,9 @@
     <ClCompile Include="..\texture\dds_file.cpp">
       <Filter>texture</Filter>
     </ClCompile>
+    <ClCompile Include="..\cutscene\clump_plan.cpp">
+      <Filter>cutscene</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="ascii_text.h" />
@@ -801,6 +831,18 @@
       <Filter>convert</Filter>
     </ClInclude>
     <ClInclude Include="convert\convert_command.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\cutscene_command.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\cutscene_data.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\cutscene_models.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\cutscene_scene.h">
       <Filter>convert</Filter>
     </ClInclude>
     <ClInclude Include="convert\data_converter.h">
@@ -903,6 +945,9 @@
       <Filter>convert</Filter>
     </ClInclude>
     <ClInclude Include="convert\skeleton_extras.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\skin_data.h">
       <Filter>convert</Filter>
     </ClInclude>
     <ClInclude Include="convert\surface_names.h">
@@ -1067,6 +1112,12 @@
     <ClInclude Include="verify\clothes_verifier.h">
       <Filter>verify</Filter>
     </ClInclude>
+    <ClInclude Include="verify\clump_state.h">
+      <Filter>verify</Filter>
+    </ClInclude>
+    <ClInclude Include="verify\cutscene_verifier.h">
+      <Filter>verify</Filter>
+    </ClInclude>
     <ClInclude Include="verify\dff_state.h">
       <Filter>verify</Filter>
     </ClInclude>
@@ -1213,6 +1264,9 @@
       <Filter>validate</Filter>
     </ClInclude>
     <ClInclude Include="validate\collision_checks.h">
+      <Filter>validate</Filter>
+    </ClInclude>
+    <ClInclude Include="validate\cutscene_checks.h">
       <Filter>validate</Filter>
     </ClInclude>
     <ClInclude Include="validate\extras_checks.h">
@@ -1370,6 +1424,9 @@
     </ClInclude>
     <ClInclude Include="..\texture\dds_file.h">
       <Filter>texture</Filter>
+    </ClInclude>
+    <ClInclude Include="..\cutscene\clump_plan.h">
+      <Filter>cutscene</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

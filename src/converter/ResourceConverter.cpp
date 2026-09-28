@@ -33,6 +33,10 @@
 // --shard splits that work between processes by texture dictionary. The
 // collision cache is seeded with the vanilla COL archives. The grass models
 // of models\grass become loose glb files under plants.
+// Models the game loads only by name (cutscene.img, and the gta3.img specials
+// without the stock ped skeleton) become clumps whose frames keep their names
+// and bone IDs, and the cutscene definition and camera path files of cuts.img
+// are copied as data files.
 //
 // verify reads a converted glb back with cgltf, regenerates the vanilla frame
 // names, material colours and texture names the loader would produce, and
@@ -101,7 +105,7 @@ void PrintUsage() {
                  "| game or mods folder> [--game <gameDir>] [--base <contentBaseDir>] "
                  "[--verbose]\n"
                  "  <selection>: vehicles | anims | peds | texturesets | clothes | objects | "
-                 "weapons | collision | plants, or <category>/<name>\n");
+                 "weapons | collision | cutscenes | plants, or <category>/<name>\n");
 }
 
 }

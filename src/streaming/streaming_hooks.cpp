@@ -3,6 +3,7 @@
 #include "clothes/clothes_loader.h"
 #include "core/hook.h"
 #include "core/log.h"
+#include "cutscene/named_models.h"
 #include "game/addresses.h"
 #include "game/game_api.h"
 #include "game/loader_addresses.h"
@@ -48,6 +49,9 @@ bool BuildDictionary(int32_t index) {
     }
     if (file.empty()) {
         file = ped::BuildTxd(index);
+    }
+    if (file.empty()) {
+        file = cutscene::BuildNamedTxd(index);
     }
     if (file.empty()) {
         file = ui::BuildStreamedDictionary(index);
@@ -108,7 +112,8 @@ bool InstallDictionary(int32_t index) {
 
 bool LoadServedClump(game::RwStream* stream, int32_t id) {
     return vehicle::LoadClump(stream, id) || ped::LoadClump(stream, id) ||
-           clothes::LoadClump(stream, id) || object::LoadClumpModel(id);
+           cutscene::LoadNamedClump(stream, id) || clothes::LoadClump(stream, id) ||
+           object::LoadClumpModel(id);
 }
 
 // A glb that cannot be built falls back to the lower layers' copies, then to

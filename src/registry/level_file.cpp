@@ -4,7 +4,9 @@
 #include "core/log.h"
 #include "core/module.h"
 
+#include <algorithm>
 #include <cstdio>
+#include <cstring>
 #include <filesystem>
 #include <system_error>
 #include <vector>
@@ -65,6 +67,30 @@ bool Resolve(const Content& content, const std::string& logical, std::string& re
     return true;
 }
 
+// The IMG line of the cutscene models is dropped when the content provides
+// them and models loaded by name come from the virtual file system, so the
+// game never opens that archive.
+bool ReplacedImage(const Content& content, const std::string& line) {
+    constexpr char kImage[] = "IMG ";
+    constexpr char kCutsceneImage[] = "MODELS\\CUTSCENE.IMG";
+    constexpr char kCutsceneModels[] = "cutscene/models/";
+    if (!NamedModelsServed() || line.compare(0, sizeof(kImage) - 1, kImage) != 0) {
+        return false;
+    }
+    std::string path = line.substr(sizeof(kImage) - 1);
+    std::replace(path.begin(), path.end(), '/', '\\');
+    if (_stricmp(path.c_str(), kCutsceneImage) != 0) {
+        return false;
+    }
+    for (const Asset& asset : content.assets.Assets()) {
+        if (asset.loadedByName && asset.key.compare(0, sizeof(kCutsceneModels) - 1,
+                                                    kCutsceneModels) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
 bool WriteText(const std::wstring& path, const std::string& text) {
     std::error_code code;
     std::filesystem::create_directories(std::filesystem::path(path).parent_path(), code);
@@ -89,6 +115,11 @@ bool WriteLevelFile(const Content& content, const char* name, std::string& relat
     std::string text;
     size_t resolved = 0;
     for (const std::string& line : SplitLines(bytes)) {
+        if (ReplacedImage(content, line)) {
+            core::Log("registry: %s: %s dropped; the cutscene models come from the content",
+                      levelFile.c_str(), line.c_str());
+            continue;
+        }
         const size_t start = PathStart(line);
         std::string out = line;
         if (start != std::string::npos && line.find('/', start) != std::string::npos) {

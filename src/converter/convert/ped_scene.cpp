@@ -3,17 +3,15 @@
 #include "converter/convert/mesh_builder.h"
 #include "converter/convert/ped_bones.h"
 #include "converter/convert/skeleton_extras.h"
+#include "converter/convert/skin_data.h"
 #include "converter/convert/transform.h"
 
-#include <algorithm>
 #include <set>
 
 namespace convert {
 
 namespace {
 
-// rpHANIMSTDKEYFRAMESIZE, the key frame size of every vanilla hierarchy.
-constexpr int32_t kStandardKeyFrameSize = 36;
 constexpr double kIdentityTolerance = 1e-6;
 
 std::string FrameLabel(const SourceModel& model, int frame) {
@@ -39,18 +37,6 @@ bool CheckAtomic(const SourceModel& model, std::string& error) {
     return true;
 }
 
-// Flags the loader derives for a node in HAnim order: push when a later node
-// shares its parent, pop when no node has it as parent.
-uint32_t DerivedNodeFlags(const std::vector<int>& parents, size_t node) {
-    uint32_t flags = 0;
-    for (size_t other = node + 1; other < parents.size(); ++other) {
-        flags |= parents[other] == parents[node] ? formats::kHAnimPush : 0;
-    }
-    const bool leaf = std::find(parents.begin(), parents.end(), static_cast<int>(node)) ==
-                      parents.end();
-    return flags | (leaf ? formats::kHAnimPop : 0);
-}
-
 void NoteParents(const SourceModel& model, std::vector<std::string>& notes) {
     for (size_t frame = 1; frame < model.frames.size(); ++frame) {
         const int32_t boneId = model.frames[frame].hanim.id;
@@ -64,70 +50,6 @@ void NoteParents(const SourceModel& model, std::vector<std::string>& notes) {
                             std::to_string(stockParent) + " (format.md 6.1)");
         }
     }
-}
-
-void NoteHierarchy(const SourceModel& model, const PedSkeletonFrames& skeleton,
-                   std::vector<std::string>& notes) {
-    const formats::HAnimFrame& hanim =
-        model.frames[static_cast<size_t>(skeleton.hierarchyFrame)].hanim;
-    if (hanim.hierarchyFlags != 0 || hanim.keyFrameSize != kStandardKeyFrameSize) {
-        notes.push_back("HAnim hierarchy flags " + std::to_string(hanim.hierarchyFlags) +
-                        " and key frame size " + std::to_string(hanim.keyFrameSize) +
-                        " are not stored; the loader writes 0 and 36");
-    }
-    std::vector<int> parents;
-    for (int frame : skeleton.nodeFrames) {
-        const int parentFrame = model.frames[static_cast<size_t>(frame)].parent;
-        const auto found = std::find(skeleton.nodeFrames.begin(), skeleton.nodeFrames.end(),
-                                     parentFrame);
-        parents.push_back(found == skeleton.nodeFrames.end()
-                              ? -1
-                              : static_cast<int>(found - skeleton.nodeFrames.begin()));
-    }
-    for (size_t i = 0; i < hanim.nodes.size(); ++i) {
-        const formats::HAnimNode& node = hanim.nodes[i];
-        if (node.index != static_cast<int32_t>(i) || node.flags != DerivedNodeFlags(parents, i)) {
-            notes.push_back("HAnim node " + std::to_string(i) + " (bone " +
-                            std::to_string(node.id) +
-                            "): index or push/pop flags differ from the ones the loader derives");
-        }
-    }
-}
-
-// Merges influences that name one bone twice into the first of them; the
-// engine sums them anyway, and Blender keeps only one of them. Returns the
-// number of vertices changed.
-size_t MergeRepeatedBones(formats::Skin& skin) {
-    size_t changed = 0;
-    for (size_t v = 0; v < skin.indices.size(); ++v) {
-        std::array<uint8_t, 4>& bones = skin.indices[v];
-        std::array<float, 4>& weights = skin.weights[v];
-        bool merged = false;
-        for (size_t i = 0; i < 4; ++i) {
-            for (size_t j = i + 1; j < 4; ++j) {
-                if (weights[i] != 0.0f && weights[j] != 0.0f && bones[i] == bones[j]) {
-                    weights[i] += weights[j];
-                    weights[j] = 0.0f;
-                    bones[j] = 0;
-                    merged = true;
-                }
-            }
-        }
-        changed += merged ? 1 : 0;
-    }
-    return changed;
-}
-
-// The glTF form of a stored RwMatrix: right, up, at and position columns.
-Matrix4 StoredMatrix(const std::array<uint32_t, 16>& words) {
-    Matrix4 matrix;
-    for (int column = 0; column < 4; ++column) {
-        for (int row = 0; row < 3; ++row) {
-            matrix.At(row, column) =
-                formats::MatrixFloat(words[static_cast<size_t>(column * 4 + row)]);
-        }
-    }
-    return GtaToGltf(matrix);
 }
 
 class PedSceneBuilder {
@@ -240,7 +162,7 @@ bool BuildPedScene(const SourceModel& model, const std::string& modelName,
         return false;
     }
     NoteParents(model, notes);
-    NoteHierarchy(model, skeleton, notes);
+    NoteHierarchy(model, skeleton.hierarchyFrame, skeleton.nodeFrames, notes);
     if (!IsIdentity(FromRwFrame(model.frames[0].matrix), kIdentityTolerance)) {
         notes.push_back("the clump root frame's transform is dropped; the loader's is identity");
     }

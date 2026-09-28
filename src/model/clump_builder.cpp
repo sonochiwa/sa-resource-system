@@ -84,6 +84,9 @@ game::RpClump* CreateClump(const std::vector<FrameSpec>& frames,
             game::RpSkinAtomicSetType(atomic, atomics[i].matFx ? game::kSkinTypeMatFx
                                                                : game::kSkinTypeGeneric);
         }
+        if (atomics[i].pipeline != 0) {
+            game::ReadPipelinePlugin(atomic, &atomics[i].pipeline, sizeof(uint32_t));
+        }
         game::RpClumpAddAtomic(clump, atomic);
     }
     game::RwFrameUpdateObjects(created.front());

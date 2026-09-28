@@ -125,16 +125,6 @@ bool ReadClothesSkeleton(const SourceModel& model, ClothesSkeleton& skeleton, st
     return true;
 }
 
-uint32_t DerivedNodeFlags(const std::vector<int>& parents, size_t node) {
-    uint32_t flags = 0;
-    for (size_t other = node + 1; other < parents.size(); ++other) {
-        flags |= parents[other] == parents[node] ? formats::kHAnimPush : 0;
-    }
-    const bool leaf = std::find(parents.begin(), parents.end(), static_cast<int>(node)) ==
-                      parents.end();
-    return flags | (leaf ? formats::kHAnimPop : 0);
-}
-
 std::vector<int> NodeParents(const SourceModel& model, const ClothesSkeleton& skeleton) {
     std::vector<int> parents;
     for (int frame : skeleton.nodeFrames) {

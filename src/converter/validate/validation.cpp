@@ -1,6 +1,7 @@
 #include "converter/validate/validation.h"
 
 #include "converter/validate/asset_checks.h"
+#include "converter/validate/cutscene_checks.h"
 #include "core/log.h"
 #include "core/module.h"
 #include "registry/asset_registry.h"
@@ -172,6 +173,7 @@ size_t Validate(const ValidationInput& input, const Schemas& schemas, Report& re
         }
     }
     core::SetLogSink(nullptr);
+    checked += CheckCutsceneData(context, input);
     CheckTextureSetDictionaries(input, index, report);
     if (!input.targets.empty()) {
         RunRegistry(input, index, report);

@@ -8,9 +8,10 @@
 
 namespace validate {
 
-// Checks every asset of the input's target layers, then runs the loader's
-// registry over all layers and adds its verdict on the target assets: model
-// names, IDs, IDE lines, basedOn and handling names. Returns the number of
+// Checks every asset and cutscene data folder of the input's target layers,
+// then runs the loader's registry over all layers and adds its verdict on the
+// target assets: model names, IDs, IDE lines, basedOn and handling names.
+// Returns the number of
 // assets checked.
 size_t Validate(const ValidationInput& input, const Schemas& schemas, Report& report);
 

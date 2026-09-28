@@ -6,7 +6,8 @@
 // game skips the movies and the main menu, starts a new game, and in its
 // first frame loads, dumps and releases every listed vehicle and ped, then
 // quits. "texture-sets" dumps the model-less texture dictionaries instead
-// (texture_set_dump.h). World objects and weapons in the list are dumped too.
+// (texture_set_dump.h), "cutscenes:<plan>" runs the cutscene test
+// (cutscene_test.h). World objects and weapons in the list are dumped too.
 // A line "stay <seconds>" keeps the game running that long after the dumps
 // before it quits.
 namespace autotest {

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "converter/convert/dff_model.h"
+#include "converter/convert/skin_data.h"
 #include "converter/librw_session.h"
 
 #include <array>
@@ -36,9 +37,6 @@ bool LoadClothesModel(LibrwSession& session, const std::vector<uint8_t>& dff,
 
 bool ReadClothesSkeleton(const SourceModel& model, ClothesSkeleton& skeleton, std::string& error);
 
-// Push when a later node shares the parent, pop when no node hangs below;
-// parents are node indices, -1 for the root.
-uint32_t DerivedNodeFlags(const std::vector<int>& parents, size_t node);
 
 // Node index of each node's parent, -1 for the root.
 std::vector<int> NodeParents(const SourceModel& model, const ClothesSkeleton& skeleton);

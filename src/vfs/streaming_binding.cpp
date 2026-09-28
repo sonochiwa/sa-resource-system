@@ -2,6 +2,7 @@
 
 #include "anim/anim_blocks.h"
 #include "core/log.h"
+#include "cutscene/named_models.h"
 #include "core/pattern_hook.h"
 #include "game/loader_addresses.h"
 #include "registry/content_scan.h"
@@ -69,6 +70,7 @@ void __cdecl LoadCdDirectoryHook() {
     const ModelBindingCounts models = BindServedModels(*content);
     const DataBindingCounts data = BindStreamedData(*content);
     const size_t animations = anim::BindAnimationBlocks(*content);
+    cutscene::BindNamedModels(*content);
     const size_t cut = CutBrokenChains();
     auto& bufferSize = *reinterpret_cast<uint32_t*>(game::kStreamingBufferSize);
     const uint32_t vanillaSize = bufferSize;
