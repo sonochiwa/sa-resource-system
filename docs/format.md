@@ -1,0 +1,1117 @@
+# GTA SA Resource Format
+
+Format version 1, specification 0.4.
+
+The Resource System replaces the game's DFF, TXD, IFP, COL and IMG files with
+glTF 2.0 binary files (`.glb`), one JSON manifest per asset (`asset.json`)
+and plain folders. A mod is a folder or a zip of such assets; it replaces a
+vanilla asset by using the same path, or adds a new one under a new path.
+
+Companion files:
+[`asset.schema.json`](../src/converter/validate/schemas/asset.schema.json)
+(the manifest) and
+[`gtasa-extras.schema.json`](../src/converter/validate/schemas/gtasa-extras.schema.json)
+(the GTA data inside glb files), both JSON Schema 2020-12.
+`ResourceConverter validate` checks a mod against them and against the rules
+below (section 16).
+
+## 1. Game layout
+
+```text
+<game>/
+  content/base/        converted vanilla content (do not edit)
+  mods/
+    load-order.json    optional: mod priority
+    ids.json           IDs given to new assets (keep it)
+    <mod>/             a folder mod
+    <mod>.zip          a zip mod
+  cache/               rebuilt automatically; delete only with the game closed
+```
+
+The game's own `data/` files that are not listed in section 3 (handling.cfg,
+carcols.dat, weapon.dat, clothes.dat, shopping.dat, main.scm, ...) are still
+read from the game's `data/` folder.
+
+## 2. Mods
+
+### 2.1 Folders, zips and load order
+
+- Every subdirectory and every `.zip` file of `mods/` is a mod. A zip whose
+  root holds exactly one directory and no files uses that directory as the mod
+  root. A folder and a zip with the same name are both rejected.
+- `mods/load-order.json` sets the priority, lowest first:
+
+  ```json
+  {"order": ["base-fixes", "my-cars.zip"]}
+  ```
+
+  Names compare case-insensitively; zips are listed with `.zip`. Mods not
+  listed load after the listed ones in alphabetical order (warning). Without
+  the file all mods load alphabetically.
+- `content/base` is always the lowest layer.
+
+### 2.2 Paths and replacement
+
+- Every asset has a logical path such as `vehicles/infernus` or
+  `peds/male01`: its folder path inside the mod. The path is its identity:
+  the same path in a higher layer replaces it.
+- Path characters: `A-Z a-z 0-9 _ - .`, segments separated by `/`, compared
+  case-insensitively. A segment cannot be `.` or `..`. Spaces, `+`, `(` and
+  `)` are not allowed; see `modelName` (4.1) for engine names that contain
+  them.
+- An asset directory is a folder that contains `asset.json`. It is replaced
+  whole: when a mod provides `vehicles/infernus/asset.json`, no file of
+  `vehicles/infernus/` from lower layers is used. There is no merging of
+  manifests or glb content.
+- Other files (texture folders without manifest, map and path files) are
+  replaced file by file. A loose file placed inside another layer's asset
+  directory is ignored (warning).
+- If a mod's manifest is invalid, the next lower layer's asset is used (the
+  vanilla one for a base path). If its glb cannot be built when the game loads
+  it, the next lower layer's copy of the asset is built instead, and when no
+  copy builds, the vanilla model of that name. The plugin writes no log;
+  `ResourceConverter validate` reports the errors behind both (section 16).
+
+### 2.3 Names and IDs
+
+- The model name is the last path segment (or `modelName`), at most 23
+  characters (15 for animation libraries), unique across all mods. Engine
+  behaviour tied to names keeps working when you keep vanilla names (traffic
+  lights and other special models, `_dy`/`_nt` night pairs, weapon icons).
+- A mod at a vanilla path keeps the vanilla model ID.
+- A new path gets a free model ID automatically, from the gaps between the
+  vanilla IDs first; 18631-19999, where SA-MP places its objects, is used
+  last. The ID is stored in `mods/ids.json` and kept while the path exists,
+  also while the mod is disabled. To request a specific free ID, set `legacyId` (warning; an ID that
+  is reserved or in use is an error).
+- Scripts and plugins find new assets by logical path.
+
+## 3. Asset types
+
+| `type` | Vanilla source | Base path | The glb holds |
+| --- | --- | --- | --- |
+| `vehicle` | vehicles.ide `cars` | `vehicles/<model>/` | Vehicle parts with roles, collision, paintjobs (7) |
+| `ped` | peds.ide | `peds/<model>/` | One skinned mesh on the 32-bone ped skeleton (8.1) |
+| `clothing` | player.img | `clothes/models/<item>/` | Three body-shape meshes (8.2) |
+| `animationLibrary` | IFP files | `anims/<name>/` | A skeleton and one animation per clip (12) |
+| `textureSet` | model-less TXDs | `ui/...`, `textures/...` | no glb: a folder of PNG files (13.4) |
+| `weapon` | default.ide `weap` | `weapons/<model>/` | Weapon mesh and weapon roles (9.1) |
+| `object`, `timedObject` | IDE `objs`, `tobj` | `objects/<ide file>/<model>/` | Render meshes, damaged meshes, collision, effects (9.2) |
+| `animatedObject` | IDE `anim` | `objects/<ide file>/<model>/` | A frame hierarchy the animation targets by name (9.2) |
+| `clump` | IDE `hier`, cutscene models | `objects/...`, `cutscene/models/<name>/` | A frame hierarchy, optionally skinned (9.3) |
+
+Other content that is plain files:
+
+| Path | Content |
+| --- | --- |
+| `clothes/textures/<txd>/<texture>.png` | Clothes texture dictionaries (8.2) |
+| `textures/shared/vehicle/<name>.png` | The shared vehicle textures (vehicle.txd) |
+| `maps/gta.dat`, `maps/streaming.json`, `maps/.../*.ipl` | The level file and IPL files (section 14) |
+| `collision/*.col`, `paths/nodes*.dat`, `recordings/*.rrr`, `scripts/*.scm` | Streamed data in the game's own formats |
+| `cutscene/<name>/<name>.cut`, `.dat` | Cutscene files in the game's text format |
+
+Inside an asset directory:
+
+| File | Meaning |
+| --- | --- |
+| `asset.json` | The manifest. Required. |
+| `<name>.glb` | The model; another file name can be set with `model`. |
+| `*.png` | Loose textures added to the model's texture dictionary under their file name, with settings from `asset.json` `textures` (13.3): weapon icons, textures no material uses. |
+
+## 4. asset.json
+
+Every manifest has `formatVersion: 1` and a `type`. The schema lists every
+key, its range and the vanilla values; this section gives the overview.
+
+### 4.1 Keys of every type
+
+| Key | Meaning |
+| --- | --- |
+| `formatVersion` | Always 1. |
+| `type` | The asset type (section 3). |
+| `model` | glb file name in the asset folder. Default `<name>.glb`. |
+| `legacyId` | The vanilla model ID (written by the converter); on a new path a requested ID. |
+| `basedOn` | Asset path of an existing asset whose engine behaviour a new model copies (vehicles: 7.7). |
+| `textureDictionary` | Texture dictionary the model uses (objects and weapons); shared by every model that names it. |
+| `modelName` | Engine model name when it holds characters a path cannot (`(`, `+`); the folder then has a mapped name. |
+| `textures` | Settings of the loose PNG files (13.3). |
+
+### 4.2 Keys by type
+
+| Type | Keys |
+| --- | --- |
+| `vehicle` | `vehicleType`, `gameName`, `vehicleClass`, `frequency`, `animationBlock`, `legacyFlags`, `extraRules`, `wheels`, `colors`, `handling` (7.7) |
+| `ped` | `pedType`, `statType`, `animGroup`, `carsCanDrive`, `flags`, `animationBlock`, `radio`, `voice`; `loadedByName` for special characters (9.3) |
+| `weapon` | `drawDistance`, `animationBlock` |
+| `object` | `drawDistance`, `flags` |
+| `timedObject` | `drawDistance`, `flags`, `timeOn`, `timeOff` |
+| `animatedObject` | `drawDistance`, `flags`, `animationBlock` |
+| `clump` | `loadedByName` for cutscene models (9.3) |
+| `clothing` | `clothes` (informative) |
+| `animationLibrary` | `preload`, `cutscene` |
+| `textureSet` | `legacyTxd`, `defaults`, `textures` |
+
+Informative keys the game does not use: `lod`, `timePair`, `animation`,
+`race`, `upgrades`, `clothes`, and the `handling` values of a vehicle that
+keeps a vanilla ID (7.7).
+
+Example (`vehicles/infernus/asset.json`, shortened):
+
+```json
+{
+  "formatVersion": 1,
+  "type": "vehicle",
+  "legacyId": 411,
+  "vehicleType": "automobile",
+  "gameName": "INFERNU",
+  "animationBlock": null,
+  "vehicleClass": "executive",
+  "frequency": 5,
+  "colors": [[12, 1], [64, 1], [123, 1]],
+  "handling": { "legacyName": "INFERNUS", "mass": 1400.0, "turnMass": 2725.3 }
+}
+```
+
+The shortened `handling` is for illustration; a complete manifest has every
+car handling key.
+
+## 5. glb conventions
+
+### 5.1 Container
+
+- glTF 2.0 binary (`.glb`) with embedded buffers. Images may be embedded or
+  referenced by a relative `uri` (13.1).
+- Supported extensions: `KHR_lights_punctual`, `KHR_materials_variants`,
+  `KHR_texture_transform`, `KHR_mesh_quantization`, `MSFT_texture_dds`,
+  `KHR_texture_basisu`, `KHR_materials_emissive_strength` (read, 5.9). Any
+  other extension in
+  `extensionsRequired` rejects the file; Draco and meshopt compression are not
+  supported.
+- GTA data lives in `extras.gtasa` on nodes, meshes, materials, animations
+  and animation samplers (section 6). In Blender this is the custom property
+  `gtasa`. Extras on images, textures, samplers and texture references are
+  never read (Blender drops them).
+
+### 5.2 Axes and units
+
+- glTF is Y-up; the game is Z-up: GTA (x, y, z) = glTF (x, -z, y). Blender
+  shows GTA axes, and its exporter converts.
+- 1 unit = 1 metre, time in seconds.
+- Every vector inside `extras.gtasa` and `asset.json` is in GTA axes.
+- Node scale and shear are baked into the meshes below the node; frames keep
+  only position and rotation.
+
+### 5.3 Root and hierarchy
+
+- Exactly one node has `extras.gtasa.role = "root"` and carries
+  `formatVersion: 1`. Transforms are taken relative to it; its own transform
+  is ignored. Wrapper nodes above it (Blender adds an armature node) are
+  dropped.
+- The model is the root's subtree plus, for skinned models, the skinned
+  meshes and the joints of their skins. Other nodes with a mesh, GTA data or a
+  light are ignored (warning).
+- Which nodes become engine frames depends on the type:
+
+| Node | Vehicle, weapon | Named clump, cutscene model | Object, timed object |
+| --- | --- | --- | --- |
+| Root | Root frame | Root frame (unnamed) | The model |
+| Has `role` | Frame | Frame | only `breakable` |
+| Has `extras.gtasa`, even `{}` | Frame | Frame | Part of the model |
+| Has a mesh, no `extras.gtasa` | Frame | Mesh on its nearest frame | Merged into the model |
+| Has `collision`, `effect` or `corona` | Collision or effect data | same | same |
+| Joint (`boneId`) | Frame | Frame | not used |
+| Anything else | Dropped; its transform moves to its children | same | same |
+
+  Peds and clothes use only the root and the joints as frames. Animated
+  objects make a frame of every node, since animations target frames by
+  name.
+- An empty `gtasa: {}` keeps a node as a frame; Blender keeps it.
+- `state` and `lod` are inherited: a node without them takes the value of
+  its nearest ancestor that sets them, up to the nearest role node.
+
+### 5.4 Names
+
+| Object | Engine name |
+| --- | --- |
+| Frame with a role | From the role tables (7.2, 9.1); the glTF name is free. |
+| Ped joint | The vanilla bone name of its `boneId` (8.1); the glTF name is free. |
+| Other frames | The glTF node name without Blender's `.001` suffix; vehicle frames add `_ok`, `_dam`, `_vlo` from `state` and `lod`. |
+| Texture | The image name (embedded) or the file name without `.png` (uri), at most 31 characters, unique in the model. |
+
+Frame names hold at most 23 characters. A longer vehicle frame name, or one
+that contains `_ok`, `_dam`, `_vlo`, `_l0`, `_nt`, `_dy`, starts with
+`windscreen`, `toprotor`, `rearrotor` or `remap`, or equals a role frame name
+of its class, is renamed `node<N>` (warning): use `state`, `lod` and
+`renderPath` instead of name suffixes.
+
+### 5.5 Vertex data
+
+| glTF | Use |
+| --- | --- |
+| `POSITION` | Required. |
+| `NORMAL` | Used unless the mesh sets `normals: false` (prelit-only geometry). |
+| `TEXCOORD_0`, `TEXCOORD_1` | Two UV sets. Vehicles use the second for the environment map. More are ignored. |
+| `COLOR_0` | Day vertex colours (prelight), linear, 16-bit or float. 8-bit colours are an error (5.7). |
+| `_NIGHT_COLOR` | Night vertex colours of buildings, same format. |
+| `COLOR_1` and later | Ignored (warning). |
+| `TANGENT` | Used for normal-mapped PBR materials (5.9). |
+| `JOINTS_0`, `WEIGHTS_0` | Skinning, at most 4 influences per vertex. |
+| `_VERTEX_ID` | Clothing only: the vanilla vertex index (8.2). |
+| Morph targets | Ignored (warning). |
+
+- One mesh is one engine geometry, at most 65535 vertices; its primitives are
+  the material split. Triangles, strips or fans only.
+- Blender keeps only one face per set of vertices: a double-sided face pair
+  that shares its vertices loses one face on import. Converted content gives
+  such faces their own vertices; keep them when editing.
+
+### 5.6 Materials
+
+| glTF | Use |
+| --- | --- |
+| `baseColorFactor` | Material colour; alpha below 1 draws the material in the alpha pass. |
+| `baseColorTexture` | The texture, UV set 0 or 1. |
+| `alphaMode`, `alphaCutoff` | Not read: texture alpha comes from the image, material alpha from the factor. |
+| `doubleSided` | Not read; backface culling is the game's. |
+| `metallicFactor`, `roughnessFactor`, `metallicRoughnessTexture`, `normalTexture`, `occlusionTexture`, `emissiveFactor`, `emissiveTexture`, `KHR_materials_emissive_strength` | PBR shading (5.9). Metallic 0 and roughness 1 without textures is the stock look. |
+| `extras.gtasa` | Vehicle paint, lamps, plates, reflections, texture hints, collision surface (6.4). |
+
+### 5.7 Colour space
+
+glTF colours are linear. The game stores sRGB bytes, so the loader converts
+`baseColorFactor`, `COLOR_0`, `_NIGHT_COLOR` and light colours back to sRGB
+bytes; alpha is never converted. The conversion is exact for every byte when
+colours are stored as float or normalized 16-bit values, which Blender keeps
+bit-identical. 8-bit vertex colours lose up to 13 sRGB steps near black and
+are rejected; in Blender use "Color" (float) attributes, not "Byte Color".
+
+### 5.8 Texture sampling
+
+| Sampler | Engine filter |
+| --- | --- |
+| `minFilter` present | Named one to one: `NEAREST`, `LINEAR`, `NEAREST_MIPMAP_NEAREST`, `NEAREST_MIPMAP_LINEAR`, `LINEAR_MIPMAP_NEAREST`, `LINEAR_MIPMAP_LINEAR` |
+| only `magFilter` `NEAREST` | Point, with mipmaps when the texture has them |
+| otherwise | Linear, with mipmaps when the texture has them |
+
+- `wrapS`/`wrapT`: `REPEAT` (default), `MIRRORED_REPEAT`, `CLAMP_TO_EDGE`.
+- On a texture without mipmaps the mip modes sample like the plain ones, so
+  Blender's Closest (`NEAREST_MIPMAP_NEAREST`) looks like point sampling.
+- An image takes the sampler of its first use. An image used only as an
+  environment map or specular texture (6.4) is linear with repeat.
+- Whether a texture has mipmaps comes from its texture hint (13.2), not from
+  the sampler.
+
+### 5.9 PBR materials
+
+A material with a metallic-roughness, normal or occlusion texture, an
+emissive factor above 0, or metallic other than 0 or roughness other than 1
+is drawn with the Resource System's own shaders: Lambert diffuse and GGX
+specular, the game's lights, the material's environment map (else the shared
+vehicle reflection texture) as image-based light, occlusion, emission and the
+game's fog. Every other material keeps the stock look.
+
+- Normal maps are tangent-space, glTF convention (green up). `TANGENT` is used
+  when every vertex has one, else tangents are computed.
+- Occlusion is read from the red channel, metallic from blue, roughness from
+  green (glTF).
+- An emissive texture needs an emissive factor to emit.
+- Paint colours, remaps and plates still apply to PBR materials.
+- Lamp materials (`light`) are never PBR.
+
+## 6. `extras.gtasa` vocabulary
+
+Full types, ranges and defaults are in `gtasa-extras.schema.json`. Unknown
+keys are ignored with a warning. Keys starting with `gltf2_` are Blender's.
+
+### 6.1 Node keys
+
+| Key | Values | Meaning |
+| --- | --- | --- |
+| `role` | see 7.2, 9.1 | What the node is: `root`, a vehicle part, `dummy`, `extra`, `upgradeMount`, a weapon role, `breakable`. |
+| `side` | `lf rf lm rm lr rr front rear left right` | Which of a paired part. |
+| `index` | 1-6 | misc a-e, extra 1-6, propeller 1-2, train wheel 1-3. |
+| `state` | `ok`, `damaged` | Intact and damaged versions (vehicles); damaged mesh (objects). |
+| `lod` | `vlo` | Low-detail version drawn far away (vehicles). |
+| `motion` | `static`, `moving` | Rotor and propeller mesh pair. |
+| `renderPath` | `alpha` | Draw in the alpha-sorted pass (vehicles). |
+| `dummy` | 7.3 | With `role: dummy`: which position. |
+| `upgradeSlot` | 7.4 | With `role: upgradeMount`: which mount. |
+| `boneId` | 6.3 | Skeleton joint. |
+| `bodyShape` | `normal fat ripped` | Clothing mesh (8.2). |
+| `breakable` | `{positionRule}` | With `role: breakable`: breakable object fragments. |
+| `formatVersion` | 1 | Root only, required. |
+| `collisionBounds` | `{min, max, center, radius}` | Root only: collision bounds; computed when absent. |
+| `corona` | 10 | On a node with a light: a 2dfx light. |
+| `effect` | 10 | On an empty node: a 2dfx effect. |
+| `collision` | 11 | A collision shape. |
+
+`effect`, `corona`, `collision` and `role` exclude each other.
+
+### 6.2 Mesh keys
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `normals` | true | false: drop `NORMAL` (prelit-only geometry). |
+| `lit` | true | false: dynamic lights do not light the geometry. |
+| `pipeline` | `default` | `building`, `buildingDayNight` or `vehicle` render pipeline; `default` lets the game decide as for a model without pipeline data (vehicles: vehicle pipeline; other models: the plain pipeline, lit like dynamic objects). Peds and clothes ignore it. |
+
+### 6.3 Joints
+
+| Model | `boneId` |
+| --- | --- |
+| Ped | Exactly the 32 bones of 8.1. |
+| Clothing | Any bone tag, each once (8.2). |
+| Named clump, cutscene model | The model's own bone tags, -1 for a frame without tag. |
+| Animation library | The ped bones plus the animation-only bones 9-20, 27-30, 38-40, 100, 101, 5001-5021. |
+
+### 6.4 Material keys
+
+| Key | Values | Meaning |
+| --- | --- | --- |
+| `paint` | `primary secondary tertiary quaternary` | Vehicle paint slot: the colour comes from the vehicle's colour combination. |
+| `light` | `headlightLeft headlightRight tailLightLeft tailLightRight` | Lamp lens that lights up with that lamp; its texture is the shared lamp texture. |
+| `plate` | bool | Number plate text surface. |
+| `plateBack` | bool | Regional plate background. |
+| `remap` | bool | Paintjob placeholder (7.5). |
+| `dirt` | bool | Dirt texture (needs a dirt fix such as SilentPatch). |
+| `tagLayer` | bool | Graffiti tag layer of tag objects. |
+| `surfaceProperties` | `{ambient, diffuse, specular}` | Engine surface factors, default 1. |
+| `envMap` | `{mode, texture, coefficient, framebufferAlpha, scale, transScale, shininess}` | Environment reflection. `mode` is required: `wave` (scrolling shine) or `camera` (camera-relative shine). `texture` names an image of the glb; without it vehicles use a plain white texture. `scale`, `transScale` and `shininess` default to the game's values [1, 1], [1, 1] and 1. |
+| `reflection` | `{scale, transScale, shininess}` | Reflection values of a material without `envMap` (kept for vanilla data). |
+| `specular` | `{factor, texture}` | Vehicle specular highlight. |
+| `uvAnimations` | up to 8 `{name, duration, keys[{time, uv[6]}]}` | UV animations of the material. |
+| `textureHints` | per slot `{compression, rasterFormat, mipmaps}` | Runtime texture format (13.2); slots `baseColor`, `envMap`, `specular`, `metallicRoughness`, `normal`, `occlusion`, `emissive`. |
+| `surface` | surfinfo.dat name | Collision material (11). |
+| `lighting` | `{day, night}` 0-15 | Collision face brightness (11). |
+
+`paint` and `light` exclude each other. A material with `surface` is a
+collision material and has no render keys. The paint base colour in the file
+is a preview only.
+
+### 6.5 Animation keys
+
+| Where | Key | Default | Meaning |
+| --- | --- | --- | --- |
+| animation sampler | `start` | 0 | Time of the sequence's first key in the original clip (12.3). |
+| animation | `compressed` | true | false: keep the clip in full precision (12.3). |
+
+## 7. Vehicles
+
+### 7.1 Parts and members
+
+- `asset.json` `vehicleType` selects the class table (7.2); a role not in it
+  is an error.
+- A part is identified by `role`, `side`, `index`, `motion`, `dummy` and
+  `upgradeSlot`. One part may have several role nodes that differ in `state`
+  and `lod` (for example the chassis and its low-detail version); two role
+  nodes with the same part, `state` and `lod` are an error.
+- The pivot is the part's role node without `state` and `lod`, else the one
+  with `state: ok`, else the first. It places the part (door hinge, wheel
+  centre). The part's other role nodes must sit at the pivot within 1 mm and
+  0.01 degrees (warning otherwise).
+- Every mesh below a part's role nodes, down to the next role node, is a
+  member of the part. Each member stays a separate mesh with its own frame;
+  members are not merged. `state` and `lod` on a member choose its version:
+
+| `state` | `lod` | Shown |
+| --- | --- | --- |
+| none | none | always |
+| `ok` | none | while the part is intact |
+| `damaged` | none | after the part is damaged; a part is damageable only with both `ok` and `damaged` members |
+| any | `vlo` | beyond the vehicle's detail distance |
+
+- `renderPath: alpha` draws a member in the alpha-sorted pass (default and
+  helicopter render paths only; no effect on planes, boats and trains).
+- Damageable parts (column D of 7.2) and the main wheel move all their
+  members to the pivot when the vehicle is built, so their members follow
+  the pivot exactly; other parts keep each member's own transform.
+- Main wheel (M): its first mesh in node order is the wheel model the game
+  copies onto every other wheel (mirrored on the left). Other meshes on the
+  main wheel are drawn on that wheel only; meshes on other wheels are drawn in
+  addition to the copy. Bikes and BMX draw each wheel's own meshes.
+- Extras: `role: extra`, `index` 1-6, at most 6; `extraRules` in
+  `asset.json` refer to these indices. All meshes of one extra form one
+  model.
+- Dummies (7.3) are positions, not drawn. A dummy at exactly (0, 0, 0) counts
+  as absent.
+- Door count, passenger count and component behaviour come from the roles;
+  they are not authored.
+- Effects and lights (section 10) on a vehicle are attached to the body and do
+  not follow moving parts.
+- Collision is required and lives in the vehicle's glb (section 11).
+
+### 7.2 Role tables
+
+Frame names are the engine names the loader gives the pivots. Column D:
+damageable. M: main wheel. ID: the engine's component ID.
+
+#### Automobile (`automobile`, IDE `car`)
+
+| Role | Side / index | Pivot frame | ID | D |
+| --- | --- | --- | --- | --- |
+| chassis | | `chassis` | 1 | |
+| wheel | rf (M), rm, rr, lf, lm, lr | `wheel_rf_dummy`, `wheel_rm_dummy`, `wheel_rb_dummy`, `wheel_lf_dummy`, `wheel_lm_dummy`, `wheel_lb_dummy`; mesh frame `wheel` | 2, 3, 4, 5, 6, 7 | |
+| door | rf, rr, lf, lr | `door_rf_dummy`, `door_rr_dummy`, `door_lf_dummy`, `door_lr_dummy` | 8, 9, 10, 11 | yes |
+| bumper | front, rear | `bump_front_dummy`, `bump_rear_dummy` | 12, 13 | yes |
+| wing | rf, lf | `wing_rf_dummy`, `wing_lf_dummy` | 14, 15 | yes |
+| bonnet | | `bonnet_dummy` | 16 | yes |
+| boot | | `boot_dummy` | 17 | yes |
+| windscreen | | `windscreen_dummy` | 18 | yes |
+| exhaust | | `exhaust_ok` | 19 | yes |
+| misc | 1-5 | `misc_a` .. `misc_e` | 20-24 | |
+
+The wheel row reads: rf, rm, rr, lf, lm, lr in that order map to the six names
+and IDs 2-7 (`rr` generates `wheel_rb_dummy`, `lr` generates `wheel_lb_dummy`).
+The low-detail chassis is a `chassis` role node or member with `lod: vlo`.
+
+#### Monster truck (`monsterTruck`, IDE `mtruck`)
+
+IDs 1-18 as automobile (doors not swinging), then:
+
+| Role | Side / index | Pivot frame | ID |
+| --- | --- | --- | --- |
+| transmission | front, rear | `transmission_f`, `transmission_r` | 19, 20 |
+| loadbay | | `loadbay` | 21 |
+| misc | 1 | `misc_a` | 22 |
+
+#### Quad (`quad`)
+
+Chassis, wheels and doors as monster truck (IDs 1-11), then:
+
+| Role | Side / index | Pivot frame | ID |
+| --- | --- | --- | --- |
+| body | front, rear | `body_front_dummy`, `body_rear_dummy` | 12, 13 |
+| suspension | rf, lf | `suspension_rf`, `suspension_lf` | 14, 15 |
+| rearAxle | | `rear_axle` | 16 |
+| handlebars | | `handlebars` | 17 |
+| misc | 1, 2 | `misc_a`, `misc_b` | 18, 19 |
+
+#### Helicopter (`heli`)
+
+Chassis, wheels, doors as automobile (IDs 1-11), then:
+
+| Role | Motion / index | Pivot frame | ID |
+| --- | --- | --- | --- |
+| mainRotor | static, moving | `static_rotor`, `moving_rotor` | 12, 13 |
+| tailRotor | static, moving | `static_rotor2`, `moving_rotor2` | 14, 15 |
+| rudder | | `rudder` | 16 |
+| elevator | | `elevators` | 17 |
+| misc | 1-4 | `misc_a` .. `misc_d` | 18-21 |
+
+#### Plane (`plane`)
+
+Chassis, wheels, doors as automobile (IDs 1-11), then:
+
+| Role | Side / index / motion | Pivot frame | ID |
+| --- | --- | --- | --- |
+| propeller | 1 static, 1 moving, 2 static, 2 moving | `static_prop`, `moving_prop`, `static_prop2`, `moving_prop2` | 12, 13, 14, 15 |
+| rudder | | `rudder` | 16 |
+| elevator | left, right | `elevator_l`, `elevator_r` | 17, 18 |
+| aileron | left, right | `aileron_l`, `aileron_r` | 19, 20 |
+| gear | left, right | `gear_l`, `gear_r` | 21, 22 |
+| misc | 1, 2 | `misc_a`, `misc_b` | 23, 24 |
+
+#### Boat (`boat`)
+
+| Role | Side / index / motion | Frame | ID |
+| --- | --- | --- | --- |
+| movingPart | | `boat_moving_hi` | 1 |
+| windscreen | | `windscreen_hi_ok` | 2 |
+| rudder | | `boat_rudder_hi` | 3 |
+| flap | left, right | `boat_flap_left`, `boat_flap_right` | 4, 5 |
+| rearFlap | left, right | `boat_rearflap_left`, `boat_rearflap_right` | 6, 7 |
+| propeller | 1 static, 1 moving, 2 static, 2 moving | `static_prop`, `moving_prop`, `static_prop2`, `moving_prop2` | 8, 9, 10, 11 |
+| hull | | `boat_hi` (boat hull render callback, no ID) | |
+
+Boats have no chassis ID. Vanilla hulls are meshes named `boat` without a
+role. Boats have `extra1`..`extra6` (role `extra`),
+attached to the clump root.
+
+#### Train (`train`)
+
+| Role | Side / index | Pivot frame | ID |
+| --- | --- | --- | --- |
+| door | lf, rf | `door_lf_dummy`, `door_rf_dummy` | 1, 2 |
+| wheel | rf 1 (M), rf 2, rf 3, rr 1-3, lf 1-3, lr 1-3 | `wheel_rf1_dummy` .. `wheel_rf3_dummy`, `wheel_rb1_dummy` .. `wheel_rb3_dummy`, `wheel_lf1_dummy` .. `wheel_lf3_dummy`, `wheel_lb1_dummy` .. `wheel_lb3_dummy`; mesh frame `wheel` | 3-5, 6-8, 9-11, 12-14 |
+| bogie | front, rear | `bogie_front`, `bogie_rear` | 15, 16 |
+| chassis | | `chassis` (no ID) | |
+
+#### Bike (`bike`)
+
+| Role | Side / index | Pivot frame | ID |
+| --- | --- | --- | --- |
+| chassis | | `chassis_dummy`, mesh frame `chassis` | 1 |
+| forks | front, rear | `forks_front`, `forks_rear` | 2, 3 |
+| wheel | front, rear | `wheel_front`, `wheel_rear` | 4, 5 |
+| mudguard | | `mudguard` | 6 |
+| handlebars | | `handlebars` | 7 |
+| misc | 1, 2 | `misc_a`, `misc_b` | 8, 9 |
+
+#### BMX (`bmx`)
+
+| Role | Side | Pivot frame | ID |
+| --- | --- | --- | --- |
+| chassis | | `chassis_dummy`, mesh frame `chassis` | 1 |
+| forks | front, rear | `forks_front`, `forks_rear` | 2, 3 |
+| wheel | front, rear | `wheel_front`, `wheel_rear` | 4, 5 |
+| handlebars | | `handlebars` | 6 |
+| chainset | | `chainset` | 7 |
+| pedal | right, left | `pedal_r`, `pedal_l` | 8, 9 |
+
+#### Trailer (`trailer`)
+
+IDs 1-19 as automobile (doors not swinging), then `misc` 1-3 = `misc_a` ..
+`misc_c`, IDs 20-22.
+
+#### RC helicopter and RC plane (`rcHeli`, `rcPlane`; unused in vanilla)
+
+| Class | Role | Frame | ID |
+| --- | --- | --- | --- |
+| rcHeli | chassis | `chassis_dummy` | 1 |
+| rcHeli | mainRotor, tailRotor | `toprotor`, `backrotor` | 2, 3 |
+| rcHeli | tail, topknot | `tail`, `topknot` | 4, 5 |
+| rcHeli | skid left, right | `skid_left`, `skid_right` | 6, 7 |
+| rcPlane | wheel front, rear | `wheel_front_dummy`, `wheel_rear_dummy` | 2, 3 |
+| rcPlane | propeller | `propeller` | 4 |
+
+### 7.3 Dummies
+
+| `dummy` | Frame | Slot | Classes |
+| --- | --- | --- | --- |
+| headlights | `headlights` | 0 | all with the common block |
+| taillights | `taillights` | 1 | common |
+| headlights2 | `headlights2` | 2 | common |
+| taillights2 | `taillights2` | 3 | common |
+| pedFrontSeat | `ped_frontseat` | 4 (boat 0) | common, boat |
+| pedBackSeat | `ped_backseat` | 5 | common |
+| exhaust | `exhaust` | 6 | common |
+| engine | `engine` | 7 | common |
+| petrolCap | `petrolcap` | 8 | common |
+| hookup | `hookup` | 9 | common except plane |
+| pedArm | `ped_arm` | 10 | common except plane, bike, bmx |
+| miscPosC | `miscpos_c` | 11 | common except plane, bike, bmx |
+| miscPosD | `miscpos_d` | 12 | common except plane, bike, bmx |
+| miscPosA | `miscpos_a` | 13 (bike, bmx 11) | common |
+| miscPosB | `miscpos_b` | 14 (bike, bmx 12) | common |
+| aileronPos, elevatorPos, rudderPos, wingtipPos | `aileron_pos`, `elevator_pos`, `rudder_pos`, `wingtip_pos` | 9, 10, 11, 12 | plane |
+| barGrip | `bargrip` | 10 | bike, bmx |
+| pedLeftEntry, pedMidEntry, pedRightEntry | `ped_left_entry`, `ped_mid_entry`, `ped_right_entry` | 9, 10, 11 | train (with common slots 0-7) |
+| lightTailplane, lightLeft, lightRight | `light_tailplane`, `light_left`, `light_right` | 0, 1, 2 | rcPlane |
+
+The common block applies to automobile, monster truck, quad, heli, plane
+(slots 0-8 and 13-14), bike and bmx (0-9, 11-12), trailer.
+
+### 7.4 Upgrade mounts (automobile only)
+
+| `upgradeSlot` | `state` | Frame |
+| --- | --- | --- |
+| bonnet, bonnetLeft, bonnetRight | absent or ok / damaged | `ug_bonnet`, `ug_bonnet_left`, `ug_bonnet_right` / `ug_bonnet_dam`, `ug_bonnet_left_dam`, `ug_bonnet_right_dam` |
+| spoiler | absent or ok / damaged | `ug_spoiler` / `ug_spoiler_dam` |
+| lights | absent or ok / damaged | `ug_lights` / `ug_lights_dam` |
+| wingLeft, wingRight, frontBullbar, backBullbar, roof, nitro | | `ug_wing_left`, `ug_wing_right`, `ug_frontbullbar`, `ug_backbullbar`, `ug_roof`, `ug_nitro` |
+
+A mount belongs to its nearest ancestor part with a component ID, else to the
+chassis; the upgrade moves with that part. The nitro bottle is drawn only
+when a `nitro` mount exists. Meshes on a mount are ignored with a warning.
+Upgrade parts themselves (veh_mods.ide) are not converted yet: the game still
+reads them from its own files.
+
+### 7.5 Paint, lamps, plates, paintjobs
+
+| Material key | Result in game |
+| --- | --- |
+| `paint` | The material takes the colour of that slot from the vehicle's current colour combination. |
+| `light` | Lamp lens: the shared lamp texture, lit when that lamp is on. The converter also writes the lit lens texture as `emissiveTexture` so editors show it; the game ignores it. |
+| `plate` | Number plate: the generated plate text is drawn on this material. |
+| `plateBack` | Plate background: the regional plate texture. |
+| `remap` | Paintjob placeholder. |
+| `dirt` | Dirt texture that fades in with dirt level (needs a dirt fix such as SilentPatch). |
+| `envMap.mode` | `wave` or `camera` reflection shine. |
+
+- Paintjobs are `KHR_materials_variants`: every variant of a vehicle glb is a
+  paintjob, in variant order, at most 4. Each variant maps the `remap: true`
+  material to a copy whose base colour texture is the paintjob texture. The
+  default (no variant) is the unpainted look. In Blender, enable the add-on
+  preference "KHR_materials_variants" UI (the Resource System add-on does it).
+- Colour combinations are `asset.json` `colors`: each entry 2 or 4 palette
+  indices (0-255) into the `col` table of `data/carcols.dat`; the game uses
+  the first 8.
+
+### 7.6 Vehicle rules the validator checks
+
+- A chassis (every class with component ID 1).
+- Automobile, monster truck, quad, trailer: wheels lf, lr, rf, rr, and a mesh
+  on the main wheel. Heli and plane: the four wheels (warning).
+- Bike and BMX: front and rear wheel.
+- Collision.
+- At most 6 extras, 4 paintjob variants; `colors` entries of one length.
+
+### 7.7 Handling and new vehicles
+
+| Vehicle | `handling.legacyName` | Handling in game |
+| --- | --- | --- |
+| Vanilla ID (a mod at a vanilla path) | Required: the handling.cfg line (at most 13 characters) | Built from the manifest over that line (below). When other vanilla vehicles share the line (for example GLENDALE), a changed vehicle gets handling of its own and the others keep the line's values. |
+| New path (new ID) | Optional | Built from the manifest (below). |
+
+A vehicle's handling starts from a base line: the handling.cfg line its
+`legacyName` names, else (new vehicles) the line its `basedOn` vehicle uses. The manifest's
+`handling` is read in four groups, each as a whole:
+
+| Group | Keys |
+| --- | --- |
+| car | every car key of `handling` (`mass` .. `animGroup`; `modelFlags` and `handlingFlags` optional) |
+| bike | `handling.bike` |
+| flying | `handling.flying` |
+| boat | `handling.boat` |
+
+- A complete group is used as written, converted to game units exactly as
+  handling.cfg values are.
+- A missing group, or one with a missing or invalid key (the validator
+  reports it), comes from the base line. A new vehicle without a base line needs a complete car
+  group. With a base line a partial group is accepted, but it is replaced as
+  a whole by the base line's group (the validator warns): to change a value,
+  write the complete group.
+- Up to 46 new vehicles can have their own handling values (the game has 256
+  handling slots and 210 are vanilla). A new vehicle whose values all equal its
+  base line shares that line and uses no slot. Vehicles beyond the limit keep
+  their base line's values; the validator does not count them.
+- Without `legacyName` or `basedOn`, the vehicle type's default line is used
+  for the IDE entry: LANDSTAL (automobile), MONSTER, QUADBIKE, MAVERICK
+  (heli), DODO (plane), SPEEDER (boat), FREIGHT (train), RCGOBLIN, RCBARON,
+  BIKE, BMX, ARTICT1 (trailer).
+
+`basedOn` on a new vehicle names an existing vehicle asset; the chain is
+followed to the first vanilla vehicle. The new vehicle then behaves as that
+vehicle in: police and siren behaviour, the siren and roof light, aircraft
+guns and missiles, aircraft sounds, boat buoyancy, tow bar and hitch
+positions, police occupants, road-block peds, the peds that drive it, and the
+rewards for entering it; SilentPatch's special features of the parent (RHINO
+wheels, extra ailerons, tow and tractor hooks, Vortex exhaust, FIRELA ladder,
+sweeper brushes, newsvan dish, double trailer, Phoenix flutter) apply too.
+Its engine sounds come from that vanilla vehicle too (without one it is
+silent), and destroying it counts as destroying that vehicle (kill
+frenzies, script counters). RC vehicles, trains, Hydra and Vortex
+specifics and cheats stay tied to the vanilla model IDs.
+
+## 8. Peds and clothes
+
+### 8.1 Peds
+
+- One skinned mesh, bound to exactly the 32 stock bones below, each joint
+  with its `boneId`. Joint names in the glb are free; the game gets the
+  engine names.
+- The skeleton's shape should match the parent column: bind matrices and
+  animations work with any shape, but IK and ragdoll limits assume this one
+  (a different parent is a warning).
+- Exactly one joint (normally `Root`) may hang directly below the model
+  root; the joints below it may be ordered freely (the loader orders them).
+- At most 4 bone weights per vertex.
+- Ped collision is the game's: collision nodes are ignored.
+- Textures: the glb's images plus loose PNG files next to it (for example the
+  player's `head8bit` and `torso8bit`), with settings from `asset.json`
+  `textures`. The hand-signal skin texture is found by the ped's name, as in
+  vanilla.
+
+The stock bones, in the order the game keeps them:
+
+| Order | boneId | Engine name | Parent boneId |
+| ---: | ---: | --- | ---: |
+| 0 | 0 | `"Root"` | clump root |
+| 1 | 1 | `" Pelvis"` | 0 |
+| 2 | 2 | `" Spine"` | 1 |
+| 3 | 3 | `" Spine1"` | 2 |
+| 4 | 4 | `" Neck"` | 3 |
+| 5 | 5 | `" Head"` | 4 |
+| 6 | 8 | `"Jaw"` | 5 |
+| 7 | 6 | `"L Brow"` | 5 |
+| 8 | 7 | `"R Brow"` | 5 |
+| 9 | 31 | `"Bip01 L Clavicle"` | 4 |
+| 10 | 32 | `" L UpperArm"` | 31 |
+| 11 | 33 | `" L ForeArm"` | 32 |
+| 12 | 34 | `" L Hand"` | 33 |
+| 13 | 35 | `" L Finger"` | 34 |
+| 14 | 36 | `"L Finger01"` | 35 |
+| 15 | 21 | `"Bip01 R Clavicle"` | 4 |
+| 16 | 22 | `" R UpperArm"` | 21 |
+| 17 | 23 | `" R ForeArm"` | 22 |
+| 18 | 24 | `" R Hand"` | 23 |
+| 19 | 25 | `" R Finger"` | 24 |
+| 20 | 26 | `"R Finger01"` | 25 |
+| 21 | 302 | `"L breast"` | 3 |
+| 22 | 301 | `"R breast"` | 3 |
+| 23 | 201 | `"Belly"` | 2 |
+| 24 | 41 | `" L Thigh"` | 1 |
+| 25 | 42 | `" L Calf"` | 41 |
+| 26 | 43 | `" L Foot"` | 42 |
+| 27 | 44 | `" L Toe0"` | 43 |
+| 28 | 51 | `" R Thigh"` | 1 |
+| 29 | 52 | `" R Calf"` | 51 |
+| 30 | 53 | `" R Foot"` | 52 |
+| 31 | 54 | `" R Toe0"` | 53 |
+
+### 8.2 Clothes
+
+The game blends each clothing item between a normal, a fat and a muscular
+body per vertex, so an item is three meshes with the same vertices.
+
+- `clothes/models/<item>/`: a `clothing` manifest and one glb. The item name
+  is the name clothes.dat, shopping.dat, cheats and gang speech use.
+- Exactly three skinned meshes with `bodyShape` `normal`, `fat` and `ripped`.
+  They must have the same vertex count, the same materials per primitive and
+  the same triangles; the game uses the triangles of `normal` only.
+- `_VERTEX_ID` (float, one value per vertex: the vanilla vertex index) on
+  all three meshes lets the loader restore the vertex order Blender changes,
+  and join vertices an editor split. Blender exports it when "Export
+  Attributes" is on. Every ID from 0 to the largest must be present.
+- Skeleton: the item's own joints, 1-64, each with a `boneId` (any bone tag,
+  each once), forming one tree. `fat` and `ripped` use joints of `normal`'s
+  skin. Joint names are the engine names.
+- Joints stand in the bind pose of the skin; meshes bound elsewhere are moved
+  into it (warning).
+- Materials are untextured: the game composites the item's textures itself.
+- Textures: `clothes/textures/<txd>/<texture>.png`, one folder per clothes
+  texture dictionary, no manifest. The game uses the first texture of a
+  dictionary and looks up body textures by name (`torso`, `torso_fat`,
+  `torso_ripped`, `legs...`, `face`); the loader adds the files in descending
+  name order, as the vanilla dictionaries are stored. Clothes textures are
+  always uncompressed with point filtering. Folders merge file by file across
+  mods.
+- The optional `clothes` object of the manifest (`parts`, `textures`,
+  `cutsceneModel`) records what clothes.dat and shopping.dat say about the
+  item; the game reads those files, not this object.
+
+## 9. Weapons, world objects, named models
+
+### 9.1 Weapons
+
+| Role | Side | Engine frame | Behaviour |
+| --- | --- | --- | --- |
+| muzzleFlash | | `gunflash` | Hidden, shown with random rotation when firing |
+| spinningBarrel | | `minigun2` | Rotated by gun spin speed |
+| jetpackNozzle | left, right | `jetball1`, `jetball2` | Nozzle tilt and thrust effects |
+
+- The root may carry the main mesh. Every node with GTA data or a mesh is a
+  frame; each mesh stays separate.
+- HUD icon and crosshair: `<model>icon.png`, `<model>crosshair.png` next to
+  the glb.
+- Weapon behaviour stays in `data/weapon.dat`, which refers to the model ID.
+
+### 9.2 World objects
+
+- `object` and `timedObject`: every mesh of the model merges into one model,
+  except meshes marked `state: damaged` (and everything below such a node),
+  which form the damaged model shown after the object breaks. The damaged
+  model needs the IDE flag `damageable` in `flags`, and that flag needs a
+  damaged mesh.
+- `role: breakable` meshes are the fragments of breakable objects (glass,
+  fences); they are not drawn as part of the model.
+- A `tagLayer` material is the spray tag layer of tag objects.
+- `animatedObject`: every node is a frame named after its node, because the
+  animation targets frames by name; the model plays the clip named like the
+  model from its `animationBlock`. `clump` models of IDE `hier` are built
+  the same way and keep the game's collision.
+- Texture dictionaries are shared: models whose manifests name the same
+  `textureDictionary` share one dictionary built from all of them.
+- `drawDistance` is at least 4.
+
+### 9.3 Named models and cutscene models
+
+Models without an ID that scripts and cutscenes load by name: special
+characters and cutscene props and characters. Their manifest sets
+`loadedByName: true` on a `ped` (a special character with the 32-bone ped
+skeleton) or a `clump`.
+
+- The model name is the name the script or the `.cut` file requests.
+- `clump`: the root, the nodes with GTA data and the skin's joints are
+  frames; a mesh node without GTA data is a mesh of its nearest frame (the
+  shape Blender produces). Joints keep their own `boneId` values (-1 for a
+  frame without tag) and their order, which must visit the joint tree depth
+  first.
+- Vehicle material keys (`paint`, `light`, `plate`, `remap`) work on cutscene
+  cars.
+- Textures referenced by `uri` from `textures/shared/vehicle/` are the shared
+  vehicle textures the game already has.
+
+Cutscene files are `cutscene/<name>/<name>.cut` and `<name>.dat` in the
+game's text format, and the animation library `anims/<name>/` with
+`cutscene: true`.
+
+## 10. Effects (2dfx)
+
+Effects are nodes: the position is the node position relative to the root;
+node rotation and scale are ignored (warning). Every vector is in GTA axes;
+offsets are relative to the effect position.
+
+| Type | Node | Fields |
+| --- | --- | --- |
+| light | a node with a `KHR_lights_punctual` point or spot light and `corona` | colour = the light colour (linear); `coronaTexture`, `shadowTexture`, `coronaFarClip`, `pointLightRange`, `coronaSize`, `shadowSize`, `shadowIntensity`, `shadowZDistance`, `flash`, `reflection`, `flare`, `fogType`, `flags`, `direction`, `alpha` |
+| particle | `effect.type: particle` | `fx`: effect system name from effects.fxp |
+| attractor | `effect.type: attractor` | ped attractor: `attractor`, `queueDir`, `useDir`, `forwardDir`, `script`, `probability`, `flags` |
+| sunGlare | `effect.type: sunGlare` | sun glint point |
+| interior | `effect.type: interior` | procedural interior: `interior`, sizes, doors, windows, no-go areas, `seed`, `status`, `rotation` |
+| enex | `effect.type: enex` | entrance or exit: `name`, `interior`, `enterAngle`, `radius`, `exitPosition`, `exitAngle`, `skyColor`, `timeOn`, `timeOff`, `flags` |
+| roadsign | `effect.type: roadsign` | `size`, `rotation`, `lines` (up to 4), `charsPerLine`, `palette` |
+| triggerPoint | `effect.type: triggerPoint` | `id` (slot machines) |
+| cover | `effect.type: cover` | AI cover point: `direction`, `usage` |
+| escalator | `effect.type: escalator` | `bottom`, `top`, `end`, `direction` |
+
+- The light's intensity, range and spot angles are not used
+  (`pointLightRange` is the light radius; Blender drops glTF light range).
+  The colour's alpha is `corona.alpha`. Traffic light phases still come from
+  the light colour.
+- Corona and shadow textures are names from the particle textures; `fx`
+  names come from effects.fxp.
+- A light without `corona` is ignored; a `corona` without a light is an
+  error.
+
+## 11. Collision
+
+| Shape | Node | Data |
+| --- | --- | --- |
+| sphere | empty node, `collision.shape: sphere` | centre = node position; `radius`; `surface`, `piece`, `lighting`, `light` |
+| box | empty node, `collision.shape: box` | centre = node position; `size` (full extents, aligned with the model axes); `surface`, `piece`, `lighting`, `light` |
+| mesh | mesh node, `collision.shape: mesh` | triangles; surface and lighting from each primitive's collision material (`surface`, `lighting`) |
+| shadow mesh | mesh node, `collision.shape: mesh`, `role: shadow` | the shadow mesh |
+
+- Collision nodes are never drawn; the base colour of a collision material is
+  a preview.
+- Mesh vertices lie within 255.99 m of the model origin (the game stores them
+  in 1/128 m steps).
+- `surface`: a surfinfo.dat name (for example `TARMAC`, `CAR_PANEL`),
+  default `DEFAULT`. Glass, plants and moving vehicle parts
+  (`CAR_MOVINGCOMPONENT`) work through their surfaces.
+- `lighting`: face brightness 0-15, day and night. Defaults: vehicles 15/15,
+  everything else day 15, night 0.
+- `piece`: the vehicle part a sphere or box belongs to (damage), else stored
+  as is. `light`: an extra byte kept from vanilla files, no known effect.
+- Vehicles need collision. World objects get their collision
+  compiled into the collision file that names them; peds, clothes and weapons
+  use the game's collision.
+
+## 12. Animation libraries
+
+### 12.1 Library
+
+- `anims/<name>/`: an `animationLibrary` manifest and `<name>.glb`. The name
+  is the animation block name (at most 15 characters) that peds.ide,
+  vehicles.ide, animgrp.dat and scripts use. A new name adds a new block.
+- `preload: true`: the library replaces `anim/ped.ifp` (loaded at start).
+  `cutscene: true`: a cutscene's animation, loaded by the cutscene by name.
+- The glb holds a root, the skeleton the clips animate, and one glTF
+  animation per clip. Clip names: 1-23 characters, unique ignoring case.
+  Meshes and skins are ignored; converted libraries carry a skin without mesh
+  so Blender imports one armature.
+
+### 12.2 Binding
+
+- A channel's target node with a `boneId` animates that bone; a node without
+  `boneId` animates the frame of the same name (Blender's `.001` removed).
+- Node names hold at most 23 characters (27 in cutscene libraries).
+- `rotation` and `translation` channels are used; `scale` and morph weights
+  are ignored.
+- `LINEAR` and `STEP` interpolation are used as stored; `CUBICSPLINE` is
+  resampled at 60 keys per second.
+- Key times must increase. At most 65535 keys per bone.
+- q and -q are the same rotation; the loader aligns quaternion signs, so a
+  Blender export with flipped keys plays the same.
+
+### 12.3 Clip timing
+
+The game plays every bone's keys from that bone's first key, and a clip lasts
+until its latest key. Converted clips count each bone's times from its first
+key and store the original time of that first key in the sampler's
+`extras.gtasa.start`, so the clip length survives; `compressed: false` on an
+animation keeps a clip in full precision. Both are optional; when an
+editor drops them, the clip starts at 0 and is compressed (1/4096
+rotation, 1/1024 m translation, 1/60 s time steps).
+
+## 13. Textures
+
+### 13.1 Images
+
+- PNG (8-bit gray, RGB, RGBA, palette; 16-bit is reduced to 8) or baseline
+  JPEG, embedded or referenced by `uri`.
+- Texture alpha comes from the image: a PNG with an alpha channel or a `tRNS`
+  chunk has alpha; other PNGs and JPEGs have none.
+- A `uri` is relative to the glb's folder. A file the mod lacks is looked up
+  in lower layers by the same path, so a mod can use base textures, for
+  example `../../textures/shared/vehicle/vehiclegeneric256.png` from a
+  vehicle folder. A uri may not leave the content folder.
+- The texture name is the image name (embedded) or the file name without
+  extension (uri), at most 31 characters, unique within the model. Some names
+  matter to the game: weapon icons, the ped hand-signal skin, clothes
+  textures, the shared vehicle textures.
+
+### 13.2 Texture hints
+
+`material.extras.gtasa.textureHints.<slot>` sets how the game stores the
+texture:
+
+| Key | Values | Default | Meaning |
+| --- | --- | --- | --- |
+| `compression` | `auto`, `none`, `bc1`, `bc2`, `bc3` | `auto` | `auto`: DXT1 without alpha, DXT5 with alpha. `none`: uncompressed 32-bit. `bc1`, `bc2`, `bc3`: DXT1, DXT3, DXT5. A compressed texture whose size is not a multiple of 4 stays uncompressed. |
+| `mipmaps` | bool | true | Generate mipmaps. |
+| `rasterFormat` | string | | The vanilla format, for information. |
+
+- Normal maps are stored as DXT5 with X in alpha and Y in green unless
+  `compression` is `none`; author them as ordinary RGB normal maps.
+- An image used by several materials: an explicit `compression` beats
+  `auto`; between two explicit values the first material wins (warning).
+- Textures are compressed when first loaded and kept in `cache/textures/`;
+  converted vanilla textures are already in the cache and load exactly as in
+  the vanilla game.
+
+### 13.3 Loose PNG files
+
+PNG files directly in an asset folder join the model's texture dictionary
+under their file names. Their settings are `asset.json` `textures.<name>`:
+
+| Key | Values | Default |
+| --- | --- | --- |
+| `filter` | `nearest`, `linear` (with the mip mode the texture allows), `mipNearest`, `mipLinear`, `linearMipNearest`, `linearMipLinear` | `linear` |
+| `wrapU`, `wrapV` | `repeat`, `mirror`, `clamp` | `repeat` |
+| `mipmaps` | bool | true |
+| `compression` | as 13.2 | `auto` |
+| `rasterFormat` | as 13.2 | |
+
+### 13.4 Texture folders
+
+HUD, fonts, menus, radar tiles, particles and other textures without a model
+are folders of PNG files (file name = texture name) with a `textureSet`
+manifest:
+
+```json
+{
+  "formatVersion": 1,
+  "type": "textureSet",
+  "legacyTxd": "models/hud.txd",
+  "defaults": { "compression": "none", "mipmaps": false },
+  "textures": { "radardisc": { "filter": "nearest" } }
+}
+```
+
+- `legacyTxd` names the vanilla dictionary the folder replaces: a path
+  relative to the game folder, or `<archive>/<entry>` for one inside an IMG
+  archive (`models/gta3.img/radar00.txd`).
+- Folders are found only at `ui/<name>`, `ui/<group>/<name>` and
+  `textures/<name>`. A mod replaces a folder whole, so copy every PNG you keep.
+- `defaults` applies to every texture (as 13.3, with `mipmaps` default
+  false); `textures.<name>` overrides one.
+
+## 14. Maps and streamed data
+
+- `maps/gta.dat` replaces the game's level file. A line whose path contains
+  `/` names a path in the content (for example `IPL maps/la/lae.ipl`); lines
+  with vanilla `DATA\MAPS\...` paths are read as before.
+- `maps/streaming.json` lists the streamed files in the vanilla order: saves
+  and scripts refer to their positions, so keep the order and add new files
+  at the end.
+- IPL, COL, path node (`nodes<N>.dat`), recording (`.rrr`) and script
+  (`.scm`) files keep the game's formats; replace a file by providing the same
+  path in a mod.
+
+## 15. Blender workflow
+
+Blender 5.2 or later with the Resource System add-on
+([`extras/blender/resource_system/`](../extras/blender/resource_system),
+installed as described in the [modding guide](modding.md#install-the-blender-add-on)).
+
+### 15.1 Import and export
+
+- File > Import > GTA SA Resource System (.glb) and File > Export > GTA SA
+  Resource System (.glb) use the right glTF options. Always use them instead of
+  the plain glTF importer and exporter: the add-on keeps shared textures
+  referenced by `uri`, restores the texture filters Blender changes, and turns
+  off the importer option that crashes on files without materials
+  (animation libraries).
+- Export runs Check Scene first and, when the path to `ResourceConverter.exe`
+  is set in the add-on preferences, validates the file.
+
+Options the add-on sets, for reference: export GLB with custom properties,
+attributes (for `_NIGHT_COLOR` and `_VERTEX_ID`), the active colour attribute
+as `COLOR_0`, not all colour attributes, normals, UVs, tangents, lights,
+materials, images unchanged and unused images kept, skins with 4 influences,
+rest-position armature, animations as one glTF animation per action without
+forced sampling, Y up, no Draco or meshopt compression; import without
+merging vertices, Blender bone heuristic, custom properties imported.
+
+### 15.2 Editing GTA data
+
+The sidebar tab "GTA SA" edits `extras.gtasa` of the active object (Node),
+its mesh (Mesh) and its material (Material) from the schema: drop-downs for
+enums, flag lists, vectors and nested groups; keys a role does not allow are
+hidden. "Add GTA SA data" makes an object a frame. `uvAnimations` is edited as
+a custom property.
+
+### 15.3 Things Blender changes
+
+| Blender behaviour | What to do |
+| --- | --- |
+| Adds an armature node above the scene | Nothing; the root is found by its role. |
+| Drops a face that uses the same vertices as another face | Keep the separate vertices converted files have; Check Scene warns. |
+| Swaps the corner UVs of faces lying on the same positions | Check such faces after a round trip. |
+| Stores 8-bit ("Byte Color") vertex colours | Use float "Color" attributes (5.7). |
+| Exports the active colour attribute as day colours | Keep the day colours active, not `_NIGHT_COLOR`. |
+| Writes Closest as a mip filter | Harmless; the add-on restores the original filter. |
+| Rebinds skinned meshes to the rest pose | Expected; clothes handle it. |
+| Flips some quaternion keys, merges keys closer than 0.01 frame | Handled by the loader and the converter. |
+| Drops texture-level extras, glTF light range, sampler extras | Keep GTA data on nodes, meshes and materials. |
+| Adds `.001` to duplicate names | Stripped by the loader. |
+| Applies no modifiers on export | Apply them yourself (except armatures). |
+
+## 16. Validation
+
+```powershell
+ResourceConverter validate <path> [--game <gameDir>] [--verbose]
+```
+
+`<path>` is a mod folder, a mod zip, an asset folder, an `asset.json`, a glb,
+or the game folder (every mod in load order). Without `--game`, the game
+folder is the nearest folder above the path that contains `content\base`.
+
+The report lists per asset:
+
+- error: the game rejects the asset or misbehaves (the vanilla asset is used
+  instead);
+- warning: it loads, but something is ignored or lost;
+- info (with `--verbose`): notes.
+
+The exit code is 0 without errors. The validator runs the code the game uses
+to build models, so its errors are the ones the game would reject.
+
+## Appendix A. handling.cfg columns
+
+Where each handling.cfg column goes in `asset.json` `handling`. The schema
+gives each key's range and the vanilla values.
+
+| Line | Columns | Manifest key |
+| --- | --- | --- |
+| car | A | `handling.legacyName` (at most 13 characters) |
+| car | B, C, D | `mass`, `turnMass`, `dragMultiplier` |
+| car | E (not used, absent in data) | removed |
+| car | F, G, H | `centreOfMass` |
+| car | I | `percentSubmerged` |
+| car | J, K, L | `tractionMultiplier`, `tractionLoss`, `tractionBias` |
+| car | M, N, O, P, Q, R | `transmission.gears`, `maxVelocity`, `engineAcceleration`, `engineInertia`, `driveType`, `engineType` |
+| car | S, T, U, V | `brakeDeceleration`, `brakeBias`, `abs`, `steeringLock` |
+| car | a-g | `suspension.forceLevel`, `dampingLevel`, `highSpeedComDamp`, `upperLimit`, `lowerLimit`, `frontRearBias`, `antiDiveMultiplier` |
+| car | aa, ab, ac | `seatOffsetDistance`, `collisionDamageMultiplier`, `monetaryValue` |
+| car | af, ag | `modelFlags[]`, `handlingFlags[]` as flag names |
+| car | ah, ai, aj | `frontLights`, `rearLights`, `animGroup` |
+| `%` boat | B-D | `handling.boat.thrustY`, `thrustZ`, `thrustAppZ` |
+| `%` boat | E-G | `aqPlaneForce`, `aqPlaneLimit`, `aqPlaneOffset` |
+| `%` boat | H | `waveAudioMult` |
+| `%` boat | I-K, L-N | `moveResistance[3]`, `turnResistance[3]` |
+| `%` boat | O | `lookLRBehindCamHeight` |
+| `!` bike | B-E | `handling.bike.leanFwdCOM`, `leanFwdForce`, `leanBakCOM`, `leanBackForce` |
+| `!` bike | F-H | `maxLean`, `fullAnimLean`, `desLean` |
+| `!` bike | I-K | `speedSteer`, `slipSteer`, `noPlayerCOMz` |
+| `!` bike | L-P | `wheelieAng`, `stoppieAng`, `wheelieSteer`, `wheelieStabMult`, `stoppieStabMult` |
+| `$` flying | B-O | `handling.flying.thrust`, `thrustFallOff`, `yaw`, `yawStab`, `sideSlip`, `roll`, `rollStab`, `pitch`, `pitchStab`, `formLift`, `attackLift`, `gearUpR`, `gearDownL`, `windMult` |
+| `$` flying | P, Q-S, T-V | `moveResistance`, `turnResistance[3]`, `speedResistance[3]` |
+| `^` anim group | all | stays in `data/handling.cfg` (global table; `animGroup` refers to it) |
+
+Boats reinterpret some car columns (J bank force, K rudder turn force, L speed
+steer falloff, ...); the manifest keeps car names so values are unchanged.
+Schema ranges include every vanilla value; each description gives the vanilla
+range (210 car, 12 boat, 13 bike, 24 flying lines).

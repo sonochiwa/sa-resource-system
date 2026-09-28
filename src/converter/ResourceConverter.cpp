@@ -66,6 +66,7 @@
 #include "converter/inspect.h"
 #include "converter/validate/validate_command.h"
 #include "converter/verify/verify_command.h"
+#include "version.h"
 
 #include <windows.h>
 
@@ -94,6 +95,7 @@ void DisableErrorDialogs() {
 
 void PrintUsage() {
     std::fprintf(stderr,
+                 "ResourceConverter, " PLUGIN_NAME " v" PLUGIN_VERSION "\n"
                  "Usage:\n"
                  "  ResourceConverter inspect <gameDir> <outDir>\n"
                  "  ResourceConverter convert <gameDir> <outDir> [--asset <selection>]... "
