@@ -216,6 +216,24 @@ void TestModel(int32_t modelId) {
     core::Log("autotest: model %d done in %lu ms", modelId, GetTickCount() - start);
 }
 
+// The world objects of the list the new game has already streamed in stay
+// loaded until their turn. The world renders night colours into their
+// prelight (CCustomBuildingDNPipeline::PreRenderUpdate); a copy the streaming
+// code evicts and reloads while other models load holds its day colours
+// instead, so the dump would depend on how much memory the run had used.
+void KeepResidentObjects(const std::vector<int32_t>& models) {
+    size_t kept = 0;
+    for (const int32_t modelId : models) {
+        void* modelInfo = game::ModelInfo(modelId);
+        if (modelInfo && IsObjectModel(modelInfo) && game::ModelClump(modelInfo)) {
+            game::RequestModel(modelId, game::kStreamingGameRequired);
+            ++kept;
+        }
+    }
+    core::Log("autotest: %u listed objects already loaded; kept until dumped",
+              static_cast<unsigned>(kept));
+}
+
 // Runs at the start of the first frame of the new game, before anything in
 // it spawns vehicles, so every model is dumped as it loaded.
 void RunAll() {
@@ -230,6 +248,7 @@ void RunAll() {
     } else {
         const std::vector<int32_t> models = ReadModelList(g_listSource);
         core::Log("autotest: %u models", static_cast<unsigned>(models.size()));
+        KeepResidentObjects(models);
         for (const int32_t modelId : models) {
             TestModel(modelId);
         }
