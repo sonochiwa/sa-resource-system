@@ -41,6 +41,7 @@ using CdStreamOpenFunction = int32_t(__cdecl*)(const char*);
 
 struct Record {
     uint32_t count = 0;
+    bool present = false;
     const char* api = "";
     const char* phase = "";
     std::string caller;
@@ -136,15 +137,20 @@ void Note(const std::wstring& path, const char* api, uintptr_t caller,
         }
         return;
     }
+    // An attempt on a file that is gone counts as much as an open: in a game
+    // without the legacy files it means something still wants one.
+    const bool present = GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES;
     Record& record = g_legacy[key];
     const char* phase = g_phase.load();
     if (record.count++ == 0) {
         record.api = api;
         record.phase = phase;
         record.caller = DescribeCaller(caller, stack);
+        record.present = present;
     }
     if (record.count <= kLoggedOpensPerFile) {
-        core::Log("file audit: LEGACY %s opened by %s from %s during %s", relative.c_str(), api,
+        core::Log("file audit: LEGACY %s %s by %s from %s during %s", relative.c_str(),
+                  present ? "opened" : "tried (absent)", api,
                   DescribeCaller(caller, stack).c_str(), phase);
     }
 }
@@ -267,8 +273,9 @@ bool FinishFileAudit() {
                   "part of this audit");
     }
     for (const auto& [path, record] : g_legacy) {
-        core::Log("file audit: legacy %s: %u opens, first by %s from %s during %s", path.c_str(),
-                  record.count, record.api, record.caller.c_str(), record.phase);
+        core::Log("file audit: legacy %s%s: %u opens, first by %s from %s during %s",
+                  path.c_str(), record.present ? "" : " (absent)", record.count, record.api,
+                  record.caller.c_str(), record.phase);
     }
     const bool passed = g_legacy.empty();
     core::Log("file audit: %s, %u legacy files opened", passed ? "PASS" : "FAIL",

@@ -141,7 +141,10 @@ void MoveTo(void* entity, const Vector& position) {
     ShowPlayer();
 }
 
+// The ground is known only once the scene's collision has loaded.
 Vector Ground(const Place& place, float above) {
+    const Vector around = {place.x, place.y, 0.0f};
+    Function<LoadSceneFunction>(game::kLoadScene)(&around);
     const float z = Function<GroundFunction>(game::kFindGroundZ)(place.x, place.y);
     return {place.x, place.y, z + above};
 }

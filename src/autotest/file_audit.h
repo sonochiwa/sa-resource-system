@@ -4,9 +4,10 @@
 // RESOURCESYSTEM_FILE_AUDIT set, every file open of the process passes
 // through hooks on CreateFileA and CreateFileW, the C runtime's fopen that
 // the game and RenderWare use, and CdStreamOpen. An open of a legacy file
-// (autotest/legacy_files.h) is logged at once as "file audit: LEGACY" with
-// the calling code and the part of the session it happened in; any other
-// file below the game directory is counted for the summary. The value
+// (autotest/legacy_files.h), or an attempt on one that is gone, is logged at
+// once as "file audit: LEGACY" with the calling code and the part of the
+// session it happened in; any other file below the game directory is
+// counted for the summary. The value
 // "observe" only records, beside any other autotest; "tour" and "load" also
 // run the session of autotest/audit_tour.h.
 namespace autotest {

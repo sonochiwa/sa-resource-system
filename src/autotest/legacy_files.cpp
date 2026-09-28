@@ -49,6 +49,11 @@ std::string GamePathKey(std::string_view relativePath) {
 
 bool IsLegacyFile(std::string_view relativePath) {
     const std::string key = GamePathKey(relativePath);
+    // CPlayerSkin falls back to this image when the player has chosen no
+    // skin; no release of the game ships it, and the game does without.
+    if (key == "models/generic/player.bmp") {
+        return false;
+    }
     return DirectChild(key, "models/", ".img") || DirectChild(key, "anim/", ".img") ||
            key == "anim/ped.ifp" || key == "data/paths/carrec.img" ||
            key == "data/script/script.img" || DirectChild(key, "models/", ".txd") ||

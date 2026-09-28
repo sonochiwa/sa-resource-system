@@ -34,6 +34,7 @@ void RunAuditTests() {
           "data\\paths\\tracks.dat", "models\\effects.fxp", "anim\\ped.ifp.bak\\x",
           "audio\\SFX\\GENRL", "text\\american.gxt", "movies\\Logo.mpg", "models\\gta3.img\\x",
           "content\\base\\maps\\LA\\LAe.ipl", "cache\\gta.dat", "data\\maps\\readme.txt",
+          "models\\generic\\player.bmp",
           "scripts\\ResourceSystem.asi"}) {
         CheckLegacy(path, false);
     }
