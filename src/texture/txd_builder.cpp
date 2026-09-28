@@ -93,7 +93,13 @@ void NoteUse(std::vector<ImageUse>& uses, size_t image, const cgltf_sampler* sam
     ImageUse& use = uses[image];
     if (!use.used) {
         use = {true, FromSampler(sampler), hint};
-    } else if (hint.explicitCompression && !use.hint.explicitCompression) {
+        return;
+    }
+    if (hint.normalMap != use.hint.normalMap) {
+        core::Log("image %u: used as a normal map and as a colour; the first use decides",
+                  static_cast<unsigned>(image));
+    }
+    if (hint.explicitCompression && !use.hint.explicitCompression) {
         use.hint.compression = hint.compression;
         use.hint.explicitCompression = true;
     } else if (hint.explicitCompression && hint.compression != use.hint.compression) {
@@ -150,10 +156,20 @@ std::vector<ImageUse> CollectUses(const model::GltfDocument& document) {
     for (cgltf_size i = 0; i < data.materials_count; ++i) {
         const cgltf_material& material = data.materials[i];
         const model::MaterialExtras& extras = document.Material(&material);
-        const cgltf_texture* texture = material.pbr_metallic_roughness.base_color_texture.texture;
-        if (texture && texture->image) {
-            NoteUse(uses, cgltf_image_index(&data, texture->image), texture->sampler,
-                    extras.hints.baseColor);
+        const model::TextureHints& hints = extras.hints;
+        const std::pair<const cgltf_texture_view*, const model::TextureHint*> views[] = {
+            {&material.pbr_metallic_roughness.base_color_texture, &hints.baseColor},
+            {&material.pbr_metallic_roughness.metallic_roughness_texture,
+             &hints.metallicRoughness},
+            {&material.normal_texture, &hints.normal},
+            {&material.occlusion_texture, &hints.occlusion},
+            {&material.emissive_texture, &hints.emissive},
+        };
+        for (const auto& [view, hint] : views) {
+            const cgltf_texture* texture = view->texture;
+            if (texture && texture->image) {
+                NoteUse(uses, cgltf_image_index(&data, texture->image), texture->sampler, *hint);
+            }
         }
         const int env = ImageByName(data, extras.envMap.texture);
         if (env >= 0) {
@@ -343,7 +359,8 @@ private:
         if (!Reserve(name)) {
             return;
         }
-        if (!BuildRaster(file, use.hint.compression, use.hint.mipmaps, texture, counters_)) {
+        if (!BuildRaster(file, use.hint.compression, use.hint.mipmaps, texture, counters_,
+                         use.hint.normalMap)) {
             core::Log("texture %s: the image cannot be decoded", name.c_str());
             return;
         }

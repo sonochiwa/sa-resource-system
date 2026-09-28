@@ -3,14 +3,18 @@
 // the index cache), the asset registry (layer fallback, model IDs and
 // mods\ids.json, the IDE lines fed to the game's loaders), the animation
 // packages written from library glbs, the ped hierarchy derived from a joint
-// tree, ResourceConverter validate with its JSON Schema subset and the COL
-// entries of the collision cache. Each test works in its own directory under
-// %TEMP%; the exit code is the failure count.
+// tree, the clothes keys and the clothing glb plan, ResourceConverter validate
+// with its JSON Schema subset, the PBR data path (material description,
+// tangents, the normal map swizzle) and the COL entries of the collision cache.
+// Each test works in its own directory under %TEMP%; the exit code is the
+// failure count.
 
 #include "anim_tests.h"
+#include "clothes_tests.h"
 #include "collision_tests.h"
 #include "ped_tests.h"
 #include "registry_tests.h"
+#include "render_tests.h"
 #include "test_support.h"
 #include "validate_tests.h"
 #include "vfs_tests.h"
@@ -21,6 +25,8 @@ int main() {
     tests::RunVfsTests();
     tests::RunRegistryTests();
     tests::RunAnimationTests();
+    tests::RunRenderTests();
+    tests::RunClothesTests();
     tests::RunPedTests();
     tests::RunSchemaTests();
     tests::RunValidateTests();

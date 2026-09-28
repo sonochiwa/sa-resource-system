@@ -4,6 +4,7 @@
 #include "game/game_api.h"
 #include "game/rw_api.h"
 #include "model/colour_space.h"
+#include "render/material_table.h"
 
 #include <cstring>
 
@@ -92,6 +93,7 @@ MaterialSpec DescribeMaterial(const GltfDocument& document, const cgltf_material
     spec.reflection = extras.reflection;
     spec.envTexture = TextureRefName(extras.envMap.texture);
     spec.specular = extras.specularMap;
+    spec.pbr = DescribePbr(document, material);
     if (extras.uvAnimations) {
         core::Log("material %s: uvAnimations are not loaded yet",
                   material->name ? material->name : "");
@@ -124,6 +126,9 @@ game::RpMaterial* CreateMaterial(const MaterialSpec& spec) {
     }
     if (spec.specular.present) {
         AttachSpecular(material, spec.specular);
+    }
+    if (spec.pbr.present) {
+        render::AttachMaterial(material, spec.pbr);
     }
     return material;
 }

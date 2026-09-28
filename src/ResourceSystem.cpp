@@ -41,6 +41,13 @@
 // plugins' own stream readers, so CPedModelInfo::SetClump receives the
 // objects a ped DFF would give.
 //
+// Clothes items are glb files with a skinned mesh per body shape (normal,
+// fat, ripped), their textures PNG files. The clothes builder finds both by
+// name key in its player.img directory and requests the position it finds;
+// for content the lookup answers with a file of the virtual image, and the
+// streamed clump is built with the three atomics, in vanilla vertex order,
+// that the builder blends by the player's fat and muscle stats.
+//
 // Animation libraries are glb files with one glTF animation per clip.
 // Streamed animation blocks read their library through the virtual image,
 // ped.ifp and cutscene IFPs are swapped for their library when they load;
@@ -59,6 +66,8 @@
 #include "anim/load_hook.h"
 #include "autotest/autotest.h"
 #include "autotest/content_test.h"
+#include "autotest/render_test.h"
+#include "clothes/clothes_loader.h"
 #include "core/hook.h"
 #include "core/log.h"
 #include "core/module.h"
@@ -74,6 +83,7 @@
 #include "registry/content_scan.h"
 #include "registry/level_hooks.h"
 #include "registry/model_feed.h"
+#include "render/pipelines.h"
 #include "streaming/streaming_hooks.h"
 #include "ui/dictionary_hooks.h"
 #include "ui/texture_sets.h"
@@ -157,6 +167,9 @@ DWORD WINAPI Initialize(LPVOID) {
         if (streaming::CreateStreamingHooks()) {
             registry::SetServed(registry::AssetType::kVehicle);
             registry::SetServed(registry::AssetType::kPed);
+            if (clothes::CreateClothesHooks()) {
+                registry::SetServed(registry::AssetType::kClothing);
+            }
             queued = true;
             if (object::CreateObjectHooks()) {
                 for (const registry::AssetType type : kObjectTypes) {
@@ -164,12 +177,14 @@ DWORD WINAPI Initialize(LPVOID) {
                 }
             }
         }
+        queued = render::CreateRenderHooks() || queued;
     }
     // Without content (the vanilla pass) the hooks only report each block
     // that loads, for the autotest.
     queued = anim::CreateAnimationHooks(!vanilla) || queued;
     if constexpr (core::kDebugBuild) {
-        queued = autotest::CreateContentTestHooks() || autotest::CreateAutotestHooks() || queued;
+        queued = autotest::CreateContentTestHooks() || autotest::CreateAutotestHooks() ||
+                 autotest::CreateRenderTestHooks() || queued;
     }
     if (queued) {
         core::ApplyQueuedHooks();

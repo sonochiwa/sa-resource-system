@@ -2,8 +2,12 @@
 
 #include "game/game_api.h"
 #include "game/rw_api.h"
+#include "model/tangents.h"
+#include "render/geometry_table.h"
 
 #include <cstring>
+#include <utility>
+#include <vector>
 
 namespace model {
 namespace {
@@ -81,6 +85,16 @@ bool AppendMaterials(const std::vector<MaterialSpec>& materials, game::RpGeometr
     return true;
 }
 
+// The UV set of the first normal map among the materials, or -1 without one.
+int NormalMapUvSet(const std::vector<MaterialSpec>& materials) {
+    for (const MaterialSpec& spec : materials) {
+        if (spec.pbr.present && !spec.pbr.normal.name.empty()) {
+            return spec.pbr.normal.texCoord;
+        }
+    }
+    return -1;
+}
+
 void AttachNightColours(const MeshData& mesh, game::RpGeometry* geometry) {
     std::vector<uint8_t> stream(sizeof(uint32_t) + mesh.nightColors.size() * sizeof(Color));
     std::memcpy(stream.data(), &kNightColourPresent, sizeof(uint32_t));
@@ -126,6 +140,13 @@ game::RpGeometry* CreateGeometry(const MeshData& mesh, const std::vector<Materia
     // colours then stay unset), as some world object DFFs have them.
     if (!mesh.nightColors.empty()) {
         AttachNightColours(mesh, geometry);
+    }
+    const int uvSet = NormalMapUvSet(materials);
+    if (uvSet >= 0) {
+        std::vector<Tangent> tangents = MeshTangents(mesh, uvSet);
+        if (!tangents.empty()) {
+            render::AttachTangents(geometry, std::move(tangents));
+        }
     }
     return geometry;
 }

@@ -101,6 +101,11 @@
     <ClCompile Include="convert\anim_skeleton.cpp" />
     <ClCompile Include="convert\anim_sources.cpp" />
     <ClCompile Include="convert\asset_options.cpp" />
+    <ClCompile Include="convert\clothes_catalog.cpp" />
+    <ClCompile Include="convert\clothes_command.cpp" />
+    <ClCompile Include="convert\clothes_converter.cpp" />
+    <ClCompile Include="convert\clothes_model.cpp" />
+    <ClCompile Include="convert\clothes_scene.cpp" />
     <ClCompile Include="convert\collision_builder.cpp" />
     <ClCompile Include="convert\collision_library.cpp" />
     <ClCompile Include="convert\collision_seed.cpp" />
@@ -209,6 +214,9 @@
     <ClCompile Include="verify\anim_key_compare.cpp" />
     <ClCompile Include="verify\anim_rebuild.cpp" />
     <ClCompile Include="verify\anim_verifier.cpp" />
+    <ClCompile Include="verify\clothes_compare.cpp" />
+    <ClCompile Include="verify\clothes_glb.cpp" />
+    <ClCompile Include="verify\clothes_verifier.cpp" />
     <ClCompile Include="verify\dff_state.cpp" />
     <ClCompile Include="verify\ped_compare.cpp" />
     <ClCompile Include="verify\ped_state.cpp" />
@@ -544,6 +552,12 @@
     <ClCompile Include="..\ped\ped_bones.cpp">
       <ObjectFileName>$(IntDir)ped_%(Filename).obj</ObjectFileName>
     </ClCompile>
+    <ClCompile Include="..\clothes\clothes_mesh.cpp">
+      <ObjectFileName>$(IntDir)clothes_%(Filename).obj</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\clothes\clothes_skeleton.cpp">
+      <ObjectFileName>$(IntDir)clothes_%(Filename).obj</ObjectFileName>
+    </ClCompile>
     <ClCompile Include="..\ped\ped_skeleton.cpp">
       <ObjectFileName>$(IntDir)ped_%(Filename).obj</ObjectFileName>
     </ClCompile>
@@ -639,6 +653,11 @@
     <ClInclude Include="convert\anim_skeleton.h" />
     <ClInclude Include="convert\anim_sources.h" />
     <ClInclude Include="convert\asset_options.h" />
+    <ClInclude Include="convert\clothes_catalog.h" />
+    <ClInclude Include="convert\clothes_command.h" />
+    <ClInclude Include="convert\clothes_converter.h" />
+    <ClInclude Include="convert\clothes_model.h" />
+    <ClInclude Include="convert\clothes_scene.h" />
     <ClInclude Include="convert\collision_builder.h" />
     <ClInclude Include="convert\collision_library.h" />
     <ClInclude Include="convert\collision_seed.h" />
@@ -742,6 +761,9 @@
     <ClInclude Include="verify\anim_key_compare.h" />
     <ClInclude Include="verify\anim_rebuild.h" />
     <ClInclude Include="verify\anim_verifier.h" />
+    <ClInclude Include="verify\clothes_compare.h" />
+    <ClInclude Include="verify\clothes_glb.h" />
+    <ClInclude Include="verify\clothes_verifier.h" />
     <ClInclude Include="verify\dff_state.h" />
     <ClInclude Include="verify\ped_compare.h" />
     <ClInclude Include="verify\ped_state.h" />
@@ -814,6 +836,7 @@
     <ClInclude Include="..\model\extras.h" />
     <ClInclude Include="..\model\gltf_document.h" />
     <ClInclude Include="..\ped\ped_bones.h" />
+    <ClInclude Include="..\clothes\clothes_plan.h" />
     <ClInclude Include="..\ped\ped_skeleton.h" />
     <ClInclude Include="..\ped\skin_stream.h" />
     <ClInclude Include="..\ui\texture_sets.h" />

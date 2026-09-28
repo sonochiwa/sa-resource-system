@@ -31,6 +31,12 @@ constexpr size_t kVehicleDriver = 0x460;
 constexpr size_t kVehicleEngineByte = 0x428;
 constexpr uint8_t kVehicleEngineBit = 0x10;
 constexpr size_t kVehicleGasPedal = 0x49C;
+// CPlane::m_fSteeringUpDown (pitch input), m_fAccelerationBreakStatus
+// (throttle input, -1 to 1) and m_fPropSpeed, set by
+// CPlane::ProcessControlInputs from the pad.
+constexpr size_t kPlanePitchInput = 0x98C;
+constexpr size_t kPlaneThrottle = 0x994;
+constexpr size_t kPlanePropSpeed = 0x9C4;
 // CEntity::m_nStatus: bits 3-7 of the byte at 0x36 (0 is STATUS_PLAYER).
 constexpr size_t kEntityStatusByte = 0x36;
 constexpr uint8_t kEntityStatusKeep = 0x07;

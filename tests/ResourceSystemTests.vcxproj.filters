@@ -7,6 +7,9 @@
     <Filter Include="src\anim">
       <UniqueIdentifier>{4E2A9D17-6C3B-4F58-A1D0-8B7E5C2F9A36}</UniqueIdentifier>
     </Filter>
+    <Filter Include="src\clothes">
+      <UniqueIdentifier>{917458E7-6B9D-45D6-AF33-58F546EAD9D2}</UniqueIdentifier>
+    </Filter>
     <Filter Include="src\collision">
       <UniqueIdentifier>{3E8B51D2-6C47-4A09-B1F3-8D2E5A7C9B64}</UniqueIdentifier>
     </Filter>
@@ -34,6 +37,9 @@
     <Filter Include="src\vehicle">
       <UniqueIdentifier>{5C9E3A18-7D24-4B6F-8E1A-2F4D6B8C0A97}</UniqueIdentifier>
     </Filter>
+    <Filter Include="src\texture">
+      <UniqueIdentifier>{E3B7A2C9-5D14-4F86-9A2E-7C1D0B8F6A35}</UniqueIdentifier>
+    </Filter>
     <Filter Include="src\vfs">
       <UniqueIdentifier>{A688EAFC-DCDE-1195-745C-A8B73A5505AE}</UniqueIdentifier>
     </Filter>
@@ -50,9 +56,11 @@
   <ItemGroup>
     <ClCompile Include="anim_tests.cpp" />
     <ClCompile Include="collision_tests.cpp" />
+    <ClCompile Include="clothes_tests.cpp" />
     <ClCompile Include="ResourceSystemTests.cpp" />
     <ClCompile Include="ped_tests.cpp" />
     <ClCompile Include="registry_tests.cpp" />
+    <ClCompile Include="render_tests.cpp" />
     <ClCompile Include="test_support.cpp" />
     <ClCompile Include="vfs_tests.cpp" />
     <ClCompile Include="schema_tests.cpp" />
@@ -165,7 +173,22 @@
     <ClCompile Include="..\src\anim\library.cpp">
       <Filter>src\anim</Filter>
     </ClCompile>
+    <ClCompile Include="..\src\clothes\clothes_keys.cpp">
+      <Filter>src\clothes</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\clothes\clothes_mesh.cpp">
+      <Filter>src\clothes</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\clothes\clothes_skeleton.cpp">
+      <Filter>src\clothes</Filter>
+    </ClCompile>
     <ClCompile Include="..\src\model\cgltf_impl.cpp">
+      <Filter>src\model</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\model\pbr_spec.cpp">
+      <Filter>src\model</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\model\tangents.cpp">
       <Filter>src\model</Filter>
     </ClCompile>
     <ClCompile Include="..\src\vfs\file_index.cpp">
@@ -210,6 +233,15 @@
     <ClCompile Include="..\src\registry\vehicle_ide_line.cpp">
       <Filter>src\registry</Filter>
     </ClCompile>
+    <ClCompile Include="..\src\texture\image.cpp">
+      <Filter>src\texture</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\texture\stb_image_impl.cpp">
+      <Filter>src\texture</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\core\patch.cpp">
+      <Filter>src\core</Filter>
+    </ClCompile>
     <ClCompile Include="..\src\collision\col_entry.cpp">
       <Filter>src\collision</Filter>
     </ClCompile>
@@ -232,8 +264,10 @@
   <ItemGroup>
     <ClInclude Include="anim_tests.h" />
     <ClInclude Include="collision_tests.h" />
+    <ClInclude Include="clothes_tests.h" />
     <ClInclude Include="ped_tests.h" />
     <ClInclude Include="registry_tests.h" />
+    <ClInclude Include="render_tests.h" />
     <ClInclude Include="test_support.h" />
     <ClInclude Include="resource.h" />
     <ClInclude Include="validate_tests.h" />

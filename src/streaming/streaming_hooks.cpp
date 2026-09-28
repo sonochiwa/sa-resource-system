@@ -1,5 +1,6 @@
 #include "streaming/streaming_hooks.h"
 
+#include "clothes/clothes_loader.h"
 #include "core/hook.h"
 #include "core/log.h"
 #include "game/addresses.h"
@@ -32,11 +33,14 @@ LoadTxdFn g_finishLoadTxd = nullptr;
 std::set<int32_t> g_awaitingFinish;
 
 // Runs the game's own CTxdStore::LoadTxd over the TXD file built from the
-// vehicle or ped asset, the object assets of the slot, or the texture folder
+// clothes, vehicle or ped asset, the object assets of the slot, or the texture folder
 // of a streamed model-less dictionary, so the dictionary and its parent link
 // are set up as for a TXD from the IMG archives.
 bool InstallDictionary(int32_t index) {
-    std::vector<uint8_t> file = vehicle::BuildTxd(index);
+    std::vector<uint8_t> file = clothes::BuildTxd(index);
+    if (file.empty()) {
+        file = vehicle::BuildTxd(index);
+    }
     if (file.empty()) {
         file = ped::BuildTxd(index);
     }
@@ -65,7 +69,7 @@ bool InstallDictionary(int32_t index) {
 bool __cdecl LoadClumpFileHook(game::RwStream* stream, uint32_t modelId) {
     const auto id = static_cast<int32_t>(modelId);
     if (vehicle::LoadClump(stream, id) || ped::LoadClump(stream, id) ||
-        object::LoadClumpModel(id)) {
+        clothes::LoadClump(stream, id, g_loadClumpFile) || object::LoadClumpModel(id)) {
         return true;
     }
     return g_loadClumpFile(stream, modelId);

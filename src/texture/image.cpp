@@ -92,4 +92,14 @@ RgbaImage HalfSize(const RgbaImage& image) {
     return half;
 }
 
+void SwizzleNormalMap(RgbaImage& image) {
+    for (size_t i = 0; i + 3 < image.pixels.size(); i += 4) {
+        uint8_t* pixel = &image.pixels[i];
+        pixel[3] = pixel[0];
+        pixel[0] = 255;
+        pixel[2] = 0;
+    }
+    image.alpha = true;
+}
+
 }  // namespace texture
