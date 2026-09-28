@@ -39,6 +39,10 @@ private:
     std::vector<MaterialExtras> materials_;
 };
 
+// An extension format.md 3.1 allows in extensionsUsed and extensionsRequired;
+// the loader rejects a file that requires any other.
+bool IsSupportedExtension(const char* name);
+
 // The texture name an image registers under: its name, or for a URI image
 // the file stem, with Blender's .NNN suffix removed.
 std::string ImageTextureName(const cgltf_image* image);
