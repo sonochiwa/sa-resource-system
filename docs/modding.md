@@ -19,8 +19,9 @@ You edit models in Blender or any glTF editor, edit `asset.json` in a text
 editor, and check the result with `ResourceConverter validate` before you
 start the game.
 
-Vehicle upgrade parts (`veh_mods.ide`) are not converted yet; the game still
-reads them from its own files.
+After the conversion the game reads none of its IMG archives or its DFF,
+TXD, IFP, COL, IDE and IPL files; everything comes from `content/base` and
+the mods.
 
 ## Folder layout
 
@@ -79,7 +80,8 @@ settings go in `asset.json` `textures`.
   no file of `vehicles/infernus/` from a lower layer is used. Manifests and
   models are never merged.
 - A mod asset the game cannot use falls back to the same path in the next
-  lower layer, and finally to the base content.
+  lower layer, and finally to the base content. An asset that no layer can
+  build is not loaded.
 
 ## Replace a car
 

@@ -9,17 +9,18 @@ RenderWare binaries packed into IMG archives, so a mod has to overwrite files
 inside those archives, and two mods that touch the same file collide. The
 plugin reads the same content from glTF 2.0 models, JSON manifests and PNG
 images that `ResourceConverter.exe` converts once from your own copy of the
-game, and from mod folders and zips dropped into `mods`. The game's data
-files, such as `handling.cfg`, `carcols.dat` and `main.scm`, and the vehicle
-upgrade parts are still read from the game's own files.
+game, and from mod folders and zips dropped into `mods`. After the
+conversion the game opens none of its IMG archives or loose model, texture,
+animation, collision and map files; only its data files, such as
+`handling.cfg`, `carcols.dat` and `main.scm`, are still read from `data`.
 
 ## Features
 
-- Loads vehicles, peds, clothes, weapons, world objects, animations,
-  cutscene models and the HUD, font, menu and radar textures from the
-  converted content.
-- Loads map, collision, path, car recording and script files from folders
-  instead of IMG archives.
+- Loads vehicles and their upgrade parts, peds, clothes, weapons, world
+  objects, grass, animations, cutscene models and the HUD, font, menu and
+  radar textures from the converted content.
+- Loads the object type, map, collision, path, car recording and script
+  files from folders; the game opens none of its IMG archives.
 - A mod is a folder or a zip in `mods`: it replaces an asset by using the
   same path, or adds a new one under a new path. An optional load order
   decides which mod wins.
@@ -27,7 +28,8 @@ upgrade parts are still read from the game's own files.
 - New vehicles take their handling from their manifest and can behave as a
   stock vehicle for sounds, sirens, weapons and other special features.
 - An asset a mod breaks falls back to the next lower mod, then to the
-  converted original.
+  converted original; one that no layer can build is left out instead of
+  crashing the game.
 - Draws materials with metallic, roughness, normal, occlusion or emission
   data with physically based shading; every other material keeps the stock
   look.
@@ -61,8 +63,18 @@ the game loads its own files.
 3. Start the game.
 
 The conversion writes `content\base` and `cache` into the game directory
-from the game's own files, so no Rockstar file is ever distributed. Leave
-the original files in place; the game still reads them.
+from the game's own files, so no Rockstar file is ever distributed. The game
+then no longer reads the original IMG archives, `anim\ped.ifp`, the TXD and
+DFF files under `models`, the COL files of `models\coll` and the IDE and IPL
+files of `data`; keep them, in place or in a folder of their own, to convert
+again with a newer version. The converter takes such a folder as its game
+directory when it also holds `data\gta.dat`, `data\default.dat` and the
+other data files it reads:
+
+```powershell
+.\ResourceConverter.exe convert <folder> .
+.\ResourceConverter.exe convert-data <folder> content\base
+```
 
 Mods go into `mods` in the game directory, one folder or zip each. Check a
 mod before starting the game; the plugin itself writes no log, and this

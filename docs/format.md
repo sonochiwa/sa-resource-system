@@ -28,9 +28,11 @@ below (section 16).
   cache/               rebuilt automatically; delete only with the game closed
 ```
 
-The game's own `data/` files that are not listed in section 3 (handling.cfg,
-carcols.dat, weapon.dat, clothes.dat, shopping.dat, main.scm, ...) are still
-read from the game's `data/` folder.
+The game's own `data/` text files that are not listed in section 3
+(handling.cfg, carcols.dat, carmods.dat, weapon.dat, clothes.dat,
+shopping.dat, main.scm, ...) are still read from the game's `data/` folder.
+The game opens none of its IMG archives, DFF, TXD, IFP, COL, IDE or IPL
+files: `ResourceConverter` needs them only to convert.
 
 ## 2. Mods
 
@@ -68,8 +70,9 @@ read from the game's `data/` folder.
   directory is ignored (warning).
 - If a mod's manifest is invalid, the next lower layer's asset is used (the
   vanilla one for a base path). If its glb cannot be built when the game loads
-  it, the next lower layer's copy of the asset is built instead, and when no
-  copy builds, the vanilla model of that name. The plugin writes no log;
+  it, the next lower layer's copy of the asset is built instead; when no copy
+  builds, the model or dictionary is not loaded (the game does not ask for
+  it again, and whatever uses it stays invisible). The plugin writes no log;
   `ResourceConverter validate` reports the errors behind both (section 16).
 
 ### 2.3 Names and IDs
@@ -96,17 +99,19 @@ read from the game's `data/` folder.
 | `animationLibrary` | IFP files | `anims/<name>/` | A skeleton and one animation per clip (12) |
 | `textureSet` | model-less TXDs | `ui/...`, `textures/...` | no glb: a folder of PNG files (13.4) |
 | `weapon` | default.ide `weap` | `weapons/<model>/` | Weapon mesh and weapon roles (9.1) |
-| `object`, `timedObject` | IDE `objs`, `tobj` | `objects/<ide file>/<model>/` | Render meshes, damaged meshes, collision, effects (9.2) |
-| `animatedObject` | IDE `anim` | `objects/<ide file>/<model>/` | A frame hierarchy the animation targets by name (9.2) |
-| `clump` | IDE `hier`, cutscene models | `objects/...`, `cutscene/models/<name>/` | A frame hierarchy, optionally skinned (9.3) |
+| `object`, `timedObject` | IDE `objs`, `tobj` | `objects/<ide file>/<model>/`, `vehicles/upgrades/<model>/` | Render meshes, damaged meshes, collision, effects (9.2, 7.4) |
+| `animatedObject` | IDE `anim` | `objects/<ide file>/<model>/` | A frame hierarchy the animation targets by name, optionally skinned (9.2) |
+| `clump` | IDE `hier`, models loaded by name | `objects/...`, `objects/named/<name>/`, `cutscene/models/<name>/` | A frame hierarchy, optionally skinned (9.3) |
 
 Other content that is plain files:
 
 | Path | Content |
 | --- | --- |
 | `clothes/textures/<txd>/<texture>.png` | Clothes texture dictionaries (8.2) |
-| `textures/shared/vehicle/<name>.png` | The shared vehicle textures (vehicle.txd) |
-| `maps/gta.dat`, `maps/streaming.json`, `maps/.../*.ipl` | The level file and IPL files (section 14) |
+| `textures/shared/vehicle/<name>.png` | The shared vehicle textures (vehicle.txd), a texture folder (13.4) |
+| `plants/<name>.glb` | The grass models the game scatters over the ground (atomic models as 9.2, textures from `textures/grass/`) |
+| `maps/default.dat`, `maps/gta.dat`, `maps/streaming.json` | The level files and the registration order (section 14) |
+| `maps/.../*.ide`, `maps/.../*.ipl`, `maps/coll/*.col` | Object type, map and loaded-at-start collision files the level files name (section 14) |
 | `collision/*.col`, `paths/nodes*.dat`, `recordings/*.rrr`, `scripts/*.scm` | Streamed data in the game's own formats |
 | `cutscene/<name>/<name>.cut`, `.dat` | Cutscene files in the game's text format |
 
@@ -613,8 +618,12 @@ The common block applies to automobile, monster truck, quad, heli, plane
 A mount belongs to its nearest ancestor part with a component ID, else to the
 chassis; the upgrade moves with that part. The nitro bottle is drawn only
 when a `nitro` mount exists. Meshes on a mount are ignored with a warning.
-Upgrade parts themselves (veh_mods.ide) are not converted yet: the game still
-reads them from its own files.
+Upgrade parts themselves (veh_mods.ide) are `object` assets under
+`vehicles/upgrades/<model>/`. A part whose name has one of the engine's
+upgrade prefixes (`bnt_`, `spl_`, `wheel_`, `exh_`, ...) looks its textures
+up in the shared vehicle textures first, as the game does, so its glb names
+them by `uri` from `textures/shared/vehicle/`; carmods.dat still says which
+vehicle takes which part.
 
 ### 7.5 Paint, lamps, plates, paintjobs
 
@@ -1004,12 +1013,21 @@ manifest:
 
 ## 14. Maps and streamed data
 
-- `maps/gta.dat` replaces the game's level file. A line whose path contains
-  `/` names a path in the content (for example `IPL maps/la/lae.ipl`); lines
-  with vanilla `DATA\MAPS\...` paths are read as before.
-- `maps/streaming.json` lists the streamed files in the vanilla order: saves
-  and scripts refer to their positions, so keep the order and add new files
-  at the end.
+- `maps/default.dat` and `maps/gta.dat` replace the game's level files. A
+  line whose path contains `/` names a path in the content (for example
+  `IPL maps/la/lae.ipl`, `IDE maps/la/LAe.IDE`,
+  `COLFILE 0 maps/coll/WEAPONS.COL`); a line with a vanilla path reads that
+  file of the game as before.
+- The IDE files under `maps/` keep the game's text format. The `asset.json`
+  of a model replaces its line; the `txdp` (texture parents) and `2dfx`
+  sections and the lines of models without a file (special character and
+  cutscene slots) are read from the IDE file.
+- `maps/streaming.json` holds `resources`, the streamed files in the vanilla
+  order, and `textureDictionaries` and `animationBlocks`, the texture
+  dictionary and animation block names in the order the game's IMG
+  directories registered them. Saves store resource flags and IPL slots by
+  position and scripts refer to streamed scripts by index, so keep the order
+  and add new names at the end.
 - IPL, COL, path node (`nodes<N>.dat`), recording (`.rrr`) and script
   (`.scm`) files keep the game's formats; replace a file by providing the same
   path in a mod.
