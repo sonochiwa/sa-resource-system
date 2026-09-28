@@ -27,6 +27,10 @@ public:
     const Asset* FindById(int32_t id) const;
     const Asset* FindByPath(std::string_view path) const;
     const Asset* FindByModelName(std::string_view name) const;
+    // The vanilla vehicle (ID 400-611) a new vehicle's basedOn chain ends at,
+    // following new vehicles; -1 when the chain leaves the vehicles or ends
+    // without one.
+    int32_t VanillaVehicleParent(const Asset& asset) const;
 
 private:
     struct Candidate;

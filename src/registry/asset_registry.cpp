@@ -18,6 +18,10 @@ struct AssetRegistry::Candidate {
 
 namespace {
 
+// The vanilla vehicle model IDs.
+constexpr int32_t kFirstVehicleId = 400;
+constexpr int32_t kLastVanillaVehicleId = 611;
+
 bool HasModelIds(const Asset& asset) {
     return IdeSection(asset.type) != nullptr && !asset.loadedByName;
 }
@@ -335,6 +339,22 @@ const Asset* AssetRegistry::FindByPath(std::string_view path) const {
 const Asset* AssetRegistry::FindByModelName(std::string_view name) const {
     auto found = byName_.find(vfs::PathKey(name));
     return found != byName_.end() ? &assets_[found->second] : nullptr;
+}
+
+int32_t AssetRegistry::VanillaVehicleParent(const Asset& asset) const {
+    const Asset* current = &asset;
+    for (size_t depth = 0; depth < assets_.size(); ++depth) {
+        const int32_t parent = current->parentId;
+        const Asset* next = FindById(parent);
+        if (parent < 0 || (next && next->type != AssetType::kVehicle)) {
+            return -1;
+        }
+        if (!next || !next->newId) {
+            return parent >= kFirstVehicleId && parent <= kLastVanillaVehicleId ? parent : -1;
+        }
+        current = next;
+    }
+    return -1;
 }
 
 }  // namespace registry

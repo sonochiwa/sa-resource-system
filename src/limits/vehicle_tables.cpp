@@ -38,15 +38,18 @@ void MoveAudioTable(const registry::Content& content, int32_t lastModel) {
         if (asset.type != registry::AssetType::kVehicle || !asset.newId || asset.ids.empty()) {
             continue;
         }
-        const int32_t parent = asset.parentId;
-        const bool usable = parent >= game::kVehicleAudioFirstModel && parent <= kLastAudioModel;
+        // The vanilla vehicle at the end of the basedOn chain, as for the
+        // other parent behaviour (vehicle/parent_behaviour.h).
+        const int32_t parent = content.assets.VanillaVehicleParent(asset);
         const size_t index = static_cast<size_t>(asset.Id() - game::kVehicleAudioFirstModel);
-        if (usable) {
+        if (parent >= 0) {
             std::memcpy(&g_audioSettings[index * game::kVehicleAudioEntrySize],
                         VanillaEntry(parent), game::kVehicleAudioEntrySize);
+            core::Log("limits: %s: vehicle audio of model %d", asset.path.c_str(), parent);
+        } else {
+            core::Log("limits: %s: vehicle audio silent (basedOn leads to no vanilla vehicle)",
+                      asset.path.c_str());
         }
-        core::Log("limits: %s: vehicle audio %s", asset.path.c_str(),
-                  usable ? "of its basedOn parent" : "silent (no basedOn vanilla vehicle)");
     }
     const auto base = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(g_audioSettings.data()));
     for (const core::CodeSite& site : game::kVehicleAudioReaders) {
