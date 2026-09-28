@@ -221,7 +221,7 @@
     },
     "vec3": { "description": "Three numbers [x, y, z] in GTA axes.", "type": "array", "minItems": 3, "maxItems": 3, "items": { "type": "number" } },
     "handling": {
-      "description": "One handling.cfg car line (columns A-aj) plus the optional boat (%), bike (!) and flying ($) lines. The car keys are required only without a base line (handling.legacyName or basedOn); with one, missing car keys come from the base line (format.md 5.7). Boats reuse some car fields with a different meaning (handling.cfg comment): tractionMultiplier = bank force multiplier, tractionLoss = rudder turn force, tractionBias = speed steer falloff, suspension.antiDiveMultiplier and seatOffsetDistance keep their slots; the JSON keeps the car names so values round-trip unchanged.",
+      "description": "One handling.cfg car line (columns A-aj) plus the optional boat (%), bike (!) and flying ($) lines. The car keys are required only without a base line (handling.legacyName or basedOn); with one, an incomplete car group is replaced as a whole by the base line's (format.md 5.7). Boats reuse some car fields with a different meaning (handling.cfg comment): tractionMultiplier = bank force multiplier, tractionLoss = rudder turn force, tractionBias = speed steer falloff, suspension.antiDiveMultiplier and seatOffsetDistance keep their slots; the JSON keeps the car names so values round-trip unchanged.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
