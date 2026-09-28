@@ -88,6 +88,7 @@
 
   <ItemGroup>
     <ClCompile Include="anim_tests.cpp" />
+    <ClCompile Include="audit_tests.cpp" />
     <ClCompile Include="collision_tests.cpp" />
     <ClCompile Include="clothes_tests.cpp" />
     <ClCompile Include="ResourceSystemTests.cpp" />
@@ -100,6 +101,7 @@
     <ClCompile Include="..\src\anim\anpk_writer.cpp" />
     <ClCompile Include="..\src\anim\channel_keys.cpp" />
     <ClCompile Include="..\src\anim\library.cpp" />
+    <ClCompile Include="..\src\autotest\legacy_files.cpp" />
     <ClCompile Include="..\src\clothes\clothes_keys.cpp" />
     <ClCompile Include="..\src\clothes\clothes_mesh.cpp" />
     <ClCompile Include="..\src\clothes\clothes_skeleton.cpp" />
@@ -179,7 +181,9 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="..\src\autotest\legacy_files.h" />
     <ClInclude Include="anim_tests.h" />
+    <ClInclude Include="audit_tests.h" />
     <ClInclude Include="collision_tests.h" />
     <ClInclude Include="clothes_tests.h" />
     <ClInclude Include="ped_tests.h" />

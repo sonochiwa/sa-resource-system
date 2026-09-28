@@ -37,6 +37,9 @@
     <Filter Include="src\vehicle">
       <UniqueIdentifier>{5C9E3A18-7D24-4B6F-8E1A-2F4D6B8C0A97}</UniqueIdentifier>
     </Filter>
+    <Filter Include="src\autotest">
+      <UniqueIdentifier>{4C8E1F27-93A6-4B5D-8E02-6F1A7D3C9B54}</UniqueIdentifier>
+    </Filter>
     <Filter Include="src\texture">
       <UniqueIdentifier>{E3B7A2C9-5D14-4F86-9A2E-7C1D0B8F6A35}</UniqueIdentifier>
     </Filter>
@@ -55,6 +58,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="anim_tests.cpp" />
+    <ClCompile Include="audit_tests.cpp" />
     <ClCompile Include="collision_tests.cpp" />
     <ClCompile Include="clothes_tests.cpp" />
     <ClCompile Include="ResourceSystemTests.cpp" />
@@ -173,6 +177,9 @@
     <ClCompile Include="..\src\anim\library.cpp">
       <Filter>src\anim</Filter>
     </ClCompile>
+    <ClCompile Include="..\src\autotest\legacy_files.cpp">
+      <Filter>src\autotest</Filter>
+    </ClCompile>
     <ClCompile Include="..\src\clothes\clothes_keys.cpp">
       <Filter>src\clothes</Filter>
     </ClCompile>
@@ -262,7 +269,11 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="..\src\autotest\legacy_files.h">
+      <Filter>src\autotest</Filter>
+    </ClInclude>
     <ClInclude Include="anim_tests.h" />
+    <ClInclude Include="audit_tests.h" />
     <ClInclude Include="collision_tests.h" />
     <ClInclude Include="clothes_tests.h" />
     <ClInclude Include="ped_tests.h" />

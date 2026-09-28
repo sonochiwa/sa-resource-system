@@ -64,8 +64,10 @@
 // scan runs before the registry scan.
 
 #include "anim/load_hook.h"
+#include "autotest/audit_tour.h"
 #include "autotest/autotest.h"
 #include "autotest/content_test.h"
+#include "autotest/file_audit.h"
 #include "autotest/render_test.h"
 #include "clothes/clothes_loader.h"
 #include "core/hook.h"
@@ -162,6 +164,12 @@ DWORD WINAPI Initialize(LPVOID) {
     if (!core::InitializeHooks()) {
         return 0;
     }
+    if constexpr (core::kDebugBuild) {
+        // Live at once, so the audit sees as much of the start-up as it can.
+        if (autotest::CreateFileAuditHooks()) {
+            core::ApplyQueuedHooks();
+        }
+    }
 
     bool queued = false;
     if (vanilla) {
@@ -188,8 +196,8 @@ DWORD WINAPI Initialize(LPVOID) {
     // that loads, for the autotest.
     queued = anim::CreateAnimationHooks(!vanilla) || queued;
     if constexpr (core::kDebugBuild) {
-        queued = autotest::CreateContentTestHooks() || autotest::CreateAutotestHooks() ||
-                 autotest::CreateRenderTestHooks() || queued;
+        queued = autotest::CreateAuditTourHooks() || autotest::CreateContentTestHooks() ||
+                 autotest::CreateAutotestHooks() || autotest::CreateRenderTestHooks() || queued;
     }
     if (queued) {
         core::ApplyQueuedHooks();

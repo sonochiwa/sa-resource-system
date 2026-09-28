@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/pattern_hook.h"
+#include "game/vehicle_test_addresses.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -81,12 +82,9 @@ constexpr uintptr_t kMenuFrameLimiter = 0xBA6794;
 // eSwitchType JUMP_CUT and the camera's "script" owner.
 constexpr int16_t kSwitchJumpCut = 2;
 constexpr int32_t kCameraOwnerScript = 1;
-// CPlaceable::m_matrix (CMatrixLink*); CMatrix holds right, forward, up and
-// position as padded vectors of 16 bytes.
-constexpr size_t kPlaceableMatrix = 0x14;
+// The right vector of a CMatrix, which holds right, forward, up and position
+// as padded vectors of 16 bytes (the others are in vehicle_test_addresses.h).
 constexpr size_t kMatrixRight = 0x00;
-constexpr size_t kMatrixForward = 0x10;
-constexpr size_t kMatrixPosition = 0x30;
 // ePedType PED_TYPE_CIVMALE.
 constexpr int32_t kPedTypeCivilianMale = 4;
 // eWeatherType WEATHER_EXTRASUNNY_LA.
