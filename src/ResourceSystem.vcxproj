@@ -365,6 +365,7 @@
     <ClInclude Include="game\anim_addresses.h" />
     <ClInclude Include="game\clothes_addresses.h" />
     <ClInclude Include="game\cutscene_addresses.h" />
+    <ClInclude Include="game\debug_addresses.h" />
     <ClInclude Include="game\executable_check.h" />
     <ClInclude Include="game\frontend.h" />
     <ClInclude Include="game\game_api.h" />
@@ -476,7 +477,11 @@
     <ResourceCompile Include="ResourceSystem.rc" />
   </ItemGroup>
   <ItemGroup>
+    <None Include="..\.github\workflows\build.yml" />
+    <None Include="..\.github\workflows\release.yml" />
+    <None Include="..\CHANGELOG.md" />
     <None Include="..\LICENSE" />
+    <None Include="..\README.md" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>

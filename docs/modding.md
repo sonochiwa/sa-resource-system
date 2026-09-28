@@ -1,0 +1,278 @@
+# Resource System Modding Guide
+
+A walk through the common tasks. The rules behind each step, and every key
+and value, are in the [format specification](format.md).
+
+## What changes for modders
+
+GTA San Andreas keeps its models in DFF, textures in TXD, animations in IFP
+and collision in COL files packed into IMG archives, with IDE lines and data
+files holding everything else. With Resource System the game reads:
+
+- one glTF binary file (`.glb`) per model, holding meshes, textures,
+  collision and 2D effects;
+- one `asset.json` per model instead of its IDE, handling and carcols lines;
+- plain folders instead of IMG archives, so a mod is a folder, or a zip,
+  that mirrors the converted content and replaces whole assets.
+
+You edit models in Blender or any glTF editor, edit `asset.json` in a text
+editor, and check the result with `ResourceConverter validate` before you
+start the game.
+
+Vehicle upgrade parts (`veh_mods.ide`) are not converted yet; the game still
+reads them from its own files.
+
+## Folder layout
+
+```text
+<game>/
+  gta_sa.exe
+  ResourceConverter.exe
+  scripts/ResourceSystem.asi
+  content/base/            converted content; never edit it
+    vehicles/infernus/
+      asset.json
+      infernus.glb
+    peds/male01/
+    anims/ped/
+    ui/hud/                PNG files and asset.json
+    textures/shared/vehicle/
+  mods/
+    load-order.json        optional
+    ids.json               written by the game: IDs of new models; keep it
+    my-infernus/           a folder mod
+    new-cars.zip           a zip mod
+  cache/                   rebuilt when deleted; delete it with the game closed
+```
+
+A mod has the same folders as `content/base`. An asset is a folder with an
+`asset.json`; its logical path is the folder path inside the mod, for
+example `vehicles/infernus`. The last segment is the model name the game
+uses:
+
+- at most 23 characters (animation libraries: 15);
+- letters, digits, `_`, `-` and `.` only;
+- unique across all mods and the base content, ignoring case.
+
+The model file is `<model name>.glb` next to `asset.json`, or the file
+`asset.json` names in `model`. PNG files next to the glb are extra textures
+of the model's dictionary (icons, textures no material uses); their
+settings go in `asset.json` `textures`.
+
+## Mods, zips and load order
+
+- Every folder and every `.zip` in `mods/` is a mod.
+- A zip whose root holds exactly one folder and no files uses that folder as
+  the mod root, so both `my-mod.zip/vehicles/...` and
+  `my-mod.zip/my-mod/vehicles/...` work. Zips are extracted into
+  `cache/mods/` and extracted again when the zip changes.
+- A folder and a zip with the same name are both ignored.
+- Without `load-order.json` mods load in alphabetical order, and a later mod
+  wins. With it, the listed mods load first, lowest priority first, and
+  unlisted mods load after them alphabetically:
+
+  ```json
+  {"order": ["base-fixes", "my-infernus", "new-cars.zip"]}
+  ```
+
+- An asset is replaced whole: when a mod has `vehicles/infernus/asset.json`,
+  no file of `vehicles/infernus/` from a lower layer is used. Manifests and
+  models are never merged.
+- A mod asset the game cannot use falls back to the same path in the next
+  lower layer, and finally to the base content.
+
+## Replace a car
+
+1. Create `mods/my-infernus/vehicles/infernus/`.
+2. Copy `content/base/vehicles/infernus/asset.json` into it.
+3. In Blender, import `content/base/vehicles/infernus/infernus.glb` with
+   **File > Import > GTA SA Resource System (.glb)**.
+4. Edit the model. Keep the `gtasa` data of the nodes and materials.
+5. Export with **File > Export > GTA SA Resource System (.glb)** to
+   `mods/my-infernus/vehicles/infernus/infernus.glb`.
+6. Run `ResourceConverter validate mods\my-infernus`. The add-on runs it
+   after each export when the converter path is set.
+
+The replacement keeps the vanilla model ID (411), so scripts, map files and
+servers still spawn it. `legacyId` in a replacing manifest may only repeat
+that ID.
+
+Shared vehicle textures (`vehiclegeneric256`, lights, plates) stay in
+`content/base/textures/shared/vehicle/`; the glb names them by a relative
+`uri` such as `../../textures/shared/vehicle/vehiclegeneric256.png`, which
+resolves through all layers. The add-on keeps these references when you do
+not change the image; an image you paint over is embedded in the glb and
+belongs to your model only.
+
+## Add a new car
+
+1. Create `mods/new-cars/vehicles/mycar/` with `mycar.glb` and
+   `asset.json`.
+2. Leave out `legacyId`, so the game gives the car a free ID and records it
+   in `mods/ids.json`:
+
+   ```json
+   {
+     "formatVersion": 1,
+     "type": "vehicle",
+     "basedOn": "vehicles/infernus",
+     "vehicleType": "automobile",
+     "gameName": "MYCAR",
+     "vehicleClass": "executive",
+     "frequency": 0,
+     "colors": [[12, 1], [64, 1]],
+     "handling": {}
+   }
+   ```
+
+3. `basedOn` names the vehicle whose behaviour the new car copies wherever
+   the game decides by model ID: engine sounds, sirens and police
+   behaviour, aircraft weapons, boat buoyancy, towing, kill counters.
+4. The new car starts from the handling line of its `basedOn` vehicle. To
+   change a value, write the whole group in `handling`: every car key, or
+   the complete `bike`, `flying` or `boat` object. A partial group is
+   replaced by the base line's group, and validate warns about it.
+5. The car's ID is in `mods/ids.json` once the game has started with the
+   mod. Keep that file: the car keeps its ID while the mod path exists.
+
+Vehicle glb rules the validator checks:
+
+- one node with role `root`;
+- every role must exist in the class table of `vehicleType` (a `door` with
+  side `lr` exists on an automobile, not on a bike);
+- automobiles, monster trucks, quads and trailers need a `chassis`, wheels
+  `lf`, `lr`, `rf`, `rr`, and a mesh on the main wheel `rf` (the game copies
+  it to every wheel); bikes need wheels `front` and `rear`;
+- at most 6 extras and 4 paintjobs (material variants);
+- collision spheres, boxes or a collision mesh.
+
+## Retexture the UI
+
+The HUD, fonts, menus, radar tiles, particles and loading screens are
+folders of PNG files:
+
+1. Copy the whole folder, for example `content/base/ui/hud/`, to
+   `mods/my-hud/ui/hud/`, including its `asset.json`.
+2. Edit the PNG files. The file name without `.png` is the texture name, at
+   most 31 characters. Keep alpha channels where the original has them.
+3. Keep `legacyTxd` in `asset.json`: it names the stock dictionary the
+   folder replaces (`models/hud.txd`, `models/gta3.img/radar00.txd`).
+
+The folder replaces the base folder whole: a texture you leave out is
+missing. Folders are found only as `ui/<name>`, `ui/<group>/<name>` and
+`textures/<name>`. `defaults` and `textures` in `asset.json` set filtering,
+wrapping, mipmaps and compression, which a PNG cannot store.
+
+## Paintjobs, lights and plates
+
+Vehicle behaviour that the stock game tied to magic colours and texture
+names is explicit data on the material (`gtasa` custom property):
+
+| Key | Meaning |
+| --- | --- |
+| `paint` | Paint slot `primary` .. `quaternary`; the colour comes from `colors` |
+| `light` | Lamp lens `headlightLeft`, `headlightRight`, `tailLightLeft`, `tailLightRight` |
+| `plate`, `plateBack` | Number plate text and background |
+| `remap` | Paintjob placeholder; each glTF material variant is one paintjob |
+| `dirt` | Dirt texture (visible with SilentPatch's dirt fix) |
+| `envMap` | Reflection: `mode` `wave` or `camera`, optional `texture` |
+
+## Install the Blender add-on
+
+1. Copy [`extras/blender/resource_system`](../extras/blender/resource_system)
+   into Blender's add-on folder,
+   `%APPDATA%\Blender Foundation\Blender\5.2\scripts\addons\`.
+2. In **Edit > Preferences > Add-ons**, enable **GTA SA Resource System**.
+3. In its preferences set **ResourceConverter.exe** and the **Game
+   directory** (the folder with `content\base`). Every export is then
+   validated.
+
+The add-on needs Blender 5.2 or later.
+
+## Import and export
+
+Use **File > Import > GTA SA Resource System (.glb)** and **File > Export >
+GTA SA Resource System (.glb)**, not the plain glTF entries. They set the
+glTF options that keep the format's data: custom properties, vertex colour
+and custom attributes, lights, tangents, skins, material variants and one
+animation per action. After export the add-on restores what Blender
+changes: textures that came from a shared file and were not edited are
+referenced by their `uri` again, and texture samplers get back their
+original filter.
+
+## The GTA SA sidebar
+
+Press **N** in the 3D viewport and open the **GTA SA** tab:
+
+- **Node**: the `gtasa` data of the active object: role, side, index,
+  state, lod, dummy, upgrade mount, bone ID, and the collision, corona and
+  effect sections. Each value offers the allowed values; the panel adds the
+  keys a choice requires and hides the ones it forbids. **Add GTA SA data**
+  creates an empty `gtasa`, which makes a node without mesh a frame.
+- **Mesh**: `normals`, `lit` and `pipeline` of the active mesh.
+- **Material**: paint, light, plate, remap, dirt, reflection, specular,
+  texture hints, collision surface.
+- **Export and Check**: import, export, **Check Scene** and **Validate
+  File**.
+
+The same values are scriptable:
+
+```python
+wm = bpy.context.window_manager
+wm.gtasa_object.role = "door"
+wm.gtasa_object.side = "rr"
+wm.gtasa_material.paint = "primary"
+```
+
+## Check Scene
+
+Before each export the add-on looks for data Blender or the exporter would
+lose:
+
+- faces that reuse another face's vertices (Blender drops them on the next
+  import; split them);
+- 8-bit colour attributes (Byte Color), which lose precision; convert them
+  to Color (float);
+- `_NIGHT_COLOR` as the active colour attribute (the day colours would be
+  exported from it);
+- more than two UV maps, shape keys, modifiers other than Armature, more
+  than 4 bone weights per vertex;
+- a missing or duplicate `root`, values outside the allowed lists, unknown
+  keys, frame names over 23 and texture names over 31 characters.
+
+## Validate
+
+```powershell
+.\ResourceConverter.exe validate mods\my-infernus
+.\ResourceConverter.exe validate mods\new-cars.zip
+.\ResourceConverter.exe validate mods\my-infernus\vehicles\infernus
+.\ResourceConverter.exe validate mods\my-infernus\vehicles\infernus\infernus.glb
+.\ResourceConverter.exe validate .
+```
+
+The last form, run in the game directory, checks every mod in load order.
+Inside a game directory validate finds `content\base` by itself; elsewhere
+pass `--game <game directory>` so it can resolve base textures, model IDs,
+`basedOn` and handling lines. `--verbose` also prints notes.
+
+Validate runs the code the game uses to build models, so an error is
+something the game rejects: it then uses the lower layer's asset instead.
+A warning is something the game ignores or changes. Each finding names the
+file and the node, mesh or material and says how to fix it. The exit code
+is 0 when there are no errors.
+
+## Troubleshooting
+
+The plugin writes no log; `validate` is the place to look.
+
+- **The car looks vanilla.** The mod folder path is wrong (it must be
+  `mods/<mod>/vehicles/<model>/`), or the asset has an error and the game
+  fell back to the base one: run validate.
+- **White or missing textures.** A `uri` does not resolve; validate lists
+  it. Relative paths count from the glb's folder.
+- **Colours are slightly off.** A colour attribute is Byte Color; convert it
+  to Color (float).
+- **Faces missing after re-import.** Faces that share their vertices with
+  another face; split them before export.
+- **Something else looks stale.** Close the game and delete `cache`; it is
+  rebuilt at the next start. Never delete `mods/ids.json`.
