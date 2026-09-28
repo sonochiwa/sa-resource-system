@@ -124,7 +124,8 @@ double Percentile(const std::vector<double>& sorted, double fraction) {
     if (sorted.empty()) {
         return 0.0;
     }
-    const size_t index = static_cast<size_t>(fraction * static_cast<double>(sorted.size() - 1) + 0.5);
+    const size_t index =
+        static_cast<size_t>(fraction * static_cast<double>(sorted.size() - 1) + 0.5);
     return sorted[std::min(index, sorted.size() - 1)];
 }
 

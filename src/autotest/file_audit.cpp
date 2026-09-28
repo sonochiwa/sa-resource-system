@@ -158,7 +158,8 @@ void Note(const std::wstring& path, const char* api, uintptr_t caller,
 // CreateFileA reads its path in the ANSI code page.
 std::wstring WidePath(const char* path) {
     wchar_t wide[kPathCapacity] = {};
-    const int length = MultiByteToWideChar(CP_ACP, 0, path, -1, wide, static_cast<int>(kPathCapacity));
+    const int length =
+        MultiByteToWideChar(CP_ACP, 0, path, -1, wide, static_cast<int>(kPathCapacity));
     return length > 0 ? std::wstring(wide) : std::wstring();
 }
 

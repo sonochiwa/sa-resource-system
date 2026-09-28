@@ -208,8 +208,9 @@ HANDLE OpenFileAt(uint32_t offset) {
     if (handle != INVALID_HANDLE_VALUE) {
         return handle;
     }
-    // The CdStream thread reads with the flags CdStreamOpen uses. The file stays open for the session; sharing lets tools rewrite
-    // content and the cook store replace its files meanwhile.
+    // The CdStream thread reads with the flags CdStreamOpen uses. The file
+    // stays open for the session; sharing lets tools rewrite content and the
+    // cook store replace its files meanwhile.
     const DWORD flags = *reinterpret_cast<const DWORD*>(game::kStreamFileCreateFlags);
     handle = CreateFileW(g_files[offset].physical.c_str(), GENERIC_READ,
                          FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,

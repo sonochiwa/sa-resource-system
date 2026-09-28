@@ -31,7 +31,8 @@ constexpr const char* kPlantFolder = "plants";
 std::vector<std::string> PlantModels(const AssetOptions& options) {
     std::vector<std::string> stems;
     std::error_code code;
-    const std::filesystem::path directory = options.gameDir / std::filesystem::u8path(kGrassDirectory);
+    const std::filesystem::path directory =
+        options.gameDir / std::filesystem::u8path(kGrassDirectory);
     for (const auto& entry : std::filesystem::directory_iterator(directory, code)) {
         std::string stem;
         std::string extension;
