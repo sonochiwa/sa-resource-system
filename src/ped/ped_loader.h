@@ -1,6 +1,7 @@
 #pragma once
 
 #include "game/rw_types.h"
+#include "model/gltf_document.h"
 
 #include <cstdint>
 #include <string>
@@ -22,8 +23,14 @@ bool LoadPedClump(const std::wstring& glbPath, const std::string& modelName, int
                   std::string& error);
 
 // The TXD file of a ped asset's TXD slot, built from the glb's images and the
-// loose PNG files beside it; empty for other slots and on failure.
-std::vector<uint8_t> BuildTxd(int32_t txdIndex);
+// loose PNG files beside it; empty for other slots and on failure. The glb is
+// read from its file unless the streamed copy is given.
+std::vector<uint8_t> BuildTxd(int32_t txdIndex, const model::GlbView& glb);
+
+// The cooked files of a ped model and of its dictionary, built off the main
+// thread; empty when the slot is not a ped's or fails.
+std::vector<uint8_t> CookModel(int32_t modelId);
+std::vector<uint8_t> CookDictionary(int32_t txdIndex);
 
 // True when the model was last built from its content asset.
 bool LoadedFromAsset(int32_t modelId);

@@ -1,5 +1,7 @@
 #include "anim/anim_blocks.h"
 
+#include "cook/asset_stamps.h"
+#include "cook/cook_store.h"
 #include "core/log.h"
 #include "core/module.h"
 #include "game/anim_addresses.h"
@@ -15,6 +17,9 @@ namespace anim {
 namespace {
 
 using RegisterAnimBlockFunction = int32_t(__cdecl*)(const char*);
+
+// The cooked file of a streamed block: its ANP3 package.
+constexpr char kCookSuffix[] = "anp3";
 
 std::map<int32_t, BoundBlock> g_bound;
 
@@ -82,14 +87,27 @@ size_t BindAnimationBlocks(const registry::Content& content) {
         BoundBlock block;
         block.index = index;
         block.name = asset.modelName;
-        block.glbPath = asset.glbPath;
+        std::vector<cook::Target> targets =
+            cook::AssetTargets(content, asset, kCookSuffix, false);
+        while (block.copy + 1 < targets.size() && cook::Failed(targets[block.copy])) {
+            ++block.copy;
+        }
+        const bool lower = block.copy > 0;
+        block.glbPath = lower ? asset.lower[block.copy - 1].glbPath : asset.glbPath;
+        const uint64_t glbSize = lower ? asset.lower[block.copy - 1].glbSize : asset.glbSize;
         block.image = Read<uint8_t>(info, game::kInfoImage);
         block.offset = Read<uint32_t>(info, game::kInfoCdPosition);
         block.sectors = Read<uint32_t>(info, game::kInfoCdSize);
-        if (vfs::BindFile(id, asset.glbPath, asset.glbSize) == 0) {
+        targets.erase(targets.begin(), targets.begin() + static_cast<std::ptrdiff_t>(block.copy));
+        cook::CookedFile cooked;
+        const bool bound = cook::Find(targets.front().name, targets.front().stamp, cooked)
+                               ? vfs::BindFile(id, cooked.path, cooked.size) != 0
+                               : vfs::BindFile(id, block.glbPath, glbSize) != 0;
+        if (!bound) {
             core::Log("anim: %s: cannot bind block %d", asset.path.c_str(), index);
             continue;
         }
+        cook::SetTargets(id, std::move(targets));
         g_bound[index] = std::move(block);
     }
     return g_bound.size();

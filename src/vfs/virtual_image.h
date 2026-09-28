@@ -2,6 +2,8 @@
 
 #include "game/rw_types.h"
 
+#include <windows.h>
+
 #include <cstdint>
 #include <functional>
 #include <string>
@@ -33,6 +35,12 @@ uint32_t VirtualFileIndex();
 // sectors, or 0 when the resource could not be bound.
 uint32_t BindFile(int32_t streamingId, const std::wstring& physical, uint64_t size);
 
+// Points a resource at another file while the game runs (a file cooked from
+// its content): main thread only. False while the resource is being read,
+// so the caller tries again later; true once rebound, or when the file does
+// not fit the streaming buffer and the resource keeps its file.
+bool RebindFile(int32_t streamingId, const std::wstring& physical, uint64_t size);
+
 // Adds a file that no CStreamingInfo names, for a caller that requests it by
 // position itself (the clothes builder) or binds it later (a named model's
 // extra-objects entry, read by CStreaming::RequestSpecialModel). Returns its
@@ -42,6 +50,10 @@ uint32_t AddFile(const std::wstring& physical, uint64_t size, uint32_t& sectors)
 
 // The file at a CD offset of the virtual image, or nullptr.
 const StreamedFile* FileAt(uint32_t offset);
+
+// The file at a CD offset opened for the CdStream thread; opened on first
+// use and kept open. INVALID_HANDLE_VALUE when it cannot be opened.
+HANDLE OpenFileAt(uint32_t offset);
 
 // True when the resource reads from the virtual image.
 bool IsBound(int32_t streamingId);

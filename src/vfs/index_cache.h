@@ -25,6 +25,9 @@ public:
     // The payload stored for the file, or nullptr when the file changed.
     const std::string* Find(const std::wstring& physical, uint64_t size, uint64_t writeTime,
                             CacheKind kind);
+    // The same check without counting it as a hit or a miss.
+    bool Contains(const std::wstring& physical, uint64_t size, uint64_t writeTime,
+                  CacheKind kind) const;
     void Store(const std::wstring& physical, uint64_t size, uint64_t writeTime, CacheKind kind,
                std::string payload);
 

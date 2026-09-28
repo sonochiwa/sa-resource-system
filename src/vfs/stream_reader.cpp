@@ -18,46 +18,12 @@ namespace {
 
 using CdStreamReadFunction = bool(__cdecl*)(int32_t, void*, uint32_t, int32_t);
 
-// Open resource files, oldest replaced first. Only the two streaming
-// channels read at once and each waits for its read before the next, so a
-// handle this many reads old is no longer in use.
-constexpr size_t kOpenFiles = 16;
 constexpr int32_t kStreamingChannelCount = 2;
 
-struct OpenFile {
-    uint32_t offset = UINT32_MAX;
-    HANDLE handle = INVALID_HANDLE_VALUE;
-};
-
 CdStreamReadFunction g_cdStreamRead = nullptr;
-std::array<OpenFile, kOpenFiles> g_open;
-size_t g_nextOpen = 0;
 std::array<std::atomic<uint32_t>, game::kStreamFileHandleCount> g_reads = {};
 std::atomic<uint32_t> g_servedImgReads = 0;
-
-HANDLE OpenResource(uint32_t offset, const StreamedFile& file) {
-    for (const OpenFile& open : g_open) {
-        if (open.offset == offset) {
-            return open.handle;
-        }
-    }
-    const DWORD flags = *reinterpret_cast<const DWORD*>(game::kStreamFileCreateFlags);
-    const HANDLE handle =
-        CreateFileW(file.physical.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
-                    flags | FILE_ATTRIBUTE_READONLY | FILE_FLAG_RANDOM_ACCESS, nullptr);
-    if (handle == INVALID_HANDLE_VALUE) {
-        core::Log("vfs: cannot open %s (error %lu)", core::Narrow(file.physical).c_str(),
-                  GetLastError());
-        return INVALID_HANDLE_VALUE;
-    }
-    OpenFile& slot = g_open[g_nextOpen];
-    if (slot.handle != INVALID_HANDLE_VALUE) {
-        CloseHandle(slot.handle);
-    }
-    slot = {offset, handle};
-    g_nextOpen = (g_nextOpen + 1) % kOpenFiles;
-    return handle;
-}
+ReadObserver g_readObserver = nullptr;
 
 bool ChannelIdle(int32_t channel) {
     const uint8_t* streams = *reinterpret_cast<uint8_t* const*>(game::kCdStreams);
@@ -82,6 +48,24 @@ void AuditArchiveRead(int32_t channel) {
     }
 }
 
+bool ReadVirtual(int32_t channel, void* buffer, uint32_t fileIndex, uint32_t offset,
+                 int32_t sectors) {
+    const HANDLE handle = OpenFileAt(offset);
+    if (handle == INVALID_HANDLE_VALUE) {
+        return false;
+    }
+    // Parsers see whole sectors; the part past the end of the file must be
+    // zero (car recordings, collision files). The read fills the rest.
+    const size_t length = static_cast<size_t>(sectors) * game::kSectorSize;
+    const StreamedFile* file = FileAt(offset);
+    const size_t filled = file && file->size < length ? static_cast<size_t>(file->size) : 0;
+    if (ChannelIdle(channel)) {
+        std::memset(static_cast<uint8_t*>(buffer) + filled, 0, length - filled);
+    }
+    reinterpret_cast<HANDLE*>(game::kStreamFileHandles)[fileIndex] = handle;
+    return g_cdStreamRead(channel, buffer, fileIndex << game::kCdStreamFileShift, sectors);
+}
+
 bool __cdecl CdStreamReadHook(int32_t channel, void* buffer, uint32_t position, int32_t sectors) {
     const uint32_t fileIndex = position >> game::kCdStreamFileShift;
     if (fileIndex < game::kStreamFileHandleCount) {
@@ -92,18 +76,17 @@ bool __cdecl CdStreamReadHook(int32_t channel, void* buffer, uint32_t position, 
         return g_cdStreamRead(channel, buffer, position, sectors);
     }
     const uint32_t offset = position & ((1u << game::kCdStreamFileShift) - 1);
-    const StreamedFile* file = FileAt(offset);
-    const HANDLE handle = file ? OpenResource(offset, *file) : INVALID_HANDLE_VALUE;
-    if (handle == INVALID_HANDLE_VALUE) {
-        return false;
+    const ReadObserver observer = g_readObserver;
+    if (!observer) {
+        return ReadVirtual(channel, buffer, fileIndex, offset, sectors);
     }
-    // Parsers see whole sectors; the part past the end of the file must be
-    // zero (car recordings, collision files).
-    if (ChannelIdle(channel)) {
-        std::memset(buffer, 0, static_cast<size_t>(sectors) * game::kSectorSize);
-    }
-    reinterpret_cast<HANDLE*>(game::kStreamFileHandles)[fileIndex] = handle;
-    return g_cdStreamRead(channel, buffer, fileIndex << game::kCdStreamFileShift, sectors);
+    LARGE_INTEGER start = {};
+    LARGE_INTEGER end = {};
+    QueryPerformanceCounter(&start);
+    const bool queued = ReadVirtual(channel, buffer, fileIndex, offset, sectors);
+    QueryPerformanceCounter(&end);
+    observer(end.QuadPart - start.QuadPart);
+    return queued;
 }
 
 }  // namespace
@@ -121,6 +104,10 @@ void LogReadStatistics() {
         }
     }
     core::Log("vfs: %u reads of served models from IMG archives", g_servedImgReads.load());
+}
+
+void SetReadObserver(ReadObserver observer) {
+    g_readObserver = observer;
 }
 
 }  // namespace vfs

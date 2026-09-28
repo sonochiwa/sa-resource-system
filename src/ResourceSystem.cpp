@@ -80,6 +80,7 @@
 #include "autotest/file_audit.h"
 #include "autotest/render_test.h"
 #include "clothes/clothes_loader.h"
+#include "cook/cook_store.h"
 #include "core/hook.h"
 #include "core/log.h"
 #include "core/module.h"
@@ -226,6 +227,7 @@ DWORD WINAPI Initialize(LPVOID) {
         core::ApplyQueuedHooks();
     }
     if (!vanilla) {
+        cook::OpenStore(core::GameDirectory() + L"\\cache");
         ui::ScanTextureSets(core::GameDirectory());
         registry::ScanContent(core::GameDirectory());
     }

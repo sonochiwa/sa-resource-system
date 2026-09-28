@@ -1,5 +1,7 @@
 #include "cutscene/named_models.h"
 
+#include "cook/asset_stamps.h"
+#include "cook/cook_store.h"
 #include "core/log.h"
 #include "core/module.h"
 #include "cutscene/clump_loader.h"
@@ -22,6 +24,10 @@ namespace cutscene {
 namespace {
 
 using NameFunction = int32_t(__cdecl*)(const char*);
+
+// The cooked file of a named asset's dictionary: its TXD, built without the
+// uri images a ped or vehicle dictionary of the same asset would hold.
+constexpr char kCookSuffix[] = "named.txd";
 
 // CDirectory::DirectoryInfo.
 struct DirectoryEntry {
@@ -205,6 +211,22 @@ std::vector<uint8_t> BuildCopyTxd(const registry::Asset& asset, const Copy& copy
     return texture::BuildDictionary(document, source);
 }
 
+// The dictionary slot streams its cooked file when one is current, else the
+// glb, whose loader then cooks it.
+void BindDictionary(const registry::Content& content, const registry::Asset& asset,
+                    int32_t txd) {
+    const int32_t id = game::kTxdBase + txd;
+    const std::string name = cook::AssetCookName(asset, kCookSuffix);
+    const uint64_t stamp = cook::AssetStamp(content, asset, kCookSuffix, true);
+    cook::CookedFile cooked;
+    const bool bound = cook::Find(name, stamp, cooked)
+                           ? vfs::BindFile(id, cooked.path, cooked.size) != 0
+                           : vfs::BindFile(id, asset.glbPath, asset.glbSize) != 0;
+    if (bound) {
+        cook::SetTarget(id, name, stamp);
+    }
+}
+
 }  // namespace
 
 size_t BindNamedModels(const registry::Content& content) {
@@ -234,7 +256,7 @@ size_t BindNamedModels(const registry::Content& content) {
                                     << game::kDirectoryImageShift |
                                 offset;
         replaced += SetEntry(directory, asset->modelName, tagged, sectors) ? 1 : 0;
-        vfs::BindFile(game::kTxdBase + txd, asset->glbPath, asset->glbSize);
+        BindDictionary(content, *asset, txd);
         g_byGlb[GlbKey(asset->glbPath)] = g_models.size();
         g_byTxd[txd] = g_models.size();
         g_models.push_back({asset, txd});

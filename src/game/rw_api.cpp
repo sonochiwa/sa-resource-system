@@ -163,6 +163,16 @@ RwStream* RwStreamSkip(RwStream* stream, uint32_t offset) {
     return At<RwStream*(RwStream*, uint32_t)>(kRwStreamSkip)(stream, offset);
 }
 
+bool MemoryStreamBytes(const RwStream* stream, const uint8_t*& data, size_t& size) {
+    if (!stream || stream->type != kStreamMemory || !stream->memoryBlock ||
+        stream->memoryPosition > stream->memorySize) {
+        return false;
+    }
+    data = stream->memoryBlock + stream->memoryPosition;
+    size = stream->memorySize - stream->memoryPosition;
+    return true;
+}
+
 RpAtomic* RpSkinAtomicSetType(RpAtomic* atomic, int32_t type) {
     return At<RpAtomic*(RpAtomic*, int32_t)>(kRpSkinAtomicSetType)(atomic, type);
 }

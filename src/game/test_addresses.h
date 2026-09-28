@@ -80,4 +80,26 @@ constexpr size_t kPadLeftStickY = 0x02;
 constexpr size_t kPadButtonSquare = 0x1C;
 constexpr size_t kPadButtonCross = 0x20;
 
+// Performance autotest (perf_test.h). CTheScripts::Process(): mov al,[...];
+// hooked to keep the mission scripts from moving the player or the camera.
+inline constexpr core::PatternSite kScriptsProcess = {"CTheScripts::Process", 0x46A000,
+                                                      "A0 ?? ?? ?? ?? 83 EC 10|E9 ?? ?? ?? ??"};
+// CCamera::Fade(float duration, uint16 direction) and
+// CCamera::SetCameraDirectlyBehindForFollowPed_CamOnAString(), __thiscall on
+// TheCamera (render_test_addresses.h, with AddPed, the clock and weather).
+inline constexpr core::PatternSite kCameraFade = {"CCamera::Fade", 0x50AC20, "E9 ?? ?? ?? ??"};
+inline constexpr core::PatternSite kCameraBehindPlayer = {
+    "CCamera::SetCameraDirectlyBehindForFollowPed_CamOnAString", 0x50BD40,
+    "56 8B F1 6A FF C6 46 1A 01|E9 ?? ?? ?? ??"};
+constexpr uint16_t kFadeIn = 0;
+// CWorld::FindGroundZForCoord(float x, float y): sub esp,38h.
+inline constexpr core::PatternSite kFindGroundZ = {"CWorld::FindGroundZForCoord", 0x569660,
+                                                   "83 EC 38 8B 44 24 3C|E9 ?? ?? ?? ??"};
+// CPopulation::PedDensityMultiplier and CCarCtrl::CarDensityMultiplier.
+constexpr uintptr_t kPedDensityMultiplier = 0x8D2530;
+constexpr uintptr_t kCarDensityMultiplier = 0x8A5B20;
+// CPed::m_fCurrentRotation and m_fAimingRotation.
+constexpr size_t kPedCurrentRotation = 0x558;
+constexpr size_t kPedAimingRotation = 0x55C;
+
 }  // namespace game

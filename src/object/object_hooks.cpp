@@ -23,14 +23,14 @@ LoadAtomicFileFn g_loadAtomicFile = nullptr;
 // the model's IMG archive entry (format.md 2.3).
 bool __cdecl LoadAtomicFileHook(game::RwStream* stream, uint32_t modelId) {
     const auto id = static_cast<int32_t>(modelId);
-    if (LoadAtomicModel(id)) {
+    if (LoadAtomicModel(id, stream)) {
         return true;
     }
     if (!vfs::IsBound(id)) {
         return g_loadAtomicFile(stream, modelId);
     }
     while (vfs::UseLowerLayer(id)) {
-        if (LoadAtomicModel(id)) {
+        if (LoadAtomicModel(id, nullptr)) {
             return true;
         }
     }

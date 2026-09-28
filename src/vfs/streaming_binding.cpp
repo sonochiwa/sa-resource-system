@@ -6,6 +6,7 @@
 #include "core/pattern_hook.h"
 #include "game/loader_addresses.h"
 #include "registry/content_scan.h"
+#include "ui/dictionary_hooks.h"
 #include "vfs/data_binding.h"
 #include "vfs/model_binding.h"
 #include "vfs/stream_reader.h"
@@ -71,6 +72,7 @@ void __cdecl LoadCdDirectoryHook() {
     const DataBindingCounts data = BindStreamedData(*content);
     const size_t animations = anim::BindAnimationBlocks(*content);
     cutscene::BindNamedModels(*content);
+    const size_t folders = ui::BindStreamedDictionaries();
     const size_t cut = CutBrokenChains();
     auto& bufferSize = *reinterpret_cast<uint32_t*>(game::kStreamingBufferSize);
     const uint32_t vanillaSize = bufferSize;
@@ -83,6 +85,8 @@ void __cdecl LoadCdDirectoryHook() {
               static_cast<unsigned>(data.paths), static_cast<unsigned>(data.collisions),
               static_cast<unsigned>(data.recordings), static_cast<unsigned>(data.scripts),
               static_cast<unsigned>(animations));
+    core::Log("vfs: %u models and dictionaries and %u texture folders read cooked files",
+              static_cast<unsigned>(models.cooked), static_cast<unsigned>(folders));
     core::Log("vfs: %u texture dictionaries shared with unserved models stay in the IMG "
               "archives; %u CD chains cut; streaming buffer %u -> %u sectors",
               static_cast<unsigned>(models.sharedDictionaries), static_cast<unsigned>(cut),

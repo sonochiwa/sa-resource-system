@@ -416,8 +416,9 @@ bool CreateAuditTourHooks() {
         core::RemoveHook(game::kUpdatePads);
         return false;
     }
-    if (!core::CreateHook(game::kScriptsProcess, reinterpret_cast<void*>(&ScriptsProcessHook),
-                          reinterpret_cast<void**>(&g_scriptsProcess), true)) {
+    if (!core::CreatePatternHook(game::kScriptsProcess,
+                                 reinterpret_cast<void*>(&ScriptsProcessHook),
+                                 reinterpret_cast<void**>(&g_scriptsProcess))) {
         core::RemoveHook(game::kGameProcess);
         core::RemoveHook(game::kUpdatePads);
         return false;

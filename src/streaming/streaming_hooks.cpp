@@ -1,6 +1,10 @@
 #include "streaming/streaming_hooks.h"
 
+#include "anim/load_hook.h"
 #include "clothes/clothes_loader.h"
+#include "cook/background_cook.h"
+#include "cook/cook_store.h"
+#include "cook/cooked_file.h"
 #include "core/hook.h"
 #include "core/log.h"
 #include "cutscene/named_models.h"
@@ -9,10 +13,12 @@
 #include "game/loader_addresses.h"
 #include "game/rw_api.h"
 #include "game/rw_types.h"
+#include "model/gltf_document.h"
 #include "object/object_loader.h"
 #include "object/object_txd.h"
 #include "ped/ped_loader.h"
 #include "registry/content_scan.h"
+#include "streaming/convert_hook.h"
 #include "ui/dictionary_hooks.h"
 #include "vehicle/vehicle_loader.h"
 #include "vfs/content_index.h"
@@ -37,18 +43,24 @@ LoadTxdFn g_finishLoadTxd = nullptr;
 // Slots whose dictionary was loaded in StartLoadTxd; the streaming code still
 // calls FinishLoadTxd for them with the second half of the TXD file.
 std::set<int32_t> g_awaitingFinish;
+bool g_backgroundCooking = true;
 
-// Runs the game's own CTxdStore::LoadTxd over the TXD file built from the
-// clothes, vehicle or ped asset, the object assets of the slot, or the
-// texture folder of a streamed model-less dictionary, so the dictionary and
-// its parent link are set up as for a TXD from the IMG archives.
-bool BuildDictionary(int32_t index) {
+// The TXD file of a slot built from its asset (the streamed glb when the
+// stream holds it), or from the texture folder of a streamed model-less
+// dictionary; empty for other slots.
+std::vector<uint8_t> BuildDictionary(int32_t index, game::RwStream* stream,
+                                     std::vector<uint8_t>& check) {
+    const uint8_t* data = nullptr;
+    size_t size = 0;
+    const model::GlbView glb = game::MemoryStreamBytes(stream, data, size)
+                                   ? model::GlbInBuffer(data, size)
+                                   : model::GlbView{};
     std::vector<uint8_t> file = clothes::BuildTxd(index);
     if (file.empty()) {
-        file = vehicle::BuildTxd(index);
+        file = vehicle::BuildTxd(index, glb, check);
     }
     if (file.empty()) {
-        file = ped::BuildTxd(index);
+        file = ped::BuildTxd(index, glb);
     }
     if (file.empty()) {
         file = cutscene::BuildNamedTxd(index);
@@ -59,16 +71,28 @@ bool BuildDictionary(int32_t index) {
     if (file.empty()) {
         file = object::BuildObjectTxd(index);
     }
+    return file;
+}
+
+// Runs the game's own loader over the TXD file built from content, so the
+// dictionary and its parent link are set up as for a TXD from the IMG
+// archives, and cooks the file for the next time the slot streams in.
+bool InstallDictionary(int32_t index, game::RwStream* stream, LoadTxdFn load) {
+    std::vector<uint8_t> check;
+    std::vector<uint8_t> file = BuildDictionary(index, stream, check);
     if (file.empty()) {
         return false;
     }
-    const bool loaded = vfs::LoadFromMemory(file, [index](game::RwStream* stream) {
-        return g_loadTxd(index, stream);
+    const bool loaded = vfs::LoadFromMemory(file, [index, load](game::RwStream* built) {
+        return load(index, built);
     });
     if (!loaded) {
         core::Log("TXD %d: the built dictionary does not load", index);
+        return false;
     }
-    return loaded;
+    cook::SaveTarget(game::kTxdStreamingBase + index,
+                     cook::WriteCooked(cook::Kind::kTextureDictionary, check, file));
+    return true;
 }
 
 // The one served model whose own or paintjob dictionary a slot is; -1 when
@@ -95,30 +119,119 @@ int32_t DictionaryOwner(int32_t index) {
     return owner;
 }
 
+// The copy a resource was built from failed: it is marked failed, so later
+// starts begin at the next copy, and the resources of the model cook to the
+// next copy's names. Always true, so it chains in a loop condition.
+bool FailCopy(int32_t streamingId) {
+    cook::FailTarget(streamingId);
+    return true;
+}
+
 // A dictionary built from content: the selected layer's glb, then the lower
-// layers' copies of the owning asset (format.md 2.3).
-bool InstallDictionary(int32_t index) {
-    if (BuildDictionary(index)) {
+// layers' copies of the owning asset (format.md 2.3), each cooked under its
+// own name.
+bool InstallFromContent(int32_t index, game::RwStream* stream, LoadTxdFn load) {
+    if (InstallDictionary(index, stream, load)) {
         return true;
     }
-    const int32_t owner = vfs::IsBound(game::kTxdBase + index) ? DictionaryOwner(index) : -1;
-    while (owner >= 0 && vfs::UseLowerLayer(owner)) {
-        if (BuildDictionary(index)) {
+    const int32_t streamingId = game::kTxdStreamingBase + index;
+    const int32_t owner = vfs::IsBound(streamingId) ? DictionaryOwner(index) : -1;
+    while (owner >= 0 && FailCopy(streamingId) && vfs::UseLowerLayer(owner)) {
+        if (InstallDictionary(index, nullptr, load)) {
             return true;
         }
     }
     return false;
 }
 
+// A bound dictionary no content copy builds: its IMG archive entry, whole.
+bool LoadArchiveTxd(int32_t index) {
+    return vfs::LoadArchiveEntry(game::kTxdStreamingBase + index,
+                                 [index](game::RwStream* archive) {
+                                     return g_loadTxd(index, archive);
+                                 });
+}
+
+// A cooked dictionary in the stream: the game's loader reads its TXD part
+// directly. Unknown when the stream holds something else, stale when the
+// dictionary no longer fits the running game and must be built again.
+enum class Cooked { kUnknown, kLoaded, kFailed, kStale };
+
+Cooked LoadCooked(int32_t index, game::RwStream* stream, LoadTxdFn load) {
+    const uint8_t* data = nullptr;
+    size_t size = 0;
+    cook::CookedView view;
+    if (!game::MemoryStreamBytes(stream, data, size) || !cook::IsCooked(data, size)) {
+        return Cooked::kUnknown;
+    }
+    if (!cook::ReadCooked(data, size, view) || view.kind != cook::Kind::kTextureDictionary ||
+        !vehicle::CookedDictionaryCurrent(view.check, view.checkSize)) {
+        return Cooked::kStale;
+    }
+    game::RwStreamSkip(stream, static_cast<uint32_t>(view.payloadOffset));
+    return load(index, stream) ? Cooked::kLoaded : Cooked::kFailed;
+}
+
+// A slot that streams from the virtual image and builds from no content copy
+// loads its IMG archive entry; any other slot reads the stream as usual.
+bool LoadDictionary(int32_t index, game::RwStream* stream, LoadTxdFn load) {
+    const Cooked cooked = LoadCooked(index, stream, load);
+    if (cooked == Cooked::kLoaded || cooked == Cooked::kFailed) {
+        return cooked == Cooked::kLoaded;
+    }
+    if (InstallFromContent(index, cooked == Cooked::kStale ? nullptr : stream, load)) {
+        return true;
+    }
+    return vfs::IsBound(game::kTxdStreamingBase + index) ? LoadArchiveTxd(index)
+                                                         : load(index, stream);
+}
+
+// The background cooker's builder: what the loader of the resource would
+// cook after building it from content.
+std::vector<uint8_t> CookResource(int32_t streamingId) {
+    std::vector<uint8_t> file;
+    if (streamingId < game::kTxdStreamingBase) {
+        file = vehicle::CookModel(streamingId);
+        return file.empty() ? ped::CookModel(streamingId) : file;
+    }
+    if (streamingId < game::kColBase) {
+        const int32_t index = streamingId - game::kTxdStreamingBase;
+        file = vehicle::CookDictionary(index);
+        file = file.empty() ? ped::CookDictionary(index) : file;
+        file = file.empty() ? ui::CookStreamedDictionary(index) : file;
+        if (!file.empty()) {
+            return file;
+        }
+        file = cutscene::BuildNamedTxd(index);
+        file = file.empty() ? object::BuildObjectTxd(index) : file;
+        return file.empty() ? file
+                            : cook::WriteCooked(cook::Kind::kTextureDictionary, {}, file);
+    }
+    if (streamingId >= game::kIfpBase && streamingId < game::kRrrBase) {
+        return anim::CookBlock(streamingId - game::kIfpBase);
+    }
+    return file;
+}
+
+// Vehicle dictionaries are cooked with the names vehicle.txd provides, so the
+// cooker starts once the game has loaded it.
+void StartCooking() {
+    if (g_backgroundCooking && game::VehicleTxd()) {
+        cook::StartBackgroundCooking(&CookResource);
+    }
+}
+
 bool LoadServedClump(game::RwStream* stream, int32_t id) {
     return vehicle::LoadClump(stream, id) || ped::LoadClump(stream, id) ||
            cutscene::LoadNamedClump(stream, id) || clothes::LoadClump(stream, id) ||
-           object::LoadClumpModel(id);
+           object::LoadClumpModel(id, stream);
 }
 
-// A glb that cannot be built falls back to the lower layers' copies, then to
-// the model's IMG archive entry (format.md 2.3).
+// A glb that cannot be built falls back to the lower layers' copies, read
+// from their files and each cooked under its own name, then to the model's
+// IMG archive entry (format.md 2.3).
 bool __cdecl LoadClumpFileHook(game::RwStream* stream, uint32_t modelId) {
+    StartCooking();
     const auto id = static_cast<int32_t>(modelId);
     if (LoadServedClump(stream, id)) {
         return true;
@@ -126,8 +239,8 @@ bool __cdecl LoadClumpFileHook(game::RwStream* stream, uint32_t modelId) {
     if (!vfs::IsBound(id)) {
         return g_loadClumpFile(stream, modelId);
     }
-    while (vfs::UseLowerLayer(id)) {
-        if (LoadServedClump(stream, id)) {
+    while (FailCopy(id) && vfs::UseLowerLayer(id)) {
+        if (LoadServedClump(nullptr, id)) {
             return true;
         }
     }
@@ -136,24 +249,20 @@ bool __cdecl LoadClumpFileHook(game::RwStream* stream, uint32_t modelId) {
     });
 }
 
-// A bound dictionary no content copy builds: its IMG archive entry, whole.
-bool LoadArchiveTxd(int32_t index) {
-    return vfs::LoadArchiveEntry(game::kTxdBase + index, [index](game::RwStream* archive) {
-        return g_loadTxd(index, archive);
-    });
-}
-
 bool __cdecl LoadTxdHook(int32_t index, game::RwStream* stream) {
-    if (InstallDictionary(index)) {
-        return true;
-    }
-    return vfs::IsBound(game::kTxdBase + index) ? LoadArchiveTxd(index)
-                                                : g_loadTxd(index, stream);
+    StartCooking();
+    return LoadDictionary(index, stream, g_loadTxd);
 }
 
+// A dictionary built from content loads whole here; FinishLoadTxd then has
+// nothing left to read.
 bool __cdecl StartLoadTxdHook(int32_t index, game::RwStream* stream) {
-    if (!InstallDictionary(index)) {
-        if (!vfs::IsBound(game::kTxdBase + index)) {
+    const Cooked cooked = LoadCooked(index, stream, g_startLoadTxd);
+    if (cooked == Cooked::kLoaded || cooked == Cooked::kFailed) {
+        return cooked == Cooked::kLoaded;
+    }
+    if (!InstallFromContent(index, cooked == Cooked::kStale ? nullptr : stream, g_loadTxd)) {
+        if (!vfs::IsBound(game::kTxdStreamingBase + index)) {
             return g_startLoadTxd(index, stream);
         }
         if (!LoadArchiveTxd(index)) {
@@ -165,7 +274,16 @@ bool __cdecl StartLoadTxdHook(int32_t index, game::RwStream* stream) {
 }
 
 bool __cdecl FinishLoadTxdHook(int32_t index, game::RwStream* stream) {
-    return g_awaitingFinish.erase(index) != 0 || g_finishLoadTxd(index, stream);
+    if (g_awaitingFinish.erase(index) != 0) {
+        return true;
+    }
+    const uint8_t* data = nullptr;
+    size_t size = 0;
+    cook::CookedView view;
+    if (game::MemoryStreamBytes(stream, data, size) && cook::ReadCooked(data, size, view)) {
+        game::RwStreamSkip(stream, static_cast<uint32_t>(view.payloadOffset));
+    }
+    return g_finishLoadTxd(index, stream);
 }
 
 struct HookEntry {
@@ -194,7 +312,9 @@ bool CreateStreamingHooks() {
             break;
         }
     }
-    if (created == std::size(hooks)) {
+    // The conversion hook applies cooked files to their resources as they are
+    // written.
+    if (created == std::size(hooks) && CreateConvertHook()) {
         return true;
     }
     for (size_t i = 0; i < created; ++i) {
@@ -202,6 +322,10 @@ bool CreateStreamingHooks() {
     }
     core::Log("streaming hooks not installed");
     return false;
+}
+
+void DisableBackgroundCooking() {
+    g_backgroundCooking = false;
 }
 
 }  // namespace streaming

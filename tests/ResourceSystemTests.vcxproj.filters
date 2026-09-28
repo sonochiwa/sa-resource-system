@@ -75,6 +75,7 @@
     <ClCompile Include="ResourceSystemTests.cpp" />
     <ClCompile Include="ped_tests.cpp" />
     <ClCompile Include="registry_tests.cpp" />
+    <ClCompile Include="record_tests.cpp" />
     <ClCompile Include="render_tests.cpp" />
     <ClCompile Include="test_support.cpp" />
     <ClCompile Include="ui_tests.cpp" />
@@ -207,6 +208,12 @@
     <ClCompile Include="..\src\model\cgltf_impl.cpp">
       <Filter>src\model</Filter>
     </ClCompile>
+    <ClCompile Include="..\src\model\clump_record.cpp">
+      <Filter>src\model</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\core\byte_stream.cpp">
+      <Filter>src\core</Filter>
+    </ClCompile>
     <ClCompile Include="..\src\limits\handling_values.cpp">
       <Filter>src\limits</Filter>
     </ClCompile>
@@ -319,6 +326,7 @@
     <ClInclude Include="ped_tests.h" />
     <ClInclude Include="model_tests.h" />
     <ClInclude Include="registry_tests.h" />
+    <ClInclude Include="record_tests.h" />
     <ClInclude Include="render_tests.h" />
     <ClInclude Include="test_support.h" />
     <ClInclude Include="ui_tests.h" />

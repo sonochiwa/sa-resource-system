@@ -45,9 +45,6 @@ constexpr int32_t kFirstClothesModel = 384;
 constexpr int32_t kLastClothesModel = 393;
 
 // Debug autotest only; verified when the clothes test starts.
-// FindPlayerPed(int32 index): mov eax,[esp+4]; test eax,eax; jge
-inline constexpr core::PatternSite kFindPlayerPed = {"FindPlayerPed", 0x56E210,
-                                                     "8B 44 24 04 85 C0 7D 07"};
 // CClothes::RebuildPlayer(CPlayerPed*, bool ignoreFatAndMuscle): push esi;
 // mov esi,[esp+8]; mov eax,[esi+18h]
 inline constexpr core::PatternSite kRebuildPlayer = {"CClothes::RebuildPlayer", 0x5A82C0,

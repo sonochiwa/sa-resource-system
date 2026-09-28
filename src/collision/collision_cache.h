@@ -24,7 +24,9 @@ struct ArchiveFile {
 
 // The file to stream for a collision archive of the content: the cached
 // archive, compiled now when its key no longer matches, or the source file
-// itself when no served object has an entry in it or compiling fails.
+// itself when no served object has an entry in it or compiling fails. The
+// answer is kept in the cook store with the member glbs it depended on, so
+// a later start reads neither the archive nor its key while nothing changed.
 ArchiveFile ResolveArchive(const registry::Content& content, const vfs::FileEntry& source);
 
 }  // namespace collision

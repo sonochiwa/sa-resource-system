@@ -18,7 +18,8 @@ namespace cutscene {
 // Runs in the LoadCdDirectory hook: every served loadedByName ped or clump
 // gets an extra-objects entry of its name bound to its glb in the virtual
 // image, replacing an entry of that name, and a texture dictionary slot of
-// its name bound to the same glb. Returns the number of models bound.
+// its name bound to its cooked file or to the same glb. Returns the number of
+// models bound.
 size_t BindNamedModels(const registry::Content& content);
 
 // Builds the model when its streaming resource is the glb of a named asset:

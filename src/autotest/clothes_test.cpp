@@ -8,6 +8,7 @@
 #include "game/clothes_addresses.h"
 #include "game/game_api.h"
 #include "game/rw_api.h"
+#include "game/test_addresses.h"
 
 #include <cstddef>
 #include <cstring>
@@ -22,8 +23,6 @@ using SetStatValueFunction = void(__cdecl*)(uint16_t, float);
 
 constexpr uint32_t kFnvOffset = 2166136261u;
 constexpr uint32_t kFnvPrime = 16777619u;
-// CEntity::m_pRwObject.
-constexpr size_t kEntityRwObject = 0x18;
 // The texture part of each model part (CClothes::GetDependentTexture).
 constexpr size_t kModelPartOfTexture[game::kClothesTextureParts] = {
     0, 1, 3, 4, SIZE_MAX, SIZE_MAX, SIZE_MAX, SIZE_MAX, SIZE_MAX,
@@ -162,7 +161,7 @@ Lines GeometryLines(const game::RpGeometry& geometry) {
 void DumpPlayer(const Outfit& outfit, void* player) {
     core::Log("--- clothes dump begin: %s ---", outfit.label);
     core::Log("stats fat=%s muscle=%s", Number(outfit.fat).c_str(), Number(outfit.muscle).c_str());
-    const auto* clump = Field<game::RpClump*>(player, kEntityRwObject);
+    const auto* clump = Field<game::RpClump*>(player, game::kEntityRwObject);
     const game::RpAtomic* atomic = clump ? FirstAtomic(clump) : nullptr;
     if (!atomic || !atomic->geometry) {
         core::Log("the player has no clump");

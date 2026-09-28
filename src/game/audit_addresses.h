@@ -17,17 +17,6 @@ inline constexpr core::PatternSite kCrtFopen = {"fopen", 0x8232D8,
 // CdStreamOpen(const char* path): a jump into the relocated Hoodlum body.
 inline constexpr core::PatternSite kCdStreamOpen = {"CdStreamOpen", 0x4067B0, "E9 ?? ?? ?? ??"};
 
-// CWorld::FindGroundZForCoord(float x, float y): sub esp,38h.
-inline constexpr core::PatternSite kFindGroundZ = {"CWorld::FindGroundZForCoord", 0x569660,
-                                                   "83 EC 38 8B 44 24 3C|E9 ?? ?? ?? ??"};
-// CCamera::Fade(float duration, uint16 direction) and
-// CCamera::SetCameraDirectlyBehindForFollowPed_CamOnAString(), __thiscall on
-// TheCamera (render_test_addresses.h); direction 0 fades in.
-inline constexpr core::PatternSite kCameraFade = {"CCamera::Fade", 0x50AC20, "E9 ?? ?? ?? ??"};
-inline constexpr core::PatternSite kCameraBehindPlayer = {
-    "CCamera::SetCameraDirectlyBehindForFollowPed_CamOnAString", 0x50BD40,
-    "56 8B F1 6A FF C6 46 1A 01|E9 ?? ?? ?? ??"};
-constexpr uint16_t kFadeIn = 0;
 // CGame::currArea: the interior the world shows (0 outside).
 constexpr uintptr_t kCurrentArea = 0xB72914;
 // CEntity::m_nAreaCode: the interior an entity is in.

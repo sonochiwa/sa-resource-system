@@ -6,6 +6,7 @@
 #include "autotest/txd_dump.h"
 #include "core/log.h"
 #include "game/addresses.h"
+#include "game/debug_addresses.h"
 #include "game/game_api.h"
 #include "game/object_api.h"
 #include "game/rw_api.h"
@@ -18,20 +19,6 @@
 namespace autotest {
 namespace {
 
-// C2dEffect: CVector position, uint8 type at 0x0C, the type's fields from 0x10.
-constexpr size_t k2dEffectType = 0x0C;
-constexpr size_t kFields = 0x10;
-// BreakInfo_t: position rule, then counts each followed by their arrays.
-constexpr size_t kBreakVertices = 0x04;
-constexpr size_t kBreakPositions = 0x08;
-constexpr size_t kBreakTexCoords = 0x0C;
-constexpr size_t kBreakColours = 0x10;
-constexpr size_t kBreakTriangles = 0x14;
-constexpr size_t kBreakTriangleData = 0x18;
-constexpr size_t kBreakTriangleMaterials = 0x1C;
-constexpr size_t kBreakMaterials = 0x20;
-constexpr size_t kBreakTextures = 0x24;
-constexpr size_t kBreakColourFloats = 0x30;
 constexpr size_t kRoadsignLineSize = 16;
 constexpr size_t kRoadsignLines = 4;
 
@@ -79,12 +66,12 @@ std::string TextureName(const uint8_t* effect, size_t offset) {
 }
 
 std::string RoadsignText(const uint8_t* effect) {
-    const auto* text = Read<const char*>(effect, kFields + 0x18);
+    const auto* text = Read<const char*>(effect, game::kRoadsignText);
     std::string lines;
     for (size_t i = 0; text && i < kRoadsignLines; ++i) {
         lines += "[" + std::string(text + i * kRoadsignLineSize, kRoadsignLineSize) + "]";
     }
-    return lines + (Read<const void*>(effect, kFields + 0x1C) ? " atomic" : " no atomic");
+    return lines + (Read<const void*>(effect, game::kRoadsignAtomic) ? " atomic" : " no atomic");
 }
 
 std::string EffectFields(const uint8_t* e, uint8_t type) {
@@ -133,7 +120,7 @@ Lines EffectLines(void* modelInfo) {
             lines.push_back("2dfx missing");
             continue;
         }
-        const uint8_t type = effect[k2dEffectType];
+        const uint8_t type = effect[game::k2dEffectType];
         lines.push_back(Format("2dfx type=%u pos=", type) + Floats(effect, 0, 3) + " " +
                         EffectFields(effect, type));
     }
@@ -175,14 +162,14 @@ Lines BreakableLines(const game::RpGeometry* geometry) {
     if (!info) {
         return {"breakable none"};
     }
-    const uint16_t vertices = Read<uint16_t>(info, kBreakVertices);
-    const uint16_t triangles = Read<uint16_t>(info, kBreakTriangles);
-    const uint16_t materials = Read<uint16_t>(info, kBreakMaterials);
-    const auto* positions = Read<const game::RwV3d*>(info, kBreakPositions);
-    const auto* uvs = Read<const game::RwTexCoords*>(info, kBreakTexCoords);
-    const auto* colours = Read<const game::RwRGBA*>(info, kBreakColours);
-    const auto* corners = Read<const uint16_t*>(info, kBreakTriangleData);
-    const auto* triangleMaterials = Read<const uint16_t*>(info, kBreakTriangleMaterials);
+    const uint16_t vertices = Read<uint16_t>(info, game::kBreakVertices);
+    const uint16_t triangles = Read<uint16_t>(info, game::kBreakTriangles);
+    const uint16_t materials = Read<uint16_t>(info, game::kBreakMaterials);
+    const auto* positions = Read<const game::RwV3d*>(info, game::kBreakPositions);
+    const auto* uvs = Read<const game::RwTexCoords*>(info, game::kBreakTexCoords);
+    const auto* colours = Read<const game::RwRGBA*>(info, game::kBreakColours);
+    const auto* corners = Read<const uint16_t*>(info, game::kBreakTriangleData);
+    const auto* triangleMaterials = Read<const uint16_t*>(info, game::kBreakTriangleMaterials);
     double sums[9] = {};
     for (size_t t = 0; t < triangles; ++t) {
         for (size_t c = 0; c < 3; ++c) {
@@ -208,8 +195,8 @@ Lines BreakableLines(const game::RpGeometry* geometry) {
     Lines lines = {Format("breakable rule=%u verts=%u tris=%u materials=%u corners=(",
                           Read<uint32_t>(info, 0), vertices, triangles, materials) +
                    averages + ")"};
-    const auto* textures = Read<game::RwTexture* const*>(info, kBreakTextures);
-    const auto* floats = Read<const float*>(info, kBreakColourFloats);
+    const auto* textures = Read<game::RwTexture* const*>(info, game::kBreakTextures);
+    const auto* floats = Read<const float*>(info, game::kBreakColourFloats);
     Lines fragments;
     for (size_t m = 0; m < materials; ++m) {
         size_t used = 0;

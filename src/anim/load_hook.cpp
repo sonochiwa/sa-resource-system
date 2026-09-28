@@ -4,6 +4,9 @@
 #include "anim/anp3_writer.h"
 #include "anim/anpk_writer.h"
 #include "anim/library.h"
+#include "cook/asset_stamps.h"
+#include "cook/cook_store.h"
+#include "cook/cooked_file.h"
 #include "core/file.h"
 #include "core/log.h"
 #include "core/pattern_hook.h"
@@ -12,6 +15,7 @@
 #include "game/rw_api.h"
 #include "game/rw_types.h"
 #include "registry/content_scan.h"
+#include "streaming/convert_hook.h"
 
 #include <algorithm>
 #include <cfloat>
@@ -24,7 +28,6 @@ namespace {
 
 using UncompressedList = const char (*)[32];
 using LoadAnimFileFunction = void(__cdecl*)(game::RwStream*, bool, UncompressedList);
-using ConvertBufferFunction = bool(__cdecl*)(uint8_t*, int32_t);
 using StreamReadFunction = uint32_t(__cdecl*)(game::RwStream*, void*, uint32_t);
 
 // Package header: four-character format and the size of the rest. A glb
@@ -40,14 +43,11 @@ constexpr size_t kAnpkNameOffset = 20;
 constexpr uint32_t kMaxPackageSize = 64u << 20;
 
 LoadAnimFileFunction g_loadAnimFile = nullptr;
-ConvertBufferFunction g_convertBuffer = nullptr;
 LoadObserver g_observer = nullptr;
 bool g_serve = false;
 // The block name of a package BuildCutscenePackage wrote, which the hook
 // loads unchanged once.
 std::string g_prebuilt;
-// The resource CStreaming::ConvertBufferToObject is converting, or -1.
-int32_t g_streamingId = -1;
 
 uint32_t ReadStream(game::RwStream* stream, void* buffer, uint32_t length) {
     return reinterpret_cast<StreamReadFunction>(game::kRwStreamRead.address)(stream, buffer,
@@ -85,9 +85,9 @@ std::string PackageName(const std::vector<uint8_t>& ifp) {
 }
 
 // Runs the game's loader over a package in memory.
-void LoadPackage(const std::vector<uint8_t>& package, bool compressed,
+void LoadPackage(const uint8_t* data, size_t size, bool compressed,
                  UncompressedList uncompressed) {
-    game::RwMemory memory = {package.data(), static_cast<uint32_t>(package.size())};
+    game::RwMemory memory = {data, static_cast<uint32_t>(size)};
     game::RwStream* stream = game::RwStreamOpen(game::kStreamMemory, game::kStreamRead, &memory);
     if (!stream) {
         core::Log("anim: cannot open a memory stream");
@@ -139,23 +139,75 @@ bool BuildPackage(const std::vector<uint8_t>& glb, const std::string& name, bool
     return written;
 }
 
-// A library whose glb cannot be built tries the lower layers' copies of its
-// asset, highest first, before the IFP (format.md 2.3).
-bool BuildFromLowerLayers(const registry::Asset* library, const std::string& name, bool anpk,
-                          std::vector<uint8_t>& package) {
-    for (size_t i = 0; library && i < library->lower.size(); ++i) {
-        const registry::LowerSource& source = library->lower[i];
-        std::vector<uint8_t> glb;
-        std::string error = "cannot read the glb";
+const std::wstring& CopyGlb(const registry::Asset& library, size_t copy) {
+    return copy == 0 ? library.glbPath : library.lower[copy - 1].glbPath;
+}
+
+const std::string& CopyLayer(const registry::Asset& library, size_t copy) {
+    return copy == 0 ? library.layerName : library.lower[copy - 1].layerName;
+}
+
+// A cooked package of a copy: the ANP3 or ANPK payload of its cooked file.
+bool LoadCookedCopy(const cook::Target& target, std::vector<uint8_t>& package) {
+    std::vector<uint8_t> cooked;
+    cook::CookedView view;
+    if (!cook::Load(target.name, target.stamp, cooked) ||
+        !cook::ReadCooked(cooked.data(), cooked.size(), view) ||
+        view.kind != cook::Kind::kAnimationPackage) {
+        return false;
+    }
+    package.assign(view.payload, view.payload + view.payloadSize);
+    return true;
+}
+
+// The package of a library from its copies, from `first` down: the current
+// copy is 0, the lower layers' copies follow, highest first (format.md 2.3).
+// A copy reads its cooked file, or builds from its glb and cooks it under its
+// own name; a copy that fails is marked so that later starts skip it. With a
+// streaming ID the copies are that block's cook targets.
+bool BuildFromCopies(const registry::Asset& library, const std::string& name, bool anpk,
+                     size_t first, int32_t streamingId, std::vector<uint8_t>& package) {
+    const registry::Content* content = registry::ActiveContent();
+    const std::vector<cook::Target> targets =
+        content ? cook::AssetTargets(*content, library, anpk ? "anpk" : "anp3", false)
+                : std::vector<cook::Target>();
+    for (size_t copy = first; copy <= library.lower.size(); ++copy) {
+        const cook::Target* target = copy < targets.size() ? &targets[copy] : nullptr;
         package.clear();
-        if (core::ReadWholeFile(source.glbPath, glb) &&
-            BuildPackage(glb, name, anpk, package, error)) {
-            core::Log("anim: %s: using the copy of layer %s", library->path.c_str(),
-                      source.layerName.c_str());
+        if (target && cook::Failed(*target)) {
+            // The block's cook target moves past the skipped copy as well.
+            if (streamingId >= 0) {
+                cook::FailTarget(streamingId);
+            }
+            continue;
+        }
+        if (target && LoadCookedCopy(*target, package)) {
             return true;
         }
-        core::Log("anim: %s (%s): %s", library->path.c_str(), source.layerName.c_str(),
+        std::vector<uint8_t> glb;
+        std::string error = "cannot read the glb";
+        if (core::ReadWholeFile(CopyGlb(library, copy), glb) &&
+            BuildPackage(glb, name, anpk, package, error)) {
+            if (copy > 0) {
+                core::Log("anim: %s: using the copy of layer %s", library.path.c_str(),
+                          CopyLayer(library, copy).c_str());
+            }
+            std::vector<uint8_t> file =
+                cook::WriteCooked(cook::Kind::kAnimationPackage, {}, package);
+            if (streamingId >= 0) {
+                cook::SaveTarget(streamingId, std::move(file));
+            } else if (target) {
+                cook::Save(target->name, target->stamp, std::move(file));
+            }
+            return true;
+        }
+        core::Log("anim: %s (%s): %s", library.path.c_str(), CopyLayer(library, copy).c_str(),
                   error.c_str());
+        if (streamingId >= 0) {
+            cook::FailTarget(streamingId);
+        } else if (target) {
+            cook::MarkFailed(*target);
+        }
     }
     package.clear();
     return false;
@@ -177,9 +229,10 @@ void LoadGlb(game::RwStream* stream, std::vector<uint8_t>& glb, bool compressed,
     }
     glb.insert(glb.end(), reinterpret_cast<const uint8_t*>(&length),
                reinterpret_cast<const uint8_t*>(&length) + sizeof(length));
-    const bool inRange = g_streamingId >= game::kIfpBase &&
-                         g_streamingId < game::kIfpBase + game::kAnimBlockCount;
-    const BoundBlock* block = inRange ? FindBoundBlock(g_streamingId - game::kIfpBase) : nullptr;
+    const int32_t streamingId = streaming::ConvertingId();
+    const bool inRange =
+        streamingId >= game::kIfpBase && streamingId < game::kIfpBase + game::kAnimBlockCount;
+    const BoundBlock* block = inRange ? FindBoundBlock(streamingId - game::kIfpBase) : nullptr;
     if (!block) {
         core::Log("anim: a glb reached the IFP loader outside a bound block; ignored");
         return;
@@ -188,15 +241,19 @@ void LoadGlb(game::RwStream* stream, std::vector<uint8_t>& glb, bool compressed,
     std::string error;
     if (ReadRest(stream, length, glb) &&
         BuildPackage(glb, block->name, false, package, error)) {
-        LoadPackage(package, compressed, uncompressed);
+        LoadPackage(package.data(), package.size(), compressed, uncompressed);
         Notify(block->name);
+        cook::SaveTarget(streamingId,
+                         cook::WriteCooked(cook::Kind::kAnimationPackage, {}, package));
         return;
     }
     core::Log("anim: %s: %s", block->name.c_str(),
               error.empty() ? "the glb is incomplete" : error.c_str());
-    if (BuildFromLowerLayers(FindServedLibrary(block->name.c_str()), block->name, false,
-                             package)) {
-        LoadPackage(package, compressed, uncompressed);
+    cook::FailTarget(streamingId);
+    const registry::Asset* library = FindServedLibrary(block->name.c_str());
+    if (library &&
+        BuildFromCopies(*library, block->name, false, block->copy + 1, streamingId, package)) {
+        LoadPackage(package.data(), package.size(), compressed, uncompressed);
         Notify(block->name);
         return;
     }
@@ -205,8 +262,28 @@ void LoadGlb(game::RwStream* stream, std::vector<uint8_t>& glb, bool compressed,
         core::Log("anim: %s: no IFP to fall back to; the block stays empty", block->name.c_str());
         return;
     }
-    LoadPackage(package, compressed, uncompressed);
+    LoadPackage(package.data(), package.size(), compressed, uncompressed);
     Notify(block->name);
+}
+
+// A streamed block bound to its cooked package: the game's loader reads it
+// from the stream as it would an IFP.
+bool LoadCooked(game::RwStream* stream, bool compressed, UncompressedList uncompressed) {
+    const uint8_t* data = nullptr;
+    size_t size = 0;
+    cook::CookedView view;
+    if (!game::MemoryStreamBytes(stream, data, size) || !cook::ReadCooked(data, size, view) ||
+        view.kind != cook::Kind::kAnimationPackage) {
+        return false;
+    }
+    game::RwStreamSkip(stream, static_cast<uint32_t>(view.payloadOffset));
+    g_loadAnimFile(stream, compressed, uncompressed);
+    const int32_t index = streaming::ConvertingId() - game::kIfpBase;
+    const BoundBlock* block = FindBoundBlock(index);
+    if (block) {
+        Notify(block->name);
+    }
+    return true;
 }
 
 // IFP data: ped.ifp at start-up, a cutscene, or a block no library serves.
@@ -221,36 +298,30 @@ void LoadIfp(game::RwStream* stream, std::vector<uint8_t>& ifp, bool compressed,
     const std::string name = PackageName(ifp);
     if (!g_prebuilt.empty() && _stricmp(g_prebuilt.c_str(), name.c_str()) == 0) {
         g_prebuilt.clear();
-        LoadPackage(ifp, compressed, uncompressed);
+        LoadPackage(ifp.data(), ifp.size(), compressed, uncompressed);
         Notify(name);
         return;
     }
     const registry::Asset* library = g_serve ? FindServedLibrary(name.c_str()) : nullptr;
     if (library) {
         const bool anpk = std::memcmp(ifp.data(), "ANPK", 4) == 0;
-        std::vector<uint8_t> glb;
         std::vector<uint8_t> package;
-        std::string error = "cannot read the glb";
-        if (core::ReadWholeFile(library->glbPath, glb) &&
-            BuildPackage(glb, name, anpk, package, error)) {
-            LoadPackage(package, compressed, uncompressed);
-            Notify(name);
-            return;
-        }
-        core::Log("anim: %s: %s", library->path.c_str(), error.c_str());
-        if (BuildFromLowerLayers(library, name, anpk, package)) {
-            LoadPackage(package, compressed, uncompressed);
+        if (BuildFromCopies(*library, name, anpk, 0, -1, package)) {
+            LoadPackage(package.data(), package.size(), compressed, uncompressed);
             Notify(name);
             return;
         }
         core::Log("anim: %s: loading the IFP", library->path.c_str());
     }
-    LoadPackage(ifp, compressed, uncompressed);
+    LoadPackage(ifp.data(), ifp.size(), compressed, uncompressed);
     Notify(name);
 }
 
 void __cdecl LoadAnimFileHook(game::RwStream* stream, bool compressed,
                               UncompressedList uncompressed) {
+    if (LoadCooked(stream, compressed, uncompressed)) {
+        return;
+    }
     std::vector<uint8_t> header(kHeaderSize);
     if (ReadStream(stream, header.data(), kHeaderSize) != kHeaderSize) {
         core::Log("anim: an animation package ends in its header");
@@ -261,14 +332,6 @@ void __cdecl LoadAnimFileHook(game::RwStream* stream, bool compressed,
     } else {
         LoadIfp(stream, header, compressed, uncompressed);
     }
-}
-
-bool __cdecl ConvertBufferToObjectHook(uint8_t* buffer, int32_t streamingId) {
-    const int32_t previous = g_streamingId;
-    g_streamingId = streamingId;
-    const bool converted = g_convertBuffer(buffer, streamingId);
-    g_streamingId = previous;
-    return converted;
 }
 
 }  // namespace
@@ -284,9 +347,7 @@ bool CreateAnimationHooks(bool serve) {
         core::Log("anim: hooks not installed");
         return false;
     }
-    if (serve && !core::CreatePatternHook(game::kConvertBufferToObject,
-                                          reinterpret_cast<void*>(&ConvertBufferToObjectHook),
-                                          reinterpret_cast<void**>(&g_convertBuffer))) {
+    if (serve && !streaming::CreateConvertHook()) {
         core::RemovePatternHook(game::kLoadAnimFile);
         core::Log("anim: hooks not installed");
         return false;
@@ -298,20 +359,25 @@ bool CreateAnimationHooks(bool serve) {
     return true;
 }
 
+std::vector<uint8_t> CookBlock(int32_t index) {
+    const BoundBlock* block = FindBoundBlock(index);
+    std::vector<uint8_t> glb;
+    std::vector<uint8_t> package;
+    std::string error;
+    if (!block || !core::ReadWholeFile(block->glbPath, glb) ||
+        !BuildPackage(glb, block->name, false, package, error)) {
+        return {};
+    }
+    return cook::WriteCooked(cook::Kind::kAnimationPackage, {}, package);
+}
+
 void SetLoadObserver(LoadObserver observer) {
     g_observer = observer;
 }
 
 bool BuildCutscenePackage(const char* name, std::vector<uint8_t>& package) {
     const registry::Asset* library = g_serve ? FindServedLibrary(name) : nullptr;
-    std::vector<uint8_t> glb;
-    std::string error = "cannot read the glb";
-    if (!library) {
-        return false;
-    }
-    if (!core::ReadWholeFile(library->glbPath, glb) ||
-        !BuildPackage(glb, library->modelName, true, package, error)) {
-        core::Log("anim: %s: %s", library->path.c_str(), error.c_str());
+    if (!library || !BuildFromCopies(*library, library->modelName, true, 0, -1, package)) {
         return false;
     }
     g_prebuilt = library->modelName;

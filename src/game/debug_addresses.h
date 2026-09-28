@@ -5,9 +5,9 @@
 #include <cstddef>
 #include <cstdint>
 
-// Debug autotest only: the sites and globals the autotest drives the frontend
-// and reads rasters and skins with (companion of game/addresses.h). The sites
-// are verified when the autotest starts.
+// Debug autotest only: the sites, globals and struct offsets the autotest uses
+// to drive the frontend and dump models (companion of game/addresses.h). The
+// sites are verified when the autotest starts.
 namespace game {
 
 using core::Site;
@@ -55,5 +55,40 @@ constexpr uintptr_t kD3D9RasterExtOffset = 0xB4E9E0;
 constexpr size_t kD3D9RasterFormat = 0x18;
 // rwRASTERLOCKREAD.
 constexpr int32_t kRasterLockRead = 0x02;
+
+// CColModel: CBoundingBox (min, max), CSphere (centre, radius), then
+// CCollisionData* at 0x2C.
+constexpr size_t kColDataPointer = 0x2C;
+// RxPipeline::pluginId and pluginData: the plugin that made the pipeline and
+// its variant (the skin plugin 0x116 with the skin type).
+constexpr size_t kPipelinePluginId = 0x2C;
+
+// C2dEffect: CVector position, uint8 type at 0x0C, the type's fields from
+// 0x10. A light (tEffectLight) has its colour there, then the distances,
+// flags, bytes and the corona and shadow texture pointers.
+constexpr size_t k2dEffectType = 0x0C;
+constexpr size_t k2dEffectFields = 0x10;
+constexpr size_t kLightColour = 0x10;
+constexpr size_t kLightDistances = 0x14;
+constexpr size_t kLightFlags = 0x24;
+constexpr size_t kLightBytes = 0x26;
+constexpr size_t kLightCoronaTexture = 0x30;
+constexpr size_t kLightShadowTexture = 0x34;
+// tEffectRoadsign: after the size, rotation and flags, the pointer to its
+// text lines and its atomic.
+constexpr size_t kRoadsignText = k2dEffectFields + 0x18;
+constexpr size_t kRoadsignAtomic = k2dEffectFields + 0x1C;
+
+// BreakInfo_t: position rule, then counts each followed by their arrays.
+constexpr size_t kBreakVertices = 0x04;
+constexpr size_t kBreakPositions = 0x08;
+constexpr size_t kBreakTexCoords = 0x0C;
+constexpr size_t kBreakColours = 0x10;
+constexpr size_t kBreakTriangles = 0x14;
+constexpr size_t kBreakTriangleData = 0x18;
+constexpr size_t kBreakTriangleMaterials = 0x1C;
+constexpr size_t kBreakMaterials = 0x20;
+constexpr size_t kBreakTextures = 0x24;
+constexpr size_t kBreakColourFloats = 0x30;
 
 }  // namespace game

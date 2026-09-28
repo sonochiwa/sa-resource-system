@@ -131,6 +131,8 @@
     <ClCompile Include="autotest\new_vehicle_test.cpp" />
     <ClCompile Include="autotest\object_dump.cpp" />
     <ClCompile Include="autotest\ped_dump.cpp" />
+    <ClCompile Include="autotest\perf_stats.cpp" />
+    <ClCompile Include="autotest\perf_test.cpp" />
     <ClCompile Include="autotest\render_test.cpp" />
     <ClCompile Include="autotest\screenshot.cpp" />
     <ClCompile Include="autotest\txd_dump.cpp" />
@@ -148,6 +150,7 @@
     <ClCompile Include="collision\col_entry.cpp" />
     <ClCompile Include="collision\collision_cache.cpp" />
     <ClCompile Include="collision\glb_collision.cpp" />
+    <ClCompile Include="core\byte_stream.cpp" />
     <ClCompile Include="core\call_redirect.cpp" />
     <ClCompile Include="core\code_patch.cpp" />
     <ClCompile Include="core\file.cpp" />
@@ -176,6 +179,7 @@
       <ObjectFileName>$(IntDir)cgltf_%(Filename).obj</ObjectFileName>
     </ClCompile>
     <ClCompile Include="model\clump_builder.cpp" />
+    <ClCompile Include="model\clump_record.cpp" />
     <ClCompile Include="model\colour_space.cpp" />
     <ClCompile Include="model\extras.cpp" />
     <ClCompile Include="model\geometry_builder.cpp" />
@@ -183,6 +187,7 @@
     <ClCompile Include="model\material_builder.cpp" />
     <ClCompile Include="model\mesh_data.cpp" />
     <ClCompile Include="model\pbr_spec.cpp" />
+    <ClCompile Include="model\record_clump.cpp" />
     <ClCompile Include="model\tangents.cpp" />
     <ClCompile Include="model\transform.cpp" />
     <ClCompile Include="model\uv_animations.cpp" />
@@ -218,6 +223,7 @@
     <ClCompile Include="render\scene_lighting.cpp" />
     <ClCompile Include="render\shader_set.cpp" />
     <ClCompile Include="render\skin_draw.cpp" />
+    <ClCompile Include="streaming\convert_hook.cpp" />
     <ClCompile Include="streaming\streaming_hooks.cpp" />
     <ClCompile Include="texture\bcn_encoder.cpp" />
     <ClCompile Include="texture\cache_key.cpp" />
@@ -246,6 +252,7 @@
     <ClCompile Include="vehicle\vehicle_effects.cpp" />
     <ClCompile Include="vehicle\vehicle_loader.cpp" />
     <ClCompile Include="vehicle\vehicle_materials.cpp" />
+    <ClCompile Include="vehicle\vehicle_record.cpp" />
     <ClCompile Include="vehicle\vehicle_tree.cpp" />
     <ClCompile Include="vfs\content_index.cpp" />
     <ClCompile Include="vfs\data_binding.cpp" />
@@ -291,6 +298,10 @@
     <ClCompile Include="cutscene\clump_plan.cpp" />
     <ClCompile Include="cutscene\cutscene_files.cpp" />
     <ClCompile Include="cutscene\named_models.cpp" />
+    <ClCompile Include="cook\asset_stamps.cpp" />
+    <ClCompile Include="cook\background_cook.cpp" />
+    <ClCompile Include="cook\cook_store.cpp" />
+    <ClCompile Include="cook\cooked_file.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="autotest\cutscene_dump.h" />
@@ -298,6 +309,8 @@
     <ClInclude Include="autotest\new_vehicle_test.h" />
     <ClInclude Include="autotest\object_dump.h" />
     <ClInclude Include="autotest\ped_dump.h" />
+    <ClInclude Include="autotest\perf_stats.h" />
+    <ClInclude Include="autotest\perf_test.h" />
     <ClInclude Include="autotest\render_test.h" />
     <ClInclude Include="autotest\screenshot.h" />
     <ClInclude Include="collision\col_entry.h" />
@@ -305,6 +318,8 @@
     <ClInclude Include="collision\glb_collision.h" />
     <ClInclude Include="core\call_redirect.h" />
     <ClInclude Include="game\object_api.h" />
+    <ClInclude Include="model\clump_record.h" />
+    <ClInclude Include="model\record_clump.h" />
     <ClInclude Include="model\uv_animations.h" />
     <ClInclude Include="object\object_breakable.h" />
     <ClInclude Include="object\object_effects.h" />
@@ -319,6 +334,7 @@
     <ClInclude Include="ped\ped_skeleton.h" />
     <ClInclude Include="ped\skin_stream.h" />
     <ClInclude Include="resource.h" />
+    <ClInclude Include="streaming\convert_hook.h" />
     <ClInclude Include="streaming\streaming_hooks.h" />
     <ClInclude Include="version.h" />
     <ClInclude Include="anim\anim_blocks.h" />
@@ -350,6 +366,7 @@
     <ClInclude Include="clothes\clothes_loader.h" />
     <ClInclude Include="clothes\clothes_plan.h" />
     <ClInclude Include="clothes\clothes_texture.h" />
+    <ClInclude Include="core\byte_stream.h" />
     <ClInclude Include="core\call_redirect.h" />
     <ClInclude Include="core\code_patch.h" />
     <ClInclude Include="core\file.h" />
@@ -440,6 +457,7 @@
     <ClInclude Include="vehicle\vehicle_effects.h" />
     <ClInclude Include="vehicle\vehicle_loader.h" />
     <ClInclude Include="vehicle\vehicle_materials.h" />
+    <ClInclude Include="vehicle\vehicle_record.h" />
     <ClInclude Include="vehicle\vehicle_tree.h" />
     <ClInclude Include="vfs\content_index.h" />
     <ClInclude Include="vfs\data_binding.h" />
@@ -460,6 +478,10 @@
     <ClInclude Include="cutscene\clump_plan.h" />
     <ClInclude Include="cutscene\cutscene_files.h" />
     <ClInclude Include="cutscene\named_models.h" />
+    <ClInclude Include="cook\asset_stamps.h" />
+    <ClInclude Include="cook\background_cook.h" />
+    <ClInclude Include="cook\cook_store.h" />
+    <ClInclude Include="cook\cooked_file.h" />
   </ItemGroup>
   <ItemGroup>
     <FxCompile Include="render\shaders\pbr.ps.hlsl">

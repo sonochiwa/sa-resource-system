@@ -1,5 +1,6 @@
 #pragma once
 
+#include "game/rw_types.h"
 #include "registry/asset.h"
 
 #include <cstdint>
@@ -10,6 +11,9 @@ namespace object {
 // the model ID, or nullptr.
 const registry::Asset* ServedObject(int32_t modelId);
 
+// Both loaders read the glb from the stream when the streaming code has read
+// it there, and from its file otherwise.
+
 // Loads an objs or tobj model from its asset instead of the DFF, as
 // CFileLoader::LoadAtomicFile would: the model's atomic and, for damageable
 // models, the damaged atomic are built from the glb (2dfx, breakable
@@ -17,13 +21,13 @@ const registry::Asset* ServedObject(int32_t modelId);
 // the model info through SetRelatedModelInfoCB. The collision stays the one
 // the COL archives give the model. False, with nothing changed, when the
 // model has no asset or the asset fails; the caller then reads the DFF.
-bool LoadAtomicModel(int32_t modelId);
+bool LoadAtomicModel(int32_t modelId, game::RwStream* stream);
 
 // Loads an anim or hier model or a weapon from its asset instead of the DFF:
 // the frame tree and atomics are built from the glb and passed to the model
 // info's SetClump, as CFileLoader::LoadClumpFile does. The engine's shared
 // collision of weapons and hier clumps stays.
-bool LoadClumpModel(int32_t modelId);
+bool LoadClumpModel(int32_t modelId, game::RwStream* stream);
 
 // True when the model was last built from its content asset.
 bool LoadedFromAsset(int32_t modelId);

@@ -11,6 +11,9 @@
 // The resolved view of all layers: which physical file a logical path means.
 namespace vfs {
 
+// Every directory listing of the layers, read ahead on several threads.
+struct DirectoryListings;
+
 struct FileEntry {
     // Logical path in the case found on disk.
     std::string path;
@@ -64,9 +67,11 @@ public:
     bool LogicalPathOf(const std::wstring& physical, std::string& path) const;
 
 private:
-    void WalkLayer(uint32_t layer, const std::wstring& directory, const std::string& prefix,
+    void WalkLayer(const DirectoryListings& listings, uint32_t layer,
+                   const std::wstring& directory, const std::string& prefix,
                    std::vector<std::string>& notes);
-    void AddAssetSource(uint32_t layer, const std::wstring& directory, const std::string& path,
+    void AddAssetSource(const DirectoryListings& listings, uint32_t layer,
+                        const std::wstring& directory, const std::string& path,
                         std::vector<std::string>& notes);
     void HideFilesInsideAssets(std::vector<std::string>& notes);
 

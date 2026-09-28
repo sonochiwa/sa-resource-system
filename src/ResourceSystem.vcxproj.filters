@@ -13,6 +13,9 @@
     <Filter Include="collision">
       <UniqueIdentifier>{7A3E1C52-9B4D-4F2A-8E61-2C5D7B9F0A13}</UniqueIdentifier>
     </Filter>
+    <Filter Include="cook">
+      <UniqueIdentifier>{6C1D2E3F-4A5B-4C6D-8E7F-9A0B1C2D3E4F}</UniqueIdentifier>
+    </Filter>
     <Filter Include="core">
       <UniqueIdentifier>{21F4730A-AB52-510C-8870-A88E1CCDEE7D}</UniqueIdentifier>
     </Filter>
@@ -148,6 +151,12 @@
     <ClCompile Include="autotest\ped_dump.cpp">
       <Filter>autotest</Filter>
     </ClCompile>
+    <ClCompile Include="autotest\perf_stats.cpp">
+      <Filter>autotest</Filter>
+    </ClCompile>
+    <ClCompile Include="autotest\perf_test.cpp">
+      <Filter>autotest</Filter>
+    </ClCompile>
     <ClCompile Include="autotest\render_test.cpp">
       <Filter>autotest</Filter>
     </ClCompile>
@@ -198,6 +207,9 @@
     </ClCompile>
     <ClCompile Include="collision\glb_collision.cpp">
       <Filter>collision</Filter>
+    </ClCompile>
+    <ClCompile Include="core\byte_stream.cpp">
+      <Filter>core</Filter>
     </ClCompile>
     <ClCompile Include="core\call_redirect.cpp">
       <Filter>core</Filter>
@@ -268,6 +280,9 @@
     <ClCompile Include="model\clump_builder.cpp">
       <Filter>model</Filter>
     </ClCompile>
+    <ClCompile Include="model\clump_record.cpp">
+      <Filter>model</Filter>
+    </ClCompile>
     <ClCompile Include="model\colour_space.cpp">
       <Filter>model</Filter>
     </ClCompile>
@@ -287,6 +302,9 @@
       <Filter>model</Filter>
     </ClCompile>
     <ClCompile Include="model\pbr_spec.cpp">
+      <Filter>model</Filter>
+    </ClCompile>
+    <ClCompile Include="model\record_clump.cpp">
       <Filter>model</Filter>
     </ClCompile>
     <ClCompile Include="model\tangents.cpp">
@@ -394,6 +412,9 @@
     <ClCompile Include="render\skin_draw.cpp">
       <Filter>render</Filter>
     </ClCompile>
+    <ClCompile Include="streaming\convert_hook.cpp">
+      <Filter>streaming</Filter>
+    </ClCompile>
     <ClCompile Include="streaming\streaming_hooks.cpp">
       <Filter>streaming</Filter>
     </ClCompile>
@@ -461,6 +482,9 @@
       <Filter>vehicle</Filter>
     </ClCompile>
     <ClCompile Include="vehicle\vehicle_materials.cpp">
+      <Filter>vehicle</Filter>
+    </ClCompile>
+    <ClCompile Include="vehicle\vehicle_record.cpp">
       <Filter>vehicle</Filter>
     </ClCompile>
     <ClCompile Include="vehicle\vehicle_tree.cpp">
@@ -538,6 +562,18 @@
     <ClCompile Include="cutscene\named_models.cpp">
       <Filter>cutscene</Filter>
     </ClCompile>
+    <ClCompile Include="cook\asset_stamps.cpp">
+      <Filter>cook</Filter>
+    </ClCompile>
+    <ClCompile Include="cook\background_cook.cpp">
+      <Filter>cook</Filter>
+    </ClCompile>
+    <ClCompile Include="cook\cook_store.cpp">
+      <Filter>cook</Filter>
+    </ClCompile>
+    <ClCompile Include="cook\cooked_file.cpp">
+      <Filter>cook</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="autotest\cutscene_dump.h">
@@ -553,6 +589,12 @@
       <Filter>autotest</Filter>
     </ClInclude>
     <ClInclude Include="autotest\ped_dump.h">
+      <Filter>autotest</Filter>
+    </ClInclude>
+    <ClInclude Include="autotest\perf_stats.h">
+      <Filter>autotest</Filter>
+    </ClInclude>
+    <ClInclude Include="autotest\perf_test.h">
       <Filter>autotest</Filter>
     </ClInclude>
     <ClInclude Include="autotest\render_test.h">
@@ -575,6 +617,12 @@
     </ClInclude>
     <ClInclude Include="game\object_api.h">
       <Filter>game</Filter>
+    </ClInclude>
+    <ClInclude Include="model\clump_record.h">
+      <Filter>model</Filter>
+    </ClInclude>
+    <ClInclude Include="model\record_clump.h">
+      <Filter>model</Filter>
     </ClInclude>
     <ClInclude Include="model\uv_animations.h">
       <Filter>model</Filter>
@@ -616,6 +664,9 @@
       <Filter>ped</Filter>
     </ClInclude>
     <ClInclude Include="resource.h" />
+    <ClInclude Include="streaming\convert_hook.h">
+      <Filter>streaming</Filter>
+    </ClInclude>
     <ClInclude Include="streaming\streaming_hooks.h">
       <Filter>streaming</Filter>
     </ClInclude>
@@ -706,6 +757,9 @@
     </ClInclude>
     <ClInclude Include="clothes\clothes_texture.h">
       <Filter>clothes</Filter>
+    </ClInclude>
+    <ClInclude Include="core\byte_stream.h">
+      <Filter>core</Filter>
     </ClInclude>
     <ClInclude Include="core\call_redirect.h">
       <Filter>core</Filter>
@@ -977,6 +1031,9 @@
     <ClInclude Include="vehicle\vehicle_materials.h">
       <Filter>vehicle</Filter>
     </ClInclude>
+    <ClInclude Include="vehicle\vehicle_record.h">
+      <Filter>vehicle</Filter>
+    </ClInclude>
     <ClInclude Include="vehicle\vehicle_tree.h">
       <Filter>vehicle</Filter>
     </ClInclude>
@@ -1036,6 +1093,18 @@
     </ClInclude>
     <ClInclude Include="cutscene\named_models.h">
       <Filter>cutscene</Filter>
+    </ClInclude>
+    <ClInclude Include="cook\asset_stamps.h">
+      <Filter>cook</Filter>
+    </ClInclude>
+    <ClInclude Include="cook\background_cook.h">
+      <Filter>cook</Filter>
+    </ClInclude>
+    <ClInclude Include="cook\cook_store.h">
+      <Filter>cook</Filter>
+    </ClInclude>
+    <ClInclude Include="cook\cooked_file.h">
+      <Filter>cook</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

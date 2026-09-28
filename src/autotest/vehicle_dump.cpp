@@ -6,6 +6,7 @@
 #include "autotest/txd_dump.h"
 #include "core/log.h"
 #include "game/addresses.h"
+#include "game/debug_addresses.h"
 #include "game/game_api.h"
 #include "game/rw_api.h"
 
@@ -14,15 +15,6 @@
 namespace autotest {
 namespace {
 
-// C2dEffect: CVector position, uint8 type at 0x0C, the light fields from
-// 0x10 (tEffectLight) and the corona and shadow texture pointers.
-constexpr size_t k2dEffectType = 0x0C;
-constexpr size_t kLightColour = 0x10;
-constexpr size_t kLightDistances = 0x14;
-constexpr size_t kLightFlags = 0x24;
-constexpr size_t kLightBytes = 0x26;
-constexpr size_t kLightCoronaTexture = 0x30;
-constexpr size_t kLightShadowTexture = 0x34;
 constexpr uint8_t k2dEffectLight = 0;
 
 template <typename T>
@@ -39,23 +31,23 @@ const char* TextureName(const uint8_t* effect, size_t offset) {
 
 std::string EffectLine(const uint8_t* effect) {
     const game::RwV3d position = Read<game::RwV3d>(effect, 0);
-    const uint8_t type = effect[k2dEffectType];
+    const uint8_t type = effect[game::k2dEffectType];
     std::string line = Format("2dfx type=%u pos=", type) + Vector(position);
     if (type != k2dEffectLight) {
         return line;
     }
-    const uint8_t* c = effect + kLightColour;
+    const uint8_t* c = effect + game::kLightColour;
     line += Format(" rgba=%u,%u,%u,%u dist=", c[0], c[1], c[2], c[3]);
     for (size_t i = 0; i < 4; ++i) {
-        line += (i ? "," : "") + Number(Read<float>(effect, kLightDistances + i * 4));
+        line += (i ? "," : "") + Number(Read<float>(effect, game::kLightDistances + i * 4));
     }
-    const uint8_t* b = effect + kLightBytes;
+    const uint8_t* b = effect + game::kLightBytes;
     line += Format(" flags=0x%04X flash=%u refl=%u flare=%u shadow=%u,%d dir=%d,%d,%d",
-                   Read<uint16_t>(effect, kLightFlags), b[0], b[1], b[2], b[3],
+                   Read<uint16_t>(effect, game::kLightFlags), b[0], b[1], b[2], b[3],
                    static_cast<int8_t>(b[4]), static_cast<int8_t>(b[5]),
                    static_cast<int8_t>(b[6]), static_cast<int8_t>(b[7]));
-    return line + Format(" corona=%s shadowtex=%s", TextureName(effect, kLightCoronaTexture),
-                         TextureName(effect, kLightShadowTexture));
+    return line + Format(" corona=%s shadowtex=%s", TextureName(effect, game::kLightCoronaTexture),
+                         TextureName(effect, game::kLightShadowTexture));
 }
 
 Lines EffectLines(void* modelInfo) {
@@ -97,12 +89,20 @@ Lines StructureLines(void* modelInfo) {
     }
     for (size_t i = 0; i < game::kStructUpgradeCount; ++i) {
         const uint8_t* upgrade = structure + game::kStructUpgrades + i * game::kUpgradeSize;
+        // CVehicleStructure's constructor only sets the parent to -1; the game
+        // never reads the position of such a slot, whose memory holds whatever
+        // the heap left there.
+        const int32_t parent = Read<int32_t>(upgrade, game::kUpgradeParent);
+        if (parent < 0) {
+            lines.push_back(Format("upgrade %u unused", static_cast<unsigned>(i)));
+            continue;
+        }
         const game::RwV3d imaginary = Read<game::RwV3d>(upgrade, game::kUpgradeRotation);
         const float real = Read<float>(upgrade, game::kUpgradeRotation + sizeof(game::RwV3d));
         lines.push_back(Format("upgrade %u ", static_cast<unsigned>(i)) +
                         Vector(Read<game::RwV3d>(upgrade, 0)) + " rot=" + Vector(imaginary) +
                         "," + Number(real) +
-                        Format(" parent=%d", Read<int32_t>(upgrade, game::kUpgradeParent)));
+                        Format(" parent=%d", parent));
     }
     for (uint8_t i = 0; i < structure[game::kStructNumExtras]; ++i) {
         const auto* atomic = Read<const game::RpAtomic*>(

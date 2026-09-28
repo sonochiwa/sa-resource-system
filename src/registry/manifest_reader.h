@@ -26,4 +26,9 @@ bool ReadAssetSource(const vfs::AssetEntry& entry, size_t sourceIndex,
                      const std::vector<vfs::Layer>& layers, vfs::IndexCache& cache,
                      ManifestRead& read, std::string& error);
 
+// Reads every source's asset.json that the index cache lacks, on several
+// threads, into the cache, so a start without a usable cache does not open
+// thousands of small files one after another.
+void PrefetchManifests(const vfs::FileIndex& index, vfs::IndexCache& cache);
+
 }  // namespace registry

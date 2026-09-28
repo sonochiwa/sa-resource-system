@@ -96,6 +96,7 @@
     <ClCompile Include="ResourceSystemTests.cpp" />
     <ClCompile Include="ped_tests.cpp" />
     <ClCompile Include="registry_tests.cpp" />
+    <ClCompile Include="record_tests.cpp" />
     <ClCompile Include="render_tests.cpp" />
     <ClCompile Include="test_support.cpp" />
     <ClCompile Include="ui_tests.cpp" />
@@ -114,6 +115,8 @@
       <PreprocessorDefinitions>CGLTF_IMPLEMENTATION;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ObjectFileName>$(IntDir)cgltf_%(Filename).obj</ObjectFileName>
     </ClCompile>
+    <ClCompile Include="..\src\model\clump_record.cpp" />
+    <ClCompile Include="..\src\core\byte_stream.cpp" />
     <ClCompile Include="..\src\limits\handling_values.cpp" />
     <ClCompile Include="..\src\model\pbr_spec.cpp" />
     <ClCompile Include="..\src\model\tangents.cpp" />
@@ -202,6 +205,7 @@
     <ClInclude Include="ped_tests.h" />
     <ClInclude Include="model_tests.h" />
     <ClInclude Include="registry_tests.h" />
+    <ClInclude Include="record_tests.h" />
     <ClInclude Include="render_tests.h" />
     <ClInclude Include="test_support.h" />
     <ClInclude Include="ui_tests.h" />

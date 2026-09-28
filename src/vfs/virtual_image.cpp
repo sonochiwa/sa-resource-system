@@ -11,7 +11,7 @@
 #include <algorithm>
 #include <cstring>
 #include <map>
-#include <set>
+#include <mutex>
 #include <vector>
 
 namespace vfs {
@@ -30,8 +30,11 @@ struct ArchiveEntry {
 };
 
 std::vector<StreamedFile> g_files;
-std::set<int32_t> g_bound;
+std::vector<HANDLE> g_handles;
+std::map<int32_t, uint32_t> g_offsetOf;
 std::map<int32_t, ArchiveEntry> g_archiveEntries;
+// Guards the bindings: the background cooker asks whether a slot is bound.
+std::recursive_mutex g_bindings;
 uint8_t g_slot = 0;
 uint32_t g_fileIndex = 0;
 uint32_t g_largest = 0;
@@ -48,6 +51,37 @@ uint8_t* StreamingFile(size_t slot) {
 template <typename T>
 T& At(uint8_t* base, size_t offset) {
     return *reinterpret_cast<T*>(base + offset);
+}
+
+// CStreamingInfo keeps the size in sectors; larger files are refused.
+uint32_t SectorsOf(const std::wstring& physical, uint64_t size) {
+    constexpr uint64_t kMaxSectors = 0xFFFF;
+    const uint64_t sectors =
+        std::max<uint64_t>(1, (size + game::kSectorSize - 1) / game::kSectorSize);
+    if (sectors > kMaxSectors) {
+        core::Log("vfs: %s is too large to stream", core::Narrow(physical).c_str());
+        return 0;
+    }
+    return static_cast<uint32_t>(sectors);
+}
+
+void PointAt(int32_t streamingId, uint32_t offset, uint32_t sectors) {
+    uint8_t* info = StreamingInfo(streamingId);
+    At<int16_t>(info, game::kInfoNextOnCd) = -1;
+    At<uint8_t>(info, game::kInfoImage) = g_slot;
+    At<uint32_t>(info, game::kInfoCdPosition) = offset;
+    At<uint32_t>(info, game::kInfoCdSize) = sectors;
+}
+
+// A read batch follows the successor links on the CD; a resource that moves
+// to the virtual image while the game runs must be nobody's successor.
+void CutLinksTo(int32_t streamingId) {
+    for (int32_t id = 0; id < game::kStreamingInfoCount; ++id) {
+        int16_t& next = At<int16_t>(StreamingInfo(id), game::kInfoNextOnCd);
+        if (next == streamingId) {
+            next = -1;
+        }
+    }
 }
 
 // Reads the archive entry a resource had before it was bound, whole.
@@ -137,17 +171,15 @@ uint32_t VirtualFileIndex() {
 }
 
 uint32_t BindFile(int32_t streamingId, const std::wstring& physical, uint64_t size) {
+    std::lock_guard<std::recursive_mutex> lock(g_bindings);
     if (!g_reserved || streamingId < 0 || streamingId >= game::kStreamingInfoCount ||
-        g_bound.count(streamingId) != 0) {
+        g_offsetOf.count(streamingId) != 0) {
         return 0;
     }
-    const uint64_t sectors64 = std::max<uint64_t>(1, (size + game::kSectorSize - 1) /
-                                                        game::kSectorSize);
-    if (sectors64 > 0xFFFF) {
-        core::Log("vfs: %s is too large to stream", core::Narrow(physical).c_str());
+    const uint32_t sectors = SectorsOf(physical, size);
+    if (sectors == 0) {
         return 0;
     }
-    const uint32_t sectors = static_cast<uint32_t>(sectors64);
     uint8_t* info = StreamingInfo(streamingId);
     const uint32_t archiveSectors = At<uint32_t>(info, game::kInfoCdSize);
     if (archiveSectors != 0) {
@@ -155,14 +187,44 @@ uint32_t BindFile(int32_t streamingId, const std::wstring& physical, uint64_t si
                                          At<uint32_t>(info, game::kInfoCdPosition),
                                          archiveSectors};
     }
-    At<int16_t>(info, game::kInfoNextOnCd) = -1;
-    At<uint8_t>(info, game::kInfoImage) = g_slot;
-    At<uint32_t>(info, game::kInfoCdPosition) = static_cast<uint32_t>(g_files.size());
-    At<uint32_t>(info, game::kInfoCdSize) = sectors;
+    const auto offset = static_cast<uint32_t>(g_files.size());
+    PointAt(streamingId, offset, sectors);
     g_files.push_back({physical, size, streamingId});
-    g_bound.insert(streamingId);
+    g_handles.push_back(INVALID_HANDLE_VALUE);
+    g_offsetOf[streamingId] = offset;
     g_largest = std::max(g_largest, sectors);
     return sectors;
+}
+
+bool RebindFile(int32_t streamingId, const std::wstring& physical, uint64_t size) {
+    std::lock_guard<std::recursive_mutex> lock(g_bindings);
+    if (!g_reserved || streamingId < 0 || streamingId >= game::kStreamingInfoCount) {
+        return true;
+    }
+    const uint8_t state = At<uint8_t>(StreamingInfo(streamingId), game::kInfoLoadState);
+    if (state == game::kLoadStateReading || state == game::kLoadStateFinishing) {
+        return false;
+    }
+    const uint32_t sectors = SectorsOf(physical, size);
+    const uint32_t buffer = *reinterpret_cast<const uint32_t*>(game::kStreamingBufferSize);
+    if (sectors == 0 || sectors > buffer) {
+        return true;
+    }
+    const auto found = g_offsetOf.find(streamingId);
+    if (found == g_offsetOf.end()) {
+        CutLinksTo(streamingId);
+        BindFile(streamingId, physical, size);
+        return true;
+    }
+    const uint32_t offset = found->second;
+    if (g_handles[offset] != INVALID_HANDLE_VALUE) {
+        CloseHandle(g_handles[offset]);
+        g_handles[offset] = INVALID_HANDLE_VALUE;
+    }
+    g_files[offset].physical = physical;
+    g_files[offset].size = size;
+    PointAt(streamingId, offset, sectors);
+    return true;
 }
 
 uint32_t AddFile(const std::wstring& physical, uint64_t size, uint32_t& sectors) {
@@ -173,6 +235,7 @@ uint32_t AddFile(const std::wstring& physical, uint64_t size, uint32_t& sectors)
     }
     sectors = static_cast<uint32_t>(sectors64);
     g_files.push_back({physical, size, -1});
+    g_handles.push_back(INVALID_HANDLE_VALUE);
     g_largest = std::max(g_largest, sectors);
     return static_cast<uint32_t>(g_files.size() - 1);
 }
@@ -181,8 +244,32 @@ const StreamedFile* FileAt(uint32_t offset) {
     return offset < g_files.size() ? &g_files[offset] : nullptr;
 }
 
+HANDLE OpenFileAt(uint32_t offset) {
+    if (offset >= g_files.size()) {
+        return INVALID_HANDLE_VALUE;
+    }
+    HANDLE& handle = g_handles[offset];
+    if (handle != INVALID_HANDLE_VALUE) {
+        return handle;
+    }
+    // The CdStream thread reads with the flags it opened the IMG archives
+    // with. The file stays open for the session; sharing lets tools rewrite
+    // content and the cook store replace its files meanwhile.
+    const DWORD flags = *reinterpret_cast<const DWORD*>(game::kStreamFileCreateFlags);
+    handle = CreateFileW(g_files[offset].physical.c_str(), GENERIC_READ,
+                         FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+                         OPEN_EXISTING, flags | FILE_ATTRIBUTE_READONLY | FILE_FLAG_RANDOM_ACCESS,
+                         nullptr);
+    if (handle == INVALID_HANDLE_VALUE) {
+        core::Log("vfs: cannot open %s (error %lu)", core::Narrow(g_files[offset].physical).c_str(),
+                  GetLastError());
+    }
+    return handle;
+}
+
 bool IsBound(int32_t streamingId) {
-    return g_bound.count(streamingId) != 0;
+    std::lock_guard<std::recursive_mutex> lock(g_bindings);
+    return g_offsetOf.count(streamingId) != 0;
 }
 
 bool LoadArchiveEntry(int32_t streamingId, const std::function<bool(game::RwStream*)>& load) {
@@ -207,7 +294,6 @@ bool LoadFromMemory(std::vector<uint8_t>& bytes,
     game::RwStreamClose(stream, &memory);
     return loaded;
 }
-
 
 size_t BoundFileCount() {
     return g_files.size();

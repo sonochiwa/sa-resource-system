@@ -95,10 +95,6 @@ inline constexpr auto kDeleteCutsceneData =
 // sub esp,8; push ebx; mov ebx,[esp+10h]; push ebp.
 inline constexpr auto kRequestSpecialModel =
     Site("CStreaming::RequestSpecialModel", 0x409D10, "\x83\xEC\x08\x53\x8B\x5C\x24\x10\x55");
-// CTheScripts::Process(): mov al,[...]; sub esp,10h. Skipped while the test
-// drives the cutscene manager, so the opening mission's script does not.
-inline constexpr auto kScriptsProcess =
-    Site("CTheScripts::Process", 0x46A000, "\xA0\x88\x30\xA4\x00\x83\xEC\x10");
 
 // CCutsceneMgr state: ms_cutsceneLoadStatus (0 not loaded, 1 loading, 2
 // loaded), ms_animLoaded, dataFileLoaded, ms_cutsceneTimerS (ms_running is in
