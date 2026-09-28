@@ -31,7 +31,8 @@ upgrade parts are still read from the game's own files.
 - Draws materials with metallic, roughness, normal, occlusion or emission
   data with physically based shading; every other material keeps the stock
   look.
-- Compresses new textures once and keeps them in `cache`.
+- Compresses new textures and builds models, texture dictionaries and
+  animations once, and keeps the results in `cache` for later starts.
 - Verifies the bytes it replaces before writing and refuses to patch any
   other executable.
 

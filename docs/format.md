@@ -960,6 +960,10 @@ texture:
 - Textures are compressed when first loaded and kept in `cache/textures/`;
   converted vanilla textures are already in the cache and load exactly as in
   the vanilla game.
+- Built models, texture dictionaries, animation packages and collision are
+  kept in `cache/cooked/` and built again when an asset's files or the
+  plugin change. A copy of an asset that fails to build is remembered and
+  skipped, in favour of the next lower copy, until its files change.
 
 ### 13.3 Loose PNG files
 
