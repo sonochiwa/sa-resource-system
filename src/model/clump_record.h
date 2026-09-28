@@ -13,7 +13,10 @@
 // glb once: the frames, and per atomic the mesh, the materials and the
 // plugin streams. The record is what a model's cooked file stores, so a
 // streamed model is built with the same RenderWare calls from the same data
-// without reading its glb again.
+// without reading its glb again. Every field of MeshData, MaterialSpec and
+// FrameSpec that CreateGeometry, CreateMaterial or CreateClump reads must be
+// written here (clump_record.cpp); the vehicle autotest's cooked run shows a
+// missing one.
 namespace model {
 
 struct GeometryRecord {

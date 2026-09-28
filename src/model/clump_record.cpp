@@ -20,6 +20,7 @@ void WriteEnvMap(const EnvMapExtras& env, core::ByteWriter& writer) {
     writer.String(env.texture);
     writer.Value(env.coefficient);
     WriteFlag(writer, env.frameBufferAlpha);
+    WriteFlag(writer, env.reflection);
     writer.Value(env.scale);
     writer.Value(env.transScale);
     writer.Value(env.shininess);
@@ -28,8 +29,8 @@ void WriteEnvMap(const EnvMapExtras& env, core::ByteWriter& writer) {
 bool ReadEnvMap(core::ByteReader& reader, EnvMapExtras& env) {
     return ReadFlag(reader, env.present) && reader.String(env.mode) &&
            reader.String(env.texture) && reader.Value(env.coefficient) &&
-           ReadFlag(reader, env.frameBufferAlpha) && reader.Value(env.scale) &&
-           reader.Value(env.transScale) && reader.Value(env.shininess);
+           ReadFlag(reader, env.frameBufferAlpha) && ReadFlag(reader, env.reflection) &&
+           reader.Value(env.scale) && reader.Value(env.transScale) && reader.Value(env.shininess);
 }
 
 void WritePbrTexture(const PbrTexture& texture, core::ByteWriter& writer) {

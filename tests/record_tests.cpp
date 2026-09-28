@@ -22,6 +22,7 @@ model::MaterialSpec PbrMaterial() {
     spec.envMap.texture = "vehicleenvmap128";
     spec.envMap.coefficient = 0.6f;
     spec.envMap.frameBufferAlpha = true;
+    spec.envMap.reflection = true;
     spec.envMap.scale[0] = 2.0f;
     spec.envMap.transScale[1] = 3.0f;
     spec.envMap.shininess = 0.4f;
@@ -124,6 +125,7 @@ void TestRoundTrip() {
     Check(!geometry.materials[1].pbr.present, "record: a material without PBR stays without");
     Check(geometry.materials[0].specular.texture == "spec" &&
               geometry.materials[0].envMap.frameBufferAlpha &&
+              geometry.materials[0].envMap.reflection &&
               geometry.materials[0].envMap.mode == "wave",
           "record: material plugins survive");
     Check(read.frames[1].hanim == std::vector<uint8_t>({1, 2, 3}) &&

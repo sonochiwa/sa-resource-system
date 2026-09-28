@@ -19,7 +19,7 @@ namespace cook {
 namespace {
 
 // Raised whenever the layout of a cooked file changes.
-constexpr uint64_t kFormatVersion = 2;
+constexpr uint64_t kFormatVersion = 3;
 constexpr wchar_t kFolder[] = L"\\cooked";
 constexpr uint64_t kFnvOffset = 14695981039346656037ull;
 constexpr uint64_t kFnvPrime = 1099511628211ull;
