@@ -19,6 +19,7 @@
 #include "ped/ped_loader.h"
 #include "registry/content_scan.h"
 #include "streaming/convert_hook.h"
+#include "streaming/request_guard.h"
 #include "ui/dictionary_hooks.h"
 #include "vehicle/vehicle_loader.h"
 #include "vfs/content_index.h"
@@ -75,8 +76,7 @@ std::vector<uint8_t> BuildDictionary(int32_t index, game::RwStream* stream,
 }
 
 // Runs the game's own loader over the TXD file built from content, so the
-// dictionary and its parent link are set up as for a TXD from the IMG
-// archives, and cooks the file for the next time the slot streams in.
+// dictionary and its parent link are set up as for a vanilla TXD, and cooks the file for the next time the slot streams in.
 bool InstallDictionary(int32_t index, game::RwStream* stream, LoadTxdFn load) {
     std::vector<uint8_t> check;
     std::vector<uint8_t> file = BuildDictionary(index, stream, check);
@@ -144,14 +144,6 @@ bool InstallFromContent(int32_t index, game::RwStream* stream, LoadTxdFn load) {
     return false;
 }
 
-// A bound dictionary no content copy builds: its IMG archive entry, whole.
-bool LoadArchiveTxd(int32_t index) {
-    return vfs::LoadArchiveEntry(game::kTxdStreamingBase + index,
-                                 [index](game::RwStream* archive) {
-                                     return g_loadTxd(index, archive);
-                                 });
-}
-
 // A cooked dictionary in the stream: the game's loader reads its TXD part
 // directly. Unknown when the stream holds something else, stale when the
 // dictionary no longer fits the running game and must be built again.
@@ -173,7 +165,8 @@ Cooked LoadCooked(int32_t index, game::RwStream* stream, LoadTxdFn load) {
 }
 
 // A slot that streams from the virtual image and builds from no content copy
-// loads its IMG archive entry; any other slot reads the stream as usual.
+// is not loaded and not requested again; any other slot (a dictionary
+// another plugin streams) reads the stream as usual.
 bool LoadDictionary(int32_t index, game::RwStream* stream, LoadTxdFn load) {
     const Cooked cooked = LoadCooked(index, stream, load);
     if (cooked == Cooked::kLoaded || cooked == Cooked::kFailed) {
@@ -182,8 +175,11 @@ bool LoadDictionary(int32_t index, game::RwStream* stream, LoadTxdFn load) {
     if (InstallFromContent(index, cooked == Cooked::kStale ? nullptr : stream, load)) {
         return true;
     }
-    return vfs::IsBound(game::kTxdStreamingBase + index) ? LoadArchiveTxd(index)
-                                                         : load(index, stream);
+    if (vfs::IsBound(game::kTxdStreamingBase + index)) {
+        MarkUnavailable(game::kTxdStreamingBase + index, "texture dictionary");
+        return false;
+    }
+    return load(index, stream);
 }
 
 // The background cooker's builder: what the loader of the resource would
@@ -228,8 +224,8 @@ bool LoadServedClump(game::RwStream* stream, int32_t id) {
 }
 
 // A glb that cannot be built falls back to the lower layers' copies, read
-// from their files and each cooked under its own name, then to the model's
-// IMG archive entry (format.md 2.3).
+// from their files and each cooked under its own name (format.md 2.3); a
+// model no copy builds is not loaded and not requested again.
 bool __cdecl LoadClumpFileHook(game::RwStream* stream, uint32_t modelId) {
     StartCooking();
     const auto id = static_cast<int32_t>(modelId);
@@ -244,9 +240,8 @@ bool __cdecl LoadClumpFileHook(game::RwStream* stream, uint32_t modelId) {
             return true;
         }
     }
-    return vfs::LoadArchiveEntry(id, [modelId](game::RwStream* archive) {
-        return g_loadClumpFile(archive, modelId);
-    });
+    MarkUnavailable(id, "model");
+    return false;
 }
 
 bool __cdecl LoadTxdHook(int32_t index, game::RwStream* stream) {
@@ -265,9 +260,8 @@ bool __cdecl StartLoadTxdHook(int32_t index, game::RwStream* stream) {
         if (!vfs::IsBound(game::kTxdStreamingBase + index)) {
             return g_startLoadTxd(index, stream);
         }
-        if (!LoadArchiveTxd(index)) {
-            return false;
-        }
+        MarkUnavailable(game::kTxdStreamingBase + index, "texture dictionary");
+        return false;
     }
     g_awaitingFinish.insert(index);
     return true;

@@ -415,6 +415,9 @@
     <ClCompile Include="streaming\convert_hook.cpp">
       <Filter>streaming</Filter>
     </ClCompile>
+    <ClCompile Include="streaming\request_guard.cpp">
+      <Filter>streaming</Filter>
+    </ClCompile>
     <ClCompile Include="streaming\streaming_hooks.cpp">
       <Filter>streaming</Filter>
     </ClCompile>
@@ -665,6 +668,9 @@
     </ClInclude>
     <ClInclude Include="resource.h" />
     <ClInclude Include="streaming\convert_hook.h">
+      <Filter>streaming</Filter>
+    </ClInclude>
+    <ClInclude Include="streaming\request_guard.h">
       <Filter>streaming</Filter>
     </ClInclude>
     <ClInclude Include="streaming\streaming_hooks.h">

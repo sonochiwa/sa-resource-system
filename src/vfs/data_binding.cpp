@@ -1,8 +1,6 @@
 #include "vfs/data_binding.h"
 
 #include "collision/collision_cache.h"
-#include "core/file.h"
-#include "core/json.h"
 #include "core/log.h"
 #include "core/pattern_hook.h"
 #include "game/loader_addresses.h"
@@ -10,7 +8,6 @@
 #include "vfs/virtual_image.h"
 
 #include <cstdio>
-#include <cstring>
 #include <map>
 #include <set>
 #include <string>
@@ -21,7 +18,6 @@ namespace {
 
 constexpr char kOrderFile[] = "maps/streaming.json";
 constexpr int32_t kPathNodeFiles = 64;
-constexpr size_t kImageNameLength = 40;
 
 using NameFunction = int32_t(__cdecl*)(const char*);
 using RegisterScriptFunction = int32_t(__thiscall*)(void*, const char*);
@@ -33,41 +29,6 @@ int32_t __cdecl AddColSlotHook(const char* name) {
     const int32_t slot = g_addColSlot(name);
     g_colSlots[PathKey(name)] = slot;
     return slot;
-}
-
-bool ArchiveLoaded(const char* fileName) {
-    for (size_t i = 0; i < game::kStreamingFileCount; ++i) {
-        const char* name =
-            reinterpret_cast<const char*>(game::kStreamingFiles + i * game::kStreamingFileSize);
-        const size_t length = strnlen(name, kImageNameLength);
-        const size_t wanted = std::strlen(fileName);
-        if (length >= wanted && _strnicmp(name + length - wanted, fileName, wanted) == 0) {
-            return true;
-        }
-    }
-    return false;
-}
-
-std::vector<std::string> ListedFiles(const FileIndex& index) {
-    std::vector<std::string> paths;
-    const FileEntry* order = index.Find(kOrderFile);
-    std::vector<uint8_t> bytes;
-    core::JsonValue root;
-    std::string error;
-    if (!order || !core::ReadWholeFile(order->physical, bytes) ||
-        !core::ParseJson(reinterpret_cast<const char*>(bytes.data()), bytes.size(), root,
-                         error)) {
-        core::Log("vfs: %s is missing or unreadable; streamed data keeps vanilla order only "
-                  "where the IMG archives register it",
-                  kOrderFile);
-        return paths;
-    }
-    if (const core::JsonValue* list = root.Find("resources")) {
-        for (const core::JsonValue& item : list->Items()) {
-            paths.push_back(item.AsString(""));
-        }
-    }
-    return paths;
 }
 
 std::string Extension(const std::string& path) {
@@ -84,10 +45,7 @@ std::string Stem(const std::string& path) {
 class Binder {
 public:
     Binder(DataBindingCounts& counts, const registry::Content& content)
-        : counts_(counts),
-          content_(content),
-          registerRecordings_(!ArchiveLoaded("CARREC.IMG")),
-          registerScripts_(!ArchiveLoaded("SCRIPT.IMG")) {}
+        : counts_(counts), content_(content) {}
 
     void Bind(const FileEntry& file) {
         const std::string extension = Extension(file.path);
@@ -115,11 +73,11 @@ public:
             const collision::ArchiveFile archive = collision::ResolveArchive(content_, file);
             physical = archive.path;
             size = archive.size;
-        } else if (extension == "rrr" && registerRecordings_) {
+        } else if (extension == "rrr") {
             id = game::kRrrBase +
                  reinterpret_cast<NameFunction>(game::kRegisterRecordingFile.address)(stem.c_str());
             counter = &counts_.recordings;
-        } else if (extension == "scm" && registerScripts_) {
+        } else if (extension == "scm") {
             id = game::kScmBase +
                  reinterpret_cast<RegisterScriptFunction>(game::kRegisterScript.address)(
                      reinterpret_cast<void*>(game::kStreamedScripts), stem.c_str());
@@ -141,17 +99,16 @@ private:
 
     DataBindingCounts& counts_;
     const registry::Content& content_;
-    bool registerRecordings_;
-    bool registerScripts_;
 };
 
 }  // namespace
 
-DataBindingCounts BindStreamedData(const registry::Content& content) {
+DataBindingCounts BindStreamedData(const registry::Content& content,
+                                   const std::vector<std::string>& listed) {
     DataBindingCounts counts;
     Binder binder(counts, content);
     std::set<std::string> done;
-    for (const std::string& path : ListedFiles(content.files)) {
+    for (const std::string& path : listed) {
         const FileEntry* file = content.files.Find(path);
         if (!file) {
             core::Log("vfs: %s lists %s, which no layer provides", kOrderFile, path.c_str());

@@ -58,12 +58,6 @@ HANDLE OpenFileAt(uint32_t offset);
 // True when the resource reads from the virtual image.
 bool IsBound(int32_t streamingId);
 
-// Runs a game loader over the IMG archive entry a bound resource had before
-// it was bound (the vanilla file of that name), for a resource whose content
-// cannot be built. False when it had none (new models), the archive cannot be
-// read or the loader fails.
-bool LoadArchiveEntry(int32_t streamingId, const std::function<bool(game::RwStream*)>& load);
-
 // Runs a game loader over bytes in memory.
 bool LoadFromMemory(std::vector<uint8_t>& bytes,
                     const std::function<bool(game::RwStream*)>& load);

@@ -9,11 +9,15 @@
 // a new one. The scan of the layers builds the asset registry: each
 // asset.json becomes the IDE line the game's own loader parses, and a new
 // asset gets a model ID that mods\ids.json keeps. When the game loads its
-// level, those lines replace the IDE lines of the models they cover, new
-// models get their model infos in plugin memory, gta.dat comes from the
-// virtual file system, and after the IMG directories are read every
-// resource the content provides is rebound to a virtual image whose reads
-// CdStreamRead sends to the resource's own file.
+// level, default.dat and gta.dat come from the virtual file system and name
+// its object type, map and collision files; the asset lines replace the
+// IDE lines of the models they cover, and new models get their model infos
+// in plugin memory. The game opens no IMG archive: where it would read their
+// directories, the texture dictionaries, animation blocks and streamed files
+// are registered from maps/streaming.json in the vanilla order, which saves
+// depend on, and every resource the content provides is bound to a virtual
+// image whose reads CdStreamRead sends to the resource's own file. A
+// resource no layer's copy builds is logged and not loaded.
 //
 // Vehicles are built from their glb: when the streaming code converts a
 // vehicle's TXD, the dictionary is built from the images of the asset's glb;
@@ -42,20 +46,26 @@
 // objects a ped DFF would give.
 //
 // Models the game loads by name (special characters, cutscene models) are
-// peds or clumps marked loadedByName. After the IMG directories are read,
-// each gets the extra-objects directory entry of its name and a texture
+// peds or clumps marked loadedByName. Each gets the extra-objects directory
+// entry of its name and a texture
 // dictionary slot of its name, both bound to its glb, so
 // CStreaming::RequestSpecialModel binds it to a special or cutscene slot as
 // it would a DFF of cutscene.img; the level file then drops that archive.
 // The cutscene manager's reads of anim\cuts.img are redirected to the
 // cutscene's .cut and .dat files and its animation library.
 //
+// A few files the game reads by path before or outside the streaming code
+// come from the content as well: the grass models of CPlantMgr are built
+// from glb files, ped.ifp from the ped library, the version text the game
+// reads from models\coll\peds.col is set directly, and the CdStreamInit
+// probe reads the plugin's own file instead of models\gta3.img.
+//
 // Clothes items are glb files with a skinned mesh per body shape (normal,
 // fat, ripped), their textures PNG files. The clothes builder finds both by
-// name key in its player.img directory and requests the position it finds;
-// for content the lookup answers with a file of the virtual image, and the
-// streamed clump is built with the three atomics, in vanilla vertex order,
-// that the builder blends by the player's fat and muscle stats.
+// name key in its player.img directory, which stays empty, and requests the
+// position it finds; the lookup answers with a file of the virtual image,
+// and the streamed clump is built with the three atomics, in vanilla vertex
+// order, that the builder blends by the player's fat and muscle stats.
 //
 // Animation libraries are glb files with one glTF animation per clip.
 // Streamed animation blocks read their library through the virtual image,
@@ -100,6 +110,7 @@
 #include "registry/level_hooks.h"
 #include "registry/model_feed.h"
 #include "render/pipelines.h"
+#include "streaming/request_guard.h"
 #include "streaming/streaming_hooks.h"
 #include "ui/dictionary_hooks.h"
 #include "ui/texture_sets.h"
@@ -163,7 +174,7 @@ bool CreateContentHooks(bool& streamed) {
         return ownedModels;
     }
     registry::CreateModelFeedHooks(&limits::ClaimModelInfo, &PrepareNewModels);
-    streamed = vfs::CreateStreamingHooks();
+    streamed = vfs::CreateStreamingHooks() && streaming::CreateRequestGuardHook();
     limits::CreateKillCounterPatches();
     limits::CreateHandlingHooks();
     vehicle::CreateParentBehaviourHooks();

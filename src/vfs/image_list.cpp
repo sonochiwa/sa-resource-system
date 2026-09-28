@@ -45,7 +45,9 @@ void __cdecl InitImageListHook() {
     core::Log("vfs: no IMG archive is opened; every resource streams from the content");
 }
 
-bool ReadOrder(const registry::Content& content, StreamingOrder& order) {
+}  // namespace
+
+bool ReadStreamingOrder(const registry::Content& content, StreamingOrder& order) {
     const FileEntry* file = content.files.Find(kOrderFile);
     std::vector<uint8_t> bytes;
     std::string error = "no layer has it";
@@ -53,13 +55,11 @@ bool ReadOrder(const registry::Content& content, StreamingOrder& order) {
         ParseStreamingOrder(std::string(bytes.begin(), bytes.end()), order, error)) {
         return true;
     }
-    core::Log("vfs: ERROR: %s: %s; texture dictionaries and animation blocks are numbered "
-              "in content order, which saves of the vanilla game do not share",
+    core::Log("vfs: ERROR: %s: %s; resources are numbered in the order the content lists "
+              "them, which saves of the vanilla game do not share",
               kOrderFile, error.c_str());
     return false;
 }
-
-}  // namespace
 
 bool CreateImageListHook() {
     return core::CreatePatternHook(game::kInitImageList,
@@ -67,12 +67,8 @@ bool CreateImageListHook() {
                                    reinterpret_cast<void**>(&g_initImageList));
 }
 
-OrderCounts RegisterStreamingOrder(const registry::Content& content) {
+OrderCounts RegisterStreamingOrder(const StreamingOrder& order) {
     OrderCounts counts;
-    StreamingOrder order;
-    if (!ReadOrder(content, order)) {
-        return counts;
-    }
     // As LoadCdDirectory does for each TXD entry: the slot of that name or a
     // new one, then the vehicle remap binding of a name like "<model><n>".
     for (const std::string& name : order.textureDictionaries) {

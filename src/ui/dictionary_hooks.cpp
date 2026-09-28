@@ -99,8 +99,9 @@ bool __cdecl LoadTxdFileHook(int32_t index, const char* path) {
             core::Log("ui: %s (slot %d) built from %s", path, index, set->path.c_str());
             return true;
         }
-        core::Log("ui: %s: the folder %s does not build; reading the TXD file", path,
-                  set->path.c_str());
+        core::Log("ui: ERROR: %s: the folder %s does not build; the dictionary is not loaded",
+                  path, set->path.c_str());
+        return false;
     }
     return g_loadTxdFile(index, path);
 }
@@ -117,8 +118,9 @@ game::RwTexDictionary* __cdecl LoadTexDictionaryHook(const char* path) {
             core::Log("ui: %s built from %s", path, set->path.c_str());
             return dictionary;
         }
-        core::Log("ui: %s: the folder %s does not build; reading the TXD file", path,
-                  set->path.c_str());
+        core::Log("ui: ERROR: %s: the folder %s does not build; the dictionary is not loaded",
+                  path, set->path.c_str());
+        return nullptr;
     }
     return g_loadTexDictionary(path);
 }

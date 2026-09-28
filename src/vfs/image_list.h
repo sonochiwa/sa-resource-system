@@ -1,6 +1,7 @@
 #pragma once
 
 #include "registry/content_scan.h"
+#include "vfs/streaming_order.h"
 
 #include <cstddef>
 
@@ -22,8 +23,12 @@ struct OrderCounts {
     size_t animationBlocks = 0;
 };
 
-// Registers the texture dictionaries and animation blocks of
-// maps/streaming.json in its order; runs where LoadCdDirectory would have.
-OrderCounts RegisterStreamingOrder(const registry::Content& content);
+// Reads maps/streaming.json of the highest layer that has it. False, logged
+// as an error, when none has a usable one.
+bool ReadStreamingOrder(const registry::Content& content, StreamingOrder& order);
+
+// Registers the texture dictionaries and animation blocks of the order;
+// runs where LoadCdDirectory would have read the IMG directories.
+OrderCounts RegisterStreamingOrder(const StreamingOrder& order);
 
 }  // namespace vfs

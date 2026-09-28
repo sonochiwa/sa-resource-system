@@ -103,17 +103,12 @@ void SkipFailedCopies(const registry::Content& content, const registry::Asset& a
 // else to the copy's glb (unless keepArchive), whose loader then cooks it.
 // owner is the model whose copies the resource follows, or -1.
 bool BindCookable(int32_t streamingId, const registry::Asset& asset,
-                  std::vector<cook::Target> copies, bool keepArchive = false,
-                  int32_t owner = -1) {
+                  std::vector<cook::Target> copies, int32_t owner = -1) {
     if (IsBound(streamingId)) {
         return false;
     }
     cook::CookedFile cooked;
     const bool isCooked = cook::Find(copies.front().name, copies.front().stamp, cooked);
-    if (!isCooked && keepArchive) {
-        cook::SetTargets(streamingId, std::move(copies), owner);
-        return false;
-    }
     const bool bound = isCooked ? BindFile(streamingId, cooked.path, cooked.size) != 0
                                 : BindFile(streamingId, asset.glbPath, asset.glbSize) != 0;
     if (bound) {
@@ -124,8 +119,7 @@ bool BindCookable(int32_t streamingId, const registry::Asset& asset,
 }
 
 // Models of a child dictionary look textures up in its parent by name, so a
-// parent is built from assets only when the models of its children are
-// served too.
+// parent whose children's models lack content misses their textures.
 bool ChildrenServed(int32_t txd, const std::map<int32_t, std::vector<int32_t>>& users) {
     for (const auto& [slot, models] : users) {
         if (game::TxdParentSlot(slot) == txd && !AllServed(models)) {
@@ -135,8 +129,8 @@ bool ChildrenServed(int32_t txd, const std::map<int32_t, std::vector<int32_t>>& 
     return true;
 }
 
-// The paintjob dictionaries of a vehicle: the slots the IMG pass assigned in
-// directory order, then new slots named <model><n> for further variants.
+// The paintjob dictionaries of a vehicle: the slots AssignRemapTxd gave the
+// names of maps/streaming.json, then new slots named <model><n> for further variants.
 size_t BindPaintjobs(const registry::Content& content, const registry::Asset& asset,
                      int32_t modelId, void* modelInfo) {
     std::vector<int16_t> slots;
@@ -162,7 +156,7 @@ size_t BindPaintjobs(const registry::Content& content, const registry::Asset& as
         }
         const std::string suffix = "pj" + std::to_string(k + 1);
         bound += BindCookable(game::kTxdBase + slots[k], asset,
-                              AssetTargets(content, asset, suffix, true), false, modelId)
+                              AssetTargets(content, asset, suffix, true), modelId)
                      ? 1
                      : 0;
     }
@@ -174,8 +168,8 @@ size_t BindPaintjobs(const registry::Content& content, const registry::Asset& as
 ModelBindingCounts BindServedModels(const registry::Content& content) {
     ModelBindingCounts counts;
     const std::map<int32_t, std::vector<int32_t>> users = DictionaryUsers();
-    // Slots already bound or kept in the IMG archives: world objects share
-    // dictionaries, and the first served user binds it.
+    // Slots already bound: world objects share dictionaries, and the first
+    // served user binds it.
     std::set<int32_t> decided;
     for (const registry::Asset& asset : content.assets.Assets()) {
         if (!registry::IsServed(asset.type) || asset.glbPath.empty()) {
@@ -196,8 +190,7 @@ ModelBindingCounts BindServedModels(const registry::Content& content) {
             const bool modelBound =
                 UsesSharedDictionary(asset.type)
                     ? BindFile(id, asset.glbPath, asset.glbSize) != 0
-                    : BindCookable(id, asset, AssetTargets(content, asset, "dff", false),
-                                   false, id);
+                    : BindCookable(id, asset, AssetTargets(content, asset, "dff", false), id);
             counts.models += modelBound ? 1 : 0;
             if (asset.type == registry::AssetType::kVehicle && game::IsVehicleModel(modelInfo)) {
                 counts.paintjobs += BindPaintjobs(content, asset, id, modelInfo);
@@ -214,17 +207,12 @@ ModelBindingCounts BindServedModels(const registry::Content& content) {
             const int32_t owner = UsesSharedDictionary(asset.type) ? -1 : id;
             if (!AllServed(found->second) || !ChildrenServed(txd, users)) {
                 ++counts.sharedDictionaries;
-                core::Log("vfs: %s: its texture dictionary is shared with %u models, or has "
-                          "child dictionaries, of types without a loader; it stays in the IMG "
-                          "archives",
-                          asset.path.c_str(), static_cast<unsigned>(found->second.size()));
-                // The loader builds it from the glb all the same; once cooked it
-                // streams from the cooked file.
-                BindCookable(game::kTxdBase + txd, asset, dictionary, true, owner);
-                continue;
+                core::Log("vfs: %s: its texture dictionary is also named by models without "
+                          "content (they are not loaded); it is built from the assets",
+                          asset.path.c_str());
             }
             counts.dictionaries +=
-                BindCookable(game::kTxdBase + txd, asset, dictionary, false, owner) ? 1 : 0;
+                BindCookable(game::kTxdBase + txd, asset, dictionary, owner) ? 1 : 0;
         }
     }
     counts.cooked = g_cookedFiles;

@@ -7,6 +7,7 @@
 #include "game/object_api.h"
 #include "game/rw_types.h"
 #include "object/object_loader.h"
+#include "streaming/request_guard.h"
 #include "vfs/content_index.h"
 #include "vfs/virtual_image.h"
 
@@ -19,8 +20,9 @@ using LoadAtomicFileFn = bool(__cdecl*)(game::RwStream*, uint32_t);
 
 LoadAtomicFileFn g_loadAtomicFile = nullptr;
 
-// A glb that cannot be built falls back to the lower layers' copies, then to
-// the model's IMG archive entry (format.md 2.3).
+// A glb that cannot be built falls back to the lower layers' copies
+// (format.md 2.3); a model no copy builds is not loaded and not requested
+// again.
 bool __cdecl LoadAtomicFileHook(game::RwStream* stream, uint32_t modelId) {
     const auto id = static_cast<int32_t>(modelId);
     if (LoadAtomicModel(id, stream)) {
@@ -34,9 +36,8 @@ bool __cdecl LoadAtomicFileHook(game::RwStream* stream, uint32_t modelId) {
             return true;
         }
     }
-    return vfs::LoadArchiveEntry(id, [modelId](game::RwStream* archive) {
-        return g_loadAtomicFile(archive, modelId);
-    });
+    streaming::MarkUnavailable(id, "model");
+    return false;
 }
 
 }  // namespace

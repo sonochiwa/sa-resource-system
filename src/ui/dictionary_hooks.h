@@ -9,7 +9,8 @@
 // (fonts, HUD, menus, loading screens, particles, effects, grass, script
 // sprites) or CFileLoader::LoadTexDictionary (TEXDICTION lines), and by
 // slot through the streaming TXD loader (radar tiles). A dictionary without
-// a folder, or whose folder does not build, loads from its TXD file.
+// a folder loads from its TXD file as before; one whose folder does not build
+// is logged and not loaded.
 namespace ui {
 
 // Queues both path hooks; they are live after core::ApplyQueuedHooks().

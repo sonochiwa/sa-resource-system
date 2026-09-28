@@ -15,8 +15,9 @@ struct ModelBindingCounts {
     size_t cooked = 0;
 };
 
-// Binds the model and texture dictionary of every served asset to its glb.
-// A dictionary is bound only when every model using it is served; vehicle
+// Binds the model and texture dictionary of every served asset to its glb,
+// or to its current cooked file. A dictionary other models without content
+// also name is bound all the same (counted in sharedDictionaries); vehicle
 // paintjob dictionaries follow the glb's variants.
 ModelBindingCounts BindServedModels(const registry::Content& content);
 

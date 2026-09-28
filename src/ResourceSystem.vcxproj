@@ -224,6 +224,7 @@
     <ClCompile Include="render\shader_set.cpp" />
     <ClCompile Include="render\skin_draw.cpp" />
     <ClCompile Include="streaming\convert_hook.cpp" />
+    <ClCompile Include="streaming\request_guard.cpp" />
     <ClCompile Include="streaming\streaming_hooks.cpp" />
     <ClCompile Include="texture\bcn_encoder.cpp" />
     <ClCompile Include="texture\cache_key.cpp" />
@@ -335,6 +336,7 @@
     <ClInclude Include="ped\skin_stream.h" />
     <ClInclude Include="resource.h" />
     <ClInclude Include="streaming\convert_hook.h" />
+    <ClInclude Include="streaming\request_guard.h" />
     <ClInclude Include="streaming\streaming_hooks.h" />
     <ClInclude Include="version.h" />
     <ClInclude Include="anim\anim_blocks.h" />

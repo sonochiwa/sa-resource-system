@@ -3,6 +3,8 @@
 #include "registry/content_scan.h"
 
 #include <cstddef>
+#include <string>
+#include <vector>
 
 namespace vfs {
 
@@ -14,15 +16,14 @@ struct DataBindingCounts {
     size_t scripts = 0;
 };
 
-// Binds the streamed files of maps/streaming.json in its order (the vanilla
-// registration order, which saves and scripts depend on), then any further
-// files under paths/, collision/, recordings/ and scripts/. A COL file binds
-// to the slot the IMG pass gave its name, or to a new slot. An archive with
-// entries of served world objects streams from the collision cache
-// (collision/collision_cache.h). Car recordings and streamed
-// scripts are registered only when their IMG archive was not loaded, since
-// the game has no way to find an already registered one by name.
-DataBindingCounts BindStreamedData(const registry::Content& content);
+// Registers and binds the streamed files maps/streaming.json lists, in its
+// order (the vanilla registration order, which saves and scripts depend
+// on), then any further files under paths/, collision/, recordings/ and
+// scripts/: IPL and COL slots, path node files, car recordings and streamed
+// scripts. An archive with entries of served world objects streams from the
+// collision cache (collision/collision_cache.h).
+DataBindingCounts BindStreamedData(const registry::Content& content,
+                                   const std::vector<std::string>& listed);
 
 // Hooks CColStore::AddColSlot to remember each slot's name; live after
 // core::ApplyQueuedHooks().
