@@ -82,6 +82,7 @@
 #include "limits/new_handling.h"
 #include "limits/vehicle_tables.h"
 #include "object/object_hooks.h"
+#include "object/plant_models.h"
 #include "registry/content_scan.h"
 #include "registry/level_hooks.h"
 #include "registry/model_feed.h"
@@ -179,6 +180,7 @@ DWORD WINAPI Initialize(LPVOID) {
         queued = CreateContentHooks();
         queued = ui::CreateDictionaryHooks() || queued;
         queued = vfs::CreateVersionHook() || queued;
+        object::RedirectPlantModels();
         if (streaming::CreateStreamingHooks()) {
             registry::SetServed(registry::AssetType::kVehicle);
             registry::SetServed(registry::AssetType::kPed);

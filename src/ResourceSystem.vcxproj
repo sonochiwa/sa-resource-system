@@ -145,6 +145,7 @@
     <ClCompile Include="collision\col_entry.cpp" />
     <ClCompile Include="collision\collision_cache.cpp" />
     <ClCompile Include="collision\glb_collision.cpp" />
+    <ClCompile Include="core\call_redirect.cpp" />
     <ClCompile Include="core\code_patch.cpp" />
     <ClCompile Include="core\file.cpp" />
     <ClCompile Include="core\hook.cpp" />
@@ -189,6 +190,7 @@
     <ClCompile Include="object\object_loader.cpp" />
     <ClCompile Include="object\object_tree.cpp" />
     <ClCompile Include="object\object_txd.cpp" />
+    <ClCompile Include="object\plant_models.cpp" />
     <ClCompile Include="ped\ped_bones.cpp" />
     <ClCompile Include="ped\ped_loader.cpp" />
     <ClCompile Include="ped\ped_skeleton.cpp" />
@@ -290,6 +292,7 @@
     <ClInclude Include="collision\col_entry.h" />
     <ClInclude Include="collision\collision_cache.h" />
     <ClInclude Include="collision\glb_collision.h" />
+    <ClInclude Include="core\call_redirect.h" />
     <ClInclude Include="game\object_api.h" />
     <ClInclude Include="model\uv_animations.h" />
     <ClInclude Include="object\object_breakable.h" />
@@ -299,6 +302,7 @@
     <ClInclude Include="object\object_loader.h" />
     <ClInclude Include="object\object_tree.h" />
     <ClInclude Include="object\object_txd.h" />
+    <ClInclude Include="object\plant_models.h" />
     <ClInclude Include="ped\ped_bones.h" />
     <ClInclude Include="ped\ped_loader.h" />
     <ClInclude Include="ped\ped_skeleton.h" />
@@ -358,6 +362,7 @@
     <ClInclude Include="game\render_test_addresses.h" />
     <ClInclude Include="game\render_types.h" />
     <ClInclude Include="game\parent_addresses.h" />
+    <ClInclude Include="game\plant_addresses.h" />
     <ClInclude Include="game\rw_api.h" />
     <ClInclude Include="game\rw_types.h" />
     <ClInclude Include="game\test_addresses.h" />

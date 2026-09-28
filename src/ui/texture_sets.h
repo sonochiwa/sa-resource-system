@@ -55,4 +55,9 @@ const TextureSet* FindByFile(std::string_view relativePath);
 // Every set of a streamed dictionary. Waits for the scan.
 std::vector<const TextureSet*> StreamedSets();
 
+// The files of a loose logical path in every layer that has it, highest
+// first, for files the game reads while RenderWare starts, long before the
+// registry is ready (the grass models). Waits for the scan.
+std::vector<std::wstring> FindEarlyFiles(std::string_view logicalPath);
+
 }  // namespace ui

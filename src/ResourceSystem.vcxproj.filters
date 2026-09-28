@@ -187,6 +187,9 @@
     <ClCompile Include="collision\glb_collision.cpp">
       <Filter>collision</Filter>
     </ClCompile>
+    <ClCompile Include="core\call_redirect.cpp">
+      <Filter>core</Filter>
+    </ClCompile>
     <ClCompile Include="core\code_patch.cpp">
       <Filter>core</Filter>
     </ClCompile>
@@ -302,6 +305,9 @@
       <Filter>object</Filter>
     </ClCompile>
     <ClCompile Include="object\object_txd.cpp">
+      <Filter>object</Filter>
+    </ClCompile>
+    <ClCompile Include="object\plant_models.cpp">
       <Filter>object</Filter>
     </ClCompile>
     <ClCompile Include="ped\ped_bones.cpp">
@@ -528,6 +534,9 @@
     <ClInclude Include="collision\glb_collision.h">
       <Filter>collision</Filter>
     </ClInclude>
+    <ClInclude Include="core\call_redirect.h">
+      <Filter>core</Filter>
+    </ClInclude>
     <ClInclude Include="game\object_api.h">
       <Filter>game</Filter>
     </ClInclude>
@@ -553,6 +562,9 @@
       <Filter>object</Filter>
     </ClInclude>
     <ClInclude Include="object\object_txd.h">
+      <Filter>object</Filter>
+    </ClInclude>
+    <ClInclude Include="object\plant_models.h">
       <Filter>object</Filter>
     </ClInclude>
     <ClInclude Include="ped\ped_bones.h">
@@ -726,6 +738,9 @@
       <Filter>game</Filter>
     </ClInclude>
     <ClInclude Include="game\parent_addresses.h">
+      <Filter>game</Filter>
+    </ClInclude>
+    <ClInclude Include="game\plant_addresses.h">
       <Filter>game</Filter>
     </ClInclude>
     <ClInclude Include="game\rw_api.h">

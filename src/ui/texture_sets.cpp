@@ -42,6 +42,7 @@ struct Candidate {
 };
 
 struct Index {
+    std::vector<vfs::Layer> layers;
     std::vector<std::unique_ptr<TextureSet>> sets;
     std::map<std::string, const TextureSet*> byFile;
 };
@@ -188,6 +189,7 @@ void ScanTextureSets(const std::wstring& gameDirectory) {
         }
     }
     auto index = std::make_unique<Index>();
+    index->layers = layers;
     size_t streamed = 0;
     for (const auto& [key, list] : candidates) {
         std::unique_ptr<TextureSet> set = Select(list, layers);
@@ -220,6 +222,23 @@ const TextureSet* FindByFile(std::string_view relativePath) {
     }
     auto found = index->byFile.find(vfs::PathKey(relativePath));
     return found != index->byFile.end() ? found->second : nullptr;
+}
+
+std::vector<std::wstring> FindEarlyFiles(std::string_view logicalPath) {
+    std::vector<std::wstring> files;
+    const Index* index = WaitForIndex();
+    if (!index || !vfs::IsValidLogicalPath(logicalPath)) {
+        return files;
+    }
+    std::wstring relative = Widen(std::string(logicalPath));
+    std::replace(relative.begin(), relative.end(), L'/', L'\\');
+    for (auto layer = index->layers.rbegin(); layer != index->layers.rend(); ++layer) {
+        const std::wstring candidate = layer->root + L"\\" + relative;
+        if (core::FileExists(candidate)) {
+            files.push_back(candidate);
+        }
+    }
+    return files;
 }
 
 std::vector<const TextureSet*> StreamedSets() {

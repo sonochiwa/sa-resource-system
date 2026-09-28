@@ -26,6 +26,7 @@ const Category kCategories[] = {
     {"objects", &AssetOptions::allObjects, &AssetOptions::objects},
     {"weapons", &AssetOptions::allWeapons, &AssetOptions::weapons},
     {"collision", &AssetOptions::allCollision, &AssetOptions::collisionArchives},
+    {"plants", &AssetOptions::allPlants, &AssetOptions::plants},
 };
 
 bool ParseShard(const std::string& text, AssetOptions& options) {
@@ -130,6 +131,10 @@ bool SelectsObjects(const AssetOptions& options) {
 
 bool SelectsCollision(const AssetOptions& options) {
     return !options.assetsGiven || options.allCollision || !options.collisionArchives.empty();
+}
+
+bool SelectsPlants(const AssetOptions& options) {
+    return !options.assetsGiven || options.allPlants || !options.plants.empty();
 }
 
 }

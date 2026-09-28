@@ -49,6 +49,10 @@ struct AssetOptions {
     std::vector<std::string> clothes;
     // --asset clothes: every clothes item and texture of player.img.
     bool allClothes = false;
+    // Grass model names from --asset plants/<name> (grass0_1, ...); --asset
+    // plants: every DFF of models\grass.
+    std::vector<std::string> plants;
+    bool allPlants = false;
     // At least one --asset was given; without one every asset is selected.
     bool assetsGiven = false;
     bool verify = false;
@@ -72,5 +76,7 @@ bool SelectsClothes(const AssetOptions& options);
 bool SelectsObjects(const AssetOptions& options);
 // True when the options select the collision cache seed.
 bool SelectsCollision(const AssetOptions& options);
+// True when the options select any grass model.
+bool SelectsPlants(const AssetOptions& options);
 
 }
