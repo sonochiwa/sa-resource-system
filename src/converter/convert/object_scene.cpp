@@ -108,6 +108,22 @@ AtomicSelection SelectAtomics(const SourceModel& model) {
     return selection;
 }
 
+bool AddObjectCollision(gltf::Document& document, const formats::ColModel* collision,
+                        std::vector<std::string>& notes, std::string& error) {
+    if (collision == nullptr) {
+        return true;
+    }
+    const std::string plainRoot = RootExtras(nullptr);
+    for (size_t i = 0; i < document.nodes.size(); ++i) {
+        if (document.nodes[i].extras == plainRoot) {
+            document.nodes[i].extras = RootExtras(collision);
+            return AddCollision(document, collision, static_cast<int>(i), notes, error);
+        }
+    }
+    error = "the scene has no root node for the collision";
+    return false;
+}
+
 bool WeaponRole(const std::string& frameName, std::string& role, std::string& side) {
     const std::string lower = ToLowerAscii(frameName);
     for (const WeaponFrame& frame : kWeaponFrames) {

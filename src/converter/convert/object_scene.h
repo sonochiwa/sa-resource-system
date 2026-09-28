@@ -45,6 +45,12 @@ bool BuildClumpObjectScene(const SourceModel& model, const ModelDefinition& defi
                            gltf::Document& document, std::vector<std::string>& notes,
                            std::string& error);
 
+// Adds the collision the engine binds to a model to a scene another builder
+// made (a skinned clump): the bounds on the root node's extras and the
+// collision nodes below it. Nothing for a model without collision.
+bool AddObjectCollision(gltf::Document& document, const formats::ColModel* collision,
+                        std::vector<std::string>& notes, std::string& error);
+
 // The weapon role and side of a frame name the engine looks up, or false.
 bool WeaponRole(const std::string& frameName, std::string& role, std::string& side);
 

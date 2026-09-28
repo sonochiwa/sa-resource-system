@@ -1,6 +1,7 @@
 #include "converter/convert/object_converter.h"
 
 #include "converter/ascii_text.h"
+#include "converter/convert/cutscene_scene.h"
 #include "converter/convert/dff_model.h"
 #include "converter/convert/loose_textures.h"
 #include "converter/convert/material_builder.h"
@@ -236,7 +237,6 @@ bool OpenObjectContext(const std::filesystem::path& gameDir, const std::filesyst
         }
         if (skinned) {
             context.skinned.push_back(&definition);
-            continue;
         }
         context.references[definition.id] = references;
         context.textures.CountModel(context.catalog, definition, references);
@@ -266,12 +266,19 @@ bool ConvertObject(ObjectContext& context, const ModelDefinition& definition,
     materials.DisableVehicleConventions();
     materials.SetUvAnimations(&source.uvAnimationDictionary);
     const formats::ColModel* collision = ObjectCollision(context, definition, source, result.notes);
+    // A skinned clump keeps its frames, HAnim hierarchy and skin as a clump
+    // loaded by name does (format.md 6.5); its collision stays the engine's.
+    const bool skinned = std::find(context.skinned.begin(), context.skinned.end(), &definition) !=
+                         context.skinned.end();
     const bool built =
         IsAtomicKind(definition.kind)
             ? BuildAtomicObjectScene(source, definition, collision, materials, binder, document,
                                      result.notes, error)
-            : BuildClumpObjectScene(source, definition, collision, materials, document,
-                                    result.notes, error);
+        : skinned ? BuildClumpScene(source, definition.name, materials, document, result.notes,
+                                    error) &&
+                        AddObjectCollision(document, collision, result.notes, error)
+                  : BuildClumpObjectScene(source, definition, collision, materials, document,
+                                          result.notes, error);
     if (!built) {
         return false;
     }

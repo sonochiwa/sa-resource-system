@@ -106,7 +106,7 @@ void PrintContext(const ObjectContext& context, ULONGLONG elapsed) {
         std::printf("  no DFF: %s %d %s\n", ObjectKindName(definition->kind), definition->id,
                     definition->name.c_str());
     }
-    std::printf("left to the DFF: %zu skinned clumps\n", context.skinned.size());
+    std::printf("skinned clumps: %zu\n", context.skinned.size());
     for (const ModelDefinition* definition : context.skinned) {
         std::printf("  skinned: %s %d %s\n", ObjectKindName(definition->kind), definition->id,
                     definition->name.c_str());

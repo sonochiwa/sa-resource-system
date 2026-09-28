@@ -2,6 +2,7 @@
 
 #include "core/log.h"
 #include "core/module.h"
+#include "cutscene/clump_loader.h"
 #include "game/addresses.h"
 #include "game/game_api.h"
 #include "game/object_api.h"
@@ -236,8 +237,25 @@ bool LoadClumpModel(int32_t modelId) {
     std::vector<model::AtomicSpec> atomics;
     std::vector<GeometryResult> results;
     std::string error;
-    if (!document.Load(asset->glbPath, error) ||
-        !BuildObjectTree(document, weapon ? ModelKind::kWeapon : ModelKind::kClump,
+    if (!document.Load(asset->glbPath, error)) {
+        core::Log("%s: %s", asset->modelName.c_str(), error.c_str());
+        return false;
+    }
+    // A skinned clump (the hands of the cutscenes, the parachute) is laid
+    // out as a clump loaded by name is, HAnim hierarchy and skin included.
+    if (!weapon && document.data().skins_count > 0) {
+        game::RpClump* clump = cutscene::BuildNamedClump(document, error);
+        if (!clump) {
+            core::Log("%s: %s", asset->modelName.c_str(), error.c_str());
+            return false;
+        }
+        game::SetModelClump(modelInfo, clump);
+        g_loadedFromAsset.insert(modelId);
+        core::Log("%s: model %d loaded from %s (skinned clump)", asset->modelName.c_str(),
+                  modelId, core::Narrow(asset->glbPath).c_str());
+        return true;
+    }
+    if (!BuildObjectTree(document, weapon ? ModelKind::kWeapon : ModelKind::kClump,
                          asset->modelName, tree, error) ||
         !BuildClumpParts(document, tree, asset->modelName, frames, atomics, results, error)) {
         core::Log("%s: %s", asset->modelName.c_str(), error.c_str());

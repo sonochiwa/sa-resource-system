@@ -34,8 +34,8 @@ struct ObjectContext {
     std::vector<const ModelDefinition*> models;
     // IDE lines of those kinds whose DFF is in neither archive.
     std::vector<const ModelDefinition*> withoutDff;
-    // Models left to their DFF: skinned clumps (skin conversion belongs to the
-    // ped stage).
+    // The skinned clumps among the models, written as clumps loaded by name
+    // are (format.md 6.5) with their object manifest.
     std::vector<const ModelDefinition*> skinned;
     // Lower-case texture references of each model's DFF.
     std::map<int32_t, std::vector<std::string>> references;

@@ -141,6 +141,28 @@ bool VerifyNamedClump(convert::GameFiles& archive, convert::GameFiles& parents,
     return report.differences.empty() && problems.empty();
 }
 
+bool CompareClumpGlb(const convert::SourceModel& model, const convert::TextureDictionary& textures,
+                     const convert::TextureDictionary& vehicleTextures,
+                     const std::filesystem::path& glbPath,
+                     const std::filesystem::path& textureCache, CompareReport& report,
+                     std::vector<std::string>& problems, std::string& error) {
+    convert::ClumpSkeleton skeleton;
+    gltf::LoadedGlb glb;
+    ClumpState reference;
+    ClumpState converted;
+    std::vector<std::string> explanations;
+    if (!convert::ReadClumpSkeleton(model, skeleton, error) || !glb.Load(glbPath, error) ||
+        !BuildClumpGlbState(glb, glbPath, textureCache, converted, problems, error)) {
+        return false;
+    }
+    BuildClumpReference(model, skeleton, textures, textures.textures.size(), vehicleTextures,
+                        reference, explanations);
+    report = ComparePeds(reference.skinned, converted.skinned);
+    report.explained.insert(report.explained.begin(), explanations.begin(), explanations.end());
+    CompareNodes(reference, converted, report);
+    return true;
+}
+
 bool VerifyCutsceneData(convert::GameFiles& archive, const convert::CutsceneSource& cutscene,
                         const std::filesystem::path& outDir) {
     std::printf("verify %s/%s\n", convert::kCutsceneDataDir, cutscene.name.c_str());
