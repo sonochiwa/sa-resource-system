@@ -12,6 +12,8 @@ namespace {
 
 constexpr int kFormatVersion = 1;
 constexpr float kMinDrawDistance = 4.0f;
+// veh_mods.ide: the vehicle upgrade parts (format.md 2.2).
+constexpr const char* kUpgradeArea = "veh_mods";
 
 struct NamedFlag {
     uint32_t bit;
@@ -78,6 +80,9 @@ std::string AssetSegment(const std::string& modelName) {
 std::string ObjectAssetPath(const ModelDefinition& definition) {
     if (definition.kind == ObjectKind::Weapon) {
         return "weapons/" + AssetSegment(definition.name);
+    }
+    if (definition.area == kUpgradeArea) {
+        return "vehicles/upgrades/" + AssetSegment(definition.name);
     }
     return "objects/" + definition.area + "/" + AssetSegment(definition.name);
 }

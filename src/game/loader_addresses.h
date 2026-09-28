@@ -43,6 +43,11 @@ inline constexpr PatternSite kMatchAllModelStrings = {
 // only caller is CStreaming::Init2, which sizes the streaming buffer next.
 inline constexpr PatternSite kLoadCdDirectory = {"CStreaming::LoadCdDirectory", 0x5B82C0,
                                                  "83 C8 FF A3 90 4C 8E 00|E9 ?? ?? ?? ??"};
+// CStreaming::InitImageList(): clears CStreaming::ms_files and adds
+// MODELS\GTA3.IMG and MODELS\GTA_INT.IMG, which opens both archives. Runs
+// in CGame::Init1, before LoadLevel. mov eax,8E4904h
+inline constexpr PatternSite kInitImageList = {"CStreaming::InitImageList", 0x4083C0,
+                                               "B8 04 49 8E 00 EB 09|E9 ?? ?? ?? ??"};
 // CdStreamRead(int32 channel, void* buffer, uint32 position, int32 sectors):
 // a jump into the relocated Hoodlum body.
 inline constexpr PatternSite kCdStreamRead = {"CdStreamRead", 0x406A20, "E9 ?? ?? ?? ??"};
@@ -179,6 +184,26 @@ constexpr size_t kCdStreamSectorsToRead = 0x04;
 constexpr size_t kCdStreamInUse = 0x0E;
 constexpr uint32_t kCdStreamFileShift = 24;
 constexpr uint32_t kSectorSize = 2048;
+// CdStreamInit, before RenderWare starts: push offset "MODELS\GTA3.IMG", the
+// file it opens and reads one sector of to decide whether streaming reads
+// overlapped; the pushed address is at +1.
+inline constexpr auto kStreamProbePath =
+    core::Site("CdStreamInit probe", 0x406C2A, "\x68\xF4\x8A\x85\x00");
+constexpr size_t kStreamProbePathOperand = 1;
+// gOverlappedIO: 0 after a failed probe, which also clears FILE_FLAG_OVERLAPPED
+// in the CdStreamOpen flags.
+constexpr uintptr_t kOverlappedIo = 0x8E3FE8;
+
+// ValidateVersion(), the first call of CGame::InitialiseRenderWare: decodes
+// "grandtheftauto3Version 1.0" from every 100th byte of models\coll\peds.col
+// and copies the part after "grandtheftauto3" into the version text; when
+// the file is missing it shows "Invalid version" and hangs. sub esp,80h;
+// push ebx; push edi.
+inline constexpr PatternSite kValidateVersion = {"ValidateVersion", 0x5BA060,
+                                                 "81 EC 80 00 00 00 53 57|E9 ?? ?? ?? ??"};
+// The version text ValidateVersion fills: char[64].
+constexpr uintptr_t kVersionText = 0xB72C28;
+constexpr size_t kVersionTextSize = 64;
 
 // gGameState value GAME_STATE_LOADING_STARTED: CGame::Initialise runs, and
 // with it LoadLevel and LoadCdDirectory, once per process.

@@ -198,6 +198,9 @@
     <ClCompile Include="convert\ped_scene.cpp">
       <Filter>convert</Filter>
     </ClCompile>
+    <ClCompile Include="convert\plant_command.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
     <ClCompile Include="convert\skeleton_extras.cpp">
       <Filter>convert</Filter>
     </ClCompile>
@@ -936,6 +939,9 @@
       <Filter>convert</Filter>
     </ClInclude>
     <ClInclude Include="convert\ped_scene.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\plant_command.h">
       <Filter>convert</Filter>
     </ClInclude>
     <ClInclude Include="convert\skeleton_extras.h">

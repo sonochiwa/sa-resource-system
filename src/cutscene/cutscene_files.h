@@ -8,9 +8,10 @@
 // handles. The calls that read that directory, find the files and open and
 // close anim\cuts.img are redirected: the definition and camera path come
 // from cutscene/<name>/<name>.cut and .dat, the animations from the library
-// anims/<name> written as the package the game's loader reads. A file the
-// content lacks is read from anim\cuts.img as before (logged); a cutscene
-// that exists only as content plays like any other.
+// anims/<name> written as the package the game's loader reads. With any
+// cutscene in the content the game never opens anim\cuts.img: a file the
+// content lacks is logged as an error and the cutscene runs without it. A
+// cutscene that exists only as content plays like any other.
 namespace cutscene {
 
 // Redirects the calls; all or none. Live at once: the cutscene manager runs

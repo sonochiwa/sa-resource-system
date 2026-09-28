@@ -9,9 +9,11 @@
 #include "core/hook.h"
 #include "core/log.h"
 #include "core/module.h"
+#include "core/pattern_hook.h"
 #include "game/addresses.h"
 #include "game/cutscene_addresses.h"
 #include "game/game_api.h"
+#include "game/test_addresses.h"
 
 #include <windows.h>
 
@@ -209,8 +211,9 @@ bool StartCutsceneTest(const std::wstring& planPath) {
         }
     }
     if (!ReadPlan(planPath) ||
-        !core::CreateHook(game::kScriptsProcess, reinterpret_cast<void*>(&ScriptsProcessHook),
-                          reinterpret_cast<void**>(&g_scriptsProcess), true)) {
+        !core::CreatePatternHook(game::kScriptsProcess,
+                                 reinterpret_cast<void*>(&ScriptsProcessHook),
+                                 reinterpret_cast<void**>(&g_scriptsProcess))) {
         return false;
     }
     anim::SetLoadObserver(&DumpAnimationBlock);

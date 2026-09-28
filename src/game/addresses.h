@@ -256,6 +256,11 @@ constexpr uintptr_t kPipelinePluginOffset = 0x8D6080;
 constexpr size_t kModelInfoKey = 0x04;
 constexpr size_t kModelInfoAsDamageAtomic = 0x08;
 constexpr size_t kModelInfoDamagedAtomic = 0x20;
+// The high byte of CBaseModelInfo::m_nFlags; bit 7 is
+// bUseCommonVehicleDictionary, which CAtomicModelInfo::
+// SetupVehicleUpgradeFlags sets for the upgrade parts carmods.dat names.
+constexpr size_t kModelInfoFlagsHigh = 0x13;
+constexpr uint8_t kModelInfoCommonVehicleTxd = 0x80;
 // MODEL_INFO_ATOMIC, MODEL_INFO_TIME, MODEL_INFO_WEAPON and MODEL_INFO_CLUMP.
 constexpr uint8_t kModelInfoTypeAtomic = 1;
 constexpr uint8_t kModelInfoTypeTime = 3;

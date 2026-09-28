@@ -39,10 +39,13 @@ constexpr const char* kScriptDirectory = "models/txd";
 constexpr const char* kSplashFile = "loadscs.txd";
 constexpr const char* kSplashFolder = "ui/loadscs";
 constexpr const char* kScriptFolder = "ui/script/";
-// models/generic holds vehicle.txd, which the vehicles convert as shared
-// textures, and TEXDICTION dictionaries (commented out in vanilla default.dat).
+// models/generic holds vehicle.txd and TEXDICTION dictionaries (commented out
+// in vanilla default.dat). vehicle.txd becomes the folder of the textures
+// the vehicle glbs share by uri, which the vehicle converter fills with the
+// same files.
 constexpr const char* kGenericDirectory = "models/generic";
 constexpr const char* kSharedVehicleFile = "vehicle.txd";
+constexpr const char* kSharedVehicleFolder = "textures/shared/vehicle";
 constexpr const char* kTexturesFolder = "textures/";
 // CRadar::LoadTextures binds radar00..radar143 by name; gta3.img holds them.
 constexpr int kRadarTiles = 144;
@@ -102,9 +105,9 @@ bool ListTextureSetSources(const std::filesystem::path& gameDir, const GameFiles
         std::string stem;
         std::string extension;
         SplitFileName(file, stem, extension);
-        if (ToLowerAscii(file) != kSharedVehicleFile) {
-            AddLoose(sources, std::string(kGenericDirectory) + "/" + file, kTexturesFolder + stem);
-        }
+        AddLoose(sources, std::string(kGenericDirectory) + "/" + file,
+                 ToLowerAscii(file) == kSharedVehicleFile ? kSharedVehicleFolder
+                                                          : kTexturesFolder + stem);
     }
     for (int tile = 0; tile < kRadarTiles; ++tile) {
         char name[16];

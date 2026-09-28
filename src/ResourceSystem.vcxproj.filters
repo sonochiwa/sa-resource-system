@@ -100,10 +100,16 @@
     <ClCompile Include="anim\load_hook.cpp">
       <Filter>anim</Filter>
     </ClCompile>
+    <ClCompile Include="anim\ped_package.cpp">
+      <Filter>anim</Filter>
+    </ClCompile>
     <ClCompile Include="autotest\anim_dump.cpp">
       <Filter>autotest</Filter>
     </ClCompile>
     <ClCompile Include="autotest\anim_test.cpp">
+      <Filter>autotest</Filter>
+    </ClCompile>
+    <ClCompile Include="autotest\audit_tour.cpp">
       <Filter>autotest</Filter>
     </ClCompile>
     <ClCompile Include="autotest\autotest.cpp">
@@ -128,6 +134,12 @@
       <Filter>autotest</Filter>
     </ClCompile>
     <ClCompile Include="autotest\dump_text.cpp">
+      <Filter>autotest</Filter>
+    </ClCompile>
+    <ClCompile Include="autotest\file_audit.cpp">
+      <Filter>autotest</Filter>
+    </ClCompile>
+    <ClCompile Include="autotest\legacy_files.cpp">
       <Filter>autotest</Filter>
     </ClCompile>
     <ClCompile Include="autotest\new_vehicle_test.cpp">
@@ -325,6 +337,9 @@
     <ClCompile Include="object\object_txd.cpp">
       <Filter>object</Filter>
     </ClCompile>
+    <ClCompile Include="object\plant_models.cpp">
+      <Filter>object</Filter>
+    </ClCompile>
     <ClCompile Include="ped\ped_bones.cpp">
       <Filter>ped</Filter>
     </ClCompile>
@@ -398,6 +413,9 @@
       <Filter>render</Filter>
     </ClCompile>
     <ClCompile Include="streaming\convert_hook.cpp">
+      <Filter>streaming</Filter>
+    </ClCompile>
+    <ClCompile Include="streaming\request_guard.cpp">
       <Filter>streaming</Filter>
     </ClCompile>
     <ClCompile Include="streaming\streaming_hooks.cpp">
@@ -484,6 +502,9 @@
     <ClCompile Include="vfs\file_index.cpp">
       <Filter>vfs</Filter>
     </ClCompile>
+    <ClCompile Include="vfs\image_list.cpp">
+      <Filter>vfs</Filter>
+    </ClCompile>
     <ClCompile Include="vfs\index_cache.cpp">
       <Filter>vfs</Filter>
     </ClCompile>
@@ -496,10 +517,19 @@
     <ClCompile Include="vfs\model_binding.cpp">
       <Filter>vfs</Filter>
     </ClCompile>
+    <ClCompile Include="vfs\stream_probe.cpp">
+      <Filter>vfs</Filter>
+    </ClCompile>
     <ClCompile Include="vfs\stream_reader.cpp">
       <Filter>vfs</Filter>
     </ClCompile>
     <ClCompile Include="vfs\streaming_binding.cpp">
+      <Filter>vfs</Filter>
+    </ClCompile>
+    <ClCompile Include="vfs\streaming_order.cpp">
+      <Filter>vfs</Filter>
+    </ClCompile>
+    <ClCompile Include="vfs\version_stamp.cpp">
       <Filter>vfs</Filter>
     </ClCompile>
     <ClCompile Include="vfs\virtual_image.cpp">
@@ -588,6 +618,9 @@
     <ClInclude Include="collision\glb_collision.h">
       <Filter>collision</Filter>
     </ClInclude>
+    <ClInclude Include="core\call_redirect.h">
+      <Filter>core</Filter>
+    </ClInclude>
     <ClInclude Include="game\object_api.h">
       <Filter>game</Filter>
     </ClInclude>
@@ -621,6 +654,9 @@
     <ClInclude Include="object\object_txd.h">
       <Filter>object</Filter>
     </ClInclude>
+    <ClInclude Include="object\plant_models.h">
+      <Filter>object</Filter>
+    </ClInclude>
     <ClInclude Include="ped\ped_bones.h">
       <Filter>ped</Filter>
     </ClInclude>
@@ -635,6 +671,9 @@
     </ClInclude>
     <ClInclude Include="resource.h" />
     <ClInclude Include="streaming\convert_hook.h">
+      <Filter>streaming</Filter>
+    </ClInclude>
+    <ClInclude Include="streaming\request_guard.h">
       <Filter>streaming</Filter>
     </ClInclude>
     <ClInclude Include="streaming\streaming_hooks.h">
@@ -659,10 +698,16 @@
     <ClInclude Include="anim\load_hook.h">
       <Filter>anim</Filter>
     </ClInclude>
+    <ClInclude Include="anim\ped_package.h">
+      <Filter>anim</Filter>
+    </ClInclude>
     <ClInclude Include="autotest\anim_dump.h">
       <Filter>autotest</Filter>
     </ClInclude>
     <ClInclude Include="autotest\anim_test.h">
+      <Filter>autotest</Filter>
+    </ClInclude>
+    <ClInclude Include="autotest\audit_tour.h">
       <Filter>autotest</Filter>
     </ClInclude>
     <ClInclude Include="autotest\autotest.h">
@@ -681,6 +726,12 @@
       <Filter>autotest</Filter>
     </ClInclude>
     <ClInclude Include="autotest\dump_text.h">
+      <Filter>autotest</Filter>
+    </ClInclude>
+    <ClInclude Include="autotest\file_audit.h">
+      <Filter>autotest</Filter>
+    </ClInclude>
+    <ClInclude Include="autotest\legacy_files.h">
       <Filter>autotest</Filter>
     </ClInclude>
     <ClInclude Include="autotest\texture_set_dump.h">
@@ -752,6 +803,9 @@
     <ClInclude Include="game\anim_addresses.h">
       <Filter>game</Filter>
     </ClInclude>
+    <ClInclude Include="game\audit_addresses.h">
+      <Filter>game</Filter>
+    </ClInclude>
     <ClInclude Include="game\clothes_addresses.h">
       <Filter>game</Filter>
     </ClInclude>
@@ -795,6 +849,9 @@
       <Filter>game</Filter>
     </ClInclude>
     <ClInclude Include="game\parent_addresses.h">
+      <Filter>game</Filter>
+    </ClInclude>
+    <ClInclude Include="game\plant_addresses.h">
       <Filter>game</Filter>
     </ClInclude>
     <ClInclude Include="game\rw_api.h">
@@ -998,6 +1055,9 @@
     <ClInclude Include="vfs\file_index.h">
       <Filter>vfs</Filter>
     </ClInclude>
+    <ClInclude Include="vfs\image_list.h">
+      <Filter>vfs</Filter>
+    </ClInclude>
     <ClInclude Include="vfs\index_cache.h">
       <Filter>vfs</Filter>
     </ClInclude>
@@ -1010,10 +1070,19 @@
     <ClInclude Include="vfs\model_binding.h">
       <Filter>vfs</Filter>
     </ClInclude>
+    <ClInclude Include="vfs\stream_probe.h">
+      <Filter>vfs</Filter>
+    </ClInclude>
     <ClInclude Include="vfs\stream_reader.h">
       <Filter>vfs</Filter>
     </ClInclude>
     <ClInclude Include="vfs\streaming_binding.h">
+      <Filter>vfs</Filter>
+    </ClInclude>
+    <ClInclude Include="vfs\streaming_order.h">
+      <Filter>vfs</Filter>
+    </ClInclude>
+    <ClInclude Include="vfs\version_stamp.h">
       <Filter>vfs</Filter>
     </ClInclude>
     <ClInclude Include="vfs\virtual_image.h">

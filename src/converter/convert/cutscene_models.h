@@ -13,6 +13,9 @@ namespace convert {
 
 // Directory of cutscene model assets below content/base.
 constexpr const char* kCutsceneModelsDir = "cutscene/models";
+// Directory of the unskinned gta3.img DFFs without an IDE line, which the
+// game can load only by name.
+constexpr const char* kNamedObjectsDir = "objects/named";
 constexpr const char* kCutsceneArchive = "models/cutscene.img";
 // The archive of the parent dictionaries.
 constexpr const char* kNamedClumpParentArchive = "models/gta3.img";
@@ -25,7 +28,8 @@ struct NamedClumpSource {
     // The IMG archive of its DFF and same-name TXD, relative to the game
     // directory.
     std::string archive;
-    // Logical directory of the asset's parent: cutscene/models or peds.
+    // Logical directory of the asset's parent: cutscene/models, peds or
+    // objects/named.
     std::string directory;
     bool hasTxd = false;
     // The txdp parent chain of its dictionary (data\txdcut.ide makes the
@@ -37,7 +41,8 @@ struct NamedClumpSource {
 // The named clumps the converter writes (format.md 2.2): every DFF of
 // models\cutscene.img without an IDE line, in directory order, then every
 // DFF of models\gta3.img without an IDE line whose skinned clump lacks the
-// stock ped hierarchy (the special characters with it are peds).
+// stock ped hierarchy (the special characters with it are peds), then the
+// unskinned gta3.img DFFs without an IDE line (objects/named).
 bool ListNamedClumps(const std::filesystem::path& gameDir, std::vector<NamedClumpSource>& clumps,
                      std::vector<std::string>& skipped, std::string& error);
 

@@ -7,6 +7,7 @@
 #include "converter/convert/cutscene_command.h"
 #include "converter/convert/object_command.h"
 #include "converter/convert/ped_command.h"
+#include "converter/convert/plant_command.h"
 #include "converter/convert/ui_command.h"
 #include "converter/convert/vehicle_command.h"
 
@@ -29,6 +30,7 @@ const AssetType kAssetTypes[] = {
     {convert::SelectsCollision, convert::SeedCollisionAssets},
     {convert::SelectsTextureSets, convert::ConvertTextureSetAssets},
     {convert::SelectsClothes, convert::ConvertClothesAssets},
+    {convert::SelectsPlants, convert::ConvertPlantAssets},
     {convert::SelectsCutscenes, convert::ConvertCutsceneAssets},
 };
 

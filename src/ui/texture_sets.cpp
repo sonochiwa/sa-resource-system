@@ -27,12 +27,13 @@ constexpr char kTxdSuffix[] = ".txd";
 
 // Where texture sets live and how deep below that the scan looks: ui/hud,
 // ui/radar/radar00 and ui/script/ld_beat, but only textures/<name>, so the
-// thousands of shared model textures are never walked.
+// thousands of shared model textures are never walked. vehicle.txd is the
+// folder of its textures the vehicles share (depth 0: the folder itself).
 struct Root {
     const char* path;
     int depth;
 };
-constexpr Root kRoots[] = {{"ui", 2}, {"textures", 1}};
+constexpr Root kRoots[] = {{"ui", 2}, {"textures/shared/vehicle", 0}, {"textures", 1}};
 
 struct Candidate {
     uint32_t layer = 0;
@@ -41,6 +42,7 @@ struct Candidate {
 };
 
 struct Index {
+    std::vector<vfs::Layer> layers;
     std::vector<std::unique_ptr<TextureSet>> sets;
     std::map<std::string, const TextureSet*> byFile;
 };
@@ -119,6 +121,12 @@ const Index* WaitForIndex() {
 bool IsTextureSetLocation(std::string_view logicalPath) {
     const std::string key = vfs::PathKey(logicalPath);
     for (const Root& root : kRoots) {
+        if (root.depth == 0) {
+            if (key == root.path) {
+                return true;
+            }
+            continue;
+        }
         const std::string prefix = std::string(root.path) + "/";
         if (key.compare(0, prefix.size(), prefix) != 0 || key.size() == prefix.size()) {
             continue;
@@ -180,11 +188,16 @@ void ScanTextureSets(const std::wstring& gameDirectory) {
     std::map<std::string, std::vector<Candidate>> candidates;
     for (uint32_t layer = 0; layer < layers.size(); ++layer) {
         for (const Root& root : kRoots) {
-            Walk(layer, layers[layer].root + L"\\" + Widen(root.path), root.path, root.depth,
-                 candidates);
+            const std::wstring directory = layers[layer].root + L"\\" + Widen(root.path);
+            if (root.depth > 0) {
+                Walk(layer, directory, root.path, root.depth, candidates);
+            } else if (core::FileExists(directory + L"\\" + kManifestName)) {
+                candidates[vfs::PathKey(root.path)].push_back({layer, directory, root.path});
+            }
         }
     }
     auto index = std::make_unique<Index>();
+    index->layers = layers;
     size_t streamed = 0;
     for (const auto& [key, list] : candidates) {
         std::unique_ptr<TextureSet> set = Select(list, layers);
@@ -219,11 +232,39 @@ const TextureSet* FindByFile(std::string_view relativePath) {
     return found != index->byFile.end() ? found->second : nullptr;
 }
 
+std::vector<std::wstring> FindEarlyFiles(std::string_view logicalPath) {
+    std::vector<std::wstring> files;
+    const Index* index = WaitForIndex();
+    if (!index || !vfs::IsValidLogicalPath(logicalPath)) {
+        return files;
+    }
+    std::wstring relative = Widen(std::string(logicalPath));
+    std::replace(relative.begin(), relative.end(), L'/', L'\\');
+    for (auto layer = index->layers.rbegin(); layer != index->layers.rend(); ++layer) {
+        const std::wstring candidate = layer->root + L"\\" + relative;
+        if (core::FileExists(candidate)) {
+            files.push_back(candidate);
+        }
+    }
+    return files;
+}
+
 std::vector<const TextureSet*> StreamedSets() {
     std::vector<const TextureSet*> sets;
     const Index* index = WaitForIndex();
     for (size_t i = 0; index && i < index->sets.size(); ++i) {
         if (!index->sets[i]->slotName.empty()) {
+            sets.push_back(index->sets[i].get());
+        }
+    }
+    return sets;
+}
+
+std::vector<const TextureSet*> FileSets() {
+    std::vector<const TextureSet*> sets;
+    const Index* index = WaitForIndex();
+    for (size_t i = 0; index && i < index->sets.size(); ++i) {
+        if (index->sets[i]->slotName.empty()) {
             sets.push_back(index->sets[i].get());
         }
     }

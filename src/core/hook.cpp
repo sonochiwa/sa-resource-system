@@ -36,6 +36,22 @@ bool CreateHook(const CodeSite& site, void* detour, void** original, bool overFo
     return true;
 }
 
+bool CreateAddressHook(const char* name, void* target, void* detour, void** original) {
+    MH_STATUS status = target ? MH_CreateHook(target, detour, original) : MH_ERROR_NOT_EXECUTABLE;
+    if (status == MH_OK) {
+        status = MH_QueueEnableHook(target);
+        if (status != MH_OK) {
+            MH_RemoveHook(target);
+        }
+    }
+    if (status != MH_OK) {
+        Log("hook %s failed: %s", name, MH_StatusToString(status));
+        *original = nullptr;
+        return false;
+    }
+    return true;
+}
+
 void RemoveHook(const CodeSite& site) {
     MH_RemoveHook(reinterpret_cast<void*>(site.address));
 }

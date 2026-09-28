@@ -34,11 +34,17 @@
     <Filter Include="src\converter">
       <UniqueIdentifier>{3F7A2C91-5B64-4E08-9D1A-6C2E8B4F7A15}</UniqueIdentifier>
     </Filter>
+    <Filter Include="src\converter\convert">
+      <UniqueIdentifier>{9F2D6B41-7E3A-4C18-B5D0-2A8C4E6F1B73}</UniqueIdentifier>
+    </Filter>
     <Filter Include="src\converter\validate">
       <UniqueIdentifier>{8E1D4B72-9C35-4A6F-B2E0-1D7F3A9C5B48}</UniqueIdentifier>
     </Filter>
     <Filter Include="src\vehicle">
       <UniqueIdentifier>{5C9E3A18-7D24-4B6F-8E1A-2F4D6B8C0A97}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\autotest">
+      <UniqueIdentifier>{4C8E1F27-93A6-4B5D-8E02-6F1A7D3C9B54}</UniqueIdentifier>
     </Filter>
     <Filter Include="src\texture">
       <UniqueIdentifier>{E3B7A2C9-5D14-4F86-9A2E-7C1D0B8F6A35}</UniqueIdentifier>
@@ -61,7 +67,9 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="anim_tests.cpp" />
+    <ClCompile Include="audit_tests.cpp" />
     <ClCompile Include="collision_tests.cpp" />
+    <ClCompile Include="data_tests.cpp" />
     <ClCompile Include="clothes_tests.cpp" />
     <ClCompile Include="model_tests.cpp" />
     <ClCompile Include="ResourceSystemTests.cpp" />
@@ -70,6 +78,7 @@
     <ClCompile Include="record_tests.cpp" />
     <ClCompile Include="render_tests.cpp" />
     <ClCompile Include="test_support.cpp" />
+    <ClCompile Include="ui_tests.cpp" />
     <ClCompile Include="vfs_tests.cpp" />
     <ClCompile Include="schema_tests.cpp" />
     <ClCompile Include="validate_tests.cpp" />
@@ -184,6 +193,9 @@
     <ClCompile Include="..\src\anim\library.cpp">
       <Filter>src\anim</Filter>
     </ClCompile>
+    <ClCompile Include="..\src\autotest\legacy_files.cpp">
+      <Filter>src\autotest</Filter>
+    </ClCompile>
     <ClCompile Include="..\src\clothes\clothes_keys.cpp">
       <Filter>src\clothes</Filter>
     </ClCompile>
@@ -221,6 +233,9 @@
       <Filter>src\vfs</Filter>
     </ClCompile>
     <ClCompile Include="..\src\vfs\logical_path.cpp">
+      <Filter>src\vfs</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\vfs\streaming_order.cpp">
       <Filter>src\vfs</Filter>
     </ClCompile>
     <ClCompile Include="..\src\vfs\zip_extract.cpp">
@@ -265,6 +280,12 @@
     <ClCompile Include="..\src\collision\col_entry.cpp">
       <Filter>src\collision</Filter>
     </ClCompile>
+    <ClCompile Include="..\src\converter\ascii_text.cpp">
+      <Filter>src\converter</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\converter\convert\level_file.cpp">
+      <Filter>src\converter\convert</Filter>
+    </ClCompile>
     <ClCompile Include="..\src\core\file.cpp">
       <Filter>src\core</Filter>
     </ClCompile>
@@ -285,8 +306,22 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="..\src\autotest\legacy_files.h">
+      <Filter>src\autotest</Filter>
+    </ClInclude>
+    <ClInclude Include="..\src\converter\ascii_text.h">
+      <Filter>src\converter</Filter>
+    </ClInclude>
+    <ClInclude Include="..\src\converter\convert\level_file.h">
+      <Filter>src\converter\convert</Filter>
+    </ClInclude>
+    <ClInclude Include="..\src\vfs\streaming_order.h">
+      <Filter>src\vfs</Filter>
+    </ClInclude>
     <ClInclude Include="anim_tests.h" />
+    <ClInclude Include="audit_tests.h" />
     <ClInclude Include="collision_tests.h" />
+    <ClInclude Include="data_tests.h" />
     <ClInclude Include="clothes_tests.h" />
     <ClInclude Include="ped_tests.h" />
     <ClInclude Include="model_tests.h" />
@@ -294,6 +329,7 @@
     <ClInclude Include="record_tests.h" />
     <ClInclude Include="render_tests.h" />
     <ClInclude Include="test_support.h" />
+    <ClInclude Include="ui_tests.h" />
     <ClInclude Include="resource.h" />
     <ClInclude Include="validate_tests.h" />
     <ClInclude Include="vfs_tests.h" />

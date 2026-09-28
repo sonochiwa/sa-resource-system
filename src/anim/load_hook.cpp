@@ -257,13 +257,8 @@ void LoadGlb(game::RwStream* stream, std::vector<uint8_t>& glb, bool compressed,
         Notify(block->name);
         return;
     }
-    core::Log("anim: %s: loading the IFP", block->name.c_str());
-    if (!ReadArchivedIfp(*block, package)) {
-        core::Log("anim: %s: no IFP to fall back to; the block stays empty", block->name.c_str());
-        return;
-    }
-    LoadPackage(package.data(), package.size(), compressed, uncompressed);
-    Notify(block->name);
+    core::Log("anim: ERROR: %s: no layer's library builds; the block stays empty",
+              block->name.c_str());
 }
 
 // A streamed block bound to its cooked package: the game's loader reads it
@@ -311,7 +306,9 @@ void LoadIfp(game::RwStream* stream, std::vector<uint8_t>& ifp, bool compressed,
             Notify(name);
             return;
         }
-        core::Log("anim: %s: loading the IFP", library->path.c_str());
+        core::Log("anim: ERROR: %s: no layer's library builds; the package the game read "
+                  "is used",
+                  library->path.c_str());
     }
     LoadPackage(ifp.data(), ifp.size(), compressed, uncompressed);
     Notify(name);

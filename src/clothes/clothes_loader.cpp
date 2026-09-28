@@ -5,34 +5,34 @@
 #include "clothes/clothes_keys.h"
 #include "clothes/clothes_plan.h"
 #include "clothes/clothes_texture.h"
+#include "core/call_redirect.h"
 #include "core/file.h"
 #include "core/log.h"
-#include "core/module.h"
 #include "core/pattern_hook.h"
 #include "game/clothes_addresses.h"
 #include "game/game_api.h"
 #include "game/loader_addresses.h"
-#include "game/rw_api.h"
 #include "model/gltf_document.h"
 #include "registry/content_scan.h"
 #include "vfs/virtual_image.h"
 
-#include <windows.h>
-
+#include <cstdio>
 #include <map>
 #include <memory>
 #include <set>
+#include <string>
 
 namespace clothes {
 namespace {
 
 using FindItemFunction = bool(__thiscall*)(void*, uint32_t, uint32_t*, uint32_t*);
 using RequestFileFunction = void(__cdecl*)(int32_t, int32_t, uint32_t, int32_t, int32_t);
+using ReadDirFileFunction = void(__thiscall*)(void*, const char*);
+using AddImageFunction = int32_t(__cdecl*)(const char*, bool);
 
 // Marks a position FindItem hands out for content: player.img positions are
 // sector numbers far below it.
 constexpr uint32_t kContentPosition = 0x40000000;
-constexpr wchar_t kPlayerImg[] = L"\\models\\player.img";
 
 // A file offered to the builder, from FindItem until its request loads.
 struct Offer {
@@ -45,10 +45,14 @@ struct Offer {
 
 FindItemFunction g_findItem = nullptr;
 RequestFileFunction g_requestFile = nullptr;
+// The directory reads of CClothesBuilder::LoadCdDirectory and
+// CreateSkinnedClump.
+ReadDirFileFunction g_readDirFile[2] = {};
+AddImageFunction g_addImage = nullptr;
 std::unique_ptr<ClothesIndex> g_index;
 bool g_indexTried = false;
-// Keys that load from player.img after their content failed a check.
-std::set<uint32_t> g_fallback;
+// Keys whose content failed a check; they are reported once.
+std::set<uint32_t> g_failed;
 // Virtual image offsets of the files already added, by physical path.
 std::map<std::wstring, uint32_t> g_offsets;
 std::map<uint32_t, Offer> g_offers;
@@ -70,38 +74,18 @@ const ClothesIndex* Index() {
     }
     g_index = std::make_unique<ClothesIndex>();
     g_index->Build(*content);
-    core::Log("clothes: %u items and %u textures in the content; player.img serves the rest",
+    core::Log("clothes: %u items and %u textures in the content",
               static_cast<unsigned>(g_index->ModelCount()),
               static_cast<unsigned>(g_index->TextureCount()));
     return g_index.get();
 }
 
-// The item's own entry of player.img, for the fallback.
-std::vector<uint8_t> PlayerImgBytes(uint32_t fileKey) {
-    uint32_t offset = 0;
-    uint32_t size = 0;
-    if (!g_findItem(PlayerImgDirectory(), fileKey, &offset, &size)) {
-        return {};
+// Logs once per key that the builder asked for an item the content cannot
+// give it; the item is then missing from the player.
+void ReportMissing(uint32_t key, const std::string& what) {
+    if (g_failed.insert(key).second) {
+        core::Log("clothes: ERROR: %s; the item is not built", what.c_str());
     }
-    const std::wstring path = core::GameDirectory() + kPlayerImg;
-    const HANDLE file = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
-                                    OPEN_EXISTING, 0, nullptr);
-    if (file == INVALID_HANDLE_VALUE) {
-        core::Log("clothes: cannot open player.img (error %lu)", GetLastError());
-        return {};
-    }
-    std::vector<uint8_t> bytes(static_cast<size_t>(size) * game::kSectorSize);
-    LARGE_INTEGER position = {};
-    position.QuadPart = static_cast<LONGLONG>(offset) * game::kSectorSize;
-    DWORD read = 0;
-    const DWORD length = static_cast<DWORD>(bytes.size());
-    const bool ok = SetFilePointerEx(file, position, nullptr, FILE_BEGIN) &&
-                    ReadFile(file, bytes.data(), length, &read, nullptr) && read == length;
-    if (!ok) {
-        core::Log("clothes: reading player.img failed (error %lu)", GetLastError());
-    }
-    CloseHandle(file);
-    return ok ? bytes : std::vector<uint8_t>();
 }
 
 bool Prepare(const ClothesEntry& entry, bool model, Offer& offer, std::string& error) {
@@ -164,12 +148,15 @@ bool Place(const ClothesFile& file, uint32_t& offset, uint32_t& sectors, std::st
 
 bool Offered(uint32_t key, uint32_t* offset, uint32_t* size) {
     const ClothesIndex* index = Index();
-    if (!index || g_fallback.count(key) != 0) {
+    if (!index || g_failed.count(key) != 0) {
         return false;
     }
     const ClothesEntry* model = index->FindModel(key);
     const ClothesEntry* entry = model ? model : index->FindTexture(key);
     if (!entry) {
+        char text[64] = {};
+        std::snprintf(text, sizeof(text), "no layer has the item of key 0x%08X", key);
+        ReportMissing(key, text);
         return false;
     }
     const ClothesFile* file = &entry->file;
@@ -179,9 +166,7 @@ bool Offered(uint32_t key, uint32_t* offset, uint32_t* size) {
     uint32_t sectors = 0;
     std::string error;
     if (!Prepare(*entry, model != nullptr, offer, error) || !Place(*file, placed, sectors, error)) {
-        core::Log("clothes: %s: %s; loading player.img instead", file->path.c_str(),
-                  error.c_str());
-        g_fallback.insert(key);
+        ReportMissing(key, file->path + ": " + error);
         return false;
     }
     g_offers[placed] = std::move(offer);
@@ -216,26 +201,31 @@ void __cdecl RequestFileHook(int32_t id, int32_t position, uint32_t size, int32_
     g_requestFile(id, position, size, image, flags);
 }
 
-bool LoadFallback(const Offer& offer, int32_t modelId, LoadClumpFileFunction original) {
-    std::vector<uint8_t> bytes = PlayerImgBytes(offer.fileKey);
-    if (bytes.empty()) {
-        core::Log("clothes: %s: player.img has no copy either", offer.path.c_str());
-        return false;
+// With content the builder's player.img directory stays empty: FindItem
+// answers every item from the content. Without content the game reads it.
+template <size_t Site>
+void __fastcall ReadPlayerImgDirectoryHook(void* directory, void*, const char* path) {
+    if (!Index()) {
+        g_readDirFile[Site](directory, path);
     }
-    game::RwMemory memory = {bytes.data(), static_cast<uint32_t>(bytes.size())};
-    game::RwStream* stream = game::RwStreamOpen(game::kStreamMemory, game::kStreamRead, &memory);
-    if (!stream) {
-        return false;
+}
+
+// With content CClothes::ms_clothesImageId is the virtual image, where
+// RequestFile sends the items; player.img is never opened.
+int32_t __cdecl AddPlayerImageHook(const char* path, bool notPlayerImg) {
+    if (Index() && vfs::ReserveVirtualImage()) {
+        return vfs::VirtualImageSlot();
     }
-    const bool loaded = original(stream, static_cast<uint32_t>(modelId));
-    game::RwStreamClose(stream, &memory);
-    return loaded;
+    return g_addImage(path, notPlayerImg);
 }
 
 }  // namespace
 
 bool CreateClothesHooks() {
-    if (!core::CreatePatternHook(game::kDirectoryFindItem, reinterpret_cast<void*>(&FindItemHook),
+    if (!core::CallSiteUsable(game::kReadPlayerImgDirectory) ||
+        !core::CallSiteUsable(game::kReadPlayerImgDirectoryInBuild) ||
+        !core::CallSiteUsable(game::kAddPlayerImage) ||
+        !core::CreatePatternHook(game::kDirectoryFindItem, reinterpret_cast<void*>(&FindItemHook),
                                  reinterpret_cast<void**>(&g_findItem))) {
         core::Log("clothes: hooks not installed; clothes load from player.img");
         return false;
@@ -246,10 +236,19 @@ bool CreateClothesHooks() {
         core::Log("clothes: hooks not installed; clothes load from player.img");
         return false;
     }
+    // The calls run at state 8 and later, long after this; they are live at once.
+    core::RedirectCall(game::kReadPlayerImgDirectory,
+                       reinterpret_cast<void*>(&ReadPlayerImgDirectoryHook<0>),
+                       reinterpret_cast<void**>(&g_readDirFile[0]));
+    core::RedirectCall(game::kReadPlayerImgDirectoryInBuild,
+                       reinterpret_cast<void*>(&ReadPlayerImgDirectoryHook<1>),
+                       reinterpret_cast<void**>(&g_readDirFile[1]));
+    core::RedirectCall(game::kAddPlayerImage, reinterpret_cast<void*>(&AddPlayerImageHook),
+                       reinterpret_cast<void**>(&g_addImage));
     return true;
 }
 
-bool LoadClump(game::RwStream* stream, int32_t modelId, LoadClumpFileFunction original) {
+bool LoadClump(game::RwStream* stream, int32_t modelId) {
     const auto found = g_requests.find(modelId);
     if (found == g_requests.end() || !stream) {
         return false;
@@ -261,10 +260,8 @@ bool LoadClump(game::RwStream* stream, int32_t modelId, LoadClumpFileFunction or
     game::RpClump* clump =
         modelInfo && offer.plan ? BuildClothesClump(*offer.plan, error) : nullptr;
     if (!clump) {
-        core::Log("clothes: %s: %s; loading player.img instead", offer.path.c_str(),
-                  error.c_str());
-        g_fallback.insert(offer.fileKey);
-        return LoadFallback(offer, modelId, original);
+        ReportMissing(offer.fileKey, offer.path + ": " + error);
+        return false;
     }
     game::SetModelClump(modelInfo, clump);
     core::Log("clothes: %s: model %d built from the asset", offer.path.c_str(), modelId);

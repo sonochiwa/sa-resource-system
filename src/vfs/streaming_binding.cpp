@@ -2,12 +2,13 @@
 
 #include "anim/anim_blocks.h"
 #include "core/log.h"
-#include "cutscene/named_models.h"
 #include "core/pattern_hook.h"
+#include "cutscene/named_models.h"
 #include "game/loader_addresses.h"
 #include "registry/content_scan.h"
 #include "ui/dictionary_hooks.h"
 #include "vfs/data_binding.h"
+#include "vfs/image_list.h"
 #include "vfs/model_binding.h"
 #include "vfs/stream_reader.h"
 #include "vfs/virtual_image.h"
@@ -18,6 +19,11 @@ namespace vfs {
 namespace {
 
 using LoadCdDirectoryFunction = void(__cdecl*)();
+
+// The vanilla buffer (the largest IMG entry, 1263 sectors, which Init2 rounds
+// up to even). CClothesBuilder uses the whole buffer as scratch space, so it
+// never shrinks below that.
+constexpr uint32_t kMinimumBufferSectors = 1263;
 
 LoadCdDirectoryFunction g_loadCdDirectory = nullptr;
 
@@ -65,18 +71,25 @@ void __cdecl LoadCdDirectoryHook() {
     g_loadCdDirectory();
     const registry::Content* content = registry::ActiveContent();
     if (!content || !ReserveVirtualImage()) {
-        core::Log("vfs: no content; every resource streams from the IMG archives");
+        core::Log("vfs: ERROR: no content is active; the game has nothing to stream");
         return;
     }
+    StreamingOrder order;
+    ReadStreamingOrder(*content, order);
+    const OrderCounts registered = RegisterStreamingOrder(order);
     const ModelBindingCounts models = BindServedModels(*content);
-    const DataBindingCounts data = BindStreamedData(*content);
+    const DataBindingCounts data = BindStreamedData(*content, order.resources);
     const size_t animations = anim::BindAnimationBlocks(*content);
     cutscene::BindNamedModels(*content);
     const size_t folders = ui::BindStreamedDictionaries();
     const size_t cut = CutBrokenChains();
     auto& bufferSize = *reinterpret_cast<uint32_t*>(game::kStreamingBufferSize);
-    const uint32_t vanillaSize = bufferSize;
-    bufferSize = std::max(bufferSize, LargestSectorCount());
+    bufferSize = std::max(kMinimumBufferSectors, LargestSectorCount());
+    core::Log("vfs: %u texture dictionaries (%u new) and %u animation blocks registered in "
+              "the order of maps/streaming.json",
+              static_cast<unsigned>(registered.dictionaries),
+              static_cast<unsigned>(registered.newDictionaries),
+              static_cast<unsigned>(registered.animationBlocks));
     core::Log("vfs: streamed from the virtual image: %u models, %u texture dictionaries, %u "
               "paintjobs, %u IPL, %u path, %u collision, %u recording, %u script and %u "
               "animation files",
@@ -87,10 +100,10 @@ void __cdecl LoadCdDirectoryHook() {
               static_cast<unsigned>(animations));
     core::Log("vfs: %u models and dictionaries and %u texture folders read cooked files",
               static_cast<unsigned>(models.cooked), static_cast<unsigned>(folders));
-    core::Log("vfs: %u texture dictionaries shared with unserved models stay in the IMG "
-              "archives; %u CD chains cut; streaming buffer %u -> %u sectors",
+    core::Log("vfs: %u texture dictionaries shared with models without content; %u CD chains "
+              "cut; streaming buffer %u sectors",
               static_cast<unsigned>(models.sharedDictionaries), static_cast<unsigned>(cut),
-              vanillaSize, bufferSize);
+              bufferSize);
 }
 
 }  // namespace
@@ -108,7 +121,8 @@ bool CreateStreamingHooks() {
         core::Log("vfs: streaming hooks not installed");
         return false;
     }
-    if (!CreateReaderHook() || !CreateColSlotHook()) {
+    if (!CreateReaderHook() || !CreateColSlotHook() || !CreateImageListHook()) {
+        core::RemovePatternHook(game::kAddColSlot);
         core::RemovePatternHook(game::kCdStreamRead);
         core::RemovePatternHook(game::kLoadCdDirectory);
         core::Log("vfs: streaming hooks not installed");

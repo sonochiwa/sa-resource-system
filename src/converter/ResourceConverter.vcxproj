@@ -146,6 +146,7 @@
     <ClCompile Include="convert\ped_definition.cpp" />
     <ClCompile Include="convert\ped_manifest.cpp" />
     <ClCompile Include="convert\ped_scene.cpp" />
+    <ClCompile Include="convert\plant_command.cpp" />
     <ClCompile Include="convert\skeleton_extras.cpp" />
     <ClCompile Include="convert\skin_data.cpp" />
     <ClCompile Include="convert\surface_names.cpp" />
@@ -716,6 +717,7 @@
     <ClInclude Include="convert\ped_definition.h" />
     <ClInclude Include="convert\ped_manifest.h" />
     <ClInclude Include="convert\ped_scene.h" />
+    <ClInclude Include="convert\plant_command.h" />
     <ClInclude Include="convert\skeleton_extras.h" />
     <ClInclude Include="convert\skin_data.h" />
     <ClInclude Include="convert\surface_names.h" />

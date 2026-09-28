@@ -5,6 +5,7 @@
 #include "core/byte_stream.h"
 #include "core/log.h"
 #include "core/module.h"
+#include "cutscene/clump_loader.h"
 #include "game/addresses.h"
 #include "game/game_api.h"
 #include "game/object_api.h"
@@ -160,8 +161,15 @@ bool PlanRecord(const registry::Asset& asset, ModelKind kind, bool damageable,
                 const model::GlbView& glb, model::ClumpRecord& record, std::string& error) {
     model::GltfDocument document;
     ObjectTree tree;
-    return document.Load(asset.glbPath, error, glb) &&
-           BuildObjectTree(document, kind, asset.modelName, tree, error) &&
+    if (!document.Load(asset.glbPath, error, glb)) {
+        return false;
+    }
+    // A skinned clump (the hands of the cutscenes, the parachute) is laid
+    // out as a clump loaded by name is, HAnim hierarchy and skin included.
+    if (kind == ModelKind::kClump && document.data().skins_count > 0) {
+        return cutscene::PlanNamedClump(document, record, error);
+    }
+    return BuildObjectTree(document, kind, asset.modelName, tree, error) &&
            (kind == ModelKind::kAtomic
                 ? PlanAtomics(asset, damageable, document, tree, record, error)
                 : PlanClumpParts(document, tree, asset.modelName, record, error));
@@ -255,7 +263,16 @@ bool LoadAtomicModel(int32_t modelId, game::RwStream* stream) {
         core::Log("%s: model %d is not an atomic model", asset->modelName.c_str(), modelId);
         return false;
     }
+    // Upgrade parts find their textures in vehicle.txd before their own
+    // dictionary, as CFileLoader::LoadAtomicFile reads them.
+    const bool vehicleTxdFirst = game::UsesCommonVehicleTxd(modelInfo);
+    if (vehicleTxdFirst) {
+        game::UseCommonVehicleTexDictionary();
+    }
     game::RpClump* clump = BuildClump(*asset, kind, modelId, modelInfo, stream);
+    if (vehicleTxdFirst) {
+        game::StopUsingCommonVehicleTexDictionary();
+    }
     if (!clump) {
         return false;
     }

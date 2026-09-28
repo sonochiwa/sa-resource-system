@@ -1,0 +1,25 @@
+#pragma once
+
+#include "core/pattern_hook.h"
+
+#include <cstddef>
+#include <cstdint>
+
+// Debug file audit only: the game's own file openers (companion of
+// game/addresses.h).
+namespace game {
+
+// fopen(const char* path, const char* mode) of the statically linked C
+// runtime; CFileMgr::OpenFile jumps here and RenderWare's file streams call
+// it: push 40h (_SH_DENYNO); push mode; push path; call _fsopen.
+inline constexpr core::PatternSite kCrtFopen = {"fopen", 0x8232D8,
+                                                "6A 40 FF 74 24 0C FF 74 24 0C|E9 ?? ?? ?? ??"};
+// CdStreamOpen(const char* path): a jump into the relocated Hoodlum body.
+inline constexpr core::PatternSite kCdStreamOpen = {"CdStreamOpen", 0x4067B0, "E9 ?? ?? ?? ??"};
+
+// CGame::currArea: the interior the world shows (0 outside).
+constexpr uintptr_t kCurrentArea = 0xB72914;
+// CEntity::m_nAreaCode: the interior an entity is in.
+constexpr size_t kEntityAreaCode = 0x2F;
+
+}  // namespace game

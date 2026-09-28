@@ -25,6 +25,8 @@ namespace {
 
 // librw reports errors only as text on stderr; longer output is truncated.
 constexpr long long kMaxCapturedBytes = 64 * 1024;
+// The linear and parameter interpolators of librw's UV animation plugin.
+constexpr rw::int32 kUvAnimInterpolators[] = {0x1C0, 0x1C1};
 
 using GuardedCall = void (*)(void* context);
 
@@ -265,6 +267,14 @@ LibrwSession::~LibrwSession() {
     if (engineStarted) {
         rw::Engine::stop();
         rw::Engine::close();
+        // The UV animation plugin registers its two interpolators on every
+        // engine open and never removes them; librw has room for ten, so
+        // without this the sixth session of one conversion asserts.
+        for (const rw::int32 id : kUvAnimInterpolators) {
+            if (rw::AnimInterpolatorInfo* info = rw::AnimInterpolatorInfo::find(id)) {
+                rw::AnimInterpolatorInfo::unregisterInterp(info);
+            }
+        }
         rw::Engine::term();
     }
 }

@@ -34,10 +34,9 @@ struct ObjectContext {
     std::vector<const ModelDefinition*> models;
     // IDE lines of those kinds whose DFF is in neither archive.
     std::vector<const ModelDefinition*> withoutDff;
-    // Models left to their DFF: skinned clumps (skin conversion belongs to the
-    // ped stage) and vehicle upgrades (vehicles/upgrades, vehicle.txd first).
+    // The skinned clumps among the models, written as clumps loaded by name
+    // are (format.md 6.5) with their object manifest.
     std::vector<const ModelDefinition*> skinned;
-    std::vector<const ModelDefinition*> upgrades;
     // Lower-case texture references of each model's DFF.
     std::map<int32_t, std::vector<std::string>> references;
 };
@@ -67,9 +66,10 @@ const formats::ColModel* ObjectCollision(const ObjectContext& context,
                                          std::vector<std::string>& notes);
 
 // Every texture the model's DFF references, decoded from the dictionary it
-// resolves to.
+// resolves to; those of vehicle.txd go to vehicleTextures.
 bool ReferencedTextures(ObjectContext& context, const ModelDefinition& definition,
-                        TextureDictionary& textures, std::string& error);
+                        TextureDictionary& textures, TextureDictionary& vehicleTextures,
+                        std::string& error);
 
 // Writes the shared textures of one dictionary to textures/shared/<txd>.
 bool WriteSharedTextures(ObjectContext& context, const std::string& txd, size_t& written,

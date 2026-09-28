@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/patch.h"
 #include "core/pattern_hook.h"
 
 #include <cstddef>
@@ -76,5 +77,11 @@ constexpr size_t kAnimBlockReferences = 0x12;
 constexpr size_t kAnimBlockFirstAnimation = 0x14;
 constexpr size_t kAnimBlockAnimationCount = 0x18;
 constexpr uintptr_t kNumAnimBlocks = 0xB4EA30;
+
+// CAnimManager::LoadAnimFiles: call RwStreamOpen(rwSTREAMFILENAME,
+// rwSTREAMREAD, "ANIM\PED.IFP"); the stream goes to LoadAnimFile, then to
+// RwStreamClose(stream, nullptr).
+inline constexpr auto kPedIfpStreamOpen =
+    core::Site("CAnimManager::LoadAnimFiles: call RwStreamOpen", 0x4D565A, "\xE8\x91\x78\x31\x00");
 
 }  // namespace game

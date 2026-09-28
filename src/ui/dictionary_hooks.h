@@ -9,16 +9,21 @@
 // (fonts, HUD, menus, loading screens, particles, effects, grass, script
 // sprites) or CFileLoader::LoadTexDictionary (TEXDICTION lines), and by
 // slot through the streaming TXD loader (radar tiles). A dictionary without
-// a folder, or whose folder does not build, loads from its TXD file.
+// a folder loads from its TXD file as before; one whose folder does not build
+// is logged and not loaded.
 namespace ui {
 
 // Queues both path hooks; they are live after core::ApplyQueuedHooks().
 bool CreateDictionaryHooks();
 
-// Binds each streamed dictionary slot (a radar tile) whose folder has a
-// current cooked TXD to it, so the slot streams the cooked file, and makes
-// the others cook theirs when they first build. Runs after the IMG
-// directories are read; returns the number of slots bound.
+// True once CreateDictionaryHooks succeeded, so folders stand for their
+// dictionaries.
+bool DictionaryHooksCreated();
+
+// Binds each streamed dictionary slot (a radar tile) to its folder's
+// current cooked TXD, or else to one of the folder's PNG files, and makes
+// the slot cook its TXD when it first builds without one. Runs after the
+// streaming order is registered; returns the number of cooked files bound.
 size_t BindStreamedDictionaries();
 
 // The cooked dictionary of a streamed folder's slot, built off the main

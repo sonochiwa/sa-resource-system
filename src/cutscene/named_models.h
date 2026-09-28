@@ -9,24 +9,25 @@
 
 // Models the game loads by name, not by ID: the special characters, the
 // cutscene models and any mod asset marked loadedByName. The game finds them
-// in the extra-objects directory, which CStreaming::LoadCdDirectory fills
-// with the IMG DFFs that have no model info, and
+// in the extra-objects directory, which CStreaming::LoadCdDirectory would
+// fill with the IMG DFFs that have no model info, and
 // CStreaming::RequestSpecialModel binds the named entry and the dictionary of
 // the same name to a special, cutscene or player slot.
 namespace cutscene {
 
-// Runs in the LoadCdDirectory hook after the IMG pass: every served
-// loadedByName ped or clump gets an extra-objects entry of its name bound
-// to its cooked record or its glb in the virtual image, replacing an IMG
-// entry of that name, and a texture dictionary slot of its name bound to its
-// cooked file or to the same glb. Returns the number of models bound.
+// Runs in the LoadCdDirectory hook: every served loadedByName ped or clump
+// gets an extra-objects entry of its name bound to its cooked record or its
+// glb in the virtual image, replacing an entry of that name, and a texture
+// dictionary slot of its name bound to its cooked file or to the same glb.
+// Returns the number of models bound.
 size_t BindNamedModels(const registry::Content& content);
 
 // Builds the model when its streaming resource is the cooked record or the
 // glb of a named asset: a ped model info through the ped loader, anything
 // else as a clump (format.md 6.4, named_record.h). A model built from the
-// glb is cooked for the next start. False for other models, and when the glb
-// fails (logged).
+// glb is cooked for the next start; a glb that fails hands over to the lower
+// layers' copies (format.md 2.3). False for other models, and when no copy
+// builds (logged).
 bool LoadNamedClump(game::RwStream* stream, int32_t modelId);
 
 // The cooked record of the named model with the cook store ID (-2 for the

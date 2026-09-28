@@ -38,8 +38,12 @@ std::vector<std::string> ParentChain(const IdeCatalog& catalog, const std::strin
     return chain;
 }
 
+// Which DFFs without an IDE line a pass takes: all of them, the skinned ones
+// without the stock ped hierarchy, or the ones without a skin.
+enum class Skin { kAny, kOtherHierarchy, kNone };
+
 void AddUnnamedDffs(GameFiles& files, const std::string& archive, const std::string& directory,
-                    const IdeCatalog& catalog, const std::set<std::string>& named, bool skinnedOnly,
+                    const IdeCatalog& catalog, const std::set<std::string>& named, Skin skin,
                     std::vector<NamedClumpSource>& clumps, std::vector<std::string>& skipped) {
     for (const std::string& entry : files.ImgEntryNames()) {
         std::string model;
@@ -48,9 +52,11 @@ void AddUnnamedDffs(GameFiles& files, const std::string& archive, const std::str
         if (extension != "dff" || named.count(model) != 0) {
             continue;
         }
-        if (skinnedOnly) {
+        if (skin != Skin::kAny) {
             const size_t nodes = SkinnedHierarchyNodes(files, entry);
-            if (nodes == 0 || nodes == kStockBoneCount) {
+            const bool wanted = skin == Skin::kNone ? nodes == 0
+                                                    : nodes != 0 && nodes != kStockBoneCount;
+            if (!wanted) {
                 continue;
             }
         }
@@ -82,9 +88,12 @@ bool ListNamedClumps(const std::filesystem::path& gameDir, std::vector<NamedClum
         !peds.Open(gameDir, error, kPedArchive)) {
         return false;
     }
-    AddUnnamedDffs(cutscene, kCutsceneArchive, kCutsceneModelsDir, catalog, named, false, clumps,
+    AddUnnamedDffs(cutscene, kCutsceneArchive, kCutsceneModelsDir, catalog, named, Skin::kAny,
+                   clumps, skipped);
+    AddUnnamedDffs(peds, kPedArchive, kPedsDir, catalog, named, Skin::kOtherHierarchy, clumps,
                    skipped);
-    AddUnnamedDffs(peds, kPedArchive, kPedsDir, catalog, named, true, clumps, skipped);
+    AddUnnamedDffs(peds, kPedArchive, kNamedObjectsDir, catalog, named, Skin::kNone, clumps,
+                   skipped);
     return true;
 }
 

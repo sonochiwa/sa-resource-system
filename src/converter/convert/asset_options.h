@@ -49,6 +49,10 @@ struct AssetOptions {
     std::vector<std::string> clothes;
     // --asset clothes: every clothes item and texture of player.img.
     bool allClothes = false;
+    // Grass model names from --asset plants/<name> (grass0_1, ...); --asset
+    // plants: every DFF of models\grass.
+    std::vector<std::string> plants;
+    bool allPlants = false;
     // Cutscene model or cutscene names from --asset cutscenes/<name>.
     std::vector<std::string> cutscenes;
     // --asset cutscenes: every model loaded by name the ped conversion leaves
@@ -77,6 +81,8 @@ bool SelectsClothes(const AssetOptions& options);
 bool SelectsObjects(const AssetOptions& options);
 // True when the options select the collision cache seed.
 bool SelectsCollision(const AssetOptions& options);
+// True when the options select any grass model.
+bool SelectsPlants(const AssetOptions& options);
 // True when the options select any cutscene model or cutscene.
 bool SelectsCutscenes(const AssetOptions& options);
 

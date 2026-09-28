@@ -12,6 +12,10 @@ bool InitializeHooks();
 bool CreateHook(const CodeSite& site, void* detour, void** original,
                 bool overForeignDetour = false);
 
+// Creates and queues a detour on a function whose bytes the plugin does not
+// pin, such as an export of a system DLL; name is for the log.
+bool CreateAddressHook(const char* name, void* target, void* detour, void** original);
+
 // Withdraws a hook that was created but not yet applied.
 void RemoveHook(const CodeSite& site);
 

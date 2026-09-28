@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/patch.h"
 #include "core/pattern_hook.h"
 
 #include <cstddef>
@@ -23,6 +24,18 @@ inline constexpr core::PatternSite kRequestFile = {"CStreaming::RequestFile", 0x
                                                    "E9 ?? ?? ?? ??"};
 // The builder's CDirectory of models\player.img, which FindItem runs on.
 constexpr uintptr_t kPlayerImgDirectory = 0xBC12C0;
+// CClothesBuilder::LoadCdDirectory: call CDirectory::ReadDirFile on that
+// directory with "MODELS\PLAYER.IMG" (__thiscall, one argument).
+inline constexpr auto kReadPlayerImgDirectory = core::Site(
+    "CClothesBuilder::LoadCdDirectory: call ReadDirFile", 0x5A41AE, "\xE8\x9D\xE1\xF8\xFF");
+// The same directory read, inlined in CClothesBuilder::CreateSkinnedClump,
+// which every rebuild of the player runs.
+inline constexpr auto kReadPlayerImgDirectoryInBuild = core::Site(
+    "CClothesBuilder::CreateSkinnedClump: call ReadDirFile", 0x5A6A01, "\xE8\x4A\xB9\xF8\xFF");
+// CClothes::Init: call CStreaming::AddImageToList("MODELS\PLAYER.IMG", false),
+// which opens the archive; the result becomes CClothes::ms_clothesImageId.
+inline constexpr auto kAddPlayerImage =
+    core::Site("CClothes::Init: call AddImageToList", 0x5A8108, "\xE8\x03\xF5\xE5\xFF");
 // CClothes::ms_clothesImageId: the streaming image of player.img.
 constexpr uintptr_t kClothesImageId = 0xBC12F8;
 // CKeyGen::keyTable, read by CKeyGen::GetUppercaseKey (0x53CF30).

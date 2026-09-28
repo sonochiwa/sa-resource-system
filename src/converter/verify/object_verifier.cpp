@@ -8,6 +8,7 @@
 #include "converter/file_io.h"
 #include "converter/gltf/glb_reader.h"
 #include "converter/json_reader.h"
+#include "converter/verify/cutscene_verifier.h"
 #include "converter/verify/object_glb.h"
 #include "converter/verify/object_reference.h"
 #include "converter/verify/state_compare.h"
@@ -172,6 +173,7 @@ bool VerifyObject(convert::ObjectContext& context, const convert::ModelDefinitio
     std::vector<uint8_t> dff;
     convert::SourceModel model;
     convert::TextureDictionary textures;
+    convert::TextureDictionary vehicleTextures;
     ObjectState reference;
     ObjectState converted;
     CompareReport report;
@@ -180,22 +182,37 @@ bool VerifyObject(convert::ObjectContext& context, const convert::ModelDefinitio
     std::vector<std::string> problems;
     std::vector<std::string> notes;
     std::string error;
+    const std::filesystem::path textureCache = context.outDir / convert::kTextureCacheDir;
+    // A skinned clump is written as a clump loaded by name is, and compared so.
+    const bool skinned = std::find(context.skinned.begin(), context.skinned.end(),
+                                   &definition) != context.skinned.end();
     const bool loaded =
         context.archives.Read(definition.lower + ".dff", dff, error) &&
         convert::LoadSourceModel(context.session, dff, model, error) &&
-        convert::ReferencedTextures(context, definition, textures, error) &&
-        glb.Load(glbPath, error) &&
-        BuildObjectGlbState(glb, glbPath, context.outDir / convert::kTextureCacheDir, definition,
-                            converted, problems, error) &&
-        LoadManifest(directory / "asset.json", manifest, error);
+        convert::ReferencedTextures(context, definition, textures, vehicleTextures, error) &&
+        LoadManifest(directory / "asset.json", manifest, error) &&
+        (skinned ? CompareClumpGlb(model, textures, vehicleTextures, glbPath, textureCache,
+                                   report, problems, error)
+                 : glb.Load(glbPath, error) &&
+                       BuildObjectGlbState(glb, glbPath, textureCache, definition, converted,
+                                           problems, error));
     if (!loaded) {
         std::printf("  FAILED: %s\n", error.c_str());
         ++result.differences;
         return false;
     }
+    if (skinned) {
+        CheckManifest(context, definition, model, manifest, report);
+        Print(report, problems, detailed);
+        result.differences += report.differences.size();
+        result.explained += report.explained.size();
+        result.problems += problems.size();
+        return report.differences.empty() && problems.empty();
+    }
     const formats::ColModel* collision =
         convert::ObjectCollision(context, definition, model, notes);
-    BuildObjectReference(model, definition, collision, textures, reference, report.explained);
+    BuildObjectReference(model, definition, collision, textures, vehicleTextures, reference,
+                         report.explained);
     CompareStates(reference.model, converted.model, report);
     CompareLines("2dfx", reference.effects, converted.effects, true, report);
     CompareLines("breakable", reference.breakables, converted.breakables, false, report);
