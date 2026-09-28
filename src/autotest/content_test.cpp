@@ -7,6 +7,7 @@
 #include "core/patch.h"
 #include "core/pattern_hook.h"
 #include "game/addresses.h"
+#include "game/debug_addresses.h"
 #include "game/frontend.h"
 #include "game/game_api.h"
 #include "game/test_addresses.h"

@@ -2,6 +2,7 @@
 
 #include "core/patch.h"
 #include "game/addresses.h"
+#include "game/debug_addresses.h"
 
 #include <windows.h>
 
