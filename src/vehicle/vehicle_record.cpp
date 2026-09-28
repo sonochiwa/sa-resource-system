@@ -24,6 +24,11 @@ bool PlanAtomic(const model::GltfDocument& document, const AtomicPlan& plan,
     }
     model::WeldVertices(mesh);
     atomic.frame = plan.frame;
+    // Every member mesh has its own atomic; the first mesh decides as for world
+    // objects. The engine gives vehicle atomics the car pipeline in any case.
+    if (!plan.sources.empty()) {
+        atomic.pipeline = document.Mesh(plan.sources.front().node->mesh).pipeline;
+    }
     for (const cgltf_material* material : mesh.materials) {
         model::MaterialSpec spec = model::DescribeMaterial(document, material);
         if (material) {

@@ -51,6 +51,7 @@ game::RpClump* CreateClumpFromRecord(const ClumpRecord& record, std::string& err
         }
         AtomicSpec spec = {atomic.frame, geometry, atomic.matFx};
         spec.skinned = atomic.skinned;
+        spec.pipeline = atomic.pipeline;
         atomics.push_back(spec);
     }
     return CreateClump(record.frames, atomics);

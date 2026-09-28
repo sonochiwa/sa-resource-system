@@ -14,18 +14,8 @@
 namespace object {
 namespace {
 
-constexpr uint32_t kPipelineBuilding = 0x53F2009C;
-constexpr uint32_t kPipelineBuildingDayNight = 0x53F20098;
-constexpr uint32_t kPipelineVehicle = 0x53F2009A;
 // The stock engine gives graffiti tag models' material 1 the tag alpha.
 constexpr size_t kTagLayerIndex = 1;
-
-uint32_t PipelineId(const std::string& name) {
-    return name == "building"           ? kPipelineBuilding
-           : name == "buildingDayNight" ? kPipelineBuildingDayNight
-           : name == "vehicle"          ? kPipelineVehicle
-                                        : 0;
-}
 
 bool IsTagLayer(const cgltf_material* material) {
     const char* json = material ? material->extras.data : nullptr;
@@ -93,8 +83,7 @@ bool BuildObjectGeometry(const model::GltfDocument& document, const std::vector<
                                   static_cast<uint32_t>(breakable.size()));
     }
     result.geometry = geometry;
-    result.pipeline =
-        meshes.empty() ? 0 : PipelineId(document.Mesh(meshes.front().node->mesh).pipeline);
+    result.pipeline = meshes.empty() ? 0 : document.Mesh(meshes.front().node->mesh).pipeline;
     return true;
 }
 

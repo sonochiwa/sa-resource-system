@@ -184,7 +184,7 @@ bool LoadAtomicModel(int32_t modelId, game::RwStream* stream) {
     if (!document.Load(asset->glbPath, error, StreamedGlb(stream)) ||
         !BuildObjectTree(document, ModelKind::kAtomic, asset->modelName, tree, error) ||
         !BuildAtomics(*asset, modelInfo, document, tree, results, error)) {
-        core::Log("%s: %s; loading the DFF instead", asset->modelName.c_str(), error.c_str());
+        core::Log("%s: %s", asset->modelName.c_str(), error.c_str());
         return false;
     }
     std::vector<model::FrameSpec> frames = {{kAtomicFrame, -1, model::Identity()}};
@@ -195,7 +195,7 @@ bool LoadAtomicModel(int32_t modelId, game::RwStream* stream) {
     }
     game::RpClump* clump = model::CreateClump(frames, atomics);
     if (!clump) {
-        core::Log("%s: clump creation failed; loading the DFF instead", asset->modelName.c_str());
+        core::Log("%s: clump creation failed", asset->modelName.c_str());
         return false;
     }
     SetPipelines(clump, results);
@@ -237,12 +237,12 @@ bool LoadClumpModel(int32_t modelId, game::RwStream* stream) {
         !BuildObjectTree(document, weapon ? ModelKind::kWeapon : ModelKind::kClump,
                          asset->modelName, tree, error) ||
         !BuildClumpParts(document, tree, asset->modelName, frames, atomics, results, error)) {
-        core::Log("%s: %s; loading the DFF instead", asset->modelName.c_str(), error.c_str());
+        core::Log("%s: %s", asset->modelName.c_str(), error.c_str());
         return false;
     }
     game::RpClump* clump = model::CreateClump(frames, atomics);
     if (!clump) {
-        core::Log("%s: clump creation failed; loading the DFF instead", asset->modelName.c_str());
+        core::Log("%s: clump creation failed", asset->modelName.c_str());
         return false;
     }
     SetPipelines(clump, results);

@@ -19,7 +19,7 @@ namespace cook {
 namespace {
 
 // Raised whenever the layout of a cooked file changes.
-constexpr uint64_t kFormatVersion = 3;
+constexpr uint64_t kFormatVersion = 4;
 constexpr wchar_t kFolder[] = L"\\cooked";
 constexpr uint64_t kFnvOffset = 14695981039346656037ull;
 constexpr uint64_t kFnvPrime = 1099511628211ull;
@@ -231,6 +231,11 @@ void Save(const std::string& name, uint64_t stamp, std::vector<uint8_t> bytes,
 void SetTarget(int32_t streamingId, const std::string& name, uint64_t stamp) {
     std::lock_guard<std::mutex> lock(g_mutex);
     g_targets.emplace(streamingId, std::make_pair(name, stamp));
+}
+
+void DropTarget(int32_t streamingId) {
+    std::lock_guard<std::mutex> lock(g_mutex);
+    g_targets.erase(streamingId);
 }
 
 bool SaveTarget(int32_t streamingId, std::vector<uint8_t> bytes) {

@@ -86,12 +86,11 @@ bool LoadClump(game::RwStream* stream, int32_t modelId) {
     g_loadedFromAsset.erase(modelId);
     const vfs::PedAsset* asset = vfs::FindPed(modelId);
     void* modelInfo = asset ? game::ModelInfo(modelId) : nullptr;
-    if (!modelInfo || !stream) {
+    if (!modelInfo) {
         return false;
     }
     if (!game::IsPedModel(modelInfo)) {
-        core::Log("%s: model %d is not a ped; loading the DFF instead", asset->modelName.c_str(),
-                  modelId);
+        core::Log("%s: model %d is not a ped", asset->modelName.c_str(), modelId);
         return false;
     }
     model::ClumpRecord record;
@@ -103,7 +102,7 @@ bool LoadClump(game::RwStream* stream, int32_t modelId) {
                                ? model::CreateClumpFromRecord(record, error)
                                : nullptr;
     if (!clump) {
-        core::Log("%s: %s; loading the DFF instead", asset->modelName.c_str(), error.c_str());
+        core::Log("%s: %s", asset->modelName.c_str(), error.c_str());
         return false;
     }
     if (!cooked) {
@@ -129,7 +128,7 @@ std::vector<uint8_t> BuildTxd(int32_t txdIndex, const model::GlbView& glb) {
         model::GltfDocument document;
         std::string error;
         if (!document.Load(asset.glbPath, error, glb)) {
-            core::Log("%s: %s; loading the TXD instead", asset.modelName.c_str(), error.c_str());
+            core::Log("%s: %s", asset.modelName.c_str(), error.c_str());
             return {};
         }
         texture::DictionarySource source;

@@ -50,6 +50,10 @@ void Save(const std::string& name, uint64_t stamp, std::vector<uint8_t> bytes,
 // target set for a resource stays.
 void SetTarget(int32_t streamingId, const std::string& name, uint64_t stamp);
 
+// Forgets the target of a resource that now builds from other content (a
+// lower layer), so that build is not cooked under the target's stamp.
+void DropTarget(int32_t streamingId);
+
 // Saves the cooked file of a resource that has a target; false without one.
 bool SaveTarget(int32_t streamingId, std::vector<uint8_t> bytes);
 

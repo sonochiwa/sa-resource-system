@@ -136,7 +136,7 @@ bool LoadClump(game::RwStream* stream, int32_t modelId) {
     const vfs::VehicleAsset* asset = vfs::FindVehicle(modelId);
     VehicleClass vehicleClass = VehicleClass::kAutomobile;
     void* modelInfo = asset ? SupportedModelInfo(*asset, vehicleClass) : nullptr;
-    if (!modelInfo || !stream) {
+    if (!modelInfo) {
         return false;
     }
     VehicleRecord record;
@@ -151,7 +151,7 @@ bool LoadClump(game::RwStream* stream, int32_t modelId) {
         game::StopUsingCommonVehicleTexDictionary();
     }
     if (!clump) {
-        core::Log("%s: %s; loading the DFF instead", asset->modelName.c_str(), error.c_str());
+        core::Log("%s: %s", asset->modelName.c_str(), error.c_str());
         return false;
     }
     if (!cooked) {
@@ -208,7 +208,7 @@ std::vector<uint8_t> BuildTxd(int32_t txdIndex, const model::GlbView& glb,
         model::GltfDocument document;
         std::string error;
         if (!document.Load(asset.glbPath, error, glb)) {
-            core::Log("%s: %s; loading the TXD instead", asset.modelName.c_str(), error.c_str());
+            core::Log("%s: %s", asset.modelName.c_str(), error.c_str());
             return {};
         }
         if (!own) {

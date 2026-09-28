@@ -8,20 +8,13 @@
 namespace model {
 namespace {
 
-// Extensions format.md section 3.1 allows in extensionsRequired.
-constexpr const char* kAllowedRequired[] = {
-    "KHR_lights_punctual", "KHR_materials_variants", "KHR_texture_transform",
-    "KHR_mesh_quantization", "MSFT_texture_dds", "KHR_texture_basisu",
+// Extensions format.md section 3.1 allows in extensionsUsed and
+// extensionsRequired.
+constexpr const char* kSupportedExtensions[] = {
+    "KHR_lights_punctual",   "KHR_materials_variants", "KHR_texture_transform",
+    "KHR_mesh_quantization", "MSFT_texture_dds",       "KHR_texture_basisu",
+    "KHR_materials_emissive_strength",
 };
-
-bool IsAllowedRequired(const char* name) {
-    for (const char* allowed : kAllowedRequired) {
-        if (std::strcmp(name, allowed) == 0) {
-            return true;
-        }
-    }
-    return false;
-}
 
 const char* ResultName(cgltf_result result) {
     switch (result) {
@@ -54,7 +47,17 @@ void CopyMeshExtras(cgltf_data* data) {
         }
     }
 }
+
 }  // namespace
+
+bool IsSupportedExtension(const char* name) {
+    for (const char* allowed : kSupportedExtensions) {
+        if (std::strcmp(name, allowed) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
 
 GltfDocument::~GltfDocument() {
     if (data_) {
@@ -86,7 +89,7 @@ bool GltfDocument::Load(const std::wstring& path, std::string& error, const GlbV
     }
 
     for (cgltf_size i = 0; i < data_->extensions_required_count; ++i) {
-        if (!IsAllowedRequired(data_->extensions_required[i])) {
+        if (!IsSupportedExtension(data_->extensions_required[i])) {
             error = std::string("unsupported required extension ") +
                     data_->extensions_required[i];
             return false;

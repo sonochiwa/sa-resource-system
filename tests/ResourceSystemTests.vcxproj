@@ -112,6 +112,7 @@
     </ClCompile>
     <ClCompile Include="..\src\model\clump_record.cpp" />
     <ClCompile Include="..\src\core\byte_stream.cpp" />
+    <ClCompile Include="..\src\limits\handling_values.cpp" />
     <ClCompile Include="..\src\model\pbr_spec.cpp" />
     <ClCompile Include="..\src\model\tangents.cpp" />
     <ClCompile Include="schema_tests.cpp" />

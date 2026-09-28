@@ -123,6 +123,7 @@ void WriteAtomic(const AtomicRecord& atomic, core::ByteWriter& writer) {
     writer.Value(static_cast<int32_t>(atomic.frame));
     WriteFlag(writer, atomic.matFx);
     WriteFlag(writer, atomic.skinned);
+    writer.Value(atomic.pipeline);
     WriteMesh(atomic.geometry.mesh, writer);
     writer.Value(static_cast<uint32_t>(atomic.geometry.materials.size()));
     for (const MaterialSpec& spec : atomic.geometry.materials) {
@@ -136,8 +137,8 @@ bool ReadAtomic(core::ByteReader& reader, AtomicRecord& atomic) {
     int32_t frame = 0;
     uint32_t materials = 0;
     if (!reader.Value(frame) || !ReadFlag(reader, atomic.matFx) ||
-        !ReadFlag(reader, atomic.skinned) || !ReadMesh(reader, atomic.geometry.mesh) ||
-        !reader.Value(materials)) {
+        !ReadFlag(reader, atomic.skinned) || !reader.Value(atomic.pipeline) ||
+        !ReadMesh(reader, atomic.geometry.mesh) || !reader.Value(materials)) {
         return false;
     }
     atomic.frame = frame;

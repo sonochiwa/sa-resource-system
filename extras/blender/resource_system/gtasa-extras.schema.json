@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://gtasa-resources.invalid/schema/gtasa-extras.schema.json",
   "title": "extras.gtasa vocabulary",
-  "description": "Schema of the object stored under extras.gtasa on glTF nodes, meshes, materials and scenes. Validate an object against $defs/node, $defs/mesh, $defs/material or $defs/scene according to where it sits. Keys starting with gltf2_ are Blender's, live beside gtasa (not inside it) and are ignored. Vectors are in GTA axes (X right, Y forward, Z up; the axes Blender displays) and metres unless stated. Colours in glTF fields are linear (format.md 3.7). Extras on images, textures, samplers and texture infos are not read (Blender drops them). Specification draft 0.2; formatVersion 1.",
+  "description": "Schema of the object stored under extras.gtasa on glTF nodes, meshes, materials and scenes. Validate an object against $defs/node, $defs/mesh, $defs/material, $defs/scene, $defs/animation or $defs/animationSampler according to where it sits. Keys starting with gltf2_ are Blender's, live beside gtasa (not inside it) and are ignored. Vectors are in GTA axes (X right, Y forward, Z up; the axes Blender displays) and metres unless stated. Colours in glTF fields are linear (format.md 3.7). Extras on images, textures, samplers and texture infos are not read (Blender drops them). Specification 0.4; formatVersion 1.",
   "$defs": {
     "vec2": { "description": "Two numbers.", "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number" } },
     "vec3": { "description": "Three numbers [x, y, z] in GTA axes.", "type": "array", "minItems": 3, "maxItems": 3, "items": { "type": "number" } },
@@ -71,14 +71,14 @@
           "enum": ["bonnet", "bonnetLeft", "bonnetRight", "spoiler", "wingLeft", "wingRight", "frontBullbar", "backBullbar", "lights", "roof", "nitro"]
         },
         "boneId": {
-          "description": "Skeleton joint: the stock bone tag (HAnim node ID, eBoneTag). The loader orders joints to the stock ped skeleton and binds animations by this ID. A ped model uses exactly the 32 ped bones of format.md 6.1; animation libraries also bind 9-20, 27-30, 38-40, 100, 101 and 5001-5021 (parachute, hand-signal fingers, cutscene thumbs, facial bones); clothing skeletons also carry the end bones 303-307 and the facial bones 5022-5026 (format.md 6.2), which the clothes builder maps to the player's bone 0.",
-          "enum": [0, 1, 2, 3, 4, 5, 6, 7, 8, 21, 22, 23, 24, 25, 26, 31, 32, 33, 34, 35, 36, 41, 42, 43, 44, 51, 52, 53, 54, 201, 301, 302, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 27, 28, 29, 30, 38, 39, 40, 100, 101, 5001, 5002, 5003, 5004, 5005, 5006, 5007, 5008, 5009, 5010, 5011, 5012, 5013, 5014, 5015, 5016, 5017, 5018, 5019, 5020, 5021, 303, 304, 305, 306, 307, 5022, 5023, 5024, 5025, 5026]
+          "description": "Skeleton joint: the HAnim node ID (bone tag, eBoneTag). A ped model uses exactly the 32 ped bones of format.md 6.1, which the loader orders by the joint tree and names as vanilla; animation libraries also bind 9-20, 27-30, 38-40, 100, 101 and 5001-5021 (parachute, hand-signal fingers, cutscene thumbs, facial bones); clothing skeletons also carry the end bones 303-307 and the facial bones 5022-5026 (format.md 6.2), which the clothes builder maps to the player's bone 0; named clumps (cutscene models) keep their raw HAnim IDs in glTF joint order, including -1 (no tag; also the value of a joint without boneId), 37 and 308 (format.md 6.5).",
+          "enum": [0, 1, 2, 3, 4, 5, 6, 7, 8, 21, 22, 23, 24, 25, 26, 31, 32, 33, 34, 35, 36, 41, 42, 43, 44, 51, 52, 53, 54, 201, 301, 302, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 27, 28, 29, 30, 38, 39, 40, 100, 101, 5001, 5002, 5003, 5004, 5005, 5006, 5007, 5008, 5009, 5010, 5011, 5012, 5013, 5014, 5015, 5016, 5017, 5018, 5019, 5020, 5021, 303, 304, 305, 306, 307, 5022, 5023, 5024, 5025, 5026, -1, 37, 308]
         },
         "bodyShape": {
           "description": "Clothing only: which of the three body-shape meshes this skinned mesh node is. The loader builds the atomics normal, fat and ripped from the three nodes; all three need the same vertex count, primitive layout and index buffers after reordering by _VERTEX_ID (format.md 6.2).",
           "enum": ["normal", "fat", "ripped"]
         },
-        "formatVersion": { "description": "Root node only: extras.gtasa format version. Draft 0.2 still defines 1.", "const": 1 },
+        "formatVersion": { "description": "Root node only: extras.gtasa format version. Specification 0.4 still defines 1.", "const": 1 },
         "collisionBounds": {
           "description": "Root node only: explicit collision bounding box and sphere in model space (COL TBounds). Absent: computed from all collision shapes. The converter writes the vanilla values.",
           "type": "object",
@@ -96,7 +96,7 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "positionRule": { "description": "BreakInfo posRule as stored by the plugin (0 or 1); how fragment positions are derived.", "type": "integer", "minimum": 0, "maximum": 1 }
+            "positionRule": { "description": "BreakInfo posRule as the plugin stores it (a 32-bit value; vanilla uses 0 and 1); how fragment positions are derived.", "type": "integer", "minimum": 0, "maximum": 4294967295 }
           }
         },
         "effect": { "$ref": "#/$defs/effect" },
@@ -328,7 +328,7 @@
       "properties": {
         "normals": { "description": "false: the geometry is prelit only; the loader discards NORMAL (Blender always exports normals). Written by the converter for DFF geometry without normals. Default true.", "type": "boolean" },
         "lit": { "description": "false: clear rpGEOMETRYLIGHT so dynamic lights do not affect the geometry. Default true.", "type": "boolean" },
-        "pipeline": { "description": "Render pipeline (Pipeline Set plugin 0x253F2F3). default: chosen by model type (vehicle for vehicles, buildingDayNight when the mesh has _NIGHT_COLOR, else building). Default default.", "enum": ["default", "building", "buildingDayNight", "vehicle"] }
+        "pipeline": { "description": "Render pipeline (Pipeline Set plugin 0x253F2F3); the first mesh of an atomic decides. default writes no plugin data, so the engine chooses as for a DFF atomic without the plugin: vehicles get the vehicle pipeline, peds and clothes the skin pipeline, other models the RenderWare default pipeline and dynamic lighting. The converter writes the value whenever the DFF atomic had the plugin. Peds and clothes ignore the key (format.md 4.4). Default default.", "enum": ["default", "building", "buildingDayNight", "vehicle"] }
       }
     },
     "envMap": {
@@ -341,9 +341,9 @@
         "texture": { "description": "Environment texture. Optional: 1943 vanilla vehicle materials have an env effect without texture; the engine then uses its white texture.", "$ref": "#/$defs/textureRef" },
         "coefficient": { "description": "MatFX env coefficient (reflection strength). Default 1.", "type": "number", "minimum": 0 },
         "framebufferAlpha": { "description": "MatFX frame-buffer alpha flag. Default false.", "type": "boolean" },
-        "scale": { "description": "Env UV scale [x, y]. Default [1, 1].", "$ref": "#/$defs/vec2" },
-        "transScale": { "description": "Env UV translation scale [x, y]. Default [1, 1].", "$ref": "#/$defs/vec2" },
-        "shininess": { "description": "Reflection shininess (0-1). Default 0.", "type": "number", "minimum": 0 }
+        "scale": { "description": "Env UV scale [x, y] (Reflection Material plugin 0x253F2FC). The plugin is attached when any of scale, transScale and shininess is present; the absent ones take the engine defaults. None present: no plugin data, the engine defaults apply (format.md 4.5). Default [1, 1].", "$ref": "#/$defs/vec2" },
+        "transScale": { "description": "Env UV translation scale [x, y] (Reflection Material plugin). Default [1, 1].", "$ref": "#/$defs/vec2" },
+        "shininess": { "description": "Reflection shininess (0-1, Reflection Material plugin). Default 1, the engine's value for a material without the plugin.", "type": "number", "minimum": 0 }
       }
     },
     "uvAnimation": {
@@ -410,7 +410,7 @@
           "properties": {
             "scale": { "description": "Env UV scale [x, y]. Default [1, 1].", "$ref": "#/$defs/vec2" },
             "transScale": { "description": "Env UV translation scale [x, y]. Default [1, 1].", "$ref": "#/$defs/vec2" },
-            "shininess": { "description": "Reflection shininess (0-1). Default 0.", "type": "number", "minimum": 0 }
+            "shininess": { "description": "Reflection shininess (0-1). Default 1.", "type": "number", "minimum": 0 }
           }
         },
         "specular": {
@@ -425,13 +425,17 @@
         },
         "uvAnimations": { "description": "Up to 8 UV animations applied to this material in order.", "type": "array", "maxItems": 8, "items": { "$ref": "#/$defs/uvAnimation" } },
         "textureHints": {
-          "description": "Texture hints keyed by texture slot: baseColor (pbrMetallicRoughness.baseColorTexture), envMap (envMap.texture), specular (specular.texture).",
+          "description": "Texture hints keyed by texture slot: baseColor (pbrMetallicRoughness.baseColorTexture), envMap (envMap.texture), specular (specular.texture), and the PBR slots metallicRoughness, normal, occlusion, emissive (format.md 3.9). Normal textures are stored swizzled, X in alpha and Y in green, as DXT5 unless compression is none (format.md 10.2).",
           "type": "object",
           "additionalProperties": false,
           "properties": {
             "baseColor": { "$ref": "#/$defs/textureHint" },
             "envMap": { "$ref": "#/$defs/textureHint" },
-            "specular": { "$ref": "#/$defs/textureHint" }
+            "specular": { "$ref": "#/$defs/textureHint" },
+            "metallicRoughness": { "$ref": "#/$defs/textureHint" },
+            "normal": { "$ref": "#/$defs/textureHint" },
+            "occlusion": { "$ref": "#/$defs/textureHint" },
+            "emissive": { "$ref": "#/$defs/textureHint" }
           }
         },
         "surface": { "description": "Collision material: surface of every collision face that uses this material. A material with surface is used only by collision meshes.", "$ref": "#/$defs/surface" },
@@ -448,6 +452,22 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {}
+    },
+    "animation": {
+      "description": "extras.gtasa on a glTF animation of an animation library (format.md 9.4).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "compressed": { "description": "false: the clip is an ANP3 clip the game keeps in float frames instead of the 16-bit ones (two vanilla clips). Default true.", "type": "boolean" }
+      }
+    },
+    "animationSampler": {
+      "description": "extras.gtasa on a glTF animation sampler of an animation library (format.md 9.4). cgltf reads channel extras only inside target, so the value sits on the sampler.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "start": { "description": "Stored time in seconds of the sequence's first key; the sampler input times count from it, so the engine clip length (the latest stored key time) is kept. Default 0.", "type": "number" }
+      }
     }
   }
 }

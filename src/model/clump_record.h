@@ -32,6 +32,8 @@ struct AtomicRecord {
     int frame = 0;
     bool matFx = false;
     bool skinned = false;
+    // Pipeline Set plugin ID; 0 writes none (clump_builder.h).
+    uint32_t pipeline = 0;
     GeometryRecord geometry;
 };
 

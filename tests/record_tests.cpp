@@ -58,6 +58,7 @@ model::ClumpRecord SampleRecord() {
     atomic.frame = 1;
     atomic.matFx = true;
     atomic.skinned = true;
+    atomic.pipeline = 7;
     model::MeshData& mesh = atomic.geometry.mesh;
     mesh.positions = {{0, 0, 0}, {1, 0, 0}, {0, 1, 0}};
     mesh.normals = {{0, 0, 1}, {0, 0, 1}, {0, 0, 1}};
@@ -131,7 +132,8 @@ void TestRoundTrip() {
     Check(read.frames[1].hanim == std::vector<uint8_t>({1, 2, 3}) &&
               read.frames[1].local.m[12] == 4.0f && read.frames[1].parent == 0,
           "record: frames survive");
-    Check(read.atomics[0].matFx && read.atomics[0].skinned && geometry.skin.size() == 2 &&
+    Check(read.atomics[0].matFx && read.atomics[0].skinned && read.atomics[0].pipeline == 7 &&
+              geometry.skin.size() == 2 &&
               geometry.effects.size() == 3,
           "record: atomic flags and plugin streams survive");
 }

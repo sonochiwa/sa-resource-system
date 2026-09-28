@@ -3,6 +3,8 @@
 #include "core/log.h"
 #include "core/module.h"
 #include "game/loader_addresses.h"
+#include "game/rw_api.h"
+#include "vfs/content_index.h"
 
 #include <windows.h>
 
@@ -20,9 +22,17 @@ namespace {
 constexpr char kImageName[] = "<Resource System VFS>";
 constexpr size_t kImageNameSize = 40;
 
+// Where a bound resource lay in the IMG archives before it was bound.
+struct ArchiveEntry {
+    uint8_t image;
+    uint32_t position;
+    uint32_t sectors;
+};
+
 std::vector<StreamedFile> g_files;
 std::vector<HANDLE> g_handles;
 std::map<int32_t, uint32_t> g_offsetOf;
+std::map<int32_t, ArchiveEntry> g_archiveEntries;
 // Guards the bindings: the background cooker asks whether a slot is bound.
 std::recursive_mutex g_bindings;
 uint8_t g_slot = 0;
@@ -72,6 +82,35 @@ void CutLinksTo(int32_t streamingId) {
             next = -1;
         }
     }
+}
+
+// Reads the archive entry a resource had before it was bound, whole.
+bool ReadArchiveEntry(int32_t streamingId, std::vector<uint8_t>& bytes) {
+    auto found = g_archiveEntries.find(streamingId);
+    if (found == g_archiveEntries.end() || found->second.image >= game::kStreamingFileCount) {
+        return false;
+    }
+    const ArchiveEntry& entry = found->second;
+    const auto* name = reinterpret_cast<const char*>(StreamingFile(entry.image));
+    const std::wstring path =
+        ContentRoot() + L"\\" + core::Widen(std::string(name, strnlen(name, kImageNameSize)));
+    const HANDLE file = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
+                                    OPEN_EXISTING, 0, nullptr);
+    if (file == INVALID_HANDLE_VALUE) {
+        core::Log("vfs: cannot open %s (error %lu)", core::Narrow(path).c_str(), GetLastError());
+        return false;
+    }
+    LARGE_INTEGER offset = {};
+    offset.QuadPart = static_cast<LONGLONG>(entry.position) * game::kSectorSize;
+    bytes.assign(static_cast<size_t>(entry.sectors) * game::kSectorSize, 0);
+    DWORD read = 0;
+    const bool ok = SetFilePointerEx(file, offset, nullptr, FILE_BEGIN) &&
+                    ReadFile(file, bytes.data(), static_cast<DWORD>(bytes.size()), &read, nullptr);
+    if (!ok) {
+        core::Log("vfs: cannot read %s (error %lu)", core::Narrow(path).c_str(), GetLastError());
+    }
+    CloseHandle(file);
+    return ok;
 }
 
 }  // namespace
@@ -140,6 +179,13 @@ uint32_t BindFile(int32_t streamingId, const std::wstring& physical, uint64_t si
     const uint32_t sectors = SectorsOf(physical, size);
     if (sectors == 0) {
         return 0;
+    }
+    uint8_t* info = StreamingInfo(streamingId);
+    const uint32_t archiveSectors = At<uint32_t>(info, game::kInfoCdSize);
+    if (archiveSectors != 0) {
+        g_archiveEntries[streamingId] = {At<uint8_t>(info, game::kInfoImage),
+                                         At<uint32_t>(info, game::kInfoCdPosition),
+                                         archiveSectors};
     }
     const auto offset = static_cast<uint32_t>(g_files.size());
     PointAt(streamingId, offset, sectors);
@@ -223,6 +269,29 @@ HANDLE OpenFileAt(uint32_t offset) {
 bool IsBound(int32_t streamingId) {
     std::lock_guard<std::recursive_mutex> lock(g_bindings);
     return g_offsetOf.count(streamingId) != 0;
+}
+
+bool LoadArchiveEntry(int32_t streamingId, const std::function<bool(game::RwStream*)>& load) {
+    std::vector<uint8_t> bytes;
+    if (!ReadArchiveEntry(streamingId, bytes)) {
+        core::Log("vfs: resource %d: no content copy can be built and it has no archive entry",
+                  streamingId);
+        return false;
+    }
+    core::Log("vfs: resource %d: loading its IMG archive entry", streamingId);
+    return LoadFromMemory(bytes, load);
+}
+
+bool LoadFromMemory(std::vector<uint8_t>& bytes,
+                    const std::function<bool(game::RwStream*)>& load) {
+    game::RwMemory memory = {bytes.data(), static_cast<uint32_t>(bytes.size())};
+    game::RwStream* stream = game::RwStreamOpen(game::kStreamMemory, game::kStreamRead, &memory);
+    if (!stream) {
+        return false;
+    }
+    const bool loaded = load(stream);
+    game::RwStreamClose(stream, &memory);
+    return loaded;
 }
 
 size_t BoundFileCount() {
