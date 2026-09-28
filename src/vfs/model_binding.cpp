@@ -8,12 +8,12 @@
 #include "game/loader_addresses.h"
 #include "game/object_api.h"
 #include "vfs/content_index.h"
+#include "vfs/dictionary_owner.h"
 #include "vfs/logical_path.h"
 #include "vfs/virtual_image.h"
 
 #include <algorithm>
 #include <map>
-#include <set>
 #include <string>
 #include <vector>
 
@@ -81,8 +81,53 @@ std::vector<cook::Target> SharedDictionaryTarget(const registry::Content& conten
     return {{"txd/" + owner + ".txd", stamp.Value()}};
 }
 
+// A vehicle's or ped's own dictionary also holds the textures of the objects
+// that name it (object_txd.h), so the stamp of each copy covers them too.
+std::vector<cook::Target> OwnedDictionaryTargets(const registry::Content& content,
+                                                 const registry::Asset& asset,
+                                                 const std::vector<DictionaryUser>& users) {
+    std::vector<cook::Target> targets = AssetTargets(content, asset, "txd", true);
+    std::vector<uint64_t> members;
+    for (const DictionaryUser& user : users) {
+        const registry::Asset* member = registry::ServedAsset(user.modelId);
+        if (member && !OwnsDictionary(user.type)) {
+            members.push_back(cook::AssetStamp(content, *member, "txd", true));
+        }
+    }
+    for (cook::Target& target : targets) {
+        if (!members.empty()) {
+            cook::Stamp stamp("owned txd");
+            stamp.Add(target.stamp);
+            for (const uint64_t member : members) {
+                stamp.Add(member);
+            }
+            target.stamp = stamp.Value();
+        }
+    }
+    return targets;
+}
+
 bool UsesSharedDictionary(registry::AssetType type) {
-    return type != registry::AssetType::kVehicle && type != registry::AssetType::kPed;
+    return !OwnsDictionary(type);
+}
+
+// The served models of every dictionary slot, in asset order, as the binding
+// loop meets them.
+std::map<int32_t, std::vector<DictionaryUser>> ServedUsers(const registry::Content& content) {
+    std::map<int32_t, std::vector<DictionaryUser>> users;
+    for (const registry::Asset& asset : content.assets.Assets()) {
+        if (!registry::IsServed(asset.type) || asset.glbPath.empty()) {
+            continue;
+        }
+        for (int32_t id : asset.ids) {
+            void* modelInfo = game::ModelInfo(id);
+            const int16_t txd = modelInfo ? game::ModelTxdIndex(modelInfo) : -1;
+            if (txd >= 0) {
+                users[txd].push_back({id, asset.type});
+            }
+        }
+    }
+    return users;
 }
 
 // A model whose model or dictionary failed to build from its current copy in
@@ -175,9 +220,8 @@ size_t BindPaintjobs(const registry::Content& content, const registry::Asset& as
 ModelBindingCounts BindServedModels(const registry::Content& content) {
     ModelBindingCounts counts;
     const std::map<int32_t, std::vector<int32_t>> users = DictionaryUsers();
-    // Slots already bound: world objects share dictionaries, and the first
-    // served user binds it.
-    std::set<int32_t> decided;
+    // World objects share dictionaries: each slot is bound once, by its owner.
+    const std::map<int32_t, std::vector<DictionaryUser>> served = ServedUsers(content);
     for (const registry::Asset& asset : content.assets.Assets()) {
         if (!registry::IsServed(asset.type) || asset.glbPath.empty()) {
             continue;
@@ -198,13 +242,15 @@ ModelBindingCounts BindServedModels(const registry::Content& content) {
             }
             const int16_t txd = game::ModelTxdIndex(modelInfo);
             auto found = users.find(txd);
-            if (txd < 0 || found == users.end() || !decided.insert(txd).second) {
+            auto slot = served.find(txd);
+            if (txd < 0 || found == users.end() || slot == served.end() ||
+                SlotOwner(slot->second)->modelId != id) {
                 continue;
             }
             const std::vector<cook::Target> dictionary =
                 UsesSharedDictionary(asset.type)
                     ? SharedDictionaryTarget(content, asset, found->second)
-                    : AssetTargets(content, asset, "txd", true);
+                    : OwnedDictionaryTargets(content, asset, slot->second);
             const int32_t owner = UsesSharedDictionary(asset.type) ? -1 : id;
             if (!AllServed(found->second) || !ChildrenServed(txd, users)) {
                 ++counts.sharedDictionaries;

@@ -223,6 +223,9 @@
     <ClCompile Include="..\src\model\tangents.cpp">
       <Filter>src\model</Filter>
     </ClCompile>
+    <ClCompile Include="..\src\vfs\dictionary_owner.cpp">
+      <Filter>src\vfs</Filter>
+    </ClCompile>
     <ClCompile Include="..\src\vfs\file_index.cpp">
       <Filter>src\vfs</Filter>
     </ClCompile>

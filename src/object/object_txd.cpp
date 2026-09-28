@@ -34,9 +34,9 @@ std::vector<const registry::Asset*> DictionaryAssets(int32_t txdIndex) {
     return assets;
 }
 
-std::vector<uint8_t> BuildFromAssets(const std::vector<const registry::Asset*>& assets) {
-    std::vector<std::unique_ptr<model::GltfDocument>> documents;
-    std::vector<texture::DictionaryPart> parts;
+DictionaryMembers LoadAssets(const std::vector<const registry::Asset*>& assets,
+                             const std::function<bool(const std::string&)>& providedElsewhere) {
+    DictionaryMembers members;
     for (const registry::Asset* asset : assets) {
         auto document = std::make_unique<model::GltfDocument>();
         std::string error;
@@ -48,14 +48,11 @@ std::vector<uint8_t> BuildFromAssets(const std::vector<const registry::Asset*>& 
         texture::DictionarySource source;
         source.glbDirectory = asset->directory;
         source.contentRoot = vfs::ContentRoot();
-        source.providedElsewhere = [](const std::string&) { return false; };
-        parts.push_back({document.get(), std::move(source)});
-        documents.push_back(std::move(document));
+        source.providedElsewhere = providedElsewhere;
+        members.parts.push_back({document.get(), std::move(source)});
+        members.documents.push_back(std::move(document));
     }
-    // The slot streams from the virtual image, so the IMG dictionary is out of
-    // reach; an empty one keeps the models loadable.
-    std::vector<uint8_t> file = texture::BuildSharedDictionary(parts);
-    return file.empty() ? texture::WriteTxd({}) : file;
+    return members;
 }
 
 }  // namespace
@@ -70,7 +67,17 @@ std::vector<uint8_t> BuildObjectTxd(int32_t txdIndex) {
         return {};
     }
     core::Log("TXD %d: built from %u models", txdIndex, static_cast<unsigned>(assets.size()));
-    return BuildFromAssets(assets);
+    const DictionaryMembers members =
+        LoadAssets(assets, [](const std::string&) { return false; });
+    // The slot streams from the virtual image, so the IMG dictionary is out of
+    // reach; an empty one keeps the models loadable.
+    std::vector<uint8_t> file = texture::BuildSharedDictionary(members.parts);
+    return file.empty() ? texture::WriteTxd({}) : file;
+}
+
+DictionaryMembers LoadDictionaryMembers(
+    int32_t txdIndex, const std::function<bool(const std::string&)>& providedElsewhere) {
+    return LoadAssets(DictionaryAssets(txdIndex), providedElsewhere);
 }
 
 }  // namespace object

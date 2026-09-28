@@ -50,6 +50,14 @@ struct DictionaryPart {
 // Empty without parts or on failure.
 std::vector<uint8_t> BuildSharedDictionary(const std::vector<DictionaryPart>& parts);
 
+// A model's own dictionary that other glbs share, as vehicle upgrade parts
+// share their vehicle's: the model's dictionary as BuildDictionary builds it,
+// then what each member adds as in BuildSharedDictionary, except names the
+// dictionary already holds and names its source finds elsewhere.
+std::vector<uint8_t> BuildOwnedDictionary(const model::GltfDocument& document,
+                                          const DictionarySource& source,
+                                          const std::vector<DictionaryPart>& members);
+
 // A dictionary with a single image under its name (a paintjob TXD).
 std::vector<uint8_t> BuildImageDictionary(const model::GltfDocument& document,
                                           const cgltf_image& image,

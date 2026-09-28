@@ -253,7 +253,7 @@ public:
                 const std::string name = model::TextureRefName(*reference);
                 std::vector<uint8_t> file;
                 if (reference->find('/') != std::string::npos && !Known(name) &&
-                    ImageByName(data, *reference) < 0 &&
+                    !source_->providedElsewhere(name) && ImageByName(data, *reference) < 0 &&
                     ReadUri(reference->c_str(), *source_, file)) {
                     Add(name, file, ImageUse{true, Sampling{}, *hint});
                 }
@@ -397,11 +397,23 @@ private:
 
 std::vector<uint8_t> BuildDictionary(const model::GltfDocument& document,
                                      const DictionarySource& source) {
+    return BuildOwnedDictionary(document, source, {});
+}
+
+std::vector<uint8_t> BuildOwnedDictionary(const model::GltfDocument& document,
+                                          const DictionarySource& source,
+                                          const std::vector<DictionaryPart>& members) {
     Builder builder(document, source);
     builder.AddImages();
     builder.AddCopies();
     builder.AddLoosePngs();
-    return builder.Finish("model dictionary");
+    for (const DictionaryPart& member : members) {
+        builder.Bind(*member.document, member.source);
+        builder.AddImages();
+        builder.AddExtrasUris();
+        builder.AddLoosePngs();
+    }
+    return builder.Finish(members.empty() ? "model dictionary" : "shared model dictionary");
 }
 
 std::vector<uint8_t> BuildImageDictionary(const model::GltfDocument& document,

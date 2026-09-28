@@ -624,6 +624,10 @@ upgrade prefixes (`bnt_`, `spl_`, `wheel_`, `exh_`, ...) looks its textures
 up in the shared vehicle textures first, as the game does, so its glb names
 them by `uri` from `textures/shared/vehicle/`; carmods.dat still says which
 vehicle takes which part.
+A part whose `textureDictionary` names its vehicle (`uranus`) shares the
+vehicle's own dictionary: it holds the vehicle's textures first, then the
+parts' images that neither the vehicle nor the shared vehicle textures
+provide.
 
 ### 7.5 Paint, lamps, plates, paintjobs
 
@@ -820,7 +824,9 @@ body per vertex, so an item is three meshes with the same vertices.
   model from its `animationBlock`. `clump` models of IDE `hier` are built
   the same way and keep the game's collision.
 - Texture dictionaries are shared: models whose manifests name the same
-  `textureDictionary` share one dictionary built from all of them.
+  `textureDictionary` share one dictionary built from all of them. When the
+  name is a vehicle's or ped's model, the dictionary is that model's own,
+  with the objects' textures added after its own (7.4).
 - `drawDistance` is at least 4.
 
 ### 9.3 Named models and cutscene models

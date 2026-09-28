@@ -257,6 +257,7 @@
     <ClCompile Include="vehicle\vehicle_tree.cpp" />
     <ClCompile Include="vfs\content_index.cpp" />
     <ClCompile Include="vfs\data_binding.cpp" />
+    <ClCompile Include="vfs\dictionary_owner.cpp" />
     <ClCompile Include="vfs\file_index.cpp" />
     <ClCompile Include="vfs\image_list.cpp" />
     <ClCompile Include="vfs\index_cache.cpp" />
@@ -464,6 +465,7 @@
     <ClInclude Include="vehicle\vehicle_tree.h" />
     <ClInclude Include="vfs\content_index.h" />
     <ClInclude Include="vfs\data_binding.h" />
+    <ClInclude Include="vfs\dictionary_owner.h" />
     <ClInclude Include="vfs\file_index.h" />
     <ClInclude Include="vfs\image_list.h" />
     <ClInclude Include="vfs\index_cache.h" />

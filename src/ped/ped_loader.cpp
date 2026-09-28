@@ -10,6 +10,7 @@
 #include "model/clump_record.h"
 #include "model/record_clump.h"
 #include "model/gltf_document.h"
+#include "object/object_txd.h"
 #include "ped/ped_skeleton.h"
 #include "ped/skin_stream.h"
 #include "texture/txd_builder.h"
@@ -139,9 +140,12 @@ std::vector<uint8_t> BuildTxd(int32_t txdIndex, const model::GlbView& glb) {
         source.glbDirectory = asset.directory;
         source.contentRoot = vfs::ContentRoot();
         source.providedElsewhere = [](const std::string&) { return false; };
-        core::Log("%s: texture dictionary %d built from the asset", asset.modelName.c_str(),
-                  txdIndex);
-        return texture::BuildDictionary(document, source);
+        const object::DictionaryMembers members =
+            object::LoadDictionaryMembers(txdIndex, source.providedElsewhere);
+        core::Log("%s: texture dictionary %d built from the asset and %u objects",
+                  asset.modelName.c_str(), txdIndex,
+                  static_cast<unsigned>(members.parts.size()));
+        return texture::BuildOwnedDictionary(document, source, members.parts);
     }
     return {};
 }

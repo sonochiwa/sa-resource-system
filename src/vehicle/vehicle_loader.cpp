@@ -11,6 +11,7 @@
 #include "model/clump_record.h"
 #include "model/record_clump.h"
 #include "model/gltf_document.h"
+#include "object/object_txd.h"
 #include "texture/txd_builder.h"
 #include "vehicle/paintjobs.h"
 #include "vehicle/vehicle_materials.h"
@@ -217,9 +218,14 @@ std::vector<uint8_t> BuildTxd(int32_t txdIndex, const model::GlbView& glb,
         texture::DictionarySource source = SourceOf(asset, check);
         source.excluded = PaintjobImages(document);
         source.copies = ConventionCopies(document, source.providedElsewhere);
-        core::Log("%s: texture dictionary %d built from the asset", asset.modelName.c_str(),
-                  txdIndex);
-        return texture::BuildDictionary(document, source);
+        // Upgrade parts name the vehicle's dictionary and look their textures
+        // up in vehicle.txd first, as the vehicle does.
+        const object::DictionaryMembers members =
+            object::LoadDictionaryMembers(txdIndex, source.providedElsewhere);
+        core::Log("%s: texture dictionary %d built from the asset and %u parts",
+                  asset.modelName.c_str(), txdIndex,
+                  static_cast<unsigned>(members.parts.size()));
+        return texture::BuildOwnedDictionary(document, source, members.parts);
     }
     return {};
 }

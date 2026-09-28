@@ -499,6 +499,9 @@
     <ClCompile Include="vfs\data_binding.cpp">
       <Filter>vfs</Filter>
     </ClCompile>
+    <ClCompile Include="vfs\dictionary_owner.cpp">
+      <Filter>vfs</Filter>
+    </ClCompile>
     <ClCompile Include="vfs\file_index.cpp">
       <Filter>vfs</Filter>
     </ClCompile>
@@ -1050,6 +1053,9 @@
       <Filter>vfs</Filter>
     </ClInclude>
     <ClInclude Include="vfs\data_binding.h">
+      <Filter>vfs</Filter>
+    </ClInclude>
+    <ClInclude Include="vfs\dictionary_owner.h">
       <Filter>vfs</Filter>
     </ClInclude>
     <ClInclude Include="vfs\file_index.h">

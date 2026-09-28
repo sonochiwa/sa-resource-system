@@ -1,6 +1,7 @@
 #include "vfs_tests.h"
 
 #include "test_support.h"
+#include "vfs/dictionary_owner.h"
 #include "vfs/file_index.h"
 #include "vfs/index_cache.h"
 #include "vfs/layers.h"
@@ -179,6 +180,31 @@ void TestIndexCache() {
           "records unused in a run are dropped on save");
 }
 
+// Vehicle upgrade parts name their vehicle's dictionary and come before it in
+// asset order; the vehicle still owns the slot, so the dictionary is built
+// from the vehicle's glb with the parts added.
+void TestDictionaryOwner() {
+    using registry::AssetType;
+    using vfs::DictionaryUser;
+    Check(vfs::SlotOwner({}) == nullptr, "a slot without served users has no owner");
+    const std::vector<DictionaryUser> uranus = {
+        {1092, AssetType::kObject}, {1088, AssetType::kObject}, {558, AssetType::kVehicle}};
+    const DictionaryUser* owner = vfs::SlotOwner(uranus);
+    Check(owner && owner->modelId == 558,
+          "upgrade parts listed first leave the slot to the vehicle");
+    const std::vector<DictionaryUser> objects = {{1500, AssetType::kObject},
+                                                 {1501, AssetType::kTimedObject}};
+    owner = vfs::SlotOwner(objects);
+    Check(owner && owner->modelId == 1500, "an object dictionary belongs to its first user");
+    const std::vector<DictionaryUser> ped = {{1600, AssetType::kObject}, {7, AssetType::kPed}};
+    owner = vfs::SlotOwner(ped);
+    Check(owner && owner->modelId == 7, "objects that name a ped's dictionary leave it to the ped");
+    Check(vfs::OwnsDictionary(AssetType::kVehicle) && vfs::OwnsDictionary(AssetType::kPed) &&
+              !vfs::OwnsDictionary(AssetType::kObject) &&
+              !vfs::OwnsDictionary(AssetType::kWeapon),
+          "vehicles and peds own their dictionaries, the other types share");
+}
+
 }  // namespace
 
 void RunVfsTests() {
@@ -188,6 +214,7 @@ void RunVfsTests() {
     TestZipExtraction();
     TestFileIndex();
     TestIndexCache();
+    TestDictionaryOwner();
 }
 
 }  // namespace tests

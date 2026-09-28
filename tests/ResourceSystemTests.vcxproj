@@ -155,6 +155,7 @@
     <ClCompile Include="..\src\vehicle\vehicle_classes.cpp" />
     <ClCompile Include="..\src\vehicle\vehicle_collision.cpp" />
     <ClCompile Include="..\src\vehicle\vehicle_tree.cpp" />
+    <ClCompile Include="..\src\vfs\dictionary_owner.cpp" />
     <ClCompile Include="..\src\vfs\file_index.cpp" />
     <ClCompile Include="..\src\vfs\index_cache.cpp" />
     <ClCompile Include="..\src\vfs\layers.cpp" />

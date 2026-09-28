@@ -23,6 +23,7 @@
 #include "ui/dictionary_hooks.h"
 #include "vehicle/vehicle_loader.h"
 #include "vfs/content_index.h"
+#include "vfs/dictionary_owner.h"
 #include "vfs/virtual_image.h"
 
 #include <functional>
@@ -76,7 +77,8 @@ std::vector<uint8_t> BuildDictionary(int32_t index, game::RwStream* stream,
 }
 
 // Runs the game's own loader over the TXD file built from content, so the
-// dictionary and its parent link are set up as for a vanilla TXD, and cooks the file for the next time the slot streams in.
+// dictionary and its parent link are set up as for a vanilla TXD, and cooks
+// the file for the next time the slot streams in.
 bool InstallDictionary(int32_t index, game::RwStream* stream, LoadTxdFn load) {
     std::vector<uint8_t> check;
     std::vector<uint8_t> file = BuildDictionary(index, stream, check);
@@ -95,10 +97,12 @@ bool InstallDictionary(int32_t index, game::RwStream* stream, LoadTxdFn load) {
     return true;
 }
 
-// The one served model whose own or paintjob dictionary a slot is; -1 when
-// none or several models use it (shared object dictionaries).
+// The served model whose own or paintjob dictionary a slot is: its only
+// user, or the vehicle or ped whose upgrade parts or objects share it
+// (vfs/dictionary_owner.h); -1 when a user has no content or only objects
+// share it.
 int32_t DictionaryOwner(int32_t index) {
-    int32_t owner = -1;
+    std::vector<vfs::DictionaryUser> users;
     // Model IDs end where the dictionary IDs of the streaming table begin.
     for (int32_t id = 0; id < game::kTxdBase; ++id) {
         void* modelInfo = game::ModelInfo(id);
@@ -111,12 +115,17 @@ int32_t DictionaryOwner(int32_t index) {
                 uses = uses || game::RemapTxdSlot(modelInfo, i) == index;
             }
         }
-        if (uses && (owner >= 0 || !registry::ServedAsset(id))) {
+        const registry::Asset* asset = uses ? registry::ServedAsset(id) : nullptr;
+        if (uses && !asset) {
             return -1;
         }
-        owner = uses ? id : owner;
+        if (asset) {
+            users.push_back({id, asset->type});
+        }
     }
-    return owner;
+    const vfs::DictionaryUser* owner = vfs::SlotOwner(users);
+    return owner && (users.size() == 1 || vfs::OwnsDictionary(owner->type)) ? owner->modelId
+                                                                            : -1;
 }
 
 // The copy a resource was built from failed: it is marked failed, so later
