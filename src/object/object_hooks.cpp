@@ -18,7 +18,7 @@ using LoadAtomicFileFn = bool(__cdecl*)(game::RwStream*, uint32_t);
 LoadAtomicFileFn g_loadAtomicFile = nullptr;
 
 bool __cdecl LoadAtomicFileHook(game::RwStream* stream, uint32_t modelId) {
-    if (LoadAtomicModel(static_cast<int32_t>(modelId))) {
+    if (LoadAtomicModel(static_cast<int32_t>(modelId), stream)) {
         return true;
     }
     return g_loadAtomicFile(stream, modelId);

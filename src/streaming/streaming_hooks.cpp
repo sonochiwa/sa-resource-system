@@ -158,7 +158,7 @@ bool __cdecl LoadClumpFileHook(game::RwStream* stream, uint32_t modelId) {
     StartCooking();
     const auto id = static_cast<int32_t>(modelId);
     if (vehicle::LoadClump(stream, id) || ped::LoadClump(stream, id) ||
-        clothes::LoadClump(stream, id, g_loadClumpFile) || object::LoadClumpModel(id)) {
+        clothes::LoadClump(stream, id, g_loadClumpFile) || object::LoadClumpModel(id, stream)) {
         return true;
     }
     return g_loadClumpFile(stream, modelId);

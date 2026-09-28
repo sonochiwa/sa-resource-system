@@ -137,6 +137,14 @@ bool BuildClumpParts(const model::GltfDocument& document, const ObjectTree& tree
     return true;
 }
 
+// The glb the streaming code read into the stream, if it holds one.
+model::GlbView StreamedGlb(game::RwStream* stream) {
+    const uint8_t* data = nullptr;
+    size_t size = 0;
+    return game::MemoryStreamBytes(stream, data, size) ? model::GlbInBuffer(data, size)
+                                                         : model::GlbView{};
+}
+
 }  // namespace
 
 const registry::Asset* ServedObject(int32_t modelId) {
@@ -156,7 +164,7 @@ const registry::Asset* ServedObject(int32_t modelId) {
     }
 }
 
-bool LoadAtomicModel(int32_t modelId) {
+bool LoadAtomicModel(int32_t modelId, game::RwStream* stream) {
     g_loadedFromAsset.erase(modelId);
     const registry::Asset* asset = ServedObject(modelId);
     void* modelInfo = game::ModelInfo(modelId);
@@ -173,7 +181,7 @@ bool LoadAtomicModel(int32_t modelId) {
     ObjectTree tree;
     std::vector<GeometryResult> results;
     std::string error;
-    if (!document.Load(asset->glbPath, error) ||
+    if (!document.Load(asset->glbPath, error, StreamedGlb(stream)) ||
         !BuildObjectTree(document, ModelKind::kAtomic, asset->modelName, tree, error) ||
         !BuildAtomics(*asset, modelInfo, document, tree, results, error)) {
         core::Log("%s: %s; loading the DFF instead", asset->modelName.c_str(), error.c_str());
@@ -201,7 +209,7 @@ bool LoadAtomicModel(int32_t modelId) {
     return true;
 }
 
-bool LoadClumpModel(int32_t modelId) {
+bool LoadClumpModel(int32_t modelId, game::RwStream* stream) {
     g_loadedFromAsset.erase(modelId);
     const registry::Asset* asset = ServedObject(modelId);
     void* modelInfo = game::ModelInfo(modelId);
@@ -225,7 +233,7 @@ bool LoadClumpModel(int32_t modelId) {
     std::vector<model::AtomicSpec> atomics;
     std::vector<GeometryResult> results;
     std::string error;
-    if (!document.Load(asset->glbPath, error) ||
+    if (!document.Load(asset->glbPath, error, StreamedGlb(stream)) ||
         !BuildObjectTree(document, weapon ? ModelKind::kWeapon : ModelKind::kClump,
                          asset->modelName, tree, error) ||
         !BuildClumpParts(document, tree, asset->modelName, frames, atomics, results, error)) {
