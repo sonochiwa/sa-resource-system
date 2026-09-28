@@ -1,0 +1,135 @@
+# Checks the scene for what Blender or the exporter would lose or change
+# before a glb is written. Each finding is (level, subject, message), level
+# "ERROR" or "WARNING".
+
+import bpy
+
+from . import gtasa_data
+from . import schema
+
+MAX_FRAME_NAME = 23
+MAX_TEXTURE_NAME = 31
+MAX_UV_SETS = 2
+MAX_INFLUENCES = 4
+NIGHT_COLOUR = "_NIGHT_COLOR"
+
+
+def _shared_vertex_sets(mesh):
+    """Faces whose vertex set equals another face's, and faces that repeat a
+    vertex; Blender's importer and mesh validation drop both."""
+    seen = set()
+    duplicates = repeated = 0
+    for polygon in mesh.polygons:
+        vertices = tuple(polygon.vertices)
+        key = frozenset(vertices)
+        if len(key) < len(vertices):
+            repeated += 1
+        elif key in seen:
+            duplicates += 1
+        seen.add(key)
+    return duplicates, repeated
+
+
+def _check_colours(obj, mesh, findings):
+    attributes = mesh.color_attributes
+    for attribute in attributes:
+        if attribute.data_type == "BYTE_COLOR":
+            findings.append(("WARNING", obj.name,
+                             "colour attribute %s is 8-bit (Byte Color): Blender stores it as "
+                             "sRGB bytes, so linear values drift; convert it to Color (float)"
+                             % attribute.name))
+    active = attributes.active_color
+    names = [a.name for a in attributes]
+    if active is not None and active.name == NIGHT_COLOUR and len(names) > 1:
+        findings.append(("ERROR", obj.name,
+                         "the active colour attribute is _NIGHT_COLOR, so the day colours "
+                         "would be exported from it; make the day attribute active"))
+
+
+def _check_mesh(obj, findings):
+    mesh = obj.data
+    duplicates, repeated = _shared_vertex_sets(mesh)
+    if duplicates or repeated:
+        findings.append(("WARNING", obj.name,
+                         "%d faces reuse another face's vertices and %d repeat a vertex; "
+                         "Blender drops such faces on the next import (give them their own "
+                         "vertices, e.g. Mesh > Split > Faces by Edges)" % (duplicates, repeated)))
+    _check_colours(obj, mesh, findings)
+    if len(mesh.uv_layers) > MAX_UV_SETS:
+        findings.append(("WARNING", obj.name, "%d UV maps; only the first two are used"
+                         % len(mesh.uv_layers)))
+    if mesh.shape_keys:
+        findings.append(("WARNING", obj.name, "shape keys are ignored by the loader"))
+    modifiers = [m.name for m in obj.modifiers if m.type != "ARMATURE"]
+    if modifiers:
+        findings.append(("WARNING", obj.name,
+                         "modifiers are not applied on export: " + ", ".join(modifiers)))
+    if obj.vertex_groups and any(
+            sum(1 for g in v.groups if g.weight > 0) > MAX_INFLUENCES for v in mesh.vertices):
+        findings.append(("WARNING", obj.name, "vertices with more than 4 bone weights; the "
+                         "export keeps the 4 largest (Weights > Limit Total)"))
+
+
+def _check_values(owner_kind, datablock, subject, findings):
+    data = gtasa_data.read(datablock)
+    if data is None:
+        return
+    definition = schema.definition(gtasa_data.DEFINITIONS[owner_kind])
+    for key in schema.unknown_keys(definition, data):
+        findings.append(("WARNING", subject, "unknown key %s in gtasa (ignored)" % key))
+    for key, value in data.items():
+        rule = schema.properties(definition).get(key)
+        allowed = schema.enum_values(rule) if rule else None
+        if allowed is not None and value not in allowed:
+            findings.append(("ERROR", subject, "%s %r is not one of %s"
+                             % (key, value, ", ".join(map(str, allowed[:12])))))
+
+
+def check_scene(scene):
+    findings = []
+    roots = [o.name for o in scene.objects if gtasa_data.get(o, ("role",)) == "root"]
+    if not roots:
+        findings.append(("ERROR", scene.name, "no object has role root"))
+    elif len(roots) > 1:
+        findings.append(("ERROR", scene.name, "several objects have role root: " +
+                         ", ".join(roots)))
+    for obj in scene.objects:
+        _check_values("object", obj, obj.name, findings)
+        data = gtasa_data.read(obj)
+        name = obj.name.rsplit(".", 1)[0] if obj.name[-4:-3] == "." else obj.name
+        if data is not None and "role" not in data and len(name) > MAX_FRAME_NAME:
+            findings.append(("WARNING", obj.name, "frame names hold 23 characters; the loader "
+                             "renames this frame node<N>"))
+        if obj.type == "MESH":
+            _check_mesh(obj, findings)
+            _check_values("mesh", obj.data, obj.data.name, findings)
+    for material in bpy.data.materials:
+        if material.users:
+            _check_values("material", material, material.name, findings)
+    for image in bpy.data.images:
+        if image.users and len(image.name) > MAX_TEXTURE_NAME and image.type == "IMAGE":
+            findings.append(("WARNING", image.name, "texture names hold 31 characters; the "
+                             "loader skips this image"))
+    return findings
+
+
+class GTASA_OT_check_scene(bpy.types.Operator):
+    """Check the scene for data Blender or the exporter would lose"""
+    bl_idname = "gtasa.check_scene"
+    bl_label = "Check Scene"
+
+    def execute(self, context):
+        findings = check_scene(context.scene)
+        for level, subject, message in findings:
+            self.report({level}, subject + ": " + message)
+        if not findings:
+            self.report({"INFO"}, "no problems found")
+        return {"FINISHED"}
+
+
+def register():
+    bpy.utils.register_class(GTASA_OT_check_scene)
+
+
+def unregister():
+    bpy.utils.unregister_class(GTASA_OT_check_scene)

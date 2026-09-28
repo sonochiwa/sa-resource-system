@@ -1,0 +1,6 @@
+#include "..\\src\\converter\\resource.h"
+#include "resource.h"
+
+IDR_ASSET_SCHEMA RCDATA "..\\src\\converter\\validate\\schemas\\asset.schema.json"
+IDR_EXTRAS_SCHEMA RCDATA "..\\src\\converter\\validate\\schemas\\gtasa-extras.schema.json"
+IDR_ADDON_EXTRAS_SCHEMA RCDATA "..\\extras\\blender\\resource_system\\gtasa-extras.schema.json"

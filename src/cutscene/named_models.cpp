@@ -165,8 +165,8 @@ size_t BindNamedModels(const registry::Content& content) {
     size_t replaced = 0;
     for (const registry::Asset* asset : assets) {
         uint32_t sectors = 0;
-        const int32_t offset = vfs::AddFile(asset->glbPath, asset->glbSize, sectors);
-        const int32_t txd = offset >= 0 ? DictionarySlot(asset->modelName) : -1;
+        const uint32_t offset = vfs::AddFile(asset->glbPath, asset->glbSize, sectors);
+        const int32_t txd = offset != UINT32_MAX ? DictionarySlot(asset->modelName) : -1;
         if (txd < 0) {
             core::Log("cutscene: %s cannot be bound; the game loads it by name from the IMG "
                       "archives if they have it",
@@ -175,7 +175,7 @@ size_t BindNamedModels(const registry::Content& content) {
         }
         const uint32_t tagged = static_cast<uint32_t>(vfs::VirtualImageSlot())
                                     << game::kDirectoryImageShift |
-                                static_cast<uint32_t>(offset);
+                                offset;
         replaced += SetEntry(directory, asset->modelName, tagged, sectors) ? 1 : 0;
         vfs::BindFile(game::kTxdBase + txd, asset->glbPath, asset->glbSize);
         g_byGlb[GlbKey(asset->glbPath)] = g_models.size();

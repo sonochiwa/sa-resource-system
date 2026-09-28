@@ -20,6 +20,7 @@ const Category kCategories[] = {
     {"anims", &AssetOptions::allAnimations, &AssetOptions::animations},
     {"peds", &AssetOptions::allPeds, &AssetOptions::peds},
     {"texturesets", &AssetOptions::allTextureSets, &AssetOptions::textureSets},
+    {"clothes", &AssetOptions::allClothes, &AssetOptions::clothes},
     {"cutscenes", &AssetOptions::allCutscenes, &AssetOptions::cutscenes},
 };
 
@@ -97,6 +98,10 @@ bool SelectsPeds(const AssetOptions& options) {
 
 bool SelectsTextureSets(const AssetOptions& options) {
     return !options.assetsGiven || options.allTextureSets || !options.textureSets.empty();
+}
+
+bool SelectsClothes(const AssetOptions& options) {
+    return !options.assetsGiven || options.allClothes || !options.clothes.empty();
 }
 
 bool SelectsCutscenes(const AssetOptions& options) {

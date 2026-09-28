@@ -29,12 +29,12 @@ uint32_t VirtualFileIndex();
 // sectors, or 0 when the resource could not be bound.
 uint32_t BindFile(int32_t streamingId, const std::wstring& physical, uint64_t size);
 
-// Adds a file that no streaming resource is bound to yet, for a directory
-// entry that binds it later (CStreaming::RequestSpecialModel reads the
-// offset and size from the extra-objects directory). Returns its offset, or
-// -1 when it is too large or the virtual image is not reserved; sectors gets
-// its size in sectors.
-int32_t AddFile(const std::wstring& physical, uint64_t size, uint32_t& sectors);
+// Adds a file that no CStreamingInfo names, for a caller that requests it by
+// position itself (the clothes builder) or binds it later (a named model's
+// extra-objects entry, read by CStreaming::RequestSpecialModel). Returns its
+// CD offset, or UINT32_MAX when the virtual image is not reserved or the file
+// is too large; sectors gets its size.
+uint32_t AddFile(const std::wstring& physical, uint64_t size, uint32_t& sectors);
 
 // The file at a CD offset of the virtual image, or nullptr.
 const StreamedFile* FileAt(uint32_t offset);

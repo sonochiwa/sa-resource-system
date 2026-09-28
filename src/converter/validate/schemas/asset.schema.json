@@ -1,0 +1,563 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gtasa-resources.invalid/schema/asset.schema.json",
+  "title": "GTA SA asset manifest (asset.json)",
+  "description": "Per-asset manifest that replaces IDE entries, handling.cfg lines, carcols.dat car/car4 lines, carmods.dat lines and gta.dat/default.dat model lists. Specification draft 0.2; formatVersion 1. The asset's logical path is its identity; the last path segment is the engine model name. Vectors are in GTA axes (X right, Y forward, Z up) and metres unless stated.",
+  "type": "object",
+  "required": ["formatVersion", "type"],
+  "properties": {
+    "type": {
+      "description": "Asset type. Selects the $defs entry that applies.",
+      "enum": ["object", "timedObject", "animatedObject", "vehicle", "ped", "weapon", "clump", "clothing", "animationLibrary", "textureSet"]
+    }
+  },
+  "allOf": [
+    { "if": { "properties": { "type": { "const": "object" } } }, "then": { "$ref": "#/$defs/object" } },
+    { "if": { "properties": { "type": { "const": "timedObject" } } }, "then": { "$ref": "#/$defs/timedObject" } },
+    { "if": { "properties": { "type": { "const": "animatedObject" } } }, "then": { "$ref": "#/$defs/animatedObject" } },
+    { "if": { "properties": { "type": { "const": "vehicle" } } }, "then": { "$ref": "#/$defs/vehicle" } },
+    { "if": { "properties": { "type": { "const": "ped" } } }, "then": { "$ref": "#/$defs/ped" } },
+    { "if": { "properties": { "type": { "const": "weapon" } } }, "then": { "$ref": "#/$defs/weapon" } },
+    { "if": { "properties": { "type": { "const": "clump" } } }, "then": { "$ref": "#/$defs/clump" } },
+    { "if": { "properties": { "type": { "const": "clothing" } } }, "then": { "$ref": "#/$defs/clothing" } },
+    { "if": { "properties": { "type": { "const": "animationLibrary" } } }, "then": { "$ref": "#/$defs/animationLibrary" } },
+    { "if": { "properties": { "type": { "const": "textureSet" } } }, "then": { "$ref": "#/$defs/textureSet" } }
+  ],
+  "$defs": {
+    "common": {
+      "description": "Properties shared by every asset type.",
+      "type": "object",
+      "properties": {
+        "$schema": { "description": "Optional schema reference for editors. Ignored by the loader.", "type": "string" },
+        "formatVersion": { "description": "Manifest format version. Draft 0.2 still defines 1. A loader rejects a greater major version.", "const": 1 },
+        "type": { "description": "Asset type; see the root enum.", "type": "string" },
+        "model": { "description": "File name of the model glb inside the asset directory. Default: <asset name>.glb, where the asset name is the last segment of the logical path. Not used by slot and textureSet assets.", "type": "string", "maxLength": 64, "pattern": "^[A-Za-z0-9_.-]+\\.[Gg][Ll][Bb]$" },
+        "basedOn": { "description": "Asset path of an existing asset whose engine behaviour a new model copies: audio, kill-count mapping and, for a vehicle whose handling.legacyName names no handling.cfg line, the handling line. A path that is no known asset is ignored with a warning.", "type": "string", "pattern": "^[A-Za-z0-9_-]+(/[A-Za-z0-9_.-]+)*$" },
+        "textureDictionary": { "description": "Engine texture dictionary the model shares instead of its own (the TXD pool has about 1350 free slots, so new objects cannot each own one). Default: the model's own dictionary, or the vanilla one when the asset replaces a vanilla IDE line.", "type": "string", "minLength": 1, "maxLength": 23 },
+        "modelName": { "description": "Engine model name when it holds characters a logical path cannot ('(' or '+', vanilla CJ_FIREBIN_(L0)); the path segment then carries a mapped name. Default: the last path segment.", "type": "string", "minLength": 1, "maxLength": 23 },
+        "textures": {
+          "description": "Settings of the loose PNG files next to the glb (extra dictionary textures no material uses, such as vanilla TXD textures glTF cannot carry, weapon icons), keyed by texture name (file name without .png).",
+          "type": "object",
+          "propertyNames": { "maxLength": 31 },
+          "additionalProperties": { "$ref": "#/$defs/textureSettings" }
+        }
+      },
+      "required": ["formatVersion", "type"]
+    },
+    "legacyId": {
+      "description": "Engine model ID (0-19999). Vanilla assets pin their IDE ID because main.scm, IPL files and SA-MP refer to IDs. A mod that replaces an existing path inherits that path's ID and may only repeat it. A new path may request a free ID; otherwise the loader allocates one and persists it.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 19999
+    },
+    "drawDistance": {
+      "description": "Distance in metres from the camera beyond which the model is not drawn (IDE draw distance). The engine loads models with a value below 4 through the legacy multi-mesh IDE form; the converter never writes such values.",
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "assetPath": {
+      "description": "Logical asset path: lowercase or mixed-case ASCII segments separated by '/', no leading or trailing '/', no '.' or '..' segments. Compared case-insensitively. Example: vehicles/infernus.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]+(/[A-Za-z0-9_.-]+)*$"
+    },
+    "animationBlock": {
+      "description": "Name of an animation block (the last path segment of an animationLibrary asset, at most 15 characters), or null for none. Kept as a name because blocks form a flat engine namespace (IDE anim-file column). A name with no matching library is a warning; the engine treats it as none.",
+      "type": ["string", "null"],
+      "maxLength": 15,
+      "pattern": "^[A-Za-z0-9_]+$"
+    },
+    "baseFlag": {
+      "description": "Render flags every model type reads (SetBaseModelInfoFlags). drawLast = IDE 0x4 (drawn after opaque geometry), additive = 0x8 (additive blending), noZBufferWrite = 0x40, dontReceiveShadows = 0x80 (no static shadows cast onto it), disableBackfaceCulling = 0x200000.",
+      "enum": ["drawLast", "additive", "noZBufferWrite", "dontReceiveShadows", "disableBackfaceCulling"]
+    },
+    "objectFlag": {
+      "description": "IDE flags read for atomic models (SetAtomicModelInfoFlags). road = 0x1, drawLast = 0x4, additive = 0x8, noZBufferWrite = 0x40, dontReceiveShadows = 0x80, glassType1 = 0x200 and glassType2 = 0x400 (breakable glass), garageDoor = 0x800, damageable = 0x1000 (swaps to the damaged mesh; the glb must contain a mesh with state 'damaged'), tree = 0x2000 and palm = 0x4000 (sway in wind), doesNotCollideWithFlyer = 0x8000, specialUnknown = 0x80000 (special type UNKNOWN), tag = 0x100000 (graffiti tag; one material must set tagLayer), disableBackfaceCulling = 0x200000, breakableStatue = 0x400000. Bits 0x2, 0x10, 0x20, 0x100, 0x10000, 0x20000, 0x40000 have no reader for atomic models and are not represented.",
+      "enum": ["road", "drawLast", "additive", "noZBufferWrite", "dontReceiveShadows", "glassType1", "glassType2", "garageDoor", "damageable", "tree", "palm", "doesNotCollideWithFlyer", "specialUnknown", "tag", "disableBackfaceCulling", "breakableStatue"]
+    },
+    "objectProperties": {
+      "description": "Properties of objs entries, shared by object, timedObject and animatedObject.",
+      "type": "object",
+      "properties": {
+        "legacyId": { "$ref": "#/$defs/legacyId" },
+        "drawDistance": { "$ref": "#/$defs/drawDistance" },
+        "lod": {
+          "description": "Asset path of the low-detail model that IPL instances of this model link to. Written by the converter when every vanilla instance links to the same LOD model. Informational and used for validation and map tools; the IPL lod index stays authoritative at runtime.",
+          "$ref": "#/$defs/assetPath"
+        }
+      }
+    },
+    "upgrade": {
+      "description": "Vehicle upgrade data (veh_mods.ide objects and carmods.dat). Replaces the model-name prefix rules of SetupVehicleUpgradeFlags and the link/wheel sections of carmods.dat.",
+      "type": "object",
+      "required": ["kind"],
+      "properties": {
+        "kind": {
+          "description": "attach: the part is mounted on an ug_* mount of the vehicle (vanilla prefixes bnt_, bntl_, bntr_, spl_, wg_l_, wg_r, fbb_, bbb_, lgt_, rf_, nto_, hydralics, stereo). replace: the part replaces a vehicle component (prefixes chss_, wheel_, exh_, fbmp_, rbmp_, misc_a_, misc_b_, misc_c_).",
+          "enum": ["attach", "replace"]
+        },
+        "slot": {
+          "description": "For kind attach: the upgrade mount (CarMod 0-17). hydraulics and stereo have no mount frame.",
+          "enum": ["bonnet", "bonnetLeft", "bonnetRight", "spoiler", "wingLeft", "wingRight", "frontBullbar", "backBullbar", "lights", "roof", "nitro", "hydraulics", "stereo"]
+        },
+        "replaces": {
+          "description": "For kind replace: the vehicle component that the part replaces (CarMod = component ID 1, 2, 19, 12, 13, 20, 21, 22).",
+          "enum": ["chassis", "wheel", "exhaust", "frontBumper", "rearBumper", "miscA", "miscB", "miscC"]
+        },
+        "linkedUpgrade": {
+          "description": "Asset path of the paired part that is always fitted together with this one (carmods.dat link section, e.g. left and right wing). Written on both parts.",
+          "$ref": "#/$defs/assetPath"
+        },
+        "nitroShots": {
+          "description": "Number of nitro boosts for a nitro part. The stock engine derives it from the names nto_b_s (2), nto_b_l (5), nto_b_tw (10); the loader uses this value for new names.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 255
+        },
+        "wheelSets": {
+          "description": "Wheel upgrade lists this wheel belongs to (carmods.dat wheel section). A vehicle offers the list selected by its wheels.upgradeClass.",
+          "type": "array",
+          "maxItems": 4,
+          "items": {
+            "type": "object",
+            "required": ["set", "position"],
+            "additionalProperties": false,
+            "properties": {
+              "set": { "description": "Wheel upgrade class 0-3 (carmods.dat wheel line number).", "type": "integer", "minimum": 0, "maximum": 3 },
+              "position": { "description": "Zero-based position in that list; shops list wheels in this order. At most 15 entries per list.", "type": "integer", "minimum": 0, "maximum": 14 }
+            }
+          }
+        }
+      },
+      "allOf": [
+        { "if": { "properties": { "kind": { "const": "attach" } } }, "then": { "required": ["slot"], "not": { "required": ["replaces"] } } },
+        { "if": { "properties": { "kind": { "const": "replace" } } }, "then": { "required": ["replaces"], "not": { "required": ["slot"] } } }
+      ],
+      "additionalProperties": false
+    },
+    "object": {
+      "description": "Static atomic model (IDE objs). The glb holds one render mesh set (merged into one atomic) and, with the damageable flag, a damaged mesh set.",
+      "type": "object",
+      "allOf": [{ "$ref": "#/$defs/common" }, { "$ref": "#/$defs/objectProperties" }],
+      "required": ["drawDistance"],
+      "properties": {
+        "type": { "const": "object" },
+        "flags": { "description": "IDE flags as names. Absent means none.", "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/objectFlag" } },
+        "upgrade": { "$ref": "#/$defs/upgrade" }
+      },
+      "unevaluatedProperties": false
+    },
+    "timedObject": {
+      "description": "Atomic model visible only between two game hours (IDE tobj).",
+      "type": "object",
+      "allOf": [{ "$ref": "#/$defs/common" }, { "$ref": "#/$defs/objectProperties" }],
+      "required": ["drawDistance", "timeOn", "timeOff"],
+      "properties": {
+        "type": { "const": "timedObject" },
+        "flags": { "description": "IDE flags as names. Absent means none.", "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/objectFlag" } },
+        "timeOn": { "description": "Game hour (0-24) at which the model appears. timeOn greater than timeOff spans midnight.", "type": "integer", "minimum": 0, "maximum": 24 },
+        "timeOff": { "description": "Game hour (0-24) at which the model disappears.", "type": "integer", "minimum": 0, "maximum": 24 },
+        "timePair": {
+          "description": "Asset path of the model that replaces this one outside its hours (the other half of a day/night pair). The stock engine pairs by swapping _dy and _nt in the model name; the loader sets the pair from this field, and the converter writes it for every vanilla pair.",
+          "$ref": "#/$defs/assetPath"
+        }
+      },
+      "unevaluatedProperties": false
+    },
+    "animatedObject": {
+      "description": "Clump model that plays an animation from a library on every instance (IDE anim, CAnimatedBuilding). Frame names of the glb are the animation targets.",
+      "type": "object",
+      "allOf": [{ "$ref": "#/$defs/common" }, { "$ref": "#/$defs/objectProperties" }],
+      "required": ["drawDistance", "animationBlock"],
+      "properties": {
+        "type": { "const": "animatedObject" },
+        "flags": { "description": "IDE flags as names; clump models read only the render flags.", "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/baseFlag" } },
+        "animationBlock": { "$ref": "#/$defs/animationBlock" },
+        "animation": {
+          "description": "Clip name inside the block. Default: the model name, which is what the stock engine looks up (anim name hash == model name hash).",
+          "type": "string",
+          "maxLength": 23
+        }
+      },
+      "unevaluatedProperties": false
+    },
+    "extraRule": {
+      "description": "One extras selection rule (vehicles.ide comprules, half A or B). Extras are numbered 1-6 by the glb extra index.",
+      "type": "object",
+      "required": ["rule"],
+      "additionalProperties": false,
+      "properties": {
+        "rule": {
+          "description": "always = rule 1 (pick one of extras), onlyWhenRaining = rule 2 (as always, only in rainy weather), maybeHide = rule 3 (pick one of extras or none), fullRandom = rule 4 (any extra 1-6, extras list ignored).",
+          "enum": ["always", "onlyWhenRaining", "maybeHide", "fullRandom"]
+        },
+        "extras": {
+          "description": "Up to three extra indices (1-6) the rule chooses from. Vanilla nibble value n becomes n+1; nibble 0xF (none) is omitted.",
+          "type": "array",
+          "maxItems": 3,
+          "uniqueItems": true,
+          "items": { "type": "integer", "minimum": 1, "maximum": 6 }
+        }
+      }
+    },
+    "vehicleWheels": {
+      "description": "vehicles.ide columns 12-15.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "model": { "description": "Asset path of a wheel upgrade used instead of the vehicle's own wheel mesh, or null (column 12 = -1). Not used for bike and bmx.", "oneOf": [{ "$ref": "#/$defs/assetPath" }, { "type": "null" }] },
+        "scaleFront": { "description": "Front wheel scale (column 13); the rendered wheel diameter in metres. Default 0.7.", "type": "number", "exclusiveMinimum": 0 },
+        "scaleRear": { "description": "Rear wheel scale (column 14), metres. Default 0.7.", "type": "number", "exclusiveMinimum": 0 },
+        "upgradeClass": { "description": "Wheel upgrade list 0-3 offered in tuning shops (column 15), or -1 for none.", "type": "integer", "minimum": -1, "maximum": 3 },
+        "bikeSteerAngle": { "description": "bike and bmx only: handlebar steer angle in degrees (column 12 for these types).", "type": "number" }
+      }
+    },
+    "modelFlag": {
+      "description": "handling.cfg column af (modelFlags), one name per bit, digit 1 first: isVan 0x1, isBus 0x2, isLow 0x4, isBig 0x8, reverseBonnet 0x10, hangingBoot 0x20, tailgateBoot 0x40, noswingBoot 0x80, noDoors 0x100, tandemSeats 0x200, sitInBoat 0x400, convertible 0x800, noExhaust 0x1000, doubleExhaust 0x2000, no1fpsLookBehind 0x4000, forceDoorCheck 0x8000, axleFNotilt 0x10000, axleFSolid 0x20000, axleFMcpherson 0x40000, axleFReverse 0x80000, axleRNotilt 0x100000, axleRSolid 0x200000, axleRMcpherson 0x400000, axleRReverse 0x800000, isBike 0x1000000, isHeli 0x2000000, isPlane 0x4000000, isBoat 0x8000000, bouncePanels 0x10000000, doubleRwheels 0x20000000, forceGroundClearance 0x40000000, isHatchback 0x80000000.",
+      "enum": ["isVan", "isBus", "isLow", "isBig", "reverseBonnet", "hangingBoot", "tailgateBoot", "noswingBoot", "noDoors", "tandemSeats", "sitInBoat", "convertible", "noExhaust", "doubleExhaust", "no1fpsLookBehind", "forceDoorCheck", "axleFNotilt", "axleFSolid", "axleFMcpherson", "axleFReverse", "axleRNotilt", "axleRSolid", "axleRMcpherson", "axleRReverse", "isBike", "isHeli", "isPlane", "isBoat", "bouncePanels", "doubleRwheels", "forceGroundClearance", "isHatchback"]
+    },
+    "handlingFlag": {
+      "description": "handling.cfg column ag (handlingFlags), one name per bit, digit 1 first: boost1g 0x1, boost2g 0x2, npcAntiRoll 0x4, npcNeutralHandl 0x8, noHandbrake 0x10, steerRearwheels 0x20, hbRearwheelSteer 0x40, altSteerOpt 0x80, wheelFNarrow2 0x100, wheelFNarrow 0x200, wheelFWide 0x400, wheelFWide2 0x800, wheelRNarrow2 0x1000, wheelRNarrow 0x2000, wheelRWide 0x4000, wheelRWide2 0x8000, hydraulicGeom 0x10000, hydraulicInst 0x20000, hydraulicNone 0x40000, nosInst 0x80000, offroadAbility 0x100000, offroadAbility2 0x200000, halogenLights 0x400000, procRearwheel1st 0x800000, useMaxspLimit 0x1000000, lowRider 0x2000000, streetRacer 0x4000000, swingingChassis 0x10000000.",
+      "enum": ["boost1g", "boost2g", "npcAntiRoll", "npcNeutralHandl", "noHandbrake", "steerRearwheels", "hbRearwheelSteer", "altSteerOpt", "wheelFNarrow2", "wheelFNarrow", "wheelFWide", "wheelFWide2", "wheelRNarrow2", "wheelRNarrow", "wheelRWide", "wheelRWide2", "hydraulicGeom", "hydraulicInst", "hydraulicNone", "nosInst", "offroadAbility", "offroadAbility2", "halogenLights", "procRearwheel1st", "useMaxspLimit", "lowRider", "streetRacer", "swingingChassis"]
+    },
+    "vec3": { "description": "Three numbers [x, y, z] in GTA axes.", "type": "array", "minItems": 3, "maxItems": 3, "items": { "type": "number" } },
+    "handling": {
+      "description": "One handling.cfg car line (columns A-aj) plus the optional boat (%), bike (!) and flying ($) lines. Boats reuse some car fields with a different meaning (handling.cfg comment): tractionMultiplier = bank force multiplier, tractionLoss = rudder turn force, tractionBias = speed steer falloff, suspension.antiDiveMultiplier and seatOffsetDistance keep their slots; the JSON keeps the car names so values round-trip unchanged.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mass", "turnMass", "dragMultiplier", "centreOfMass", "percentSubmerged", "tractionMultiplier", "tractionLoss", "tractionBias", "transmission", "brakeDeceleration", "brakeBias", "abs", "steeringLock", "suspension", "seatOffsetDistance", "collisionDamageMultiplier", "monetaryValue", "frontLights", "rearLights", "animGroup"],
+      "properties": {
+        "legacyName": { "description": "handling.cfg identifier (column A, at most 14 characters). Kept for vanilla vehicles because the engine allocates handling slots from a fixed name table; new vehicles omit it and the loader allocates a slot.", "type": "string", "maxLength": 14, "pattern": "^[A-Z0-9_]+$" },
+        "mass": { "description": "Column B. Mass in kg. Vanilla: 100 (RCBANDIT) to 60000 (AT400).", "type": "number", "minimum": 1, "maximum": 60000 },
+        "turnMass": { "description": "Column C. Rotational inertia (kg·m²). Vanilla: 24.1 (RCBANDIT) to 9000000 (AT400).", "type": "number", "exclusiveMinimum": 0 },
+        "dragMultiplier": { "description": "Column D. Aerodynamic drag multiplier. Vanilla: 0.05 to 120.", "type": "number", "minimum": 0 },
+        "centreOfMass": { "description": "Columns F, G, H. Centre of mass offset in metres, GTA axes, each -10..10. Column E (unused) is not represented. Vanilla: x 0, y -1 to 0.5, z -1 to 0.3.", "$ref": "#/$defs/vec3" },
+        "percentSubmerged": { "description": "Column I. Percentage of the height submerged before the vehicle floats (above 100 sinks). Vanilla: 5 (SEASPAR), 9 (SKIMMER) to 110.", "type": "integer", "minimum": 5, "maximum": 120 },
+        "tractionMultiplier": { "description": "Column J. Tyre grip multiplier (0.5-2.0). Boats: bank force multiplier. Vanilla: -4 (RIO) to 3.5.", "type": "number" },
+        "tractionLoss": { "description": "Column K. Grip loss when sliding (0-1). Boats: rudder turn force. Vanilla: 0.65 to 45 (SEAPLANE).", "type": "number" },
+        "tractionBias": { "description": "Column L. Front share of grip (0-1). Boats: speed steer falloff. Vanilla: 0.35 to 1.", "type": "number" },
+        "transmission": {
+          "description": "Columns M-R.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["gears", "maxVelocity", "engineAcceleration", "engineInertia", "driveType", "engineType"],
+          "properties": {
+            "gears": { "description": "Column M. Number of gears. Vanilla: 1 to 5.", "type": "integer", "minimum": 1, "maximum": 5 },
+            "maxVelocity": { "description": "Column N. Top speed in km/h. Vanilla: 60 to 240.", "type": "number", "exclusiveMinimum": 0 },
+            "engineAcceleration": { "description": "Column O. Engine acceleration in m/s² (0.1-10 per the file header; vanilla uses larger values, stored as written). Vanilla: 0.5 to 60.", "type": "number" },
+            "engineInertia": { "description": "Column P. Engine inertia (0-50); higher values change revs more slowly. Vanilla: 5 to 150.", "type": "number" },
+            "driveType": { "description": "Column Q. F = front, R = rear, 4 = fourWheel.", "enum": ["front", "rear", "fourWheel"] },
+            "engineType": { "description": "Column R. P = petrol, D = diesel, E = electric.", "enum": ["petrol", "diesel", "electric"] }
+          }
+        },
+        "brakeDeceleration": { "description": "Column S. Brake deceleration in m/s². Vanilla: 0.01 to 19.", "type": "number" },
+        "brakeBias": { "description": "Column T. Front share of braking (0-1). Vanilla: 0 to 0.8.", "type": "number" },
+        "abs": { "description": "Column U. Anti-lock brakes. Vanilla: always 0.", "type": "boolean" },
+        "steeringLock": { "description": "Column V. Maximum steering angle in degrees. Vanilla: 20 to 50.", "type": "number" },
+        "suspension": {
+          "description": "Columns a-g.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["forceLevel", "dampingLevel", "highSpeedComDamp", "upperLimit", "lowerLimit", "frontRearBias", "antiDiveMultiplier"],
+          "properties": {
+            "forceLevel": { "description": "Column a. Spring force level. Vanilla: 0.4 to 4.", "type": "number" },
+            "dampingLevel": { "description": "Column b. Damping level. Vanilla: 0.02 to 5.", "type": "number" },
+            "highSpeedComDamp": { "description": "Column c. High-speed compression damping (often 0; 200+ for bouncy vehicles). Vanilla: 0 to 10.", "type": "number" },
+            "upperLimit": { "description": "Column d. Suspension upper limit in metres. Vanilla: 0 to 15.", "type": "number" },
+            "lowerLimit": { "description": "Column e. Suspension lower limit in metres. Vanilla: -1 to 0.5.", "type": "number" },
+            "frontRearBias": { "description": "Column f. Suspension bias between front and rear (0-1). Vanilla: 0 to 2.5.", "type": "number" },
+            "antiDiveMultiplier": { "description": "Column g. Anti-dive multiplier. Vanilla: 0 to 0.6.", "type": "number" }
+          }
+        },
+        "seatOffsetDistance": { "description": "Column aa. Ped seat offset towards the vehicle centre, metres. Vanilla: 0 to 1.2.", "type": "number" },
+        "collisionDamageMultiplier": { "description": "Column ab. Collision damage multiplier (0.2-5). Vanilla: 0.05 to 1.25.", "type": "number" },
+        "monetaryValue": { "description": "Column ac. Value in dollars (1-100000). Vanilla: 300 to 110000.", "type": "integer", "minimum": 0 },
+        "modelFlags": { "description": "Column af as flag names.", "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/modelFlag" } },
+        "handlingFlags": { "description": "Column ag as flag names.", "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/handlingFlag" } },
+        "frontLights": { "description": "Column ah. Front light shape: 0 long, 1 small, 2 big, 3 tall.", "enum": ["long", "small", "big", "tall"] },
+        "rearLights": { "description": "Column ai. Rear light shape: 0 long, 1 small, 2 big, 3 tall.", "enum": ["long", "small", "big", "tall"] },
+        "animGroup": { "description": "Column aj. Vehicle anim group ID, defined by the '^' lines that stay in data/handling.cfg (0 standard car, 1 low car, 2 truck, 3 std bike, ... 29). Vanilla: 0 to 29.", "type": "integer", "minimum": 0 },
+        "boat": { "$ref": "#/$defs/boatHandling" },
+        "bike": { "$ref": "#/$defs/bikeHandling" },
+        "flying": { "$ref": "#/$defs/flyingHandling" }
+      }
+    },
+    "boatHandling": {
+      "description": "handling.cfg '%' line (columns B-O). Required for boats; also present on SEAPLANE (skimmer).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["thrustY", "thrustZ", "thrustAppZ", "aqPlaneForce", "aqPlaneLimit", "aqPlaneOffset", "waveAudioMult", "moveResistance", "turnResistance", "lookLRBehindCamHeight"],
+      "properties": {
+        "thrustY": { "description": "Column B. Forward thrust. Vanilla: 0.35 to 0.95.", "type": "number" },
+        "thrustZ": { "description": "Column C. Vertical thrust component. Vanilla: 0.5 to 1.2.", "type": "number" },
+        "thrustAppZ": { "description": "Column D. Height of the thrust application point, metres. Vanilla: 0 to 1.2.", "type": "number" },
+        "aqPlaneForce": { "description": "Column E. Aquaplaning force. Vanilla: 1.5 to 50.", "type": "number" },
+        "aqPlaneLimit": { "description": "Column F. Aquaplaning limit. Vanilla: 0.1 to 0.85.", "type": "number" },
+        "aqPlaneOffset": { "description": "Column G. Aquaplaning offset, metres. Vanilla: -1.9 to 1.2.", "type": "number" },
+        "waveAudioMult": { "description": "Column H. Wave audio multiplier. Vanilla: 3 to 20.", "type": "number" },
+        "moveResistance": { "description": "Columns I, J, K. Linear movement resistance per axis (X, Y, Z). Vanilla: X 0.7 to 0.94, Y 0.993 to 0.998, Z 0.97 to 0.999.", "$ref": "#/$defs/vec3" },
+        "turnResistance": { "description": "Columns L, M, N. Turn resistance per axis (X, Y, Z). Vanilla: X 0.78 to 0.95, Y 0.94 to 0.99, Z 0.94 to 0.97.", "$ref": "#/$defs/vec3" },
+        "lookLRBehindCamHeight": { "description": "Column O. Camera height when looking left, right or behind, metres. Vanilla: 3 to 5.", "type": "number" }
+      }
+    },
+    "bikeHandling": {
+      "description": "handling.cfg '!' line (columns B-P). Required for bike, bmx and quad.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["leanFwdCOM", "leanFwdForce", "leanBakCOM", "leanBackForce", "maxLean", "fullAnimLean", "desLean", "speedSteer", "slipSteer", "noPlayerCOMz", "wheelieAng", "stoppieAng", "wheelieSteer", "wheelieStabMult", "stoppieStabMult"],
+      "properties": {
+        "leanFwdCOM": { "description": "Column B. Centre-of-mass shift when leaning forward. Vanilla: 0.1 to 0.4.", "type": "number" },
+        "leanFwdForce": { "description": "Column C. Force when leaning forward. Vanilla: 0.04 to 0.5.", "type": "number" },
+        "leanBakCOM": { "description": "Column D. Centre-of-mass shift when leaning back. Vanilla: 0.14 to 0.35.", "type": "number" },
+        "leanBackForce": { "description": "Column E. Force when leaning back. Vanilla: 0.04 to 0.15.", "type": "number" },
+        "maxLean": { "description": "Column F. Maximum lean angle, degrees. Vanilla: 30 to 55.", "type": "number" },
+        "fullAnimLean": { "description": "Column G. Lean angle at which the rider animation is fully leaned, degrees. Vanilla: 25 to 43.", "type": "number" },
+        "desLean": { "description": "Column H. Desired lean factor. Vanilla: 0.88 to 0.95.", "type": "number" },
+        "speedSteer": { "description": "Column I. Steering reduction with speed. Vanilla: 0.6 to 1.2.", "type": "number" },
+        "slipSteer": { "description": "Column J. Steering when sliding. Vanilla: 0.5 to 1.", "type": "number" },
+        "noPlayerCOMz": { "description": "Column K. Centre-of-mass Z offset without a rider, metres. Vanilla: always 0.1.", "type": "number" },
+        "wheelieAng": { "description": "Column L. Wheelie angle, degrees. Vanilla: 30 to 45.", "type": "number" },
+        "stoppieAng": { "description": "Column M. Stoppie angle, degrees (negative). Vanilla: -55 to -35.", "type": "number" },
+        "wheelieSteer": { "description": "Column N. Steering during a wheelie. Vanilla: -0.015 to -0.006.", "type": "number" },
+        "wheelieStabMult": { "description": "Column O. Wheelie stability multiplier. Vanilla: 0.4 to 1.", "type": "number" },
+        "stoppieStabMult": { "description": "Column P. Stoppie stability multiplier. Vanilla: 0.3 to 0.6.", "type": "number" }
+      }
+    },
+    "flyingHandling": {
+      "description": "handling.cfg '$' line (columns B-V). Required for plane and heli, including RC aircraft.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["thrust", "thrustFallOff", "yaw", "yawStab", "sideSlip", "roll", "rollStab", "pitch", "pitchStab", "formLift", "attackLift", "gearUpR", "gearDownL", "windMult", "moveResistance", "turnResistance", "speedResistance"],
+      "properties": {
+        "thrust": { "description": "Column B. Thrust. Vanilla: 0.2 to 1.1.", "type": "number" },
+        "thrustFallOff": { "description": "Column C. Thrust fall-off with speed. Vanilla: -0.05 to 1.", "type": "number" },
+        "yaw": { "description": "Column D. Yaw force. Vanilla: -0.006 to -0.000005.", "type": "number" },
+        "yawStab": { "description": "Column E. Yaw stability. Vanilla: 0.0002 to 0.6.", "type": "number" },
+        "sideSlip": { "description": "Column F. Side slip. Vanilla: 0.01 to 0.3.", "type": "number" },
+        "roll": { "description": "Column G. Roll force. Vanilla: 0.0003 to 0.015.", "type": "number" },
+        "rollStab": { "description": "Column H. Roll stability. Vanilla: -0.005 to 6.", "type": "number" },
+        "pitch": { "description": "Column I. Pitch force. Vanilla: 0.00001 to 0.009.", "type": "number" },
+        "pitchStab": { "description": "Column J. Pitch stability. Vanilla: 0.00005 to 6.", "type": "number" },
+        "formLift": { "description": "Column K. Lift from forward speed. Vanilla: 0 to 0.7.", "type": "number" },
+        "attackLift": { "description": "Column L. Lift from angle of attack. Vanilla: 0.001 to 0.3.", "type": "number" },
+        "gearUpR": { "description": "Column M. Landing gear up resistance. Vanilla: 0.1 to 1.", "type": "number" },
+        "gearDownL": { "description": "Column N. Landing gear down lift. Vanilla: 1 to 1.7.", "type": "number" },
+        "windMult": { "description": "Column O. Wind effect multiplier. Vanilla: 0.1 to 0.2.", "type": "number" },
+        "moveResistance": { "description": "Column P. Linear movement resistance. Vanilla: 0.989 to 1.", "type": "number" },
+        "turnResistance": { "description": "Columns Q, R, S. Turn resistance per axis (X, Y, Z). Vanilla: X 0.85 to 1, Y 0.86 to 1, Z 0.99 to 0.998.", "$ref": "#/$defs/vec3" },
+        "speedResistance": { "description": "Columns T, U, V. Speed resistance per axis (X, Y, Z). Vanilla: X 0 to 20, Y 0 to 100, Z 0 to 40.", "$ref": "#/$defs/vec3" }
+      }
+    },
+    "vehicle": {
+      "description": "Vehicle (vehicles.ide cars, handling.cfg, carcols.dat, carmods.dat mods line). Paintjobs are KHR_materials_variants in the glb, not manifest data.",
+      "type": "object",
+      "allOf": [{ "$ref": "#/$defs/common" }],
+      "required": ["vehicleType", "gameName", "vehicleClass", "frequency", "handling"],
+      "properties": {
+        "type": { "const": "vehicle" },
+        "legacyId": { "$ref": "#/$defs/legacyId" },
+        "vehicleType": {
+          "description": "vehicles.ide column 4. car = automobile, mtruck = monsterTruck, f_heli = rcHeli, f_plane = rcPlane (rcHeli and rcPlane are not used by vanilla data). Selects the role table of the glb.",
+          "enum": ["automobile", "monsterTruck", "quad", "heli", "plane", "boat", "train", "rcHeli", "rcPlane", "bike", "bmx", "trailer"]
+        },
+        "gameName": { "description": "vehicles.ide column 6. GXT key of the display name (underscores become spaces as in the engine). At most 7 characters to be a valid GXT key.", "type": "string", "minLength": 1, "maxLength": 7 },
+        "textures": {
+          "description": "Settings of the loose PNG files next to the glb (extra dictionary textures no material uses, such as vanilla TXD textures glTF cannot carry), keyed by texture name (file name without .png).",
+          "type": "object",
+          "propertyNames": { "maxLength": 31 },
+          "additionalProperties": { "$ref": "#/$defs/textureSettings" }
+        },
+        "animationBlock": { "description": "vehicles.ide column 7. Ped animation block used for this vehicle (e.g. van, truck, bikes), or null.", "$ref": "#/$defs/animationBlock" },
+        "vehicleClass": { "description": "vehicles.ide column 8. Population class; ignore = never generated in traffic.", "enum": ["normal", "poorFamily", "richFamily", "executive", "worker", "big", "taxi", "moped", "motorbike", "leisureBoat", "workerBoat", "bicycle", "ignore"] },
+        "frequency": { "description": "vehicles.ide column 9. Relative spawn frequency within the class; ignored for class ignore.", "type": "integer", "minimum": 0 },
+        "legacyFlags": { "description": "vehicles.ide column 10 as the raw integer, passed to the engine unchanged. Bit 0x1 = streamed out after one car is generated (vehicles.ide header; dumpsters, Mr Whoopee); other bits as stored. Vanilla: 0, 1 (DUMPER, MRWHOOP, PIZZABOY), 7 (HUNTLEY). Default 0.", "type": "integer", "minimum": 0, "maximum": 4294967295 },
+        "extraRules": {
+          "description": "vehicles.ide column 11 (comprules): at most two rules, A then B. Empty or absent: extras are chosen at random (the stock fallback).",
+          "type": "array",
+          "maxItems": 2,
+          "items": { "$ref": "#/$defs/extraRule" }
+        },
+        "wheels": { "$ref": "#/$defs/vehicleWheels" },
+        "colors": {
+          "description": "carcols.dat car (2 colours) or car4 (4 colours) line: colour combinations, each 2 or 4 palette indices (0-255, a byte as the engine stores it) into the col table of data/carcols.dat, in the order primary, secondary, tertiary, quaternary. All entries have the same length. Any number is kept; the loader uses the first 8 (engine limit) and warns about the rest.",
+          "type": "array",
+          "items": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 4,
+            "items": { "type": "integer", "minimum": 0, "maximum": 255 }
+          }
+        },
+        "upgrades": {
+          "description": "carmods.dat mods line: asset paths of upgrades this vehicle accepts, each once (the converter removes duplicate vanilla entries). Hydraulics and stereo are added by the engine for every vehicle with a mods line and are not listed.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/assetPath" }
+        },
+        "handling": { "$ref": "#/$defs/handling" }
+      },
+      "unevaluatedProperties": false
+    },
+    "pedCarGroup": {
+      "description": "peds.ide column 7 (cars-can-drive mask) bit names: normal 0x1, poorFamily 0x2, richFamily 0x4, executive 0x8, worker 0x10, big 0x20, taxi 0x40, moped 0x80, motorbike 0x100, leisureBoat 0x200, workerBoat 0x400, bicycle 0x800, onFoot 0x1000.",
+      "enum": ["normal", "poorFamily", "richFamily", "executive", "worker", "big", "taxi", "moped", "motorbike", "leisureBoat", "workerBoat", "bicycle", "onFoot"]
+    },
+    "radio": {
+      "description": "Preferred radio station; peds.ide value v maps to eRadioID v+1: 0 playbackFm, 1 kRose, 2 kDst, 3 bounceFm, 4 sfUr, 5 radioLosSantos, 6 radioX, 7 csr, 8 kJahWest, 9 masterSounds, 10 wctr, 11 userTracks, 12 off.",
+      "enum": ["playbackFm", "kRose", "kDst", "bounceFm", "sfUr", "radioLosSantos", "radioX", "csr", "kJahWest", "masterSounds", "wctr", "userTracks", "off"]
+    },
+    "ped": {
+      "description": "Ped model (peds.ide). The glb holds a skinned mesh whose joints carry boneId; the loader orders joints to the stock skeleton.",
+      "type": "object",
+      "allOf": [{ "$ref": "#/$defs/common" }],
+      "properties": {
+        "type": { "const": "ped" },
+        "legacyId": {
+          "description": "Engine model ID. An array is allowed only with slot: true.",
+          "oneOf": [{ "$ref": "#/$defs/legacyId" }, { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/legacyId" } }]
+        },
+        "slot": { "description": "The asset reserves an ID and its ped data but has no glb; scripts load a model into it by name at runtime (vanilla special01-special10). Default false.", "type": "boolean" },
+        "loadedByName": { "description": "The asset is a model without an ID, loaded by name into a slot (vanilla special characters without an IDE line). Ped data comes from the slot, so the ped fields are not given. Default false.", "type": "boolean" },
+        "pedType": { "description": "peds.ide column 4 (ePedType).", "enum": ["PLAYER1", "PLAYER2", "PLAYER_NETWORK", "PLAYER_UNUSED", "CIVMALE", "CIVFEMALE", "COP", "GANG1", "GANG2", "GANG3", "GANG4", "GANG5", "GANG6", "GANG7", "GANG8", "GANG9", "GANG10", "DEALER", "MEDIC", "FIREMAN", "CRIMINAL", "BUM", "PROSTITUTE", "SPECIAL", "MISSION1", "MISSION2", "MISSION3", "MISSION4", "MISSION5", "MISSION6", "MISSION7", "MISSION8"] },
+        "statType": { "description": "peds.ide column 5. Stat block name from data/pedstats.dat (e.g. STAT_SENSIBLE_GUY).", "type": "string", "pattern": "^STAT_[A-Z0-9_]+$" },
+        "animGroup": { "description": "peds.ide column 6. Movement anim group from data/animgrp.dat (e.g. man, woman, gang1).", "type": "string", "minLength": 1 },
+        "carsCanDrive": { "description": "peds.ide column 7 as names.", "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/pedCarGroup" } },
+        "flags": { "description": "peds.ide column 8. buysDrugs = 0x1.", "type": "array", "uniqueItems": true, "items": { "enum": ["buysDrugs"] } },
+        "animationBlock": { "description": "peds.ide column 9. Extra animation block, or null.", "$ref": "#/$defs/animationBlock" },
+        "radio": { "description": "peds.ide columns 10 and 11: first and second preferred station.", "type": "array", "minItems": 2, "maxItems": 2, "items": { "$ref": "#/$defs/radio" } },
+        "voice": {
+          "description": "peds.ide columns 12-14.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "min", "max"],
+          "properties": {
+            "type": { "description": "Column 12. Speech audio type.", "enum": ["PED_TYPE_GEN", "PED_TYPE_EMG", "PED_TYPE_PLAYER", "PED_TYPE_GANG", "PED_TYPE_GFD", "PED_TYPE_SPC"] },
+            "min": { "description": "Column 13. First voice (engine voice table name).", "type": "string", "pattern": "^VOICE_[A-Z0-9_]+$" },
+            "max": { "description": "Column 14. Last voice (engine voice table name).", "type": "string", "pattern": "^VOICE_[A-Z0-9_]+$" }
+          }
+        },
+        "race": {
+          "description": "Population race. Default: derived from the first letter of the model name as the stock engine does (B black, H hispanic, O or I oriental, W white, other default). Set it for new names that do not follow the letter rule.",
+          "enum": ["default", "black", "hispanic", "oriental", "white"]
+        }
+      },
+      "if": {
+        "anyOf": [
+          { "properties": { "loadedByName": { "const": true } }, "required": ["loadedByName"] }
+        ]
+      },
+      "then": {
+        "not": { "anyOf": [{ "required": ["pedType"] }, { "required": ["legacyId"] }, { "required": ["slot"] }] }
+      },
+      "else": {
+        "required": ["pedType", "statType", "animGroup", "radio", "voice"]
+      },
+      "unevaluatedProperties": false
+    },
+    "weapon": {
+      "description": "Weapon model (IDE weap). Weapon behaviour stays in data/weapon.dat, which refers to legacyId. HUD icon and crosshair are PNG files named <model>icon.png and <model>crosshair.png in the asset folder.",
+      "type": "object",
+      "allOf": [{ "$ref": "#/$defs/common" }],
+      "required": ["drawDistance"],
+      "properties": {
+        "type": { "const": "weapon" },
+        "legacyId": { "$ref": "#/$defs/legacyId" },
+        "drawDistance": { "$ref": "#/$defs/drawDistance" },
+        "animationBlock": { "description": "IDE weap column 4. Weapon animation block (e.g. rifle, colt45), or null.", "$ref": "#/$defs/animationBlock" }
+      },
+      "unevaluatedProperties": false
+    },
+    "clump": {
+      "description": "Hierarchical model without type-specific data (IDE hier; cutscene models). A clump loaded by name keeps the frames of its DFF: the root node is the unnamed clump root, every node with extras.gtasa (or a joint of the skin) is a frame named after the node, a mesh node without extras.gtasa is an atomic of its nearest frame ancestor, and the joints of the skinned mesh's skin (else of the first skin) are the HAnim nodes in order, the first carrying the node table (format.md 6.4). Paint, lamp and plate material keys are restored as the DFF's magic colours and texture names.",
+      "type": "object",
+      "allOf": [{ "$ref": "#/$defs/common" }],
+      "if": { "properties": { "loadedByName": { "const": true } }, "required": ["loadedByName"] },
+      "then": { "not": { "anyOf": [{ "required": ["legacyId"] }, { "required": ["slot"] }] } },
+      "properties": {
+        "type": { "const": "clump" },
+        "legacyId": {
+          "description": "Engine model ID. An array is allowed only with slot: true (vanilla clothes01 occupies IDs 384-393 under one name).",
+          "oneOf": [{ "$ref": "#/$defs/legacyId" }, { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/legacyId" } }]
+        },
+        "slot": { "description": "The asset reserves one or more IDs and has no glb; the engine loads models into it at runtime (cutobj01-20, clothes01). Default false.", "type": "boolean" },
+        "loadedByName": { "description": "Model without an ID that CStreaming::RequestSpecialModel loads by name into a cutscene object, special character or player slot (cutscene.img content, gta3.img models without an IDE line); its dictionary has its name too. Default false.", "type": "boolean" }
+      },
+      "unevaluatedProperties": false
+    },
+    "clothing": {
+      "description": "Clothes item model (player.img DFF). No ID; the clothes builder loads it by name (the last path segment, as used in clothes.dat and shopping.dat). The manifest selects the clothing validation profile: three skinned mesh nodes marked bodyShape normal, fat and ripped sharing one skin, with identical vertex count, primitive layout and index buffers once reordered by _VERTEX_ID; untextured materials, which the builder replaces with the composited item textures (format.md 6.2). The item's textures are the folders clothes/textures/<txd>/ of PNG files named after their textures.",
+      "type": "object",
+      "allOf": [{ "$ref": "#/$defs/common" }],
+      "properties": {
+        "type": { "const": "clothing" },
+        "clothes": {
+          "description": "Informative: what data/shopping.dat and data/clothes.dat say about the item. The engine reads those files; the loader reads none of this.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "parts": {
+              "description": "Body parts the item fills, in the clothes.dat vocabulary.",
+              "type": "array",
+              "items": { "enum": ["torso", "head", "hands", "legs", "feet", "necklace", "watch", "glasses", "hat", "extra1"] },
+              "uniqueItems": true
+            },
+            "textures": {
+              "description": "Texture dictionaries (clothes/textures/<txd>) that shopping.dat and clothes.dat pair with the item.",
+              "type": "array",
+              "items": { "type": "string", "minLength": 1, "maxLength": 23 },
+              "uniqueItems": true
+            },
+            "cutsceneModel": {
+              "description": "The item clothes.dat CUTS gives the player in cutscenes instead.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 23
+            }
+          }
+        }
+      },
+      "unevaluatedProperties": false
+    },
+    "animationLibrary": {
+      "description": "One IFP equivalent: a glb with a skeleton and one glTF animation per clip. The last path segment is the animation block name (at most 15 characters).",
+      "type": "object",
+      "allOf": [{ "$ref": "#/$defs/common" }],
+      "properties": {
+        "type": { "const": "animationLibrary" },
+        "preload": { "description": "Loaded at startup and never streamed out (vanilla anim/ped.ifp). Default false: streamed on demand as an anim block.", "type": "boolean" },
+        "cutscene": { "description": "Cutscene animation (anim/cuts.img): not registered as an anim block; the cutscene manager loads it by name. Default false.", "type": "boolean" }
+      },
+      "unevaluatedProperties": false
+    },
+    "textureSettings": {
+      "description": "Sampling and cache hints for one texture of a PNG folder or one loose PNG of a model asset.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "filter": { "description": "Texture filtering: nearest and linear use the mip mode the raster allows (RW 3 or 1, 6 or 2); the others name the RW filter mode exactly (mipNearest 3, mipLinear 4, linearMipNearest 5, linearMipLinear 6; format.md 3.8). Default linear.", "enum": ["nearest", "linear", "mipNearest", "mipLinear", "linearMipNearest", "linearMipLinear"] },
+        "mipmaps": { "description": "Generate and use mipmaps. Default false for textureSet folders (UI and engine sprites).", "type": "boolean" },
+        "wrapU": { "description": "U addressing. Default repeat.", "enum": ["repeat", "mirror", "clamp"] },
+        "wrapV": { "description": "V addressing. Default repeat.", "enum": ["repeat", "mirror", "clamp"] },
+        "compression": { "description": "Runtime raster format. auto: BC1 without alpha, BC3 with alpha. none: uncompressed 32-bit (fonts, UI). bc1, bc2, bc3: DXT1, DXT3, DXT5. The converter writes bc1/bc2/bc3 for vanilla DXT1/DXT3/DXT5 rasters and none for every other format. Default auto.", "enum": ["auto", "none", "bc1", "bc2", "bc3"] },
+        "rasterFormat": { "description": "Informative: vanilla raster format (DXT1, DXT3, DXT5, 8888, 888, 565, 555, 1555, 4444, LUM8, LUM8A8, PAL8, or 'D3DFMT <code>'). Not read by the loader.", "type": "string", "minLength": 1, "maxLength": 23 }
+      }
+    },
+    "textureSet": {
+      "description": "Manifest of a model-less PNG folder (ui/hud, textures/particle, ui/radar/radar00, ...): legacyTxd names the vanilla dictionary the folder replaces, and the settings carry the sampling and cache hints a PNG file cannot store. Each file name (without .png) is a texture name. A mod replaces a folder whole (format.md 2.3).",
+      "type": "object",
+      "allOf": [{ "$ref": "#/$defs/common" }],
+      "required": ["legacyTxd"],
+      "properties": {
+        "type": { "const": "textureSet" },
+        "legacyTxd": { "description": "The vanilla texture dictionary this folder stands for: its path relative to the game directory with / separators (models/hud.txd, models/txd/ld_beat.txd), or <archive>/<entry> for a dictionary the game streams from an IMG archive (models/gta3.img/radar00.txd). Compared case-insensitively. The loader builds the dictionary from the folder whenever the game loads that file or streams that slot; without legacyTxd the folder is not used.", "type": "string", "minLength": 5, "maxLength": 128, "pattern": "^[A-Za-z0-9_./-]+\\.[Tt][Xx][Dd]$" },
+        "defaults": { "description": "Settings applied to every texture of the folder.", "$ref": "#/$defs/textureSettings" },
+        "textures": {
+          "description": "Per-texture overrides, keyed by texture name (file name without .png, at most 31 characters).",
+          "type": "object",
+          "propertyNames": { "maxLength": 31 },
+          "additionalProperties": { "$ref": "#/$defs/textureSettings" }
+        }
+      },
+      "unevaluatedProperties": false
+    }
+  }
+}

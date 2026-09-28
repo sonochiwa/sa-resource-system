@@ -6,8 +6,8 @@
 namespace verify {
 
 // Compares a ped glb read back with the vanilla ped: frames, geometry and
-// textures as for vehicles, then the skin. Differences the engine cannot see
-// are explained instead:
+// textures as for vehicles, then the hierarchy and the skin. Differences the
+// engine cannot see are explained instead:
 // - the atomic on another frame: skinning cancels the atomic's frame, which
 //   only places the geometry's bounding sphere;
 // - the mesh bound in another space (an editor bakes it into the armature's

@@ -31,13 +31,14 @@ std::string Base64(const std::vector<float>& values) {
     return text;
 }
 
-// Times 0, 0.5, 1 (floats 0-2), a rotation track of three keys (3-14), a
-// translation track (15-23) and one key for the second clip (24-28).
+// Times 0, 0.5, 1 (floats 0-2), a rotation track of three keys whose last one
+// is stored negated, as Blender may write it (3-14), a translation track
+// (15-23) and one key for the second clip (24-28).
 std::string LibraryGlb() {
     const std::vector<float> data = {0.0f, 0.5f, 1.0f,
                                      0.0f, 0.0f, 0.0f, 1.0f,
                                      0.5f, 0.5f, 0.5f, 0.5f,
-                                     0.0f, 0.0f, 0.0f, 1.0f,
+                                     0.0f, 0.0f, 0.0f, -1.0f,
                                      1.0f, 2.0f, 3.0f,
                                      1.0f, 2.0f, 3.0f,
                                      1.0f, 2.0f, 3.0f,
@@ -101,6 +102,8 @@ void TestLibrary(anim::Library& library) {
     const float* q = spine.keys[1].rotation;
     Check(q[0] == 0.5f && q[1] == -0.5f && q[2] == 0.5f && q[3] == 0.5f,
           "rotations return to GTA axes");
+    Check(spine.keys[2].rotation[3] == 1.0f,
+          "a negated key returns to the hemisphere of the one before");
     const anim::Sequence& prop = walk.sequences[1];
     Check(prop.name == "Prop" && prop.boneTag == -1 && prop.translation,
           "the Blender suffix is removed and a node without boneId binds by name");

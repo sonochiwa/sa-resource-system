@@ -1,0 +1,215 @@
+#include "converter/validate/model_checks.h"
+
+#include "anim/anp3_writer.h"
+#include "anim/anpk_writer.h"
+#include "anim/library.h"
+#include "converter/validate/collision_checks.h"
+#include "converter/validate/cutscene_checks.h"
+#include "converter/validate/schema_text.h"
+#include "core/file.h"
+#include "model/extras.h"
+#include "vfs/logical_path.h"
+
+#include <initializer_list>
+#include <map>
+#include <set>
+
+namespace validate {
+namespace {
+
+constexpr size_t kMaxVertices = 65535;
+constexpr size_t kMaxClipName = 23;
+
+bool HasFlag(const GlbCheck& glb, const char* flag) {
+    const core::JsonValue* manifest = glb.Subject().manifest;
+    const core::JsonValue* flags = manifest ? manifest->Find("flags") : nullptr;
+    for (const core::JsonValue& item : flags ? flags->Items() : std::vector<core::JsonValue>()) {
+        if (item.AsString("") == flag) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Roles a type allows besides root.
+void CheckRoles(const GlbCheck& glb, std::initializer_list<const char*> allowed) {
+    const cgltf_data& data = glb.Data();
+    for (cgltf_size i = 0; i < data.nodes_count; ++i) {
+        const cgltf_node* node = &data.nodes[i];
+        const std::string& role = glb.Document().Node(node).role;
+        if (role.empty() || role == "root" || !glb.InModel(node)) {
+            continue;
+        }
+        bool known = false;
+        std::vector<std::string> names;
+        for (const char* name : allowed) {
+            known = known || role == name;
+            names.push_back(name);
+        }
+        if (!known) {
+            glb.Out().Error(glb.Node(node), "role " + role + " does not exist on " +
+                                                glb.Subject().type + " assets",
+                            names.empty() ? "remove the role"
+                                          : "use " + Join(names, ", ") + " or no role");
+        }
+    }
+}
+
+bool NamedClump(const GlbCheck& glb) {
+    const core::JsonValue* manifest = glb.Subject().manifest;
+    return glb.Subject().type == "clump" && manifest &&
+           manifest->BoolOr("loadedByName", false);
+}
+
+// Vehicle material keys do nothing on other models, except the paint and
+// plate surfaces of vehicle upgrades, and on clumps loaded by name, whose
+// loader restores them as the DFF's magic colours and texture names.
+void CheckVehicleMaterials(const GlbCheck& glb) {
+    const core::JsonValue* manifest = glb.Subject().manifest;
+    if (manifest && (manifest->Find("upgrade") || NamedClump(glb))) {
+        return;
+    }
+    const cgltf_data& data = glb.Data();
+    for (cgltf_size i = 0; i < data.materials_count; ++i) {
+        const model::MaterialExtras& extras = glb.Document().Material(&data.materials[i]);
+        if (!extras.paint.empty() || !extras.light.empty() || extras.plate || extras.remap) {
+            glb.Out().Warning(glb.Material(&data.materials[i]),
+                              "paint, light, plate and remap work on vehicles only; ignored");
+        }
+    }
+}
+
+size_t MeshVertices(const cgltf_mesh* mesh) {
+    std::set<const cgltf_accessor*> positions;
+    size_t count = 0;
+    for (cgltf_size p = 0; p < mesh->primitives_count; ++p) {
+        for (cgltf_size a = 0; a < mesh->primitives[p].attributes_count; ++a) {
+            const cgltf_attribute& attribute = mesh->primitives[p].attributes[a];
+            if (attribute.type == cgltf_attribute_type_position &&
+                positions.insert(attribute.data).second) {
+                count += attribute.data->count;
+            }
+        }
+    }
+    return count;
+}
+
+// Objects merge all render meshes into one atomic and the damaged meshes
+// into another (format.md 6.4).
+void CheckObject(const GlbCheck& glb) {
+    CheckRoles(glb, {"breakable"});
+    const cgltf_data& data = glb.Data();
+    size_t normal = 0;
+    size_t damaged = 0;
+    for (cgltf_size i = 0; i < data.nodes_count; ++i) {
+        const cgltf_node* node = &data.nodes[i];
+        const model::NodeExtras& extras = glb.Document().Node(node);
+        if (!node->mesh || !glb.InModel(node) || extras.collision || extras.role == "breakable") {
+            continue;
+        }
+        (extras.state == "damaged" ? damaged : normal) += MeshVertices(node->mesh);
+    }
+    const bool damageable = HasFlag(glb, "damageable");
+    if (damageable && damaged == 0) {
+        glb.Out().Error(glb.File(), "flag damageable without a mesh with state damaged",
+                        "add the damaged mesh (state damaged) or remove the flag");
+    }
+    if (!damageable && damaged > 0) {
+        glb.Out().Warning(glb.File(), "damaged meshes without the damageable flag are ignored",
+                          "add damageable to asset.json flags");
+    }
+    for (size_t count : {normal, damaged}) {
+        if (count > kMaxVertices) {
+            glb.Out().Error(glb.File(), "the meshes merge into " + std::to_string(count) +
+                                            " vertices; a geometry holds at most 65535",
+                            "reduce the vertex count or split the model");
+        }
+    }
+    bool tagLayer = false;
+    for (cgltf_size i = 0; i < data.materials_count; ++i) {
+        const core::JsonValue* gtasa = glb.MaterialGtasa(&data.materials[i]);
+        tagLayer = tagLayer || (gtasa && gtasa->BoolOr("tagLayer", false));
+    }
+    if (HasFlag(glb, "tag") && !tagLayer) {
+        glb.Out().Warning(glb.File(), "flag tag without a material with tagLayer",
+                          "set tagLayer on the graffiti layer material");
+    }
+    if (CountCollisionNodes(glb) == 0) {
+        glb.Out().Warning(glb.File(), "no collision; the object gets an empty collision model",
+                          "add collision spheres, boxes or a collision mesh");
+    }
+}
+
+// The loader's steps (anim/load_hook.cpp): the library read back with the
+// converter's rules undone, then written as the package the game's IFP
+// loader reads (ANP3, or ANPK where the vanilla file is one).
+void CheckLibraryPackage(const GlbCheck& glb) {
+    std::vector<uint8_t> bytes;
+    if (glb.Out().AssetHasErrors() || !core::ReadWholeFile(glb.Subject().physical, bytes)) {
+        return;
+    }
+    anim::Library library;
+    std::vector<uint8_t> package;
+    std::string error;
+    if (!anim::ReadLibrary(bytes.data(), bytes.size(), library, error) ||
+        !anim::WriteAnp3(library, package, error) || !anim::WriteAnpk(library, package, error)) {
+        glb.Out().Error(glb.File(), "the loader rejects the library: " + error,
+                        "clip names need 1 to 23 characters, bone names 27; keep one action "
+                        "per clip");
+    }
+}
+
+void CheckAnimationLibrary(const GlbCheck& glb) {
+    const cgltf_data& data = glb.Data();
+    std::map<std::string, size_t> names;
+    for (cgltf_size i = 0; i < data.animations_count; ++i) {
+        const cgltf_animation& clip = data.animations[i];
+        const std::string name = clip.name ? clip.name : "";
+        const std::string subject = glb.File() + " animation \"" + name + "\"";
+        if (name.empty() || name.size() > kMaxClipName) {
+            glb.Out().Error(subject, "clip names need 1 to 23 characters",
+                            "rename the action");
+        } else if (!names.emplace(vfs::PathKey(name), i).second) {
+            glb.Out().Error(subject, "a second clip with this name (names compare ignoring case)",
+                            "rename one of the actions");
+        }
+        for (cgltf_size c = 0; c < clip.channels_count; ++c) {
+            const cgltf_animation_channel& channel = clip.channels[c];
+            if (channel.target_path == cgltf_animation_path_type_scale ||
+                channel.target_path == cgltf_animation_path_type_weights) {
+                glb.Out().Warning(subject, "scale and shape-key channels are ignored");
+            }
+            if (channel.sampler &&
+                channel.sampler->interpolation == cgltf_interpolation_type_cubic_spline) {
+                glb.Out().Warning(subject, "CUBICSPLINE keys are resampled at 60 per second",
+                                  "use Linear or Constant interpolation");
+            }
+        }
+    }
+    if (data.meshes_count > 0) {
+        glb.Out().Info(glb.File(), "meshes in an animation library are ignored");
+    }
+    CheckLibraryPackage(glb);
+}
+
+}  // namespace
+
+void CheckModelRules(const GlbCheck& glb) {
+    const std::string& type = glb.Subject().type;
+    CheckVehicleMaterials(glb);
+    if (type == "object" || type == "timedObject") {
+        CheckObject(glb);
+    } else if (type == "weapon") {
+        CheckRoles(glb, {"muzzleFlash", "spinningBarrel", "jetpackNozzle"});
+    } else if (type == "ped") {
+        CheckPed(glb);
+    } else if (type == "clothing") {
+        CheckClothing(glb);
+    } else if (type == "animationLibrary") {
+        CheckAnimationLibrary(glb);
+    } else if (NamedClump(glb)) {
+        CheckNamedClump(glb);
+    }
+}
+
+}  // namespace validate

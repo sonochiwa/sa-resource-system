@@ -1,4 +1,4 @@
-// ResourceConverter is the offline tool of Resource System. It has four
+// ResourceConverter is the offline tool of Resource System. It has five
 // commands.
 //
 // inspect measures the game's legacy assets: DFF models and TXD texture
@@ -20,6 +20,9 @@
 // male01 and one glTF animation per clip, keyed as the engine plays it. Peds
 // become a skinned mesh on joints that carry their bone IDs, with the DFF's
 // weights and inverse bind matrices, and an asset.json from the peds.ide line.
+// Each clothes item of player.img becomes one glb with a skinned mesh per
+// body shape (normal, fat, ripped), vertices in vanilla order and tagged with
+// their vanilla index, and each clothes TXD a folder of PNG files.
 // Every model-less texture dictionary (HUD, fonts, menus, loading screens,
 // radar tiles, particles, effects, grass, script sprites) becomes a folder of
 // PNG files with a textureSet manifest. Models the game loads only by name
@@ -40,10 +43,18 @@
 // into the folder layout of the virtual file system, rewrites gta.dat to name
 // them by logical path, and records the order the game registers the streamed
 // ones in.
+//
+// validate checks content made for the format, a mod folder, a zip, one
+// asset or one glb, without the game: asset.json against the embedded
+// schema, every extras.gtasa against its definition, and the loader's own
+// rules, run through the loader's code (vehicle tree, frame plan, meshes,
+// collision, registry), so it rejects what the game would reject and says
+// which node or material to fix.
 
 #include "converter/convert/convert_command.h"
 #include "converter/convert/data_converter.h"
 #include "converter/inspect.h"
+#include "converter/validate/validate_command.h"
 #include "converter/verify/verify_command.h"
 
 #include <windows.h>
@@ -77,13 +88,16 @@ void PrintUsage() {
                  "  ResourceConverter inspect <gameDir> <outDir>\n"
                  "  ResourceConverter convert <gameDir> <outDir> "
                  "[--asset vehicles | vehicles/<name> | anims | anims/<name> | peds | "
-                 "peds/<name> | texturesets | texturesets/<name> | cutscenes | "
-                 "cutscenes/<name>]... [--verify]\n"
+                 "peds/<name> | texturesets | texturesets/<name> | clothes | clothes/<name> | "
+                 "cutscenes | cutscenes/<name>]... [--verify]\n"
                  "  ResourceConverter verify <gameDir> <outDir> "
                  "[--asset vehicles | vehicles/<name> | anims | anims/<name> | peds | "
-                 "peds/<name> | texturesets | texturesets/<name> | cutscenes | "
-                 "cutscenes/<name>]... [--glb <file>]\n"
-                 "  ResourceConverter convert-data <gameDir> <outDir>\n");
+                 "peds/<name> | texturesets | texturesets/<name> | clothes | clothes/<name> | "
+                 "cutscenes | cutscenes/<name>]... [--glb <file>]\n"
+                 "  ResourceConverter convert-data <gameDir> <outDir>\n"
+                 "  ResourceConverter validate <mod folder | mod.zip | asset folder | model.glb "
+                 "| game or mods folder> [--game <gameDir>] [--base <contentBaseDir>] "
+                 "[--verbose]\n");
 }
 
 }
@@ -105,6 +119,9 @@ int wmain(int argc, wchar_t* argv[]) {
     }
     if (command == L"verify") {
         return RunVerify(args);
+    }
+    if (command == L"validate") {
+        return RunValidate(args);
     }
     PrintUsage();
     return 2;

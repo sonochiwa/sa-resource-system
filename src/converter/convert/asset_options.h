@@ -29,6 +29,10 @@ struct AssetOptions {
     std::vector<std::string> textureSets;
     // --asset texturesets: every model-less texture dictionary.
     bool allTextureSets = false;
+    // Clothes item or texture names from --asset clothes/<name>.
+    std::vector<std::string> clothes;
+    // --asset clothes: every clothes item and texture of player.img.
+    bool allClothes = false;
     // Cutscene model or cutscene names from --asset cutscenes/<name>.
     std::vector<std::string> cutscenes;
     // --asset cutscenes: every model loaded by name the ped conversion leaves
@@ -47,11 +51,12 @@ bool ParseAssetOptions(const std::vector<std::wstring>& args, bool allowVerify, 
                        AssetOptions& options, std::string& error);
 
 // True when the options select any vehicle, animation library, ped, texture
-// set or cutscene.
+// set, clothes asset or cutscene.
 bool SelectsVehicles(const AssetOptions& options);
 bool SelectsAnimations(const AssetOptions& options);
 bool SelectsPeds(const AssetOptions& options);
 bool SelectsTextureSets(const AssetOptions& options);
+bool SelectsClothes(const AssetOptions& options);
 bool SelectsCutscenes(const AssetOptions& options);
 
 }

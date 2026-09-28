@@ -11,6 +11,8 @@ namespace model {
 namespace {
 
 constexpr Color kWhite = {255, 255, 255, 255};
+// Padding for vertices of primitives without TANGENT: sign 0 marks them.
+constexpr Tangent kNoTangent = {1.0f, 0.0f, 0.0f, 0.0f};
 
 struct PrimitiveInputs {
     const cgltf_accessor* position = nullptr;
@@ -19,6 +21,7 @@ struct PrimitiveInputs {
     const cgltf_accessor* uv1 = nullptr;
     const cgltf_accessor* color = nullptr;
     const cgltf_accessor* night = nullptr;
+    const cgltf_accessor* tangent = nullptr;
     const cgltf_accessor* joints = nullptr;
     const cgltf_accessor* weights = nullptr;
 };
@@ -33,6 +36,9 @@ PrimitiveInputs FindInputs(const cgltf_primitive& primitive) {
             break;
         case cgltf_attribute_type_normal:
             inputs.normal = attribute.data;
+            break;
+        case cgltf_attribute_type_tangent:
+            inputs.tangent = attribute.data;
             break;
         case cgltf_attribute_type_texcoord:
             if (attribute.index == 0) {
@@ -90,6 +96,27 @@ void AppendUvs(const cgltf_accessor* accessor, size_t base, std::vector<float>& 
     }
 }
 
+// Tangents are directions: the bake's linear part carries them, and a
+// mirroring bake flips the bitangent sign.
+void AppendTangents(const cgltf_accessor* accessor, const Mat4& bake, size_t base,
+                    std::vector<Tangent>& out) {
+    PadTo(out, base, kNoTangent);
+    const Vec3 origin = TransformPoint(bake, Vec3{0.0f, 0.0f, 0.0f});
+    const float sign = Determinant3(bake) < 0.0f ? -1.0f : 1.0f;
+    for (cgltf_size i = 0; i < accessor->count; ++i) {
+        float value[4] = {1.0f, 0.0f, 0.0f, 1.0f};
+        cgltf_accessor_read_float(accessor, i, value, 4);
+        const Vec3 end = TransformPoint(bake, GltfToGta(Vec3{value[0], value[1], value[2]}));
+        Vec3 direction = {end.x - origin.x, end.y - origin.y, end.z - origin.z};
+        const float length = std::sqrt(direction.x * direction.x + direction.y * direction.y +
+                                       direction.z * direction.z);
+        if (length > 0.0f) {
+            direction = {direction.x / length, direction.y / length, direction.z / length};
+        }
+        out.push_back({direction.x, direction.y, direction.z, value[3] < 0.0f ? -sign : sign});
+    }
+}
+
 // A vertex without skin data is bound to the first joint.
 constexpr std::array<uint8_t, 4> kNoJoints = {0, 0, 0, 0};
 constexpr std::array<float, 4> kFirstJointOnly = {1.0f, 0.0f, 0.0f, 0.0f};
@@ -134,6 +161,9 @@ void AppendVertices(const PrimitiveInputs& inputs, const Mat4& bake, size_t base
     }
     if (inputs.night) {
         AppendColors(inputs.night, base, out.nightColors);
+    }
+    if (inputs.tangent) {
+        AppendTangents(inputs.tangent, bake, base, out.tangents);
     }
     if (inputs.joints && inputs.weights) {
         AppendSkin(inputs, base, out);
@@ -230,7 +260,8 @@ bool AppendMesh(const GltfDocument& document, const cgltf_mesh* mesh, const Mat4
         }
         const std::vector<const cgltf_accessor*> key = {inputs.position, inputs.normal, inputs.uv0,
                                                         inputs.uv1,     inputs.color,  inputs.night,
-                                                        inputs.joints,  inputs.weights};
+                                                        inputs.joints,  inputs.weights,
+                                                        inputs.tangent};
         const auto found = shared.find(key);
         const size_t base = found != shared.end() ? found->second : out.positions.size();
         if (found == shared.end()) {
@@ -256,6 +287,9 @@ bool AppendMesh(const GltfDocument& document, const cgltf_mesh* mesh, const Mat4
     }
     if (!out.nightColors.empty()) {
         PadTo(out.nightColors, count, kWhite);
+    }
+    if (!out.tangents.empty()) {
+        PadTo(out.tangents, count, kNoTangent);
     }
     if (!out.joints.empty()) {
         PadTo(out.joints, count, kNoJoints);
@@ -301,6 +335,7 @@ void WeldVertices(MeshData& mesh) {
         AppendBytes(key, mesh.uv1, i, 2);
         AppendBytes(key, mesh.colors, i, 1);
         AppendBytes(key, mesh.nightColors, i, 1);
+        AppendBytes(key, mesh.tangents, i, 1);
         AppendBytes(key, mesh.joints, i, 1);
         AppendBytes(key, mesh.weights, i, 1);
         const auto inserted = seen.emplace(key, static_cast<uint32_t>(kept.size()));
@@ -320,6 +355,7 @@ void WeldVertices(MeshData& mesh) {
     Compact(mesh.uv1, kept, 2);
     Compact(mesh.colors, kept, 1);
     Compact(mesh.nightColors, kept, 1);
+    Compact(mesh.tangents, kept, 1);
     Compact(mesh.joints, kept, 1);
     Compact(mesh.weights, kept, 1);
 }

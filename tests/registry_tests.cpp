@@ -141,6 +141,24 @@ std::wstring MakeRegistryGame() {
     std::string clash = kNewCar;
     WriteFile(game + L"\\mods\\zbroken\\vehicles2\\newcar\\asset.json", clash);
     WriteFile(game + L"\\mods\\zbroken\\vehicles2\\newcar\\newcar.glb", MakeGlb("{}"));
+    // New vehicles that name no handling.cfg line.
+    const std::string named = "{\"legacyName\": \"INFERNUS\"}";
+    std::string ownLine = kNewCar;
+    ownLine.replace(ownLine.find(named), named.size(), "{\"mass\": 1400}");
+    WriteFile(game + L"\\mods\\zextra\\vehicles\\ownline\\asset.json", ownLine);
+    WriteFile(game + L"\\mods\\zextra\\vehicles\\ownline\\ownline.glb", MakeGlb("{}"));
+    std::string boat = ownLine;
+    const std::string parent = "\"basedOn\":\n  \"vehicles/infernus\",";
+    boat.replace(boat.find(parent), parent.size(), "");
+    boat.replace(boat.find("automobile"), 10, "boat");
+    WriteFile(game + L"\\mods\\zextra\\vehicles\\newboat\\asset.json", boat);
+    WriteFile(game + L"\\mods\\zextra\\vehicles\\newboat\\newboat.glb", MakeGlb("{}"));
+    // A vehicle with a vanilla ID must name its line.
+    std::string unnamed = kInfernus;
+    unnamed.replace(unnamed.find("411"), 3, "415");
+    unnamed.replace(unnamed.find(named), named.size(), "{}");
+    WriteFile(base + L"\\cheetah\\asset.json", unnamed);
+    WriteFile(base + L"\\cheetah\\cheetah.glb", MakeGlb("{}"));
     return game;
 }
 
@@ -178,6 +196,15 @@ void TestRegistry() {
     const registry::Asset* duplicate = assets.FindByPath("vehicles/duplicate");
     Check(duplicate && duplicate->Id() == 18632, "a second new path gets the next ID");
     Check(assets.FindByPath("vehicles2/newcar") == nullptr, "a duplicate model name is rejected");
+    const registry::Asset* ownLine = assets.FindByPath("vehicles/ownline");
+    Check(ownLine && ownLine->handlingName == "INFERNUS" &&
+              ownLine->ideTail.find(" INFERNUS ") != std::string::npos,
+          "a new vehicle without legacyName names its parent's handling line");
+    const registry::Asset* newBoat = assets.FindByPath("vehicles/newboat");
+    Check(newBoat && newBoat->handlingName == "SPEEDER",
+          "a new vehicle without legacyName or parent names a line of its type");
+    const registry::Asset* cheetah = assets.FindById(415);
+    Check(!cheetah, "a vanilla ID without legacyName is absent");
 
     registry::AssetRegistry again;
     notes.clear();

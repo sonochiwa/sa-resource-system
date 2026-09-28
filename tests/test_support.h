@@ -28,4 +28,7 @@ bool WriteZip(const std::wstring& path,
 // A minimal glb holding only a JSON chunk.
 std::string MakeGlb(const std::string& json);
 
+// A glb with a JSON and a BIN chunk; buffer 0 is the BIN chunk.
+std::string MakeGlb(const std::string& json, const std::string& binary);
+
 }  // namespace tests

@@ -1,5 +1,6 @@
 #include "autotest/content_test.h"
 
+#include "autotest/new_vehicle_test.h"
 #include "core/hook.h"
 #include "core/log.h"
 #include "core/module.h"
@@ -21,11 +22,9 @@ namespace autotest {
 namespace {
 
 constexpr wchar_t kVariable[] = L"RESOURCESYSTEM_CONTENT_TEST";
-// The vanilla vehicle that mods\test-replace replaces and the new vehicle of
-// mods\test-newcar. The cheat spawner clears the spot it uses, so the vehicle
-// spawned last is the one that stays.
-constexpr const char* kTestVehicles[] = {"vehicles/banshee", "vehicles/testcar"};
-constexpr const char* kNewVehicle = "vehicles/testcar";
+// The new vehicles of the test mod (autotest/new_vehicle_test.h).
+constexpr const char* kTestVehicles[] = {"vehicles/testcop", "vehicles/testboat",
+                                         "vehicles/testplane"};
 // Slot 8 of the save menu (GTASAsf8.b).
 constexpr int32_t kSaveSlot = 7;
 constexpr int32_t kGameStateFrontendIdle = 7;
@@ -33,15 +32,15 @@ constexpr int32_t kGameStatePlaying = 9;
 // Frames of play before each step, so the world around the player streams in.
 constexpr int32_t kSpawnFrame = 90;
 constexpr int32_t kSaveFrame = 150;
-constexpr int32_t kQuitFrame = 210;
 constexpr uint16_t kAlwaysGenerate = 0xFFFF;
+// Metres between the car generators of the test vehicles.
+constexpr float kGeneratorSpacing = 12.0f;
 
 struct Vector {
     float x, y, z;
 };
 
 using GameFunction = void(__cdecl*)();
-using VehicleCheatFunction = uint8_t*(__cdecl*)(int32_t);
 using CreateCarGeneratorFunction = int32_t(__cdecl*)(Vector, float, int32_t, int32_t, int32_t,
                                                      int32_t, int32_t, int32_t, int32_t, int32_t,
                                                      int32_t, int32_t);
@@ -56,6 +55,8 @@ Mode g_mode = Mode::kSave;
 GameFunction g_updatePads = nullptr;
 GameFunction g_gameProcess = nullptr;
 bool g_loadRequested = false;
+bool g_newVehicleTest = false;
+bool g_finished = false;
 int32_t g_frame = 0;
 
 int32_t AssetId(const char* path) {
@@ -69,24 +70,11 @@ T& At(uintptr_t address) {
     return *reinterpret_cast<T*>(address);
 }
 
-void SpawnVehicles() {
-    for (const char* path : kTestVehicles) {
-        const int32_t id = AssetId(path);
-        const auto spawn = reinterpret_cast<VehicleCheatFunction>(game::kVehicleCheat.address);
-        uint8_t* vehicle = id >= 0 ? spawn(id) : nullptr;
-        const int16_t model = vehicle ? *reinterpret_cast<int16_t*>(vehicle +
-                                                                     game::kEntityModelIndex)
-                                      : -1;
-        core::Log("content test: spawn %s (model %d): %s, vehicle model %d, model info %p",
-                  path, id, vehicle ? "created" : "FAILED", model, game::ModelInfo(id));
-    }
-}
-
-void CreateGenerator() {
+void CreateGenerator(const char* path, float offset) {
     Vector position = {};
     reinterpret_cast<FindPlayerCoorsFunction>(game::kFindPlayerCoors.address)(&position, -1);
-    position.y += 8.0f;
-    const int32_t id = AssetId(kNewVehicle);
+    position.y += 8.0f + offset;
+    const int32_t id = AssetId(path);
     const int32_t index = reinterpret_cast<CreateCarGeneratorFunction>(
         game::kCreateCarGenerator.address)(position, 0.0f, id, -1, -1, 1, 0, 0, 0, 0, 0, 1);
     if (index >= 0) {
@@ -103,8 +91,8 @@ void Save() {
     core::Log("content test: save to slot %d %s", kSaveSlot + 1, result == 0 ? "done" : "FAILED");
 }
 
-void CheckGenerators() {
-    const int32_t id = AssetId(kNewVehicle);
+void CheckGenerators(const char* path) {
+    const int32_t id = AssetId(path);
     int found = 0;
     for (size_t i = 0; i < game::kCarGeneratorCount; ++i) {
         const uintptr_t generator = game::kCarGenerators + i * game::kCarGeneratorSize;
@@ -139,27 +127,44 @@ void CountVehicles() {
     }
 }
 
+void CreateGenerators() {
+    float offset = 0.0f;
+    for (const char* path : kTestVehicles) {
+        CreateGenerator(path, offset);
+        offset += kGeneratorSpacing;
+    }
+}
+
+void Finish() {
+    g_finished = true;
+    CountVehicles();
+    vfs::LogReadStatistics();
+    core::Log("autotest: finished");
+    game::RequestQuit();
+}
+
 void Step() {
     ++g_frame;
     if (g_frame == 1) {
         core::Log("content test: in game, mode %s", g_mode == Mode::kSave ? "save" : "load");
-        if (g_mode == Mode::kLoad) {
-            CheckGenerators();
+        for (const char* path : kTestVehicles) {
+            if (g_mode == Mode::kLoad) {
+                CheckGenerators(path);
+            }
         }
     } else if (g_frame == kSpawnFrame) {
         vfs::LogReadStatistics();
-        SpawnVehicles();
-    } else if (g_frame == kSaveFrame) {
+    }
+    const bool tested =
+        !g_newVehicleTest || (g_frame >= kSpawnFrame && RunNewVehicleTest(g_frame));
+    if (g_frame == kSaveFrame) {
         CountVehicles();
         if (g_mode == Mode::kSave) {
-            CreateGenerator();
+            CreateGenerators();
             Save();
         }
-    } else if (g_frame == kQuitFrame) {
-        CountVehicles();
-        vfs::LogReadStatistics();
-        core::Log("autotest: finished");
-        game::RequestQuit();
+    } else if (g_frame > kSaveFrame && tested && !g_finished) {
+        Finish();
     }
 }
 
@@ -215,6 +220,9 @@ void __cdecl UpdatePadsHook() {
     }
     game::SkipToNewGame();
     g_updatePads();
+    if (g_newVehicleTest) {
+        DriveNewVehiclePad();
+    }
 }
 
 void __cdecl GameProcessHook() {
@@ -251,6 +259,7 @@ bool CreateContentTestHooks() {
         core::RemoveHook(game::kUpdatePads);
         return false;
     }
+    g_newVehicleTest = PrepareNewVehicleTest();
     AddVectoredExceptionHandler(0, LogAccessViolation);
     core::Log("content test: mode %ls", value);
     return true;

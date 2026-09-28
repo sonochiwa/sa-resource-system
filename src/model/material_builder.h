@@ -3,6 +3,7 @@
 #include "game/rw_types.h"
 #include "model/extras.h"
 #include "model/gltf_document.h"
+#include "model/pbr_spec.h"
 
 #include <string>
 
@@ -23,6 +24,8 @@ struct MaterialSpec {
     // plugin at the engine's defaults instead of the format's (clumps loaded
     // by name, whose DFF materials may lack the plugin).
     bool engineReflectionDefaults = false;
+    // Drawn by the PBR path when present (render/material_table.h).
+    PbrSpec pbr;
 };
 
 // Maps a glTF material and its extras to a spec (format.md 3.6, 3.7). A null

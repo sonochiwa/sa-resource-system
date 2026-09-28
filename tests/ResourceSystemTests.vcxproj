@@ -54,7 +54,7 @@
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp17</LanguageStandard>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
-      <AdditionalIncludeDirectories>$(SolutionDir)src;$(SolutionDir)tests;$(SolutionDir)vendor\miniz\include;$(SolutionDir)vendor\cgltf\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(SolutionDir)src;$(SolutionDir)tests;$(SolutionDir)vendor\miniz\include;$(SolutionDir)vendor\cgltf\include;$(SolutionDir)vendor\stb\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>WIN32;_DEBUG;_CONSOLE;_CRT_SECURE_NO_WARNINGS;WIN32_LEAN_AND_MEAN;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
     </ClCompile>
@@ -72,7 +72,7 @@
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp17</LanguageStandard>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
-      <AdditionalIncludeDirectories>$(SolutionDir)src;$(SolutionDir)tests;$(SolutionDir)vendor\miniz\include;$(SolutionDir)vendor\cgltf\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(SolutionDir)src;$(SolutionDir)tests;$(SolutionDir)vendor\miniz\include;$(SolutionDir)vendor\cgltf\include;$(SolutionDir)vendor\stb\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <IntrinsicFunctions>true</IntrinsicFunctions>
       <PreprocessorDefinitions>WIN32;NDEBUG;_CONSOLE;_CRT_SECURE_NO_WARNINGS;WIN32_LEAN_AND_MEAN;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
@@ -88,24 +88,64 @@
 
   <ItemGroup>
     <ClCompile Include="anim_tests.cpp" />
+    <ClCompile Include="clothes_tests.cpp" />
     <ClCompile Include="model_tests.cpp" />
     <ClCompile Include="ResourceSystemTests.cpp" />
+    <ClCompile Include="ped_tests.cpp" />
     <ClCompile Include="registry_tests.cpp" />
+    <ClCompile Include="render_tests.cpp" />
     <ClCompile Include="test_support.cpp" />
     <ClCompile Include="vfs_tests.cpp" />
     <ClCompile Include="..\src\anim\anp3_writer.cpp" />
     <ClCompile Include="..\src\anim\anpk_writer.cpp" />
     <ClCompile Include="..\src\anim\channel_keys.cpp" />
     <ClCompile Include="..\src\anim\library.cpp" />
+    <ClCompile Include="..\src\clothes\clothes_keys.cpp" />
+    <ClCompile Include="..\src\clothes\clothes_mesh.cpp" />
+    <ClCompile Include="..\src\clothes\clothes_skeleton.cpp" />
     <ClCompile Include="..\src\model\cgltf_impl.cpp">
       <WarningLevel>Level3</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
       <PreprocessorDefinitions>CGLTF_IMPLEMENTATION;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ObjectFileName>$(IntDir)cgltf_%(Filename).obj</ObjectFileName>
     </ClCompile>
+    <ClCompile Include="..\src\model\pbr_spec.cpp" />
+    <ClCompile Include="..\src\model\tangents.cpp" />
+    <ClCompile Include="schema_tests.cpp" />
+    <ClCompile Include="validate_tests.cpp" />
+    <ClCompile Include="..\src\converter\validate\asset_checks.cpp" />
+    <ClCompile Include="..\src\converter\validate\collision_checks.cpp" />
+    <ClCompile Include="..\src\converter\validate\cutscene_checks.cpp" />
+    <ClCompile Include="..\src\converter\validate\extras_checks.cpp" />
+    <ClCompile Include="..\src\converter\validate\glb_check.cpp" />
+    <ClCompile Include="..\src\converter\validate\glb_validation.cpp" />
+    <ClCompile Include="..\src\converter\validate\json_schema.cpp" />
+    <ClCompile Include="..\src\converter\validate\mesh_checks.cpp" />
+    <ClCompile Include="..\src\converter\validate\model_checks.cpp" />
+    <ClCompile Include="..\src\converter\validate\ped_checks.cpp" />
+    <ClCompile Include="..\src\converter\validate\report.cpp" />
+    <ClCompile Include="..\src\converter\validate\schema_text.cpp" />
+    <ClCompile Include="..\src\converter\validate\schemas.cpp" />
+    <ClCompile Include="..\src\converter\validate\texture_checks.cpp" />
+    <ClCompile Include="..\src\converter\validate\validate_input.cpp" />
+    <ClCompile Include="..\src\converter\validate\validation.cpp" />
+    <ClCompile Include="..\src\converter\validate\vehicle_checks.cpp" />
+    <ClCompile Include="..\src\converter\validate\vehicle_pipeline.cpp" />
+    <ClCompile Include="..\src\model\colour_space.cpp" />
     <ClCompile Include="..\src\model\extras.cpp" />
     <ClCompile Include="..\src\model\gltf_document.cpp" />
+    <ClCompile Include="..\src\ped\ped_bones.cpp" />
+    <ClCompile Include="..\src\ped\ped_skeleton.cpp" />
+    <ClCompile Include="..\src\ped\skin_stream.cpp" />
+    <ClCompile Include="..\src\ui\texture_sets.cpp" />
+    <ClCompile Include="..\src\model\mesh_data.cpp" />
     <ClCompile Include="..\src\model\transform.cpp" />
+    <ClCompile Include="..\src\vehicle\frame_names.cpp" />
+    <ClCompile Include="..\src\vehicle\hierarchy_plan.cpp" />
+    <ClCompile Include="..\src\vehicle\surface_names.cpp" />
+    <ClCompile Include="..\src\vehicle\vehicle_classes.cpp" />
+    <ClCompile Include="..\src\vehicle\vehicle_collision.cpp" />
+    <ClCompile Include="..\src\vehicle\vehicle_tree.cpp" />
     <ClCompile Include="..\src\vfs\file_index.cpp" />
     <ClCompile Include="..\src\vfs\index_cache.cpp" />
     <ClCompile Include="..\src\vfs\layers.cpp" />
@@ -120,6 +160,14 @@
     <ClCompile Include="..\src\registry\manifest_reader.cpp" />
     <ClCompile Include="..\src\registry\ped_ide_line.cpp" />
     <ClCompile Include="..\src\registry\vehicle_ide_line.cpp" />
+    <ClCompile Include="..\src\texture\image.cpp" />
+    <ClCompile Include="..\src\texture\stb_image_impl.cpp">
+      <WarningLevel>Level3</WarningLevel>
+      <TreatWarningAsError>false</TreatWarningAsError>
+      <PreprocessorDefinitions>STB_IMAGE_IMPLEMENTATION;STBI_ONLY_PNG;STBI_ONLY_JPEG;STBI_NO_STDIO;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <ObjectFileName>$(IntDir)stb_%(Filename).obj</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\src\core\patch.cpp" />
     <ClCompile Include="..\src\core\file.cpp" />
     <ClCompile Include="..\src\core\json.cpp" />
     <ClCompile Include="..\src\core\log.cpp" />
@@ -129,13 +177,22 @@
       <TreatWarningAsError>false</TreatWarningAsError>
       <ObjectFileName>$(IntDir)miniz_%(Filename).obj</ObjectFileName>
     </ClCompile>
+    <ClCompile Include="..\src\cutscene\clump_plan.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="anim_tests.h" />
+    <ClInclude Include="clothes_tests.h" />
+    <ClInclude Include="ped_tests.h" />
     <ClInclude Include="model_tests.h" />
     <ClInclude Include="registry_tests.h" />
+    <ClInclude Include="render_tests.h" />
     <ClInclude Include="test_support.h" />
+    <ClInclude Include="resource.h" />
+    <ClInclude Include="validate_tests.h" />
     <ClInclude Include="vfs_tests.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ResourceCompile Include="ResourceSystemTests.rc" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>

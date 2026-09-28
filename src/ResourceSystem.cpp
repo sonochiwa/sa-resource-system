@@ -40,6 +40,13 @@
 // The cutscene manager's reads of anim\cuts.img are redirected to the
 // cutscene's .cut and .dat files and its animation library.
 //
+// Clothes items are glb files with a skinned mesh per body shape (normal,
+// fat, ripped), their textures PNG files. The clothes builder finds both by
+// name key in its player.img directory and requests the position it finds;
+// for content the lookup answers with a file of the virtual image, and the
+// streamed clump is built with the three atomics, in vanilla vertex order,
+// that the builder blends by the player's fat and muscle stats.
+//
 // Animation libraries are glb files with one glTF animation per clip.
 // Streamed animation blocks read their library through the virtual image,
 // ped.ifp and cutscene IFPs are swapped for their library when they load;
@@ -58,6 +65,8 @@
 #include "anim/load_hook.h"
 #include "autotest/autotest.h"
 #include "autotest/content_test.h"
+#include "autotest/render_test.h"
+#include "clothes/clothes_loader.h"
 #include "core/hook.h"
 #include "core/log.h"
 #include "core/module.h"
@@ -66,24 +75,52 @@
 #include "game/addresses.h"
 #include "game/executable_check.h"
 #include "game/loader_addresses.h"
+#include "limits/handling_table.h"
 #include "limits/kill_counter.h"
 #include "limits/model_infos.h"
+#include "limits/new_handling.h"
 #include "limits/vehicle_tables.h"
 #include "registry/content_scan.h"
 #include "registry/level_hooks.h"
 #include "registry/model_feed.h"
+#include "render/pipelines.h"
 #include "streaming/streaming_hooks.h"
 #include "ui/dictionary_hooks.h"
 #include "ui/texture_sets.h"
+#include "vehicle/parent_behaviour.h"
 #include "vfs/streaming_binding.h"
 
 #include <windows.h>
+
+#include <string>
 
 namespace {
 
 // Debug builds only: set to 1 to leave vanilla loading in place, so the
 // autotest dumps the DFF models for comparison.
 constexpr wchar_t kVanillaSwitch[] = L"RESOURCESYSTEM_VANILLA";
+// Debug builds only: a log file name used instead of the default one, for a
+// run beside a game process that still holds the default log open.
+constexpr wchar_t kLogNameVariable[] = L"RESOURCESYSTEM_LOG";
+
+std::wstring LogName(bool vanilla) {
+    if constexpr (core::kDebugBuild) {
+        wchar_t name[MAX_PATH] = {};
+        const DWORD length = GetEnvironmentVariableW(kLogNameVariable, name, MAX_PATH);
+        if (length != 0 && length < MAX_PATH) {
+            return name;
+        }
+    }
+    return vanilla ? L"ResourceSystem.vanilla.log" : L"ResourceSystem.log";
+}
+
+// Runs once every model info exists, before any vehicle is created: the
+// vehicle tables, handling records and parent behaviour new vehicles need.
+void PrepareNewModels(const registry::Content& content) {
+    limits::ExtendVehicleTables(content);
+    limits::AssignNewHandling(content);
+    vehicle::AdoptParentBehaviour(content);
+}
 
 // The level hooks must be live before CGame::Initialise (game state 8) runs
 // LoadLevel; the hooks are installed before the content scan starts, so
@@ -100,15 +137,17 @@ bool CreateContentHooks(bool& streamed) {
     if (!registry::CreateLevelHooks()) {
         return ownedModels;
     }
-    registry::CreateModelFeedHooks(&limits::ClaimModelInfo, &limits::ExtendVehicleTables);
+    registry::CreateModelFeedHooks(&limits::ClaimModelInfo, &PrepareNewModels);
     streamed = vfs::CreateStreamingHooks();
     limits::CreateKillCounterPatches();
+    limits::CreateHandlingHooks();
+    vehicle::CreateParentBehaviourHooks();
     return true;
 }
 
 DWORD WINAPI Initialize(LPVOID) {
     const bool vanilla = core::kDebugBuild && core::EnvironmentFlag(kVanillaSwitch);
-    core::OpenLog(vanilla ? L"ResourceSystem.vanilla.log" : L"ResourceSystem.log");
+    core::OpenLog(LogName(vanilla).c_str());
     if (!game::VerifyExecutable() || !core::InitializeHooks()) {
         return 0;
     }
@@ -126,15 +165,20 @@ DWORD WINAPI Initialize(LPVOID) {
             if (streamed && cutscene::CreateNamedModelSupport()) {
                 registry::SetNamedModelsServed();
             }
+            if (clothes::CreateClothesHooks()) {
+                registry::SetServed(registry::AssetType::kClothing);
+            }
             queued = true;
         }
+        queued = render::CreateRenderHooks() || queued;
         cutscene::CreateCutsceneFileHooks();
     }
     // Without content (the vanilla pass) the hooks only report each block
     // that loads, for the autotest.
     queued = anim::CreateAnimationHooks(!vanilla) || queued;
     if constexpr (core::kDebugBuild) {
-        queued = autotest::CreateContentTestHooks() || autotest::CreateAutotestHooks() || queued;
+        queued = autotest::CreateContentTestHooks() || autotest::CreateAutotestHooks() ||
+                 autotest::CreateRenderTestHooks() || queued;
     }
     if (queued) {
         core::ApplyQueuedHooks();

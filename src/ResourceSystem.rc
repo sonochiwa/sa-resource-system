@@ -35,3 +35,8 @@ BEGIN
         VALUE "Translation", 0x409, 1200
     END
 END
+
+// The PBR shaders, compiled by fxc into the build's shader directory.
+IDR_PBR_VERTEX_SHADER RCDATA "pbr.vs.cso"
+IDR_PBR_SKIN_VERTEX_SHADER RCDATA "pbr_skin.vs.cso"
+IDR_PBR_PIXEL_SHADER RCDATA "pbr.ps.cso"

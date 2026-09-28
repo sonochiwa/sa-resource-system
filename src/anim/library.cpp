@@ -115,6 +115,24 @@ void BindSequence(const cgltf_node& node, Sequence& sequence) {
     }
 }
 
+// q and -q are one rotation, and an editor may store either (Blender flips
+// some). The engine removes such flips from float clips when it loads them,
+// but interpolates compressed keys with the angle between them as stored, so
+// every key is put in the hemisphere of the one before, as the vanilla
+// packages store them.
+void AlignRotations(Sequence& sequence) {
+    for (size_t i = 1; i < sequence.keys.size(); ++i) {
+        float* q = sequence.keys[i].rotation;
+        const float* previous = sequence.keys[i - 1].rotation;
+        if (q[0] * previous[0] + q[1] * previous[1] + q[2] * previous[2] + q[3] * previous[3] <
+            0.0f) {
+            for (int c = 0; c < 4; ++c) {
+                q[c] = -q[c];
+            }
+        }
+    }
+}
+
 bool ReadSequence(const NodeChannels& group, Sequence& sequence, std::string& error) {
     BindSequence(*group.node, sequence);
     if (sequence.name.size() > kMaxSequenceName) {
@@ -161,6 +179,7 @@ bool ReadSequence(const NodeChannels& group, Sequence& sequence, std::string& er
             key.translation[2] = value[1];
         }
     }
+    AlignRotations(sequence);
     return true;
 }
 
