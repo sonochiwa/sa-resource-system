@@ -65,6 +65,11 @@ bool BuildAtomic(const model::GltfDocument& document, const AtomicPlan& plan,
         game::Read2dEffectPlugin(geometry, effects.data(), static_cast<uint32_t>(effects.size()));
     }
     atomic = {plan.frame, geometry, matFx};
+    // Every member mesh has its own atomic; the first mesh decides as for world
+    // objects. The engine gives vehicle atomics the car pipeline in any case.
+    if (!plan.sources.empty()) {
+        atomic.pipeline = document.Mesh(plan.sources.front().node->mesh).pipeline;
+    }
     return true;
 }
 

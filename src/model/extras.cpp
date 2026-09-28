@@ -9,6 +9,18 @@
 namespace model {
 namespace {
 
+// Pipeline Set plugin IDs (0x253F2F3) of the mesh pipeline values.
+constexpr uint32_t kPipelineBuilding = 0x53F2009C;
+constexpr uint32_t kPipelineBuildingDayNight = 0x53F20098;
+constexpr uint32_t kPipelineVehicle = 0x53F2009A;
+
+uint32_t PipelineId(const std::string& name) {
+    return name == "building"           ? kPipelineBuilding
+           : name == "buildingDayNight" ? kPipelineBuildingDayNight
+           : name == "vehicle"          ? kPipelineVehicle
+                                        : 0;
+}
+
 // Parses the extras JSON and returns its gtasa object, or nullptr.
 const core::JsonValue* Gtasa(const char* json, core::JsonValue& document) {
     if (!json) {
@@ -41,8 +53,8 @@ EnvMapExtras ParseEnvMap(const core::JsonValue* value) {
     env.mode = value->StringOr("mode", "camera");
     env.coefficient = static_cast<float>(value->NumberOr("coefficient", 1.0));
     env.frameBufferAlpha = value->BoolOr("framebufferAlpha", false);
-    env.reflection = value->Find("shininess") != nullptr;
-    env.shininess = static_cast<float>(value->NumberOr("shininess", 0.0));
+    env.reflection = value->Find("scale") || value->Find("transScale") || value->Find("shininess");
+    env.shininess = static_cast<float>(value->NumberOr("shininess", 1.0));
     ReadPair(*value, "scale", env.scale);
     ReadPair(*value, "transScale", env.transScale);
     return env;
@@ -54,7 +66,7 @@ ReflectionExtras ParseReflection(const core::JsonValue* value) {
         return reflection;
     }
     reflection.present = true;
-    reflection.shininess = static_cast<float>(value->NumberOr("shininess", 0.0));
+    reflection.shininess = static_cast<float>(value->NumberOr("shininess", 1.0));
     ReadPair(*value, "scale", reflection.scale);
     ReadPair(*value, "transScale", reflection.transScale);
     return reflection;
@@ -133,7 +145,7 @@ MeshExtras ParseMeshExtras(const char* json) {
     if (gtasa) {
         extras.normals = gtasa->BoolOr("normals", true);
         extras.lit = gtasa->BoolOr("lit", true);
-        extras.pipeline = gtasa->StringOr("pipeline", "");
+        extras.pipeline = PipelineId(gtasa->StringOr("pipeline", ""));
     }
     return extras;
 }
