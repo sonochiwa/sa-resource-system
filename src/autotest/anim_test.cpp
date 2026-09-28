@@ -3,6 +3,7 @@
 #include "anim/load_hook.h"
 #include "autotest/anim_dump.h"
 #include "autotest/watchdog.h"
+#include "core/file.h"
 #include "core/log.h"
 #include "core/module.h"
 #include "core/pattern_hook.h"
@@ -13,6 +14,8 @@
 #include "game/rw_api.h"
 #include "game/rw_types.h"
 #include "game/test_addresses.h"
+#include "registry/content_scan.h"
+#include "vfs/file_index.h"
 
 #include <windows.h>
 
@@ -38,6 +41,7 @@ using GameFunction = void(__cdecl*)();
 // anim\cuts.img: a VER2 archive of 32-byte entries (offset and size in
 // sectors, then a 24-byte name).
 constexpr wchar_t kCutsceneArchive[] = L"\\anim\\cuts.img";
+constexpr char kCutsceneDirectory[] = "cutscene";
 constexpr size_t kArchiveHeaderSize = 8;
 constexpr size_t kArchiveEntrySize = 32;
 constexpr size_t kArchiveNameOffset = 8;
@@ -159,11 +163,40 @@ void TestCutscene(const std::vector<uint8_t>& ifp, const std::string& name) {
     core::Log("autotest: cutscene %s %s", name.c_str(), added ? "done" : "added no block");
 }
 
+// Without anim\cuts.img: every cutscene/<name>/<name>.cut of the content,
+// with the package the cutscene manager gets from the library anims/<name>.
+void TestContentCutscenes() {
+    const registry::Content* content = registry::ActiveContent();
+    if (!content) {
+        core::Log("autotest: no anim\\cuts.img and no content; cutscenes not tested");
+        return;
+    }
+    for (const vfs::FileEntry* entry : content->files.LooseFilesUnder(kCutsceneDirectory)) {
+        const size_t slash = entry->path.find_last_of('/');
+        const size_t dot = entry->path.find_last_of('.');
+        if (slash == std::string::npos || dot == std::string::npos || dot < slash ||
+            _stricmp(entry->path.c_str() + dot, ".cut") != 0) {
+            continue;
+        }
+        const std::string name = entry->path.substr(slash + 1, dot - slash - 1);
+        std::vector<uint8_t> ifp;
+        if (anim::BuildCutscenePackage(name.c_str(), ifp)) {
+            TestCutscene(ifp, name);
+        } else {
+            core::Log("autotest: cutscene %s: no library builds", name.c_str());
+        }
+    }
+}
+
 void TestCutscenes() {
     if (!core::VerifyPattern(game::kRemoveLastAnimFile)) {
         return;
     }
     const std::wstring path = core::GameDirectory() + kCutsceneArchive;
+    if (!core::FileExists(path)) {
+        TestContentCutscenes();
+        return;
+    }
     const HANDLE file = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
                                     OPEN_EXISTING, 0, nullptr);
     std::vector<uint8_t> header;
