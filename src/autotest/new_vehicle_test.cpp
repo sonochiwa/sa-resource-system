@@ -33,6 +33,8 @@ constexpr int32_t kCheckFrame = 130;
 constexpr int32_t kBoatFrame = 170;
 // Metres the parent moves aside from the spot the cheat spawner reuses.
 constexpr float kParentAside = 6.0f;
+// Corona IDs a vehicle registers lie this close above its address.
+constexpr uint32_t kCoronaIdRange = 0x100;
 constexpr uint32_t kMeasureMilliseconds = 6000;
 constexpr uint32_t kLogMilliseconds = 1000;
 
@@ -48,6 +50,8 @@ constexpr float kHeightGain = 8.0f;
 constexpr float kStickLimit = 127.0f;
 constexpr float kFloatTolerance = 2.5f;
 constexpr float kAllowedDrop = 60.0f;
+// CPlane::ProcessControlInputs makes a held accelerate button 1.
+constexpr float kFullThrottle = 0.99f;
 constexpr int16_t kButtonDown = 255;
 constexpr uintptr_t kVehicleRecordOffset = 0x384;
 
@@ -78,6 +82,9 @@ Vector g_water = {};
 uint32_t g_start = 0;
 uint32_t g_lastLog = 0;
 float g_lowest = 0.0f;
+// The lowest throttle input the plane read from the pad after its first second.
+float g_throttle = 0.0f;
+int g_rewarps = 0;
 float g_startHeight = 0.0f;
 
 template <typename T>
@@ -132,15 +139,27 @@ bool Flag(const core::PatternSite& site, void* vehicle) {
     return reinterpret_cast<FlagFunction>(site.address)(vehicle);
 }
 
-// Adds the active coronas attached to the vehicle (lamps, siren lights).
+// Adds the active coronas of the vehicle (lamps, siren lights): attached to
+// it, or with an ID the engine derived from its address.
 void CollectCoronas(const void* vehicle, std::set<uint32_t>& ids) {
     for (size_t i = 0; i < game::kCoronaCount; ++i) {
         const uintptr_t corona = game::kCoronas + i * game::kCoronaSize;
         const uint32_t id = At<uint32_t>(corona + game::kCoronaId);
-        if (id != 0 && At<const void*>(corona + game::kCoronaAttachedTo) == vehicle) {
-            ids.insert(id - static_cast<uint32_t>(reinterpret_cast<uintptr_t>(vehicle)));
+        const uint32_t offset = id - static_cast<uint32_t>(reinterpret_cast<uintptr_t>(vehicle));
+        if (id != 0 && (At<const void*>(corona + game::kCoronaAttachedTo) == vehicle ||
+                        offset < kCoronaIdRange)) {
+            ids.insert(offset);
         }
     }
+}
+
+// Coronas the engine holds this frame, any owner.
+int ActiveCoronas() {
+    int count = 0;
+    for (size_t i = 0; i < game::kCoronaCount; ++i) {
+        count += At<uint32_t>(game::kCoronas + i * game::kCoronaSize + game::kCoronaId) != 0;
+    }
+    return count;
 }
 
 std::string IdList(const std::set<uint32_t>& ids) {
@@ -176,11 +195,13 @@ void CheckPolice() {
                 sirenOnly[i].insert(id);
             }
         }
-        core::Log("new vehicle test: %s: law enforcement %d, siren %d, coronas %s, with the "
-                  "siren on %s",
+        core::Log("new vehicle test: %s: law enforcement %d, siren %d, siren flag %d, coronas "
+                  "%s, with the siren on %s (%d coronas in the world)",
                   kPoliceCars[i], Flag(game::kIsLawEnforcementVehicle, vehicle),
-                  Flag(game::kUsesSiren, vehicle), IdList(g_idleCoronas[i]).c_str(),
-                  IdList(g_sirenCoronas[i]).c_str());
+                  Flag(game::kUsesSiren, vehicle),
+                  (Field<uint8_t>(vehicle, game::kVehicleSirenByte) & game::kVehicleSirenBit) != 0,
+                  IdList(g_idleCoronas[i]).c_str(), IdList(g_sirenCoronas[i]).c_str(),
+                  ActiveCoronas());
         LogHandling(kPoliceCars[i], vehicle);
     }
     if (g_police[0] && g_police[1]) {
@@ -256,6 +277,19 @@ void StartBoat() {
     g_start = g_lastLog = Now();
 }
 
+// Puts the player at the controls again when something took him out of the
+// plane (he comes from the water of the boat part, and his swim task can end
+// the first warp); returns true when it had to.
+bool KeepPlayerAtControls() {
+    const bool driving = Field<void*>(g_plane, game::kVehicleDriver) == Player();
+    if (!driving) {
+        reinterpret_cast<PedInCarFunction>(game::kSetPedInCarDirect.address)(Player(), g_plane,
+                                                                              0, true);
+    }
+    Field<uint8_t>(g_plane, game::kEntityStatusByte) &= game::kEntityStatusKeep;
+    return !driving;
+}
+
 void StartPlane() {
     g_plane = Spawn(kPlaneClone);
     if (!g_plane) {
@@ -263,8 +297,7 @@ void StartPlane() {
         return;
     }
     Teleport(g_plane, {g_water.x, g_water.y, g_water.z + kPlaneHeight});
-    reinterpret_cast<PedInCarFunction>(game::kSetPedInCarDirect.address)(Player(), g_plane, 0,
-                                                                          true);
+    KeepPlayerAtControls();
     const Vector forward = *reinterpret_cast<Vector*>(
         Field<uint8_t*>(g_plane, game::kPlaceableMatrix) + game::kMatrixForward);
     Field<Vector>(g_plane, game::kPhysicalMoveSpeed) = {forward.x * kPlaneSpeed,
@@ -272,10 +305,11 @@ void StartPlane() {
                                                         forward.z * kPlaneSpeed};
     LogHandling(kPlaneClone, g_plane);
     Field<uint8_t>(g_plane, game::kVehicleEngineByte) |= game::kVehicleEngineBit;
-    Field<uint8_t>(g_plane, game::kEntityStatusByte) &= game::kEntityStatusKeep;
     core::Log("new vehicle test: %s: the player %s its driver", kPlaneClone,
               Field<void*>(g_plane, game::kVehicleDriver) == Player() ? "is" : "is NOT");
     g_startHeight = g_lowest = Position(g_plane).z;
+    g_throttle = 1.0f;
+    g_rewarps = 0;
     g_start = g_lastLog = Now();
 }
 
@@ -291,6 +325,12 @@ bool Measure(const char* path, uint8_t* vehicle) {
                   std::sqrt(speed.x * speed.x + speed.y * speed.y + speed.z * speed.z),
                   Field<float>(vehicle, game::kVehicleGasPedal),
                   Field<uint8_t>(vehicle, game::kEntityStatusByte) >> 3);
+        if (vehicle == g_plane) {
+            core::Log("new vehicle test: %s: throttle %.2f, pitch %.2f, propeller %.2f", path,
+                      Field<float>(vehicle, game::kPlaneThrottle),
+                      Field<float>(vehicle, game::kPlanePitchInput),
+                      Field<float>(vehicle, game::kPlanePropSpeed));
+        }
         g_lastLog = now;
     }
     return now - g_start >= kMeasureMilliseconds;
@@ -315,11 +355,19 @@ void RunPlane() {
         StartPlane();
         return;
     }
+    g_rewarps += KeepPlayerAtControls() ? 1 : 0;
+    // The pad reaches the plane once the player sits in it; the first second
+    // is left out.
+    if (Now() - g_start >= kLogMilliseconds) {
+        g_throttle = std::min(g_throttle, Field<float>(g_plane, game::kPlaneThrottle));
+    }
     if (Measure(kPlaneClone, g_plane)) {
         const bool airborne = g_lowest > g_startHeight - kAllowedDrop;
-        core::Log("new vehicle test: %s %s (lowest %.1f, started at %.1f)", kPlaneClone,
-                  airborne ? "stays airborne" : "DOES NOT STAY AIRBORNE", g_lowest,
-                  g_startHeight);
+        core::Log("new vehicle test: %s %s (lowest %.1f, started at %.1f), throttle input at "
+                  "least %.2f %s, the player put back at the controls %d times",
+                  kPlaneClone, airborne ? "stays airborne" : "DOES NOT STAY AIRBORNE", g_lowest,
+                  g_startHeight, g_throttle,
+                  g_throttle >= kFullThrottle ? "(held)" : "(NOT HELD)", g_rewarps);
         g_phase = Phase::kDone;
     }
 }
