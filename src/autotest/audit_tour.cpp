@@ -8,6 +8,7 @@
 #include "game/addresses.h"
 #include "game/audit_addresses.h"
 #include "game/cutscene_addresses.h"
+#include "game/debug_addresses.h"
 #include "game/frontend.h"
 #include "game/render_test_addresses.h"
 #include "game/test_addresses.h"
