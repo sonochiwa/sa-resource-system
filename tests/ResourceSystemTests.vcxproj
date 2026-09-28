@@ -109,6 +109,7 @@
       <PreprocessorDefinitions>CGLTF_IMPLEMENTATION;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ObjectFileName>$(IntDir)cgltf_%(Filename).obj</ObjectFileName>
     </ClCompile>
+    <ClCompile Include="..\src\limits\handling_values.cpp" />
     <ClCompile Include="..\src\model\pbr_spec.cpp" />
     <ClCompile Include="..\src\model\tangents.cpp" />
     <ClCompile Include="schema_tests.cpp" />

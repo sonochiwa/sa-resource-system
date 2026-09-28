@@ -18,6 +18,7 @@
     <Filter Include="vendor\librw\src\lodepng" />
     <Filter Include="vendor\librw\src\ps2" />
     <Filter Include="game" />
+    <Filter Include="limits" />
     <Filter Include="model" />
     <Filter Include="clothes" />
     <Filter Include="ped" />
@@ -320,6 +321,9 @@
     </ClCompile>
     <ClCompile Include="..\collision\col_entry.cpp">
       <Filter>collision</Filter>
+    </ClCompile>
+    <ClCompile Include="..\limits\handling_values.cpp">
+      <Filter>limits</Filter>
     </ClCompile>
     <ClCompile Include="..\anim\anp3_writer.cpp">
       <Filter>anim</Filter>
@@ -1023,6 +1027,9 @@
     </ClInclude>
     <ClInclude Include="..\collision\col_entry.h">
       <Filter>collision</Filter>
+    </ClInclude>
+    <ClInclude Include="..\limits\handling_values.h">
+      <Filter>limits</Filter>
     </ClInclude>
     <ClInclude Include="..\anim\anp3_writer.h">
       <Filter>anim</Filter>
