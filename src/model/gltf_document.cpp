@@ -23,19 +23,6 @@ bool IsAllowedRequired(const char* name) {
     return false;
 }
 
-// cgltf reads mesh extras itself (for targetNames) and keeps only their
-// offsets into the JSON chunk.
-std::string MeshExtrasText(const cgltf_data& data, const cgltf_mesh& mesh) {
-    const cgltf_extras& extras = mesh.extras;
-    if (extras.data) {
-        return extras.data;
-    }
-    if (!data.json || extras.end_offset <= extras.start_offset) {
-        return {};
-    }
-    return std::string(data.json + extras.start_offset, extras.end_offset - extras.start_offset);
-}
-
 const char* ResultName(cgltf_result result) {
     switch (result) {
     case cgltf_result_data_too_short: return "data too short";
@@ -110,8 +97,7 @@ bool GltfDocument::Load(const std::wstring& path, std::string& error) {
     }
     meshes_.reserve(data_->meshes_count);
     for (cgltf_size i = 0; i < data_->meshes_count; ++i) {
-        const std::string extras = MeshExtrasText(*data_, data_->meshes[i]);
-        meshes_.push_back(ParseMeshExtras(extras.empty() ? nullptr : extras.c_str()));
+        meshes_.push_back(ParseMeshExtras(data_->meshes[i].extras.data));
     }
     materials_.reserve(data_->materials_count);
     for (cgltf_size i = 0; i < data_->materials_count; ++i) {

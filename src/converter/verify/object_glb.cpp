@@ -20,26 +20,6 @@ namespace verify {
 
 namespace {
 
-// cgltf keeps mesh extras only as offsets into the JSON chunk (it parses
-// them for targetNames), so they are read from there.
-const JsonValue* ReadMeshExtras(const cgltf_data* data, const cgltf_mesh* mesh,
-                                JsonValue& storage) {
-    const cgltf_extras& extras = mesh->extras;
-    if (extras.data != nullptr) {
-        return ReadGtasaExtras(extras, storage);
-    }
-    if (data->json == nullptr || extras.end_offset <= extras.start_offset) {
-        return nullptr;
-    }
-    std::string text(data->json + extras.start_offset, extras.end_offset - extras.start_offset);
-    std::string error;
-    if (!ParseJson(text, storage, error) || !storage.IsObject()) {
-        return nullptr;
-    }
-    const JsonValue* gtasa = storage.Find("gtasa");
-    return gtasa != nullptr && gtasa->IsObject() ? gtasa : nullptr;
-}
-
 std::array<float, 3> Origin(const convert::Matrix4& toRoot) {
     const convert::Vec3d point = convert::TransformPoint(toRoot, {});
     return {static_cast<float>(point.x), static_cast<float>(point.y), static_cast<float>(point.z)};
@@ -85,9 +65,9 @@ void Merge(GeometryState& target, bool& empty, GeometryState part, const convert
 
 class Walker {
 public:
-    Walker(const cgltf_data* gltf, const convert::ModelDefinition& object, ObjectState& target,
+    Walker(const convert::ModelDefinition& object, ObjectState& target,
            std::vector<std::string>& messages)
-        : data(gltf), definition(object), state(target), problems(messages),
+        : definition(object), state(target), problems(messages),
           atomic(object.kind == convert::ObjectKind::Object ||
                  object.kind == convert::ObjectKind::TimedObject) {}
 
@@ -186,7 +166,7 @@ private:
     void AddAtomicMesh(const cgltf_node* node, const std::string& name,
                        const convert::Matrix4& toRoot) {
         JsonValue meshStorage;
-        const JsonValue* meshExtras = ReadMeshExtras(data, node->mesh, meshStorage);
+        const JsonValue* meshExtras = ReadGtasaExtras(node->mesh->extras, meshStorage);
         GeometryState part = ReadGeometry(node->mesh, meshExtras, problems);
         ReadMaterialExtras(node->mesh, part, name);
         auto found = atomicGeometries.find(name);
@@ -225,7 +205,7 @@ private:
         frame.local = local;
         if (node->mesh != nullptr) {
             JsonValue meshStorage;
-            const JsonValue* meshExtras = ReadMeshExtras(data, node->mesh, meshStorage);
+            const JsonValue* meshExtras = ReadGtasaExtras(node->mesh->extras, meshStorage);
             GeometryState geometry = ReadGeometry(node->mesh, meshExtras, problems);
             ReadMaterialExtras(node->mesh, geometry, frame.name);
             frame.geometry = static_cast<int>(state.model.geometries.size());
@@ -271,7 +251,6 @@ private:
         }
     }
 
-    const cgltf_data* data;
     const convert::ModelDefinition& definition;
     ObjectState& state;
     std::vector<std::string>& problems;
@@ -317,7 +296,7 @@ bool BuildObjectGlbState(const gltf::LoadedGlb& glb, const std::filesystem::path
     if (const JsonValue* gtasa = ReadGtasaExtras(root->extras, storage)) {
         ReadCollisionBounds(*gtasa, state.model.collision);
     }
-    Walker walker(glb.Data(), definition, state, problems);
+    Walker walker(definition, state, problems);
     walker.Visit(root, convert::Matrix4{}, true, "atomic", std::string());
     walker.Finish();
     std::vector<GeometryState> all = state.model.geometries;
