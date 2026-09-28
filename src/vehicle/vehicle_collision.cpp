@@ -1,5 +1,6 @@
 #include "vehicle/vehicle_collision.h"
 
+#include "collision/col_entry.h"
 #include "core/json.h"
 #include "game/addresses.h"
 #include "vehicle/surface_names.h"
@@ -19,14 +20,6 @@ constexpr float kVertexLimit = 255.99f;
 // Vehicle collision lighting defaults, day and night (format.md 8).
 constexpr int kDefaultDay = 15;
 constexpr int kDefaultNight = 15;
-// COL3 flags: the model has collision data, and a shadow mesh.
-constexpr uint32_t kFlagNotEmpty = 0x2;
-constexpr uint32_t kFlagShadowMesh = 0x10;
-// Offsets in the file count from the byte after the four-character code.
-constexpr size_t kOffsetBase = 4;
-// The size field counts from the byte after itself.
-constexpr size_t kSizeFieldEnd = 8;
-constexpr size_t kModelNameLength = 22;
 
 using Vertex = std::array<int16_t, 3>;
 
@@ -259,94 +252,39 @@ Bounds ComputeBounds(const VehicleTree& tree, const Collision& collision) {
     return bounds;
 }
 
-class FileWriter {
-public:
-    explicit FileWriter(std::vector<uint8_t>& out) : out_(out) {}
-
-    template <typename T>
-    void Put(const T& value) {
-        const auto* bytes = reinterpret_cast<const uint8_t*>(&value);
-        out_.insert(out_.end(), bytes, bytes + sizeof(T));
-    }
-
-    void Align() { out_.resize((out_.size() + 3) / 4 * 4, 0); }
-
-    void PutAt(size_t position, uint32_t value) {
-        std::memcpy(out_.data() + position, &value, sizeof(value));
-    }
-
-    // The file offset of a block about to be written, 0 for an empty one.
-    uint32_t Offset(bool empty) const {
-        return empty ? 0 : static_cast<uint32_t>(out_.size() - kOffsetBase);
-    }
-
-    size_t Size() const { return out_.size(); }
-
-private:
-    std::vector<uint8_t>& out_;
-};
-
-void WriteShapes(FileWriter& writer, const std::vector<Shape>& shapes, bool spheres) {
-    for (const Shape& shape : shapes) {
-        writer.Put(shape.a);
-        if (spheres) {
-            writer.Put(shape.radius);
-        } else {
-            writer.Put(shape.b);
-        }
-        writer.Put(shape.surface);
-    }
+std::array<float, 3> Array(const model::Vec3& v) {
+    return {v.x, v.y, v.z};
 }
 
-// Vertices then faces; returns the two offsets.
-std::pair<uint32_t, uint32_t> WriteFaceSet(FileWriter& writer, const FaceSet& set) {
-    const uint32_t vertices = writer.Offset(set.vertices.empty());
-    for (const Vertex& vertex : set.vertices) {
-        writer.Put(vertex);
-    }
-    writer.Align();
-    const uint32_t faces = writer.Offset(set.faces.empty());
+collision::Surface SurfaceOf(const uint8_t (&surface)[4]) {
+    return {surface[0], surface[1], surface[2], surface[3]};
+}
+
+collision::FaceMesh MeshOf(const FaceSet& set) {
+    collision::FaceMesh mesh;
+    mesh.vertices = set.vertices;
     for (const Face& face : set.faces) {
-        writer.Put(face);
+        mesh.faces.push_back(
+            {{face.corners[0], face.corners[1], face.corners[2]}, face.material, face.light});
     }
-    return {vertices, faces};
+    return mesh;
 }
 
-void WriteFile(const Collision& collision, const Bounds& bounds, const std::string& modelName,
-               std::vector<uint8_t>& file) {
-    FileWriter writer(file);
-    writer.Put(std::array<char, 4>{'C', 'O', 'L', '3'});
-    writer.Put(uint32_t{0});
-    std::array<char, kModelNameLength> name = {};
-    std::memcpy(name.data(), modelName.c_str(), std::min(modelName.size(), name.size() - 1));
-    writer.Put(name);
-    writer.Put(uint16_t{0});
-    writer.Put(bounds);
-    writer.Put(static_cast<uint16_t>(collision.spheres.size()));
-    writer.Put(static_cast<uint16_t>(collision.boxes.size()));
-    writer.Put(static_cast<uint16_t>(collision.faces.faces.size()));
-    writer.Put(uint16_t{0});
-    const bool empty = collision.spheres.empty() && collision.boxes.empty() &&
-                       collision.faces.faces.empty();
-    const bool shadow = !collision.shadow.faces.empty();
-    writer.Put((empty ? 0 : kFlagNotEmpty) | (shadow ? kFlagShadowMesh : 0));
-    const size_t offsets = writer.Size();
-    for (size_t i = 0; i < 9; ++i) {
-        writer.Put(uint32_t{0});
+collision::Model ModelOf(const Collision& shapes, const Bounds& bounds) {
+    collision::Model model;
+    model.boundsMin = Array(bounds.min);
+    model.boundsMax = Array(bounds.max);
+    model.sphereCentre = Array(bounds.centre);
+    model.sphereRadius = bounds.radius;
+    for (const Shape& sphere : shapes.spheres) {
+        model.spheres.push_back({Array(sphere.a), sphere.radius, SurfaceOf(sphere.surface)});
     }
-    writer.PutAt(offsets, writer.Offset(collision.spheres.empty()));
-    WriteShapes(writer, collision.spheres, true);
-    writer.PutAt(offsets + 4, writer.Offset(collision.boxes.empty()));
-    WriteShapes(writer, collision.boxes, false);
-    const auto [vertices, faces] = WriteFaceSet(writer, collision.faces);
-    writer.PutAt(offsets + 12, vertices);
-    writer.PutAt(offsets + 16, faces);
-    writer.Align();
-    writer.PutAt(offsets + 24, static_cast<uint32_t>(collision.shadow.faces.size()));
-    const auto [shadowVertices, shadowFaces] = WriteFaceSet(writer, collision.shadow);
-    writer.PutAt(offsets + 28, shadowVertices);
-    writer.PutAt(offsets + 32, shadowFaces);
-    writer.PutAt(kOffsetBase, static_cast<uint32_t>(writer.Size() - kSizeFieldEnd));
+    for (const Shape& box : shapes.boxes) {
+        model.boxes.push_back({Array(box.a), Array(box.b), SurfaceOf(box.surface)});
+    }
+    model.faces = MeshOf(shapes.faces);
+    model.shadow = MeshOf(shapes.shadow);
+    return model;
 }
 
 }  // namespace
@@ -362,7 +300,7 @@ bool BuildCollisionFile(const VehicleTree& tree,
         error = "no collision";
         return false;
     }
-    WriteFile(collision, ComputeBounds(tree, collision), modelName, file);
+    file = collision::WriteCol3(modelName, 0, ModelOf(collision, ComputeBounds(tree, collision)));
     if (file.size() > game::kCollisionScratchSize) {
         error = "collision of " + std::to_string(file.size()) + " bytes exceeds the engine's " +
                 std::to_string(game::kCollisionScratchSize);
