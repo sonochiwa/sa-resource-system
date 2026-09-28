@@ -15,11 +15,6 @@
 // the same name to a special, cutscene or player slot.
 namespace cutscene {
 
-// Verifies the functions the named models need; the caller then marks them
-// served (registry::SetNamedModelsServed). False leaves them to the IMG
-// archives.
-bool CreateNamedModelSupport();
-
 // Runs in the LoadCdDirectory hook after the IMG pass: every served
 // loadedByName ped or clump gets an extra-objects entry of its name bound
 // to its glb in the virtual image, replacing an IMG entry of that name, and

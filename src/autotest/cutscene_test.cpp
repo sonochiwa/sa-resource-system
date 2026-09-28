@@ -202,8 +202,7 @@ void StepPlaying(DWORD now) {
 
 bool StartCutsceneTest(const std::wstring& planPath) {
     const core::CodeSite* sites[] = {&game::kLoadCutsceneData, &game::kStartCutscene,
-                                     &game::kDeleteCutsceneData, &game::kRequestSpecialModel,
-                                     &game::kGetPipelineId};
+                                     &game::kDeleteCutsceneData, &game::kRequestSpecialModel};
     for (const core::CodeSite* site : sites) {
         if (!core::VerifySite(*site)) {
             return false;

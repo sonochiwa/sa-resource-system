@@ -7,6 +7,7 @@
 #include "cutscene/named_models.h"
 #include "game/cutscene_addresses.h"
 #include "game/game_api.h"
+#include "game/object_api.h"
 #include "ped/ped_loader.h"
 
 #include <algorithm>
@@ -119,8 +120,6 @@ Lines CameraLines() {
     return lines;
 }
 
-using GetPipelineFunction = uint32_t(__cdecl*)(const game::RpAtomic*);
-
 Lines PipelineLines(int32_t modelId) {
     void* modelInfo = game::ModelInfo(modelId);
     game::RpClump* clump = modelInfo ? game::ModelClump(modelInfo) : nullptr;
@@ -128,14 +127,14 @@ Lines PipelineLines(int32_t modelId) {
     if (!clump) {
         return lines;
     }
-    const auto getPipeline = reinterpret_cast<GetPipelineFunction>(game::kGetPipelineId.address);
     for (const game::RwLLLink* link = clump->atomicList.link.next;
          link != &clump->atomicList.link; link = link->next) {
-        const auto* atomic = reinterpret_cast<const game::RpAtomic*>(
+        const auto* stored = reinterpret_cast<const game::RpAtomic*>(
             reinterpret_cast<const uint8_t*>(link) - offsetof(game::RpAtomic, inClumpLink));
+        auto* atomic = const_cast<game::RpAtomic*>(stored);
         const auto* frame = static_cast<const game::RwFrame*>(atomic->object.parent);
         lines.push_back(Format("atomic on '%s' pipeline 0x%08X",
-                               frame ? game::FrameName(frame) : "-", getPipeline(atomic)));
+                               frame ? game::FrameName(frame) : "-", game::AtomicPipelineId(atomic)));
     }
     std::sort(lines.begin(), lines.end());
     return lines;

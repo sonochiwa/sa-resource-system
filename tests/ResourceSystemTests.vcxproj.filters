@@ -10,6 +10,9 @@
     <Filter Include="src\clothes">
       <UniqueIdentifier>{917458E7-6B9D-45D6-AF33-58F546EAD9D2}</UniqueIdentifier>
     </Filter>
+    <Filter Include="src\collision">
+      <UniqueIdentifier>{3E8B51D2-6C47-4A09-B1F3-8D2E5A7C9B64}</UniqueIdentifier>
+    </Filter>
     <Filter Include="src\core">
       <UniqueIdentifier>{B1AEBD49-B34D-C199-0EA8-5396F454F529}</UniqueIdentifier>
     </Filter>
@@ -55,6 +58,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="anim_tests.cpp" />
+    <ClCompile Include="collision_tests.cpp" />
     <ClCompile Include="clothes_tests.cpp" />
     <ClCompile Include="model_tests.cpp" />
     <ClCompile Include="ResourceSystemTests.cpp" />
@@ -245,6 +249,9 @@
     <ClCompile Include="..\src\core\patch.cpp">
       <Filter>src\core</Filter>
     </ClCompile>
+    <ClCompile Include="..\src\collision\col_entry.cpp">
+      <Filter>src\collision</Filter>
+    </ClCompile>
     <ClCompile Include="..\src\core\file.cpp">
       <Filter>src\core</Filter>
     </ClCompile>
@@ -266,6 +273,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="anim_tests.h" />
+    <ClInclude Include="collision_tests.h" />
     <ClInclude Include="clothes_tests.h" />
     <ClInclude Include="ped_tests.h" />
     <ClInclude Include="model_tests.h" />

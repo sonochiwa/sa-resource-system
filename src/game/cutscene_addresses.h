@@ -57,12 +57,6 @@ inline constexpr auto kDatFindCall =
 inline constexpr auto kDatCloseCall =
     Site("LoadCutsceneData_postload: call CFileMgr::CloseFile", 0x5AFD12, "\xE8\xB9\x8C\xF8\xFF");
 
-// SetPipelineID(RpAtomic*, uint32): stores the Pipeline Set plugin value
-// (0x253F2F3) that the atomic stream reader sets from a DFF.
-// mov eax,[esp+8]; mov ecx,[esp+4]; mov edx,[gPipelinePluginOffset]
-inline constexpr auto kSetPipelineId =
-    Site("SetPipelineID", 0x72FC50, "\x8B\x44\x24\x08\x8B\x4C\x24\x04\x8B\x15\x80\x60\x8D\x00");
-
 // CCutsceneMgr::ms_cutsceneName (char[8]), set by LoadCutsceneData_overlay
 // before the files are read.
 constexpr uintptr_t kCutsceneName = 0xBC3F0C;
@@ -100,9 +94,6 @@ inline constexpr auto kDeleteCutsceneData =
 // sub esp,8; push ebx; mov ebx,[esp+10h]; push ebp.
 inline constexpr auto kRequestSpecialModel =
     Site("CStreaming::RequestSpecialModel", 0x409D10, "\x83\xEC\x08\x53\x8B\x5C\x24\x10\x55");
-// GetPipelineID(RpAtomic*): mov eax,[esp+4]; mov ecx,[gPipelinePluginOffset].
-inline constexpr auto kGetPipelineId =
-    Site("GetPipelineID", 0x72FC40, "\x8B\x44\x24\x04\x8B\x0D\x80\x60\x8D\x00");
 // CTheScripts::Process(): mov al,[...]; sub esp,10h. Skipped while the test
 // drives the cutscene manager, so the opening mission's script does not.
 inline constexpr auto kScriptsProcess =

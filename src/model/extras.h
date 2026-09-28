@@ -29,11 +29,14 @@ struct NodeExtras {
     bool collision = false;
 };
 
+// Pipeline Set plugin value of a mesh.pipeline name; 0 for the default.
+uint32_t PipelineId(const std::string& name);
+
 struct MeshExtras {
     bool normals = true;
     bool lit = true;
-    // Pipeline Set plugin value of mesh.pipeline; 0 for default or absent.
-    uint32_t pipeline = 0;
+    // "building", "buildingDayNight" or "vehicle"; empty for the default.
+    std::string pipeline;
 };
 
 struct EnvMapExtras {
@@ -44,12 +47,12 @@ struct EnvMapExtras {
     std::string texture;
     float coefficient = 1.0f;
     bool frameBufferAlpha = false;
+    // The extras carry Reflection Material values; without them the engine
+    // keeps the plugin's defaults, as for a DFF material without its chunk.
+    bool reflection = false;
     float scale[2] = {1.0f, 1.0f};
     float transScale[2] = {1.0f, 1.0f};
     float shininess = 0.0f;
-    // scale, transScale or shininess is given (the DFF had the Reflection
-    // Material plugin).
-    bool reflectionValues = false;
 };
 
 // The Reflection Material plugin of a material without an environment map.

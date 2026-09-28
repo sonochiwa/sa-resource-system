@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <filesystem>
 #include <string>
 #include <vector>
@@ -20,6 +21,21 @@ struct AssetOptions {
     std::vector<std::string> animations;
     // --asset anims: every animation library.
     bool allAnimations = false;
+    // World object and weapon model names from --asset objects/<name> and
+    // --asset weapons/<name>.
+    std::vector<std::string> objects;
+    std::vector<std::string> weapons;
+    // --asset objects and --asset weapons: every one of them.
+    bool allObjects = false;
+    bool allWeapons = false;
+    // COL archive names from --asset collision/<name>; --asset collision: every
+    // archive. Selects the collision cache seed (collision_seed.h).
+    std::vector<std::string> collisionArchives;
+    bool allCollision = false;
+    // --shard <i>/<n>: objects and weapons of every n-th texture dictionary,
+    // starting at the i-th, so n processes can share the work.
+    uint32_t shard = 0;
+    uint32_t shards = 1;
     // Ped model names from --asset peds/<name>.
     std::vector<std::string> peds;
     // --asset peds: every ped.
@@ -57,6 +73,11 @@ bool SelectsAnimations(const AssetOptions& options);
 bool SelectsPeds(const AssetOptions& options);
 bool SelectsTextureSets(const AssetOptions& options);
 bool SelectsClothes(const AssetOptions& options);
+// True when the options select any world object or weapon.
+bool SelectsObjects(const AssetOptions& options);
+// True when the options select the collision cache seed.
+bool SelectsCollision(const AssetOptions& options);
+// True when the options select any cutscene model or cutscene.
 bool SelectsCutscenes(const AssetOptions& options);
 
 }

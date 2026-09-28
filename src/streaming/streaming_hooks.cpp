@@ -8,6 +8,8 @@
 #include "game/game_api.h"
 #include "game/rw_api.h"
 #include "game/rw_types.h"
+#include "object/object_loader.h"
+#include "object/object_txd.h"
 #include "ped/ped_loader.h"
 #include "ui/dictionary_hooks.h"
 #include "vehicle/vehicle_loader.h"
@@ -32,9 +34,9 @@ LoadTxdFn g_finishLoadTxd = nullptr;
 std::set<int32_t> g_awaitingFinish;
 
 // Runs the game's own CTxdStore::LoadTxd over the TXD file built from the
-// asset, or from the texture folder of a streamed model-less dictionary, so
-// the dictionary and its parent link are set up as for a TXD from the IMG
-// archives.
+// clothes, vehicle or ped asset, the object assets of the slot, or the texture folder
+// of a streamed model-less dictionary, so the dictionary and its parent link
+// are set up as for a TXD from the IMG archives.
 bool InstallDictionary(int32_t index) {
     std::vector<uint8_t> file = clothes::BuildTxd(index);
     if (file.empty()) {
@@ -48,6 +50,9 @@ bool InstallDictionary(int32_t index) {
     }
     if (file.empty()) {
         file = ui::BuildStreamedDictionary(index);
+    }
+    if (file.empty()) {
+        file = object::BuildObjectTxd(index);
     }
     if (file.empty()) {
         return false;
@@ -69,7 +74,7 @@ bool __cdecl LoadClumpFileHook(game::RwStream* stream, uint32_t modelId) {
     const auto id = static_cast<int32_t>(modelId);
     if (vehicle::LoadClump(stream, id) || ped::LoadClump(stream, id) ||
         cutscene::LoadNamedClump(stream, id) ||
-        clothes::LoadClump(stream, id, g_loadClumpFile)) {
+        clothes::LoadClump(stream, id, g_loadClumpFile) || object::LoadClumpModel(id)) {
         return true;
     }
     return g_loadClumpFile(stream, modelId);

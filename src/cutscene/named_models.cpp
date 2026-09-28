@@ -142,14 +142,6 @@ size_t ArchiveEntries(uint8_t* directory) {
 
 }  // namespace
 
-bool CreateNamedModelSupport() {
-    const bool supported = core::VerifySite(game::kSetPipelineId);
-    if (!supported) {
-        core::Log("cutscene: models loaded by name stay in the IMG archives");
-    }
-    return supported;
-}
-
 size_t BindNamedModels(const registry::Content& content) {
     uint8_t* directory = Directory();
     if (!registry::NamedModelsServed() || !directory) {

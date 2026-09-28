@@ -85,11 +85,27 @@ bool SamePixels(const TextureState& a, const TextureState& b) {
     return true;
 }
 
+// Filter words that sample the top level alike: the same addressing and the
+// same point or linear filter, whatever their mip mode (rwFILTERNEAREST 1,
+// LINEAR 2, MIPNEAREST 3, MIPLINEAR 4, LINEARMIPNEAREST 5, LINEARMIPLINEAR 6).
+bool SameWithoutMips(uint32_t a, uint32_t b) {
+    const auto linear = [](uint32_t filter) {
+        const uint32_t mode = filter & 0xFF;
+        return mode == 2 || mode == 5 || mode == 6;
+    };
+    return (a & ~0xFFu) == (b & ~0xFFu) && linear(a) == linear(b);
+}
+
 // The runtime state the loader must reproduce for a texture of the model's
 // own dictionaries: filter and addressing, raster format and mip levels.
 void CompareRaster(const std::string& what, const TextureState& texture,
                    const TextureState& other, CompareReport& report) {
-    if (texture.filterAddressing != other.filterAddressing) {
+    if (texture.filterAddressing != other.filterAddressing && texture.levels == 1 &&
+        other.levels == 1 && SameWithoutMips(texture.filterAddressing, other.filterAddressing)) {
+        report.explained.push_back(what + ": filter " + FormatHex(texture.filterAddressing, 4) +
+                                   " in the TXD, " + FormatHex(other.filterAddressing, 4) +
+                                   " from the glb; one mip level, so the mip mode has no effect");
+    } else if (texture.filterAddressing != other.filterAddressing) {
         report.differences.push_back(what + ": filter and addressing " +
                                      FormatHex(texture.filterAddressing, 4) + " in the TXD, " +
                                      FormatHex(other.filterAddressing, 4) + " from the glb");

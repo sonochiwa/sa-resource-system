@@ -42,11 +42,10 @@ EnvMapExtras ParseEnvMap(const core::JsonValue* value) {
     env.mode = value->StringOr("mode", "camera");
     env.coefficient = static_cast<float>(value->NumberOr("coefficient", 1.0));
     env.frameBufferAlpha = value->BoolOr("framebufferAlpha", false);
+    env.reflection = value->Find("shininess") != nullptr;
     env.shininess = static_cast<float>(value->NumberOr("shininess", 0.0));
     ReadPair(*value, "scale", env.scale);
     ReadPair(*value, "transScale", env.transScale);
-    env.reflectionValues = value->Find("shininess") || value->Find("scale") ||
-                           value->Find("transScale");
     return env;
 }
 
@@ -100,6 +99,8 @@ TextureHints ParseHints(const core::JsonValue* hints) {
             ParseHint(hints, "emissive")};
 }
 
+}  // namespace
+
 // Pipeline Set plugin IDs of the PC game (format.md 4.4); "default" leaves
 // the choice to the model type.
 uint32_t PipelineId(const std::string& name) {
@@ -118,8 +119,6 @@ uint32_t PipelineId(const std::string& name) {
     }
     return 0;
 }
-
-}  // namespace
 
 NodeExtras ParseNodeExtras(const char* json) {
     NodeExtras extras;
@@ -154,7 +153,7 @@ MeshExtras ParseMeshExtras(const char* json) {
     if (gtasa) {
         extras.normals = gtasa->BoolOr("normals", true);
         extras.lit = gtasa->BoolOr("lit", true);
-        extras.pipeline = PipelineId(gtasa->StringOr("pipeline", ""));
+        extras.pipeline = gtasa->StringOr("pipeline", "");
     }
     return extras;
 }

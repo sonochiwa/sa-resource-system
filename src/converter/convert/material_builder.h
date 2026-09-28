@@ -35,6 +35,13 @@ public:
     // for a paintjob variant; -1 on failure.
     int PaintjobCopy(int material, int texture, const TextureImage& paintjob,
                      const std::string& variant, std::string& error);
+    // World objects: magic colours and texture names mean nothing, so no
+    // paint, light, plate, remap or dirt keys are derived.
+    void DisableVehicleConventions() { vehicleConventions = false; }
+    // The UV Animation Dictionary the materials' uvAnimations name.
+    void SetUvAnimations(const std::vector<formats::UvAnimation>* dictionary) {
+        uvAnimations = dictionary;
+    }
 
 private:
     bool BuildExtras(const SourceMaterial& material, const std::string& where,
@@ -46,6 +53,8 @@ private:
     void WriteTextureHints(JsonWriter& json, const SourceMaterial& material,
                            const TextureImage* paintjob);
     void NoteOtherEffects(const SourceMaterial& material, const std::string& where);
+    void WriteUvAnimations(JsonWriter& json, const SourceMaterial& material,
+                           const std::string& where);
     std::string UniqueName(const std::string& base);
 
     gltf::Document& document;
@@ -54,6 +63,8 @@ private:
     std::map<std::string, int> byContent;
     std::map<std::string, int> nameUses;
     std::map<int, SourceMaterial> remapMaterials;
+    bool vehicleConventions = true;
+    const std::vector<formats::UvAnimation>* uvAnimations = nullptr;
     bool dropUnresolved = false;
 };
 

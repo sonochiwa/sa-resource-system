@@ -58,7 +58,6 @@ bool BuildAtomic(const model::GltfDocument& document, const ClumpPlan& plan,
         if (spec.envMap.texture.empty()) {
             spec.envTexture.clear();
         }
-        spec.engineReflectionDefaults = true;
         matFx = matFx || spec.envMap.present;
         materials.push_back(std::move(spec));
     }
@@ -72,7 +71,7 @@ bool BuildAtomic(const model::GltfDocument& document, const ClumpPlan& plan,
     }
     atomic = {source.frame, geometry, matFx};
     atomic.skinned = source.skinned;
-    atomic.pipeline = document.Mesh(source.node->mesh).pipeline;
+    atomic.pipeline = model::PipelineId(document.Mesh(source.node->mesh).pipeline);
     return true;
 }
 

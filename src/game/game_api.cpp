@@ -1,7 +1,6 @@
 #include "game/game_api.h"
 
 #include "game/addresses.h"
-#include "game/cutscene_addresses.h"
 #include "game/rw_api.h"
 
 #include <cstring>
@@ -270,10 +269,6 @@ void ReadHAnimPlugin(RwFrame* frame, const void* data, uint32_t length) {
 
 void ReadSkinPlugin(RpGeometry* geometry, const void* data, uint32_t length) {
     ReadPlugin(kSkinGeometryStreamRead, geometry, kSkinGeometryPluginOffset, data, length);
-}
-
-void SetAtomicPipeline(RpAtomic* atomic, uint32_t pipeline) {
-    reinterpret_cast<void(__cdecl*)(RpAtomic*, uint32_t)>(kSetPipelineId.address)(atomic, pipeline);
 }
 
 int32_t FrameBoneId(const RwFrame* frame) {

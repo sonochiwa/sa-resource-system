@@ -103,6 +103,12 @@ bool CheckName(const Asset& asset, std::string& error) {
                 " characters";
         return false;
     }
+    // The name is a column of the generated IDE line.
+    if (asset.modelName.empty() ||
+        asset.modelName.find_first_of(" \t,") != std::string::npos) {
+        error = "name '" + asset.modelName + "' is empty or has a separator";
+        return false;
+    }
     return true;
 }
 
@@ -111,7 +117,8 @@ bool LocateGlb(const vfs::AssetSource& source, const std::string& key, Asset& as
     if (!NeedsGlb(asset)) {
         return true;
     }
-    const std::string file = model.empty() ? asset.modelName + ".glb" : model;
+    const std::string file =
+        model.empty() ? std::string(vfs::LastSegment(asset.path)) + ".glb" : model;
     const vfs::FileEntry* glb = FindFile(source, key + "/" + vfs::PathKey(file));
     if (!glb || file.find('/') != std::string::npos) {
         error = "no model file " + file;
@@ -153,7 +160,12 @@ bool ReadAssetSource(const vfs::AssetEntry& entry, size_t sourceIndex,
     }
     asset.path = entry.path;
     asset.key = key;
-    asset.modelName = std::string(vfs::LastSegment(entry.path));
+    // modelName names an engine model whose name has characters logical paths
+    // do not allow (format.md 2.4); the last segment names every other one.
+    asset.modelName = manifest.StringOr("modelName", "");
+    if (asset.modelName.empty()) {
+        asset.modelName = std::string(vfs::LastSegment(entry.path));
+    }
     asset.layer = source.layer;
     asset.layerName = layers[source.layer].name;
     asset.directory = source.directory;

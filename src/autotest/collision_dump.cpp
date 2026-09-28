@@ -36,6 +36,10 @@ constexpr size_t kSphereSize = 20;
 constexpr size_t kBoxSize = 28;
 // CColTriangle: three uint16 corners, material, lighting.
 constexpr size_t kTriangleSize = 8;
+// CCollisionData flags every loader sets: bUsesDisks, bHasFaceGroups and
+// bHasShadowInfo.
+constexpr uint8_t kDefinedFlags = 0x07;
+constexpr uint8_t kFlagShadowInfo = 0x04;
 
 float FloatAt(const uint8_t* bytes, size_t offset) {
     float value = 0.0f;
@@ -108,14 +112,20 @@ Lines CollisionBlock(const uint8_t* colModel) {
         lines.push_back("col data none");
         return lines;
     }
+    // Loaders of COL1 and COL2 entries set only the first three flag bits and
+    // never write the shadow fields, which then hold whatever the allocation
+    // held; the shadow data counts only with bHasShadowInfo.
+    const uint8_t flags = data->flags & kDefinedFlags;
+    const bool shadowInfo = (flags & kFlagShadowInfo) != 0;
+    const uint32_t shadowFaces = shadowInfo ? data->numShadowTriangles : 0;
     lines.push_back(Format("col data flags=0x%02X spheres=%u boxes=%u faces=%u lines=%u "
                            "shadowfaces=%u",
-                           data->flags, data->numSpheres, data->numBoxes, data->numTriangles,
-                           data->numLines, data->numShadowTriangles));
+                           flags, data->numSpheres, data->numBoxes, data->numTriangles,
+                           data->numLines, shadowFaces));
     const Lines shapes = ShapeLines(*data);
     const Lines faces = FaceLines("face", data->triangles, data->numTriangles, data->vertices);
-    const Lines shadow = FaceLines("shadow", data->shadowTriangles, data->numShadowTriangles,
-                                   data->shadowVertices);
+    const Lines shadow = FaceLines("shadow", shadowInfo ? data->shadowTriangles : nullptr,
+                                   shadowFaces, data->shadowVertices);
     for (const Lines* block : {&shapes, &faces, &shadow}) {
         lines.insert(lines.end(), block->begin(), block->end());
     }

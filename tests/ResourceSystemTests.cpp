@@ -5,12 +5,13 @@
 // packages written from library glbs, the ped hierarchy derived from a joint
 // tree, the clothes keys and the clothing glb plan, ResourceConverter validate
 // with its JSON Schema subset, the PBR data path (material description,
-// tangents, the normal map swizzle) and the glb extras the model loaders
-// read. Each test works in its own directory under %TEMP%; the exit code is
-// the failure count.
+// tangents, the normal map swizzle), the COL entries of the collision cache and
+// the glb extras the model loaders read. Each test works in its own directory
+// under %TEMP%; the exit code is the failure count.
 
 #include "anim_tests.h"
 #include "clothes_tests.h"
+#include "collision_tests.h"
 #include "model_tests.h"
 #include "ped_tests.h"
 #include "registry_tests.h"
@@ -30,6 +31,7 @@ int main() {
     tests::RunPedTests();
     tests::RunSchemaTests();
     tests::RunValidateTests();
+    tests::RunCollisionTests();
     tests::RunModelTests();
     tests::RemoveTemporaryDirectories();
     const int failures = tests::FailureCount();

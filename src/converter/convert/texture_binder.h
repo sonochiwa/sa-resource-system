@@ -32,6 +32,9 @@ public:
     // Value for a textureRef in extras: the relative URI of a shared texture,
     // or the name of an embedded image (added even when no material samples it).
     bool ReferenceFor(const std::string& name, std::string& reference, std::string& error);
+    // The URI of one shared texture, replacing the common prefix (object
+    // textures are shared from the folder of the dictionary that held them).
+    void SetSharedUri(const std::string& name, const std::string& uri);
     // The model dictionary's textures that no image of the glb embeds: glTF
     // carries images only through materials.
     std::vector<const TextureImage*> UnusedModelTextures() const;
@@ -40,6 +43,7 @@ private:
     int ImageFor(const TextureImage& texture, bool shared, std::string& error);
     int TextureOf(const TextureImage& texture, bool isShared, std::string& error);
     int SamplerFor(uint32_t filterAddressing);
+    std::string SharedUri(const TextureImage& texture) const;
 
     gltf::Document& document;
     const TextureDictionary& shared;
@@ -49,6 +53,7 @@ private:
     std::map<std::string, int> images;
     std::map<std::string, int> textures;
     std::map<std::string, int> samplers;
+    std::map<std::string, std::string> sharedUris;
 };
 
 // glTF sampler of a RenderWare filter mode and addressing word (format.md 3.8):

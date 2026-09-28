@@ -56,7 +56,7 @@ void AttachEnvMap(game::RpMaterial* material, const MaterialSpec& spec) {
         game::RpMatFXMaterialSetEnvMapFrameBufferAlpha(material, env.frameBufferAlpha ? 1 : 0);
         game::RpMatFXMaterialSetEnvMapCoefficient(material, env.coefficient);
     }
-    if (env.reflectionValues || !spec.engineReflectionDefaults) {
+    if (env.reflection) {
         AttachReflection(material, env.scale, env.transScale, env.shininess);
     }
 }

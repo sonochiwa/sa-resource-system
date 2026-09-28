@@ -157,6 +157,13 @@ void JsonWriter::Double(double value) {
     text += buffer;
 }
 
+void JsonWriter::ExactDouble(double value) {
+    BeforeValue();
+    char buffer[32];
+    std::snprintf(buffer, sizeof(buffer), "%.17g", value);
+    text += buffer;
+}
+
 void JsonWriter::DoubleField(std::string_view key, double value) {
     Key(key);
     Double(value);

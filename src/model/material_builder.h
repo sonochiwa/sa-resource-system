@@ -20,10 +20,6 @@ struct MaterialSpec {
     // RW name of the environment texture; empty: the engine's default.
     std::string envTexture;
     SpecularExtras specular;
-    // An env map without reflection values leaves the Reflection Material
-    // plugin at the engine's defaults instead of the format's (clumps loaded
-    // by name, whose DFF materials may lack the plugin).
-    bool engineReflectionDefaults = false;
     // Drawn by the PBR path when present (render/material_table.h).
     PbrSpec pbr;
 };

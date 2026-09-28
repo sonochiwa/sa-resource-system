@@ -1,5 +1,6 @@
 #include "vfs/data_binding.h"
 
+#include "collision/collision_cache.h"
 #include "core/file.h"
 #include "core/json.h"
 #include "core/log.h"
@@ -82,8 +83,9 @@ std::string Stem(const std::string& path) {
 
 class Binder {
 public:
-    explicit Binder(DataBindingCounts& counts)
+    Binder(DataBindingCounts& counts, const registry::Content& content)
         : counts_(counts),
+          content_(content),
           registerRecordings_(!ArchiveLoaded("CARREC.IMG")),
           registerScripts_(!ArchiveLoaded("SCRIPT.IMG")) {}
 
@@ -92,6 +94,8 @@ public:
         const std::string stem = Stem(file.path);
         int32_t id = -1;
         size_t* counter = nullptr;
+        std::wstring physical = file.physical;
+        uint64_t size = file.size;
         if (extension == "ipl") {
             id = IplId(stem);
             counter = &counts_.ipls;
@@ -108,6 +112,9 @@ public:
                 found != g_colSlots.end() ? found->second : AddColSlotHook(stem.c_str());
             id = slot >= 0 ? game::kColBase + slot : -1;
             counter = &counts_.collisions;
+            const collision::ArchiveFile archive = collision::ResolveArchive(content_, file);
+            physical = archive.path;
+            size = archive.size;
         } else if (extension == "rrr" && registerRecordings_) {
             id = game::kRrrBase +
                  reinterpret_cast<NameFunction>(game::kRegisterRecordingFile.address)(stem.c_str());
@@ -118,7 +125,7 @@ public:
                      reinterpret_cast<void*>(game::kStreamedScripts), stem.c_str());
             counter = &counts_.scripts;
         }
-        if (id >= 0 && counter && BindFile(id, file.physical, file.size) != 0) {
+        if (id >= 0 && counter && BindFile(id, physical, size) != 0) {
             ++*counter;
         }
     }
@@ -133,6 +140,7 @@ private:
     }
 
     DataBindingCounts& counts_;
+    const registry::Content& content_;
     bool registerRecordings_;
     bool registerScripts_;
 };
@@ -141,7 +149,7 @@ private:
 
 DataBindingCounts BindStreamedData(const registry::Content& content) {
     DataBindingCounts counts;
-    Binder binder(counts);
+    Binder binder(counts, content);
     std::set<std::string> done;
     for (const std::string& path : ListedFiles(content.files)) {
         const FileEntry* file = content.files.Find(path);
