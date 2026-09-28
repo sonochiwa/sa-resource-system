@@ -4,8 +4,8 @@
 #include "core/log.h"
 #include "game/render_addresses.h"
 #include "game/render_api.h"
-#include "render/material_table.h"
 #include "game/rw_api.h"
+#include "render/material_table.h"
 #include "render/mesh_draw.h"
 
 #include <vector>
