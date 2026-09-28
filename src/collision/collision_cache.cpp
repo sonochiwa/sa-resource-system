@@ -2,6 +2,8 @@
 
 #include "collision/col_entry.h"
 #include "collision/glb_collision.h"
+#include "cook/cook_store.h"
+#include "core/byte_stream.h"
 #include "core/file.h"
 #include "core/log.h"
 #include "core/module.h"
@@ -11,6 +13,7 @@
 
 #include <windows.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <map>
 #include <mutex>
@@ -131,11 +134,143 @@ std::vector<uint8_t> Compile(const std::vector<Entry>& entries,
     return file;
 }
 
-}  // namespace
+// Every served world object's key: an entry of an archive becomes a member
+// only when an asset of its name appears or goes.
+uint64_t WorldObjectsStamp(const registry::Content& content) {
+    static std::once_flag once;
+    static uint64_t value = 0;
+    std::call_once(once, [&content] {
+        cook::Stamp stamp("world objects");
+        for (const registry::Asset& asset : content.assets.Assets()) {
+            if (IsWorldObject(asset.type) && registry::IsServed(asset.type) &&
+                !asset.glbPath.empty()) {
+                stamp.Add(asset.key);
+            }
+        }
+        value = stamp.Value();
+    });
+    return value;
+}
 
-ArchiveFile ResolveArchive(const registry::Content& content, const vfs::FileEntry& source) {
+// What a resolved archive depended on, kept in the cook store so a later
+// start binds the same file without reading the archive: the file bound
+// (empty for the source itself) with its size and write time, and each
+// member glb by asset key, size and write time.
+struct Resolution {
+    std::wstring path;
+    uint64_t size = 0;
+    uint64_t writeTime = 0;
+    std::vector<std::string> members;
+    std::vector<uint64_t> memberSizes;
+    std::vector<uint64_t> memberTimes;
+};
+
+std::string ResolutionName(const std::string& archive) {
+    return "collision/" + vfs::PathKey(archive) + ".resolution";
+}
+
+uint64_t ResolutionStamp(const registry::Content& content, const vfs::FileEntry& source) {
+    return cook::Stamp("collision")
+        .Add(source.path)
+        .Add(source.size)
+        .Add(source.writeTime)
+        .Add(WorldObjectsStamp(content))
+        .Value();
+}
+
+std::vector<uint8_t> WriteResolution(const Resolution& resolution) {
+    std::vector<uint8_t> bytes;
+    core::ByteWriter writer(bytes);
+    writer.String(core::Narrow(resolution.path));
+    writer.Value(resolution.size);
+    writer.Value(resolution.writeTime);
+    writer.Value(static_cast<uint32_t>(resolution.members.size()));
+    for (size_t i = 0; i < resolution.members.size(); ++i) {
+        writer.String(resolution.members[i]);
+        writer.Value(resolution.memberSizes[i]);
+        writer.Value(resolution.memberTimes[i]);
+    }
+    return bytes;
+}
+
+bool FileStamp(const std::wstring& path, uint64_t& size, uint64_t& writeTime) {
+    WIN32_FILE_ATTRIBUTE_DATA attributes = {};
+    if (!GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &attributes)) {
+        return false;
+    }
+    size = static_cast<uint64_t>(attributes.nFileSizeHigh) << 32 | attributes.nFileSizeLow;
+    writeTime = static_cast<uint64_t>(attributes.ftLastWriteTime.dwHighDateTime) << 32 |
+                attributes.ftLastWriteTime.dwLowDateTime;
+    return true;
+}
+
+// The file a stored resolution binds, when every member glb and the file
+// itself are as they were.
+bool ReuseResolution(const registry::Content& content, const vfs::FileEntry& source,
+                     const std::string& archive, ArchiveFile& file) {
+    std::vector<uint8_t> bytes;
+    if (!cook::Load(ResolutionName(archive), ResolutionStamp(content, source), bytes)) {
+        return false;
+    }
+    core::ByteReader reader(bytes.data(), bytes.size());
+    std::string path;
+    uint64_t size = 0;
+    uint64_t writeTime = 0;
+    uint32_t count = 0;
+    if (!reader.String(path) || !reader.Value(size) || !reader.Value(writeTime) ||
+        !reader.Value(count)) {
+        return false;
+    }
+    for (uint32_t i = 0; i < count; ++i) {
+        std::string key;
+        uint64_t memberSize = 0;
+        uint64_t memberTime = 0;
+        const registry::Asset* asset = reader.String(key) && reader.Value(memberSize) &&
+                                               reader.Value(memberTime)
+                                           ? content.assets.FindByPath(key)
+                                           : nullptr;
+        if (!asset || asset->glbSize != memberSize || asset->glbWriteTime != memberTime) {
+            return false;
+        }
+    }
+    if (path.empty()) {
+        file = {source.physical, source.size};
+        return reader.Ok();
+    }
+    uint64_t currentSize = 0;
+    uint64_t currentTime = 0;
+    file = {core::Widen(path), size};
+    return reader.Ok() && FileStamp(file.path, currentSize, currentTime) &&
+           currentSize == size && currentTime == writeTime;
+}
+
+void StoreResolution(const registry::Content& content, const vfs::FileEntry& source,
+                     const std::string& archive, const ArchiveFile& file,
+                     const std::vector<const registry::Asset*>& members) {
+    Resolution resolution;
+    if (file.path != source.physical) {
+        resolution.path = file.path;
+        if (!FileStamp(file.path, resolution.size, resolution.writeTime)) {
+            return;
+        }
+    }
+    for (const registry::Asset* asset : members) {
+        if (asset) {
+            resolution.members.push_back(asset->key);
+            resolution.memberSizes.push_back(asset->glbSize);
+            resolution.memberTimes.push_back(asset->glbWriteTime);
+        }
+    }
+    cook::Save(ResolutionName(archive), ResolutionStamp(content, source),
+               WriteResolution(resolution));
+}
+
+// Reads the archive, finds its members and compiles or reuses the cached
+// archive (the converter seeds it with the vanilla bytes).
+ArchiveFile ResolveFromArchive(const registry::Content& content, const vfs::FileEntry& source,
+                               const std::string& archive,
+                               std::vector<const registry::Asset*>& members) {
     const ArchiveFile original{source.physical, source.size};
-    const std::string archive(vfs::LastSegment(source.path));
     std::vector<uint8_t> bytes;
     std::vector<Entry> entries;
     std::string error;
@@ -144,7 +279,7 @@ ArchiveFile ResolveArchive(const registry::Content& content, const vfs::FileEntr
                   error.empty() ? "cannot be read" : error.c_str());
         return original;
     }
-    std::vector<const registry::Asset*> members(entries.size(), nullptr);
+    members.assign(entries.size(), nullptr);
     bool anyMember = false;
     for (size_t i = 0; i < entries.size(); ++i) {
         members[i] = Member(content, entries[i]);
@@ -198,6 +333,27 @@ ArchiveFile ResolveArchive(const registry::Content& content, const vfs::FileEntr
     }
     return {cachePath, static_cast<uint64_t>(attributes.nFileSizeHigh) << 32 |
                            attributes.nFileSizeLow};
+}
+
+}  // namespace
+
+ArchiveFile ResolveArchive(const registry::Content& content, const vfs::FileEntry& source) {
+    const std::string archive(vfs::LastSegment(source.path));
+    ArchiveFile file;
+    if (ReuseResolution(content, source, archive, file)) {
+        return file;
+    }
+    std::vector<const registry::Asset*> members;
+    file = ResolveFromArchive(content, source, archive, members);
+    // A member whose archive could not be compiled or cached is tried again
+    // next time.
+    const bool fellBack = file.path == source.physical &&
+                          std::any_of(members.begin(), members.end(),
+                                      [](const registry::Asset* asset) { return asset; });
+    if (!fellBack) {
+        StoreResolution(content, source, archive, file, members);
+    }
+    return file;
 }
 
 }  // namespace collision
