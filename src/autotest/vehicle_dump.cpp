@@ -97,12 +97,20 @@ Lines StructureLines(void* modelInfo) {
     }
     for (size_t i = 0; i < game::kStructUpgradeCount; ++i) {
         const uint8_t* upgrade = structure + game::kStructUpgrades + i * game::kUpgradeSize;
+        // CVehicleStructure's constructor only sets the parent to -1; the game
+        // never reads the position of such a slot, whose memory holds whatever
+        // the heap left there.
+        const int32_t parent = Read<int32_t>(upgrade, game::kUpgradeParent);
+        if (parent < 0) {
+            lines.push_back(Format("upgrade %u unused", static_cast<unsigned>(i)));
+            continue;
+        }
         const game::RwV3d imaginary = Read<game::RwV3d>(upgrade, game::kUpgradeRotation);
         const float real = Read<float>(upgrade, game::kUpgradeRotation + sizeof(game::RwV3d));
         lines.push_back(Format("upgrade %u ", static_cast<unsigned>(i)) +
                         Vector(Read<game::RwV3d>(upgrade, 0)) + " rot=" + Vector(imaginary) +
                         "," + Number(real) +
-                        Format(" parent=%d", Read<int32_t>(upgrade, game::kUpgradeParent)));
+                        Format(" parent=%d", parent));
     }
     for (uint8_t i = 0; i < structure[game::kStructNumExtras]; ++i) {
         const auto* atomic = Read<const game::RpAtomic*>(
