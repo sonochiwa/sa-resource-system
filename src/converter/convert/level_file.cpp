@@ -8,6 +8,8 @@ namespace {
 
 constexpr const char* kRecordingArchive = "data\\paths\\carrec.img";
 constexpr const char* kScriptArchive = "data\\script\\script.img";
+// Its models and cutscene files are the cutscene converter's.
+constexpr const char* kCutsceneArchive = "models\\cutscene.img";
 constexpr const char* kBlanks = " \t\r";
 
 struct LevelLine {
@@ -82,26 +84,46 @@ bool IsLogicalCharacter(char c) {
            c == '_' || c == '-' || c == '.';
 }
 
-std::string RewriteIplLine(const std::string& text, const LineFields& fields, LevelPlan& plan,
-                           std::vector<std::string>& notes) {
+using PathMapper = bool (*)(std::string_view, std::string&);
+
+std::string RewritePathLine(std::string_view name, const std::string& text,
+                            const LineFields& fields, PathMapper map,
+                            std::vector<LevelData>& files, LevelPlan& plan,
+                            std::vector<std::string>& notes) {
     std::string logical;
-    if (!MapIplPath(fields.path, logical)) {
-        notes.push_back("gta.dat IPL " + fields.path + " has no logical path; the line is kept");
+    if (!map(fields.path, logical)) {
+        notes.push_back(std::string(name) + " " + fields.keyword + " " + fields.path +
+                        " has no logical path; the line is kept");
         return text;
     }
-    plan.ipls.push_back({fields.path, logical});
+    files.push_back({fields.path, logical});
     ++plan.rewrittenLines;
     return text.substr(0, fields.pathOffset) + logical +
            text.substr(fields.pathOffset + fields.path.size());
 }
 
-// Returns true when the line names an archive the converter unpacks.
+// COLFILE <slot> <path>: the path starts after the slot number.
+bool SplitColFile(LineFields& fields) {
+    const size_t blank = fields.path.find_first_of(kBlanks);
+    const size_t path = blank == std::string::npos ? std::string::npos
+                                                   : fields.path.find_first_not_of(kBlanks, blank);
+    if (path == std::string::npos) {
+        return false;
+    }
+    fields.pathOffset += path;
+    fields.path.erase(0, path);
+    return true;
+}
+
+// Returns true when the line names an archive the converters unpack.
 bool TakeDataArchive(const LineFields& fields, LevelPlan& plan) {
     const std::string lower = ToLowerAscii(fields.path);
     if (lower == kRecordingArchive) {
         plan.archives.push_back({fields.path, DataArchive::Recordings});
     } else if (lower == kScriptArchive) {
         plan.archives.push_back({fields.path, DataArchive::Scripts});
+    } else if (lower == kCutsceneArchive) {
+        plan.archives.push_back({fields.path, DataArchive::Cutscenes});
     } else {
         return false;
     }
@@ -156,7 +178,22 @@ bool MapIplPath(std::string_view vanillaPath, std::string& logicalPath) {
     return true;
 }
 
-void PlanLevelFile(std::string_view text, LevelPlan& plan, std::vector<std::string>& notes) {
+bool MapCollisionPath(std::string_view vanillaPath, std::string& logicalPath) {
+    const std::vector<std::string> parts = SplitVanillaPath(vanillaPath);
+    if (parts.size() != 3 || ToLowerAscii(parts[0]) != "models" ||
+        ToLowerAscii(parts[1]) != "coll") {
+        return false;
+    }
+    const std::string result = "maps/coll/" + parts[2];
+    if (!IsLogicalPath(result)) {
+        return false;
+    }
+    logicalPath = result;
+    return true;
+}
+
+void PlanLevelFile(std::string_view name, std::string_view text, LevelPlan& plan,
+                   std::vector<std::string>& notes) {
     bool exited = false;
     for (const LevelLine& line : SplitLines(text)) {
         ++plan.lineCount;
@@ -166,9 +203,20 @@ void PlanLevelFile(std::string_view text, LevelPlan& plan, std::vector<std::stri
             if (fields.keyword == "EXIT") {
                 exited = true;
             } else if (fields.keyword == "IPL" && !fields.path.empty()) {
-                output = RewriteIplLine(line.text, fields, plan, notes);
+                output = RewritePathLine(name, line.text, fields, &MapIplPath, plan.ipls, plan,
+                                         notes);
+            } else if (fields.keyword == "IDE" && !fields.path.empty()) {
+                output = RewritePathLine(name, line.text, fields, &MapIplPath, plan.ides, plan,
+                                         notes);
+            } else if (fields.keyword == "COLFILE" && SplitColFile(fields)) {
+                output = RewritePathLine(name, line.text, fields, &MapCollisionPath,
+                                         plan.collisions, plan, notes);
             } else if (fields.keyword == "IMG" && TakeDataArchive(fields, plan)) {
                 continue;
+            } else if (fields.keyword == "IMG" || fields.keyword == "TEXDICTION" ||
+                       fields.keyword == "MODELFILE" || fields.keyword == "HIERFILE") {
+                notes.push_back(std::string(name) + ": " + fields.keyword + " " + fields.path +
+                                " is not converted; the line is kept");
             }
         }
         plan.text += output;

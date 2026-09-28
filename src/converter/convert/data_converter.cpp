@@ -18,8 +18,13 @@
 
 namespace {
 
-constexpr const char* kLevelFile = "data/gta.dat";
-constexpr const char* kLevelOutput = "maps/gta.dat";
+// The level files CGame::Initialise loads, in its order.
+struct LevelFile {
+    const char* source;
+    const char* output;
+};
+constexpr LevelFile kLevelFiles[] = {{"data/default.dat", "maps/default.dat"},
+                                     {"data/gta.dat", "maps/gta.dat"}};
 constexpr const char* kManifestOutput = "maps/streaming.json";
 constexpr const char* kStreamedDirectory = "maps/streamed";
 constexpr std::string_view kStreamSuffix = "_stream";
@@ -33,12 +38,27 @@ constexpr const char* kModelArchives[] = {"models/gta3.img", "models/gta_int.img
 // What CStreaming::LoadCdDirectory registers an IMG entry as.
 enum class Resource { None, StreamedIpl, Nodes, Collision, Recording, Script, Count };
 
-enum class ArchiveRole { Models, Recordings, Scripts };
+// Cutscenes: models\cutscene.img, whose files the cutscene converter writes;
+// only the order of its texture dictionaries is taken from it here.
+enum class ArchiveRole { Models, Recordings, Scripts, Cutscenes };
 
 struct ArchiveSource {
     std::filesystem::path path;
     std::string label;
     ArchiveRole role = ArchiveRole::Models;
+};
+
+// Engine names in the order LoadCdDirectory registers them; the first entry
+// of a name wins, as FindTxdSlot and GetAnimationBlockIndex find it.
+struct NameOrder {
+    std::vector<std::string> names;
+    std::set<std::string> keys;
+
+    void Add(const std::string& name) {
+        if (keys.insert(ToLowerAscii(name)).second) {
+            names.push_back(name);
+        }
+    }
 };
 
 struct DataOutput {
@@ -47,9 +67,13 @@ struct DataOutput {
     // wins, as in the game's streaming directory.
     std::set<std::string> written;
     std::vector<std::string> resources;
+    NameOrder dictionaries;
+    NameOrder animationBlocks;
     std::vector<std::string> notes;
     std::array<size_t, static_cast<size_t>(Resource::Count)> counts{};
     size_t textIpls = 0;
+    size_t objectTypes = 0;
+    size_t levelCollisions = 0;
     size_t unmatchedIpls = 0;
     int failures = 0;
 };
@@ -76,44 +100,50 @@ bool WriteOutput(DataOutput& output, const std::string& logical, const void* dat
     return true;
 }
 
-bool ConvertLevelFile(const std::filesystem::path& gameDir, convert::LevelPlan& plan,
-                      DataOutput& output) {
+bool ConvertLevelFile(const std::filesystem::path& gameDir, const LevelFile& level,
+                      convert::LevelPlan& plan, DataOutput& output) {
     std::vector<uint8_t> bytes;
     std::string error;
-    if (!ReadFileBytes(gameDir / std::filesystem::u8path(kLevelFile), bytes, error)) {
+    if (!ReadFileBytes(gameDir / std::filesystem::u8path(level.source), bytes, error)) {
         ReportError(output, error);
         return false;
     }
     const std::string_view text(reinterpret_cast<const char*>(bytes.data()), bytes.size());
-    convert::PlanLevelFile(text, plan, output.notes);
-    return WriteOutput(output, kLevelOutput, plan.text.data(), plan.text.size());
+    convert::PlanLevelFile(level.source, text, plan, output.notes);
+    std::printf("%s: %zu line(s), %zu path(s) rewritten, %zu IMG line(s) dropped\n",
+                level.output, plan.lineCount, plan.rewrittenLines, plan.droppedLines);
+    return WriteOutput(output, level.output, plan.text.data(), plan.text.size());
 }
 
-void CopyTextIpls(const std::filesystem::path& gameDir, const std::vector<convert::TextIpl>& ipls,
-                  DataOutput& output) {
+// Copies the files level file lines name, unchanged, to their logical paths;
+// returns how many were written.
+size_t CopyLevelData(const std::filesystem::path& gameDir,
+                     const std::vector<convert::LevelData>& files, DataOutput& output) {
     std::vector<uint8_t> bytes;
     std::string error;
-    for (const convert::TextIpl& ipl : ipls) {
-        if (!output.written.insert(ToLowerAscii(ipl.logicalPath)).second) {
-            output.notes.push_back("gta.dat names " + ipl.logicalPath + " more than once");
+    size_t copied = 0;
+    for (const convert::LevelData& file : files) {
+        if (!output.written.insert(ToLowerAscii(file.logicalPath)).second) {
+            output.notes.push_back("the level files name " + file.logicalPath + " more than once");
             continue;
         }
-        if (!ReadFileBytes(gameDir / std::filesystem::u8path(ipl.vanillaPath), bytes, error)) {
+        if (!ReadFileBytes(gameDir / std::filesystem::u8path(file.vanillaPath), bytes, error)) {
             ReportError(output, error);
             continue;
         }
-        if (WriteOutput(output, ipl.logicalPath, bytes.data(), bytes.size())) {
-            ++output.textIpls;
+        if (WriteOutput(output, file.logicalPath, bytes.data(), bytes.size())) {
+            ++copied;
         }
     }
+    return copied;
 }
 
 // Directory of every text IPL by lower-case file stem. The game relates a
 // binary IPL named <stem>_stream<N> to the text IPL of that stem
 // (CIplStore::SetupRelatedIpls), so the binary file is placed next to it.
-std::map<std::string, std::string> TextIplDirectories(const std::vector<convert::TextIpl>& ipls) {
+std::map<std::string, std::string> TextIplDirectories(const std::vector<convert::LevelData>& ipls) {
     std::map<std::string, std::string> directories;
-    for (const convert::TextIpl& ipl : ipls) {
+    for (const convert::LevelData& ipl : ipls) {
         const size_t slash = ipl.logicalPath.rfind('/');
         std::string stem;
         std::string extension;
@@ -178,6 +208,22 @@ Resource PlaceEntry(const ArchiveSource& source, const std::string& name,
     return Resource::None;
 }
 
+// Texture dictionaries and animation blocks get their slots in the order the
+// IMG directories list them (after the IDE files have added theirs), and
+// saves store resource flags by slot, so the order is kept for the loader.
+void RecordOrder(const ArchiveSource& source, const std::string& name, DataOutput& output) {
+    const size_t dot = name.rfind('.');
+    if (dot == std::string::npos) {
+        return;
+    }
+    const std::string extension = ToLowerAscii(std::string_view(name).substr(dot + 1));
+    if (extension == "txd") {
+        output.dictionaries.Add(name.substr(0, dot));
+    } else if (extension == "ifp" && source.role == ArchiveRole::Models) {
+        output.animationBlocks.Add(name.substr(0, dot));
+    }
+}
+
 void ConvertArchive(const ArchiveSource& source,
                     const std::map<std::string, std::string>& directories, DataOutput& output) {
     ImgArchive archive;
@@ -188,6 +234,10 @@ void ConvertArchive(const ArchiveSource& source,
     }
     std::vector<uint8_t> bytes;
     for (const ImgEntry& entry : archive.Entries()) {
+        RecordOrder(source, entry.name, output);
+        if (source.role == ArchiveRole::Cutscenes) {
+            continue;
+        }
         std::string logical;
         const Resource kind = PlaceEntry(source, entry.name, directories, output, logical);
         if (kind == Resource::None) {
@@ -236,11 +286,16 @@ void ConvertDataArchives(const std::filesystem::path& gameDir,
     bool recordings = false;
     bool scripts = false;
     for (const convert::DataImg& archive : archives) {
-        const bool isRecordings = archive.kind == convert::DataArchive::Recordings;
-        recordings = recordings || isRecordings;
-        scripts = scripts || !isRecordings;
+        ArchiveRole role = ArchiveRole::Cutscenes;
+        if (archive.kind == convert::DataArchive::Recordings) {
+            role = ArchiveRole::Recordings;
+            recordings = true;
+        } else if (archive.kind == convert::DataArchive::Scripts) {
+            role = ArchiveRole::Scripts;
+            scripts = true;
+        }
         ConvertArchive({gameDir / std::filesystem::u8path(archive.vanillaPath), archive.vanillaPath,
-                        isRecordings ? ArchiveRole::Recordings : ArchiveRole::Scripts},
+                        role},
                        directories, output);
     }
     if (!recordings) {
@@ -260,28 +315,42 @@ void WriteManifest(DataOutput& output) {
         json.String(resource);
     }
     json.EndArray();
+    json.BeginArrayField("textureDictionaries");
+    for (const std::string& name : output.dictionaries.names) {
+        json.String(name);
+    }
+    json.EndArray();
+    json.BeginArrayField("animationBlocks");
+    for (const std::string& name : output.animationBlocks.names) {
+        json.String(name);
+    }
+    json.EndArray();
     json.EndObject();
     WriteOutput(output, kManifestOutput, json.Text().data(), json.Text().size());
 }
 
-void PrintSummary(const convert::LevelPlan& plan, const std::string& iplSources,
-                  const DataOutput& output) {
+void PrintSummary(const std::string& iplSources, const DataOutput& output) {
     const auto count = [&output](Resource kind) {
         return output.counts[static_cast<size_t>(kind)];
     };
-    std::printf("maps: %zu text IPL file(s)\n", output.textIpls);
-    std::printf("%s: %zu line(s), %zu IPL path(s) rewritten, %zu IMG line(s) dropped\n",
-                kLevelOutput, plan.lineCount, plan.rewrittenLines, plan.droppedLines);
+    std::printf("maps: %zu text IPL file(s), %zu object type file(s), %zu collision file(s)\n",
+                output.textIpls, output.objectTypes, output.levelCollisions);
     std::printf("maps: %zu binary IPL(s) (%s), %zu in %s\n", count(Resource::StreamedIpl),
                 iplSources.c_str(), output.unmatchedIpls, kStreamedDirectory);
     std::printf("paths: %zu node file(s)\n", count(Resource::Nodes));
     std::printf("collision: %zu file(s)\n", count(Resource::Collision));
     std::printf("recordings: %zu file(s)\n", count(Resource::Recording));
     std::printf("scripts: %zu file(s)\n", count(Resource::Script));
-    std::printf("%s: %zu resource(s)\n", kManifestOutput, output.resources.size());
+    std::printf("%s: %zu resource(s), %zu texture dictionaries, %zu animation blocks\n",
+                kManifestOutput, output.resources.size(), output.dictionaries.names.size(),
+                output.animationBlocks.names.size());
     for (const std::string& note : output.notes) {
         std::printf("  note: %s\n", note.c_str());
     }
+}
+
+void Append(std::vector<convert::LevelData>& to, const std::vector<convert::LevelData>& from) {
+    to.insert(to.end(), from.begin(), from.end());
 }
 
 }
@@ -289,16 +358,27 @@ void PrintSummary(const convert::LevelPlan& plan, const std::string& iplSources,
 int RunConvertData(const std::filesystem::path& gameDir, const std::filesystem::path& outDir) {
     DataOutput output;
     output.outDir = outDir;
-    output.written = {kLevelOutput, kManifestOutput};
+    output.written = {kManifestOutput};
     convert::LevelPlan plan;
-    if (!ConvertLevelFile(gameDir, plan, output)) {
-        return 1;
+    for (const LevelFile& level : kLevelFiles) {
+        output.written.insert(level.output);
+        convert::LevelPlan levelPlan;
+        if (!ConvertLevelFile(gameDir, level, levelPlan, output)) {
+            return 1;
+        }
+        Append(plan.ipls, levelPlan.ipls);
+        Append(plan.ides, levelPlan.ides);
+        Append(plan.collisions, levelPlan.collisions);
+        plan.archives.insert(plan.archives.end(), levelPlan.archives.begin(),
+                             levelPlan.archives.end());
     }
-    CopyTextIpls(gameDir, plan.ipls, output);
+    output.textIpls = CopyLevelData(gameDir, plan.ipls, output);
+    output.objectTypes = CopyLevelData(gameDir, plan.ides, output);
+    output.levelCollisions = CopyLevelData(gameDir, plan.collisions, output);
     const std::map<std::string, std::string> directories = TextIplDirectories(plan.ipls);
     const std::string iplSources = ConvertModelArchives(gameDir, directories, output);
     ConvertDataArchives(gameDir, plan.archives, directories, output);
     WriteManifest(output);
-    PrintSummary(plan, iplSources, output);
+    PrintSummary(iplSources, output);
     return output.failures == 0 ? 0 : 1;
 }

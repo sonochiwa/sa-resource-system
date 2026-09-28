@@ -42,11 +42,12 @@
 // files, the manifest and the texture cache with the TXD. For objects and
 // weapons it also compares the 2dfx, breakable data and the IDE fields.
 //
-// convert-data copies the map, path node, collision, car recording and script
-// files the game loads from data\gta.dat or streams from IMG archives unchanged
-// into the folder layout of the virtual file system, rewrites gta.dat to name
-// them by logical path, and records the order the game registers the streamed
-// ones in.
+// convert-data copies the map, object type, path node, collision, car
+// recording and script files the game loads from data\default.dat and
+// data\gta.dat or streams from IMG archives unchanged into the folder layout
+// of the virtual file system, rewrites both level files to name them by
+// logical path, and records the order the game registers the streamed files,
+// texture dictionaries and animation blocks in.
 //
 // validate checks content made for the format, a mod folder, a zip, one
 // asset or one glb, without the game: asset.json against the embedded

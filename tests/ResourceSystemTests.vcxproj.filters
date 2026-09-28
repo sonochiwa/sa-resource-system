@@ -31,6 +31,9 @@
     <Filter Include="src\converter">
       <UniqueIdentifier>{3F7A2C91-5B64-4E08-9D1A-6C2E8B4F7A15}</UniqueIdentifier>
     </Filter>
+    <Filter Include="src\converter\convert">
+      <UniqueIdentifier>{9F2D6B41-7E3A-4C18-B5D0-2A8C4E6F1B73}</UniqueIdentifier>
+    </Filter>
     <Filter Include="src\converter\validate">
       <UniqueIdentifier>{8E1D4B72-9C35-4A6F-B2E0-1D7F3A9C5B48}</UniqueIdentifier>
     </Filter>
@@ -60,6 +63,7 @@
     <ClCompile Include="anim_tests.cpp" />
     <ClCompile Include="audit_tests.cpp" />
     <ClCompile Include="collision_tests.cpp" />
+    <ClCompile Include="data_tests.cpp" />
     <ClCompile Include="clothes_tests.cpp" />
     <ClCompile Include="ResourceSystemTests.cpp" />
     <ClCompile Include="ped_tests.cpp" />
@@ -252,6 +256,12 @@
     <ClCompile Include="..\src\collision\col_entry.cpp">
       <Filter>src\collision</Filter>
     </ClCompile>
+    <ClCompile Include="..\src\converter\ascii_text.cpp">
+      <Filter>src\converter</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\converter\convert\level_file.cpp">
+      <Filter>src\converter\convert</Filter>
+    </ClCompile>
     <ClCompile Include="..\src\core\file.cpp">
       <Filter>src\core</Filter>
     </ClCompile>
@@ -272,9 +282,16 @@
     <ClInclude Include="..\src\autotest\legacy_files.h">
       <Filter>src\autotest</Filter>
     </ClInclude>
+    <ClInclude Include="..\src\converter\ascii_text.h">
+      <Filter>src\converter</Filter>
+    </ClInclude>
+    <ClInclude Include="..\src\converter\convert\level_file.h">
+      <Filter>src\converter\convert</Filter>
+    </ClInclude>
     <ClInclude Include="anim_tests.h" />
     <ClInclude Include="audit_tests.h" />
     <ClInclude Include="collision_tests.h" />
+    <ClInclude Include="data_tests.h" />
     <ClInclude Include="clothes_tests.h" />
     <ClInclude Include="ped_tests.h" />
     <ClInclude Include="registry_tests.h" />
