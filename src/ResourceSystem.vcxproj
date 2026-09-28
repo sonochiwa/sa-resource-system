@@ -248,6 +248,7 @@
     <ClCompile Include="vfs\content_index.cpp" />
     <ClCompile Include="vfs\data_binding.cpp" />
     <ClCompile Include="vfs\file_index.cpp" />
+    <ClCompile Include="vfs\image_list.cpp" />
     <ClCompile Include="vfs\index_cache.cpp" />
     <ClCompile Include="vfs\layers.cpp" />
     <ClCompile Include="vfs\logical_path.cpp" />
@@ -432,6 +433,7 @@
     <ClInclude Include="vfs\content_index.h" />
     <ClInclude Include="vfs\data_binding.h" />
     <ClInclude Include="vfs\file_index.h" />
+    <ClInclude Include="vfs\image_list.h" />
     <ClInclude Include="vfs\index_cache.h" />
     <ClInclude Include="vfs\layers.h" />
     <ClInclude Include="vfs\logical_path.h" />

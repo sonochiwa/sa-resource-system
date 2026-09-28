@@ -466,6 +466,9 @@
     <ClCompile Include="vfs\file_index.cpp">
       <Filter>vfs</Filter>
     </ClCompile>
+    <ClCompile Include="vfs\image_list.cpp">
+      <Filter>vfs</Filter>
+    </ClCompile>
     <ClCompile Include="vfs\index_cache.cpp">
       <Filter>vfs</Filter>
     </ClCompile>
@@ -948,6 +951,9 @@
       <Filter>vfs</Filter>
     </ClInclude>
     <ClInclude Include="vfs\file_index.h">
+      <Filter>vfs</Filter>
+    </ClInclude>
+    <ClInclude Include="vfs\image_list.h">
       <Filter>vfs</Filter>
     </ClInclude>
     <ClInclude Include="vfs\index_cache.h">

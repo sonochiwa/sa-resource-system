@@ -43,6 +43,11 @@ inline constexpr PatternSite kMatchAllModelStrings = {
 // only caller is CStreaming::Init2, which sizes the streaming buffer next.
 inline constexpr PatternSite kLoadCdDirectory = {"CStreaming::LoadCdDirectory", 0x5B82C0,
                                                  "83 C8 FF A3 90 4C 8E 00|E9 ?? ?? ?? ??"};
+// CStreaming::InitImageList(): clears CStreaming::ms_files and adds
+// MODELS\GTA3.IMG and MODELS\GTA_INT.IMG, which opens both archives. Runs
+// in CGame::Init1, before LoadLevel. mov eax,8E4904h
+inline constexpr PatternSite kInitImageList = {"CStreaming::InitImageList", 0x4083C0,
+                                               "B8 04 49 8E 00 EB 09|E9 ?? ?? ?? ??"};
 // CdStreamRead(int32 channel, void* buffer, uint32 position, int32 sectors):
 // a jump into the relocated Hoodlum body.
 inline constexpr PatternSite kCdStreamRead = {"CdStreamRead", 0x406A20, "E9 ?? ?? ?? ??"};
