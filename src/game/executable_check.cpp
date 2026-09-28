@@ -11,7 +11,17 @@ namespace {
 
 constexpr uintptr_t kImageBase = 0x400000;
 
-bool MatchesPeIdentity() {
+bool VerifyAll(const core::CodeSite* sites, size_t count) {
+    bool allMatch = true;
+    for (size_t i = 0; i < count; ++i) {
+        allMatch = core::VerifySite(sites[i]) && allMatch;
+    }
+    return allMatch;
+}
+
+}  // namespace
+
+bool IsGameExecutable() {
     const auto base = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
     if (base != kImageBase || !core::IsReadable(base, sizeof(IMAGE_DOS_HEADER))) {
         return false;
@@ -28,18 +38,8 @@ bool MatchesPeIdentity() {
            nt->OptionalHeader.SizeOfImage == kSizeOfImage;
 }
 
-bool VerifyAll(const core::CodeSite* sites, size_t count) {
-    bool allMatch = true;
-    for (size_t i = 0; i < count; ++i) {
-        allMatch = core::VerifySite(sites[i]) && allMatch;
-    }
-    return allMatch;
-}
-
-}  // namespace
-
 bool VerifyExecutable() {
-    if (!MatchesPeIdentity()) {
+    if (!IsGameExecutable()) {
         core::Log("gta_sa.exe is not GTA San Andreas 1.0 US; the plugin stays inactive");
         return false;
     }

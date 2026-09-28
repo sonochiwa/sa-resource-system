@@ -201,10 +201,10 @@ bool CreateContentHooks(bool& streamed) {
 DWORD WINAPI Initialize(LPVOID) {
     const bool vanilla = core::kDebugBuild && core::EnvironmentFlag(kVanillaSwitch);
     core::OpenLog(LogName(vanilla).c_str());
+    vfs::LogStreamProbe();
     if (!game::VerifyExecutable()) {
         return 0;
     }
-    vfs::RedirectStreamProbe();
     if (!core::InitializeHooks()) {
         return 0;
     }
@@ -269,6 +269,10 @@ BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID) {
     if (reason == DLL_PROCESS_ATTACH) {
         core::SetSelfModule(instance);
         DisableThreadLibraryCalls(instance);
+        // The one patch made under the loader lock: the main thread reaches
+        // CdStreamInit before a busy machine runs the initialization thread,
+        // and a probe of the missing archive hangs the game.
+        vfs::RedirectStreamProbe();
         const HANDLE thread = CreateThread(nullptr, 0, Initialize, nullptr, 0, nullptr);
         if (thread) {
             CloseHandle(thread);

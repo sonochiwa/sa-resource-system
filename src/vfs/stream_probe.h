@@ -1,15 +1,21 @@
 #pragma once
 
-// CdStreamInit runs before RenderWare starts and opens MODELS\GTA3.IMG only
-// to read one sector and learn whether overlapped reads work. The probe is
-// pointed at the plugin's own file, so the game opens no IMG archive for it.
-// When the plugin starts too late for that and the archive is gone, the
-// probe fails and the game turns overlapped reads off; the streaming setup
-// turns them back on before the first image opens.
+// CdStreamInit, early in WinMain, opens MODELS\GTA3.IMG only to read one
+// sector and learn whether overlapped reads work. The probe is pointed at the
+// plugin's own file, so the game opens no IMG archive for it. A probe that
+// still reads a missing archive never returns: CdStreamSync waits on the
+// failed read forever, before the game has a window. The main thread gets
+// there a few milliseconds after the ASI loader has loaded the plugins, sooner
+// than a busy machine schedules a new thread, so the redirect is made from
+// DllMain.
 namespace vfs {
 
-// Runs first on the initialization thread, before anything slow.
+// Called from DllMain: a byte-checked store of one operand, with nothing that
+// takes a lock, loads a module or logs.
 void RedirectStreamProbe();
+
+// Logs what RedirectStreamProbe did, once the log is open.
+void LogStreamProbe();
 
 // Undoes the effect of a probe that failed; call before any streaming image
 // is opened. Handles opened meanwhile without the flag still read, since
