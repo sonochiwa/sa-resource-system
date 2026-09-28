@@ -535,6 +535,9 @@
     <ClCompile Include="cutscene\named_models.cpp">
       <Filter>cutscene</Filter>
     </ClCompile>
+    <ClCompile Include="cutscene\named_record.cpp">
+      <Filter>cutscene</Filter>
+    </ClCompile>
     <ClCompile Include="cook\asset_stamps.cpp">
       <Filter>cook</Filter>
     </ClCompile>
@@ -1029,6 +1032,9 @@
       <Filter>cutscene</Filter>
     </ClInclude>
     <ClInclude Include="cutscene\named_models.h">
+      <Filter>cutscene</Filter>
+    </ClInclude>
+    <ClInclude Include="cutscene\named_record.h">
       <Filter>cutscene</Filter>
     </ClInclude>
     <ClInclude Include="cook\asset_stamps.h">

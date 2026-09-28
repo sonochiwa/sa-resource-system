@@ -25,10 +25,12 @@ namespace {
 
 std::set<int32_t> g_loadedFromAsset;
 
+}  // namespace
+
 // One skinned atomic on the frame of its nearest joint, with the stock
 // hierarchy's HAnim data on the frames.
-bool PlanRecord(const model::GltfDocument& document, const std::string& modelName,
-                model::ClumpRecord& record, std::string& error) {
+bool PlanPedRecord(const model::GltfDocument& document, const std::string& modelName,
+                   model::ClumpRecord& record, std::string& error) {
     SkeletonPlan plan;
     if (!PlanSkeleton(document, modelName, plan, error)) {
         return false;
@@ -54,6 +56,8 @@ bool PlanRecord(const model::GltfDocument& document, const std::string& modelNam
     return true;
 }
 
+namespace {
+
 // The record of a model: from its cooked file when the stream holds one, else
 // planned from the glb (its streamed copy, or the file).
 bool ReadRecord(const vfs::PedAsset& asset, game::RwStream* stream, model::ClumpRecord& record,
@@ -77,7 +81,7 @@ bool ReadRecord(const vfs::PedAsset& asset, game::RwStream* stream, model::Clump
     const model::GlbView glb =
         cook::IsCooked(data, size) ? model::GlbView{} : model::GlbInBuffer(data, size);
     return document.Load(asset.glbPath, error, glb) &&
-           PlanRecord(document, asset.modelName, record, error);
+           PlanPedRecord(document, asset.modelName, record, error);
 }
 
 }  // namespace
@@ -115,26 +119,6 @@ bool LoadClump(game::RwStream* stream, int32_t modelId) {
     g_loadedFromAsset.insert(modelId);
     core::Log("%s: model %d loaded from %s", asset->modelName.c_str(), modelId,
               core::Narrow(asset->glbPath).c_str());
-    return true;
-}
-
-bool LoadPedClump(const std::wstring& glbPath, const std::string& modelName, int32_t modelId,
-                  std::string& error) {
-    g_loadedFromAsset.erase(modelId);
-    void* modelInfo = game::ModelInfo(modelId);
-    model::GltfDocument document;
-    model::ClumpRecord record;
-    game::RpClump* clump = modelInfo && document.Load(glbPath, error) &&
-                                   PlanRecord(document, modelName, record, error)
-                               ? model::CreateClumpFromRecord(record, error)
-                               : nullptr;
-    if (!clump) {
-        return false;
-    }
-    game::SetModelClump(modelInfo, clump);
-    g_loadedFromAsset.insert(modelId);
-    core::Log("%s: model %d loaded from %s", modelName.c_str(), modelId,
-              core::Narrow(glbPath).c_str());
     return true;
 }
 
@@ -176,7 +160,7 @@ std::vector<uint8_t> CookModel(int32_t modelId) {
     model::ClumpRecord record;
     std::string error;
     if (!document.Load(asset->glbPath, error) ||
-        !PlanRecord(document, asset->modelName, record, error)) {
+        !PlanPedRecord(document, asset->modelName, record, error)) {
         return {};
     }
     std::vector<uint8_t> bytes;

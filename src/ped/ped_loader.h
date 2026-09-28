@@ -1,6 +1,7 @@
 #pragma once
 
 #include "game/rw_types.h"
+#include "model/clump_record.h"
 #include "model/gltf_document.h"
 
 #include <cstdint>
@@ -16,11 +17,11 @@ namespace ped {
 // caller can load the DFF as usual.
 bool LoadClump(game::RwStream* stream, int32_t modelId);
 
-// Builds a ped glb for a ped model info (a special character loaded by name)
-// and hands it to SetClump. False with the reason when the glb does not load
-// or lacks the stock skeleton.
-bool LoadPedClump(const std::wstring& glbPath, const std::string& modelName, int32_t modelId,
-                  std::string& error);
+// Plans the clump of a ped glb: one skinned atomic with the stock frames and
+// HAnim hierarchy (a special character loaded by name uses it too). False
+// with the reason when the glb lacks the stock skeleton.
+bool PlanPedRecord(const model::GltfDocument& document, const std::string& modelName,
+                   model::ClumpRecord& record, std::string& error);
 
 // The TXD file of a ped asset's TXD slot, built from the glb's images and the
 // loose PNG files beside it; empty for other slots and on failure. The glb is

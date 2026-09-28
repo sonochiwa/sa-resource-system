@@ -4,12 +4,12 @@
 #include "cook/cook_store.h"
 #include "core/log.h"
 #include "core/module.h"
-#include "cutscene/clump_loader.h"
+#include "cutscene/named_record.h"
 #include "game/cutscene_addresses.h"
 #include "game/game_api.h"
 #include "game/loader_addresses.h"
+#include "model/clump_record.h"
 #include "model/gltf_document.h"
-#include "ped/ped_loader.h"
 #include "texture/txd_builder.h"
 #include "vfs/content_index.h"
 #include "vfs/virtual_image.h"
@@ -27,7 +27,11 @@ using NameFunction = int32_t(__cdecl*)(const char*);
 
 // The cooked file of a named asset's dictionary: its TXD, built without the
 // uri images a ped or vehicle dictionary of the same asset would hold.
-constexpr char kCookSuffix[] = "named.txd";
+constexpr char kTxdSuffix[] = "named.txd";
+// The cooked record of the model in the layout its slot takes
+// (named_record.h).
+constexpr char kPedSuffix[] = "named.ped";
+constexpr char kClumpSuffix[] = "named.dff";
 
 // CDirectory::DirectoryInfo.
 struct DirectoryEntry {
@@ -41,17 +45,26 @@ static_assert(sizeof(DirectoryEntry) == 0x20);
 struct NamedModel {
     const registry::Asset* asset;
     int32_t txdSlot;
+    // The record is cooked in the ped loader's layout: a ped asset, which
+    // the game loads into a ped slot.
+    bool asPed;
 };
 
 std::vector<NamedModel> g_models;
-// By lower-case glb path and by texture dictionary slot.
-std::map<std::wstring, size_t> g_byGlb;
+// By lower-case path of the file bound (the cooked record or the glb) and
+// by texture dictionary slot.
+std::map<std::wstring, size_t> g_byFile;
 std::map<int32_t, size_t> g_byTxd;
 std::set<int32_t> g_loadedByName;
 // Entries of the extra-objects directory once it outgrew the game's array.
 std::vector<DirectoryEntry> g_entries;
 
-std::wstring GlbKey(const std::wstring& path) {
+// The cook store's ID of a model's record (cook_store.h): -2, -3, ...
+int32_t CookId(size_t index) {
+    return -2 - static_cast<int32_t>(index);
+}
+
+std::wstring FileKey(const std::wstring& path) {
     std::wstring key = path;
     std::transform(key.begin(), key.end(), key.begin(), [](wchar_t c) {
         return c >= L'A' && c <= L'Z' ? static_cast<wchar_t>(c - L'A' + L'a') : c;
@@ -116,7 +129,8 @@ bool IsNamedModel(const registry::Asset& asset) {
            (asset.type == registry::AssetType::kPed || asset.type == registry::AssetType::kClump);
 }
 
-// The named asset whose glb the model's streaming resource reads, or nullptr.
+// The named asset whose file the model's streaming resource reads, or
+// nullptr.
 const NamedModel* ModelOfResource(int32_t modelId) {
     if (modelId < 0 || modelId >= game::kStreamingInfoCount) {
         return nullptr;
@@ -128,8 +142,8 @@ const NamedModel* ModelOfResource(int32_t modelId) {
     }
     const vfs::StreamedFile* file =
         vfs::FileAt(*reinterpret_cast<const uint32_t*>(info + game::kInfoCdPosition));
-    const auto found = file ? g_byGlb.find(GlbKey(file->physical)) : g_byGlb.end();
-    return found != g_byGlb.end() ? &g_models[found->second] : nullptr;
+    const auto found = file ? g_byFile.find(FileKey(file->physical)) : g_byFile.end();
+    return found != g_byFile.end() ? &g_models[found->second] : nullptr;
 }
 
 // The streamed model IMG entries the directory still names.
@@ -151,8 +165,8 @@ size_t ArchiveEntries(uint8_t* directory) {
 void BindDictionary(const registry::Content& content, const registry::Asset& asset,
                     int32_t txd) {
     const int32_t id = game::kTxdBase + txd;
-    const std::string name = cook::AssetCookName(asset, kCookSuffix);
-    const uint64_t stamp = cook::AssetStamp(content, asset, kCookSuffix, true);
+    const std::string name = cook::AssetCookName(asset, kTxdSuffix);
+    const uint64_t stamp = cook::AssetStamp(content, asset, kTxdSuffix, true);
     cook::CookedFile cooked;
     const bool bound = cook::Find(name, stamp, cooked)
                            ? vfs::BindFile(id, cooked.path, cooked.size) != 0
@@ -160,6 +174,26 @@ void BindDictionary(const registry::Content& content, const registry::Asset& ass
     if (bound) {
         cook::SetTarget(id, name, stamp);
     }
+}
+
+// Adds the model's cooked record to the virtual image when it is current,
+// else its glb, whose loader then cooks it; the record's target takes the
+// model's cook ID. Returns the CD offset, or UINT32_MAX.
+uint32_t AddModelFile(const registry::Content& content, const registry::Asset& asset,
+                      bool asPed, int32_t cookId, uint32_t& sectors, std::wstring& path) {
+    const char* suffix = asPed ? kPedSuffix : kClumpSuffix;
+    const std::string name = cook::AssetCookName(asset, suffix);
+    const uint64_t stamp = cook::AssetStamp(content, asset, suffix, false);
+    cook::CookedFile cooked;
+    if (!cook::Find(name, stamp, cooked)) {
+        cooked = {asset.glbPath, asset.glbSize};
+    }
+    const uint32_t offset = vfs::AddFile(cooked.path, cooked.size, sectors);
+    if (offset != UINT32_MAX) {
+        cook::SetTarget(cookId, name, stamp);
+        path = cooked.path;
+    }
+    return offset;
 }
 
 }  // namespace
@@ -178,8 +212,11 @@ size_t BindNamedModels(const registry::Content& content) {
     Reserve(directory, assets.size());
     size_t replaced = 0;
     for (const registry::Asset* asset : assets) {
+        const bool asPed = asset->type == registry::AssetType::kPed;
         uint32_t sectors = 0;
-        const uint32_t offset = vfs::AddFile(asset->glbPath, asset->glbSize, sectors);
+        std::wstring path;
+        const uint32_t offset =
+            AddModelFile(content, *asset, asPed, CookId(g_models.size()), sectors, path);
         const int32_t txd = offset != UINT32_MAX ? DictionarySlot(asset->modelName) : -1;
         if (txd < 0) {
             core::Log("cutscene: %s cannot be bound; the game loads it by name from the IMG "
@@ -192,9 +229,9 @@ size_t BindNamedModels(const registry::Content& content) {
                                 offset;
         replaced += SetEntry(directory, asset->modelName, tagged, sectors) ? 1 : 0;
         BindDictionary(content, *asset, txd);
-        g_byGlb[GlbKey(asset->glbPath)] = g_models.size();
+        g_byFile[FileKey(path)] = g_models.size();
         g_byTxd[txd] = g_models.size();
-        g_models.push_back({asset, txd});
+        g_models.push_back({asset, txd, asPed});
     }
     const size_t archived = ArchiveEntries(directory);
     core::Log("cutscene: %u models loaded by name from the content (%u replace IMG entries); "
@@ -212,37 +249,36 @@ bool LoadNamedClump(game::RwStream* stream, int32_t modelId) {
         return false;
     }
     const registry::Asset& asset = *named->asset;
+    const bool asPed = game::IsPedModel(modelInfo) && asset.type == registry::AssetType::kPed;
+    model::ClumpRecord record;
+    bool cooked = false;
     std::string error;
-    bool loaded = false;
-    if (game::IsPedModel(modelInfo) && asset.type == registry::AssetType::kPed) {
-        loaded = ped::LoadPedClump(asset.glbPath, asset.modelName, modelId, error);
-        if (!loaded) {
-            // The special character's joints keep the glb's order instead of
-            // the stock one, as its DFF gave them.
-            core::Log("%s: %s; built as a clump", asset.modelName.c_str(), error.c_str());
-            error.clear();
-        }
-    }
-    if (!loaded) {
-        model::GltfDocument document;
-        game::RpClump* clump = nullptr;
-        if (document.Load(asset.glbPath, error)) {
-            clump = BuildNamedClump(document, error);
-        }
-        if (clump) {
-            game::SetModelClump(modelInfo, clump);
-            loaded = true;
-            core::Log("%s: model %d loaded by name from %s", asset.modelName.c_str(), modelId,
-                      core::Narrow(asset.glbPath).c_str());
-        }
-    }
-    if (!loaded) {
+    game::RpClump* clump = BuildNamedModel(asset, asPed, stream, record, cooked, error);
+    if (!clump) {
         core::Log("%s: model %d: %s; the model stays unloaded", asset.modelName.c_str(), modelId,
                   error.c_str());
         return false;
     }
+    // A model loaded into a slot of the other layout keeps its record out of
+    // the store.
+    if (!cooked && asPed == named->asPed) {
+        cook::SaveTarget(CookId(static_cast<size_t>(named - g_models.data())),
+                         CookedNamedRecord(asPed, record));
+    }
+    game::SetModelClump(modelInfo, clump);
     g_loadedByName.insert(modelId);
+    core::Log("%s: model %d loaded by name from %s", asset.modelName.c_str(), modelId,
+              core::Narrow(asset.glbPath).c_str());
     return true;
+}
+
+std::vector<uint8_t> CookNamedModel(int32_t cookId) {
+    const size_t index = static_cast<size_t>(-2 - static_cast<int64_t>(cookId));
+    if (cookId > -2 || index >= g_models.size()) {
+        return {};
+    }
+    const NamedModel& named = g_models[index];
+    return CookNamedRecord(*named.asset, named.asPed);
 }
 
 std::vector<uint8_t> BuildNamedTxd(int32_t txdIndex) {

@@ -188,9 +188,13 @@ bool LoadDictionary(int32_t index, game::RwStream* stream, LoadTxdFn load) {
 }
 
 // The background cooker's builder: what the loader of the resource would
-// cook after building it from content.
+// cook after building it from content. Models loaded by name have negative
+// IDs (cook_store.h).
 std::vector<uint8_t> CookResource(int32_t streamingId) {
     std::vector<uint8_t> file;
+    if (streamingId < 0) {
+        return cutscene::CookNamedModel(streamingId);
+    }
     if (streamingId < game::kTxdStreamingBase) {
         file = vehicle::CookModel(streamingId);
         file = file.empty() ? ped::CookModel(streamingId) : file;

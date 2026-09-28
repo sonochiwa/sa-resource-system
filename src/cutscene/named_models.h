@@ -17,15 +17,21 @@ namespace cutscene {
 
 // Runs in the LoadCdDirectory hook after the IMG pass: every served
 // loadedByName ped or clump gets an extra-objects entry of its name bound
-// to its glb in the virtual image, replacing an IMG entry of that name, and
-// a texture dictionary slot of its name bound to its cooked file or to the
-// same glb. Returns the number of models bound.
+// to its cooked record or its glb in the virtual image, replacing an IMG
+// entry of that name, and a texture dictionary slot of its name bound to its
+// cooked file or to the same glb. Returns the number of models bound.
 size_t BindNamedModels(const registry::Content& content);
 
-// Builds the model when its streaming resource is the glb of a named asset:
-// a ped model info through the ped loader, anything else as a clump
-// (format.md 6.4). False for other models, and when the glb fails (logged).
+// Builds the model when its streaming resource is the cooked record or the
+// glb of a named asset: a ped model info through the ped loader, anything
+// else as a clump (format.md 6.4, named_record.h). A model built from the
+// glb is cooked for the next start. False for other models, and when the glb
+// fails (logged).
 bool LoadNamedClump(game::RwStream* stream, int32_t modelId);
+
+// The cooked record of the named model with the cook store ID (-2 for the
+// first), built off the main thread; empty for other IDs.
+std::vector<uint8_t> CookNamedModel(int32_t cookId);
 
 // The TXD file of a named asset's dictionary slot; empty for other slots.
 std::vector<uint8_t> BuildNamedTxd(int32_t txdIndex);

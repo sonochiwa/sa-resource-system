@@ -289,6 +289,7 @@
     <ClCompile Include="cutscene\clump_plan.cpp" />
     <ClCompile Include="cutscene\cutscene_files.cpp" />
     <ClCompile Include="cutscene\named_models.cpp" />
+    <ClCompile Include="cutscene\named_record.cpp" />
     <ClCompile Include="cook\asset_stamps.cpp" />
     <ClCompile Include="cook\background_cook.cpp" />
     <ClCompile Include="cook\cook_store.cpp" />
@@ -457,6 +458,7 @@
     <ClInclude Include="cutscene\clump_plan.h" />
     <ClInclude Include="cutscene\cutscene_files.h" />
     <ClInclude Include="cutscene\named_models.h" />
+    <ClInclude Include="cutscene\named_record.h" />
     <ClInclude Include="cook\asset_stamps.h" />
     <ClInclude Include="cook\background_cook.h" />
     <ClInclude Include="cook\cook_store.h" />
