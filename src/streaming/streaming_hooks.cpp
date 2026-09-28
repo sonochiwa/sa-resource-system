@@ -108,7 +108,7 @@ bool InstallDictionary(int32_t index) {
 
 bool LoadServedClump(game::RwStream* stream, int32_t id) {
     return vehicle::LoadClump(stream, id) || ped::LoadClump(stream, id) ||
-           clothes::LoadClump(stream, id, g_loadClumpFile) || object::LoadClumpModel(id);
+           clothes::LoadClump(stream, id) || object::LoadClumpModel(id);
 }
 
 // A glb that cannot be built falls back to the lower layers' copies, then to
