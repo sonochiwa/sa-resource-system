@@ -17,11 +17,12 @@ struct IdRange {
 };
 
 // Runs of IDs no vanilla IDE uses (research over the 57 IDEs of default.dat
-// and gta.dat): the block above the highest vanilla ID first, then the gaps
-// from the largest down.
+// and gta.dat): the largest gap first, then the other gaps in ascending
+// order. SA-MP places its own objects at 18631-19999, so the block above the
+// highest vanilla ID comes last.
 constexpr IdRange kFreeRanges[] = {
-    {18631, 19999}, {11682, 12799}, {15065, 15999}, {13891, 14382},
-    {6526, 6862},   {16791, 16999}, {14904, 15024}, {18113, 18199},
+    {11682, 12799}, {6526, 6862},   {13891, 14382}, {14904, 15024},
+    {15065, 15999}, {16791, 16999}, {18113, 18199}, {18631, 19999},
 };
 
 constexpr int32_t kLastReservedLowId = 999;
