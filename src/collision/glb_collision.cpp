@@ -97,7 +97,7 @@ bool AddPrimitive(const cgltf_primitive& primitive, const model::Mat4& world, Fa
             model::Vec3 point{};
             cgltf_accessor_read_float(positions, i, &point.x, 3);
             std::array<int16_t, 3> vertex{};
-            if (!FixedPoint(model::TransformPoint(world, point), vertex)) {
+            if (!FixedPoint(model::TransformPoint(world, model::GltfToGta(point)), vertex)) {
                 error = "collision vertex beyond 255.99 m of the model origin";
                 return false;
             }

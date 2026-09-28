@@ -36,7 +36,7 @@ constexpr size_t kSphereSize = 20;
 constexpr size_t kBoxSize = 28;
 // CColTriangle: three uint16 corners, material, lighting.
 constexpr size_t kTriangleSize = 8;
-// CCollisionData flags every loader sets: bUsesDisks, bNotEmpty and
+// CCollisionData flags every loader sets: bUsesDisks, bHasFaceGroups and
 // bHasShadowInfo.
 constexpr uint8_t kDefinedFlags = 0x07;
 constexpr uint8_t kFlagShadowInfo = 0x04;
