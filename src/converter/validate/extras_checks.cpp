@@ -101,6 +101,18 @@ void CheckExtras(const GlbCheck& glb) {
         const core::JsonValue extras = Parse(data.scenes[i].extras.data);
         CheckObject(glb, GtasaOf(extras), "#/$defs/scene", glb.File() + " scene");
     }
+    for (cgltf_size i = 0; i < data.animations_count; ++i) {
+        const cgltf_animation& animation = data.animations[i];
+        const std::string label = animation.name ? animation.name : "#" + std::to_string(i);
+        const std::string name = glb.File() + " animation " + label;
+        const core::JsonValue extras = Parse(animation.extras.data);
+        CheckObject(glb, GtasaOf(extras), "#/$defs/animation", name);
+        for (cgltf_size j = 0; j < animation.samplers_count; ++j) {
+            const core::JsonValue samplerExtras = Parse(animation.samplers[j].extras.data);
+            CheckObject(glb, GtasaOf(samplerExtras), "#/$defs/animationSampler",
+                        name + " sampler #" + std::to_string(j));
+        }
+    }
     WarnUnread(glb, data.asset.extras.data, glb.File() + " asset");
     for (cgltf_size i = 0; i < data.images_count; ++i) {
         WarnUnread(glb, data.images[i].extras.data, glb.Image(&data.images[i]));

@@ -54,19 +54,22 @@ void CheckRoles(const GlbCheck& glb, std::initializer_list<const char*> allowed)
     }
 }
 
-// Vehicle material keys do nothing on other models, except the paint and
-// plate surfaces of vehicle upgrades.
+// Vehicle material keys do nothing on other models, except named clumps
+// (cutscene cars take the vehicle conventions) and the paint and plate
+// surfaces of vehicle upgrades.
 void CheckVehicleMaterials(const GlbCheck& glb) {
     const core::JsonValue* manifest = glb.Subject().manifest;
-    if (manifest && manifest->Find("upgrade")) {
+    const std::string& type = glb.Subject().type;
+    if (type == "vehicle" || type == "clump" || (manifest && manifest->Find("upgrade"))) {
         return;
     }
     const cgltf_data& data = glb.Data();
     for (cgltf_size i = 0; i < data.materials_count; ++i) {
         const model::MaterialExtras& extras = glb.Document().Material(&data.materials[i]);
         if (!extras.paint.empty() || !extras.light.empty() || extras.plate || extras.remap) {
-            glb.Out().Warning(glb.Material(&data.materials[i]),
-                              "paint, light, plate and remap work on vehicles only; ignored");
+            glb.Out().Warning(
+                glb.Material(&data.materials[i]),
+                "paint, light, plate and remap work on vehicles and clumps only; ignored");
         }
     }
 }
