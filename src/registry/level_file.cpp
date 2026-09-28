@@ -12,9 +12,6 @@
 namespace registry {
 namespace {
 
-constexpr char kLevelFile[] = "maps/gta.dat";
-constexpr char kGeneratedName[] = "gta.dat";
-
 // Keywords followed by a path; COLFILE puts a slot number first.
 constexpr const char* kPathKeywords[] = {"IDE",       "IPL",      "IMG",     "TEXDICTION",
                                          "MODELFILE", "HIERFILE", "COLFILE"};
@@ -81,11 +78,12 @@ bool WriteText(const std::wstring& path, const std::string& text) {
 
 }  // namespace
 
-bool WriteLevelFile(const Content& content, std::string& relativePath) {
-    const vfs::FileEntry* source = content.files.Find(kLevelFile);
+bool WriteLevelFile(const Content& content, const char* name, std::string& relativePath) {
+    const std::string levelFile = std::string("maps/") + name;
+    const vfs::FileEntry* source = content.files.Find(levelFile);
     std::vector<uint8_t> bytes;
     if (!source || !core::ReadWholeFile(source->physical, bytes)) {
-        core::Log("registry: no %s; the game reads data\\gta.dat", kLevelFile);
+        core::Log("registry: no %s; the game reads data\\%s", levelFile.c_str(), name);
         return false;
     }
     std::string text;
@@ -97,8 +95,8 @@ bool WriteLevelFile(const Content& content, std::string& relativePath) {
             std::string relative;
             if (!Resolve(content, line.substr(start), relative)) {
                 core::Log("registry: %s: %s names a file no layer provides; the game reads "
-                          "data\\gta.dat",
-                          kLevelFile, line.c_str());
+                          "data\\%s",
+                          levelFile.c_str(), line.c_str(), name);
                 return false;
             }
             out = line.substr(0, start) + relative;
@@ -106,14 +104,14 @@ bool WriteLevelFile(const Content& content, std::string& relativePath) {
         }
         text += out + "\r\n";
     }
-    const std::wstring target = content.cacheDirectory + L"\\" + core::Widen(kGeneratedName);
+    const std::wstring target = content.cacheDirectory + L"\\" + core::Widen(name);
     if (!WriteText(target, text)) {
         core::Log("registry: cannot write %s", core::Narrow(target).c_str());
         return false;
     }
-    relativePath = "cache\\" + std::string(kGeneratedName);
+    relativePath = "cache\\" + std::string(name);
     core::Log("registry: level file %s from %s (%s), %u paths resolved", relativePath.c_str(),
-              kLevelFile, content.files.Layers()[source->layer].name.c_str(),
+              levelFile.c_str(), content.files.Layers()[source->layer].name.c_str(),
               static_cast<unsigned>(resolved));
     return true;
 }

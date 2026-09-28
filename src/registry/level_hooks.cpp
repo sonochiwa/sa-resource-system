@@ -20,17 +20,26 @@ using PathFunction = void(__cdecl*)(const char*);
 // The scan starts when the plugin loads and normally ends long before the
 // player starts a game; this only bounds a pathological wait.
 constexpr uint32_t kScanTimeoutMilliseconds = 120000;
-constexpr char kGtaDat[] = "GTA.DAT";
+// The level files CGame::Initialise loads; maps/<name> of the content
+// replaces each.
+constexpr const char* kLevelFiles[] = {"default.dat", "gta.dat"};
 
 PathFunction g_loadLevel = nullptr;
 PathFunction g_loadObjectTypes = nullptr;
 bool g_activated = false;
 
-bool IsGtaDat(const char* path) {
+// The level file name the path ends in, or nullptr.
+const char* LevelName(const char* path) {
     const size_t length = std::strlen(path);
-    const size_t name = sizeof(kGtaDat) - 1;
-    return length >= name && _stricmp(path + length - name, kGtaDat) == 0 &&
-           (length == name || path[length - name - 1] == '\\' || path[length - name - 1] == '/');
+    for (const char* level : kLevelFiles) {
+        const size_t name = std::strlen(level);
+        if (length >= name && _stricmp(path + length - name, level) == 0 &&
+            (length == name || path[length - name - 1] == '\\' ||
+             path[length - name - 1] == '/')) {
+            return level;
+        }
+    }
+    return nullptr;
 }
 
 void __cdecl LoadLevelHook(const char* path) {
@@ -39,8 +48,9 @@ void __cdecl LoadLevelHook(const char* path) {
         ActivateContent(kScanTimeoutMilliseconds);
     }
     const Content* content = ActiveContent();
+    const char* level = LevelName(path);
     std::string generated;
-    if (content && IsGtaDat(path) && WriteLevelFile(*content, generated)) {
+    if (content && level && WriteLevelFile(*content, level, generated)) {
         g_loadLevel(generated.c_str());
         return;
     }
