@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cstring>
 #include <map>
+#include <mutex>
 #include <vector>
 
 namespace vfs {
@@ -22,6 +23,8 @@ constexpr size_t kImageNameSize = 40;
 std::vector<StreamedFile> g_files;
 std::vector<HANDLE> g_handles;
 std::map<int32_t, uint32_t> g_offsetOf;
+// Guards the bindings: the background cooker asks whether a slot is bound.
+std::recursive_mutex g_bindings;
 uint8_t g_slot = 0;
 uint32_t g_fileIndex = 0;
 uint32_t g_largest = 0;
@@ -129,6 +132,7 @@ uint32_t VirtualFileIndex() {
 }
 
 uint32_t BindFile(int32_t streamingId, const std::wstring& physical, uint64_t size) {
+    std::lock_guard<std::recursive_mutex> lock(g_bindings);
     if (!g_reserved || streamingId < 0 || streamingId >= game::kStreamingInfoCount ||
         g_offsetOf.count(streamingId) != 0) {
         return 0;
@@ -147,6 +151,7 @@ uint32_t BindFile(int32_t streamingId, const std::wstring& physical, uint64_t si
 }
 
 bool RebindFile(int32_t streamingId, const std::wstring& physical, uint64_t size) {
+    std::lock_guard<std::recursive_mutex> lock(g_bindings);
     if (!g_reserved || streamingId < 0 || streamingId >= game::kStreamingInfoCount) {
         return true;
     }
@@ -216,6 +221,7 @@ HANDLE OpenFileAt(uint32_t offset) {
 }
 
 bool IsBound(int32_t streamingId) {
+    std::lock_guard<std::recursive_mutex> lock(g_bindings);
     return g_offsetOf.count(streamingId) != 0;
 }
 

@@ -20,6 +20,9 @@ unsigned int g_x87 = 0;
 unsigned int g_sse = 0;
 
 DWORD WINAPI CookAll(LPVOID) {
+    // Background mode lowers the thread's disk and memory priority too, so the
+    // reads of the streaming thread go first.
+    SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN);
     unsigned int x87 = 0;
     unsigned int sse = 0;
     __control87_2(g_x87, _MCW_PC | _MCW_RC, &x87, nullptr);
@@ -52,7 +55,6 @@ void StartBackgroundCooking(Builder builder) {
         core::Log("cook: no background thread (error %lu)", GetLastError());
         return;
     }
-    SetThreadPriority(thread, THREAD_PRIORITY_LOWEST);
     ResumeThread(thread);
     CloseHandle(thread);
 }

@@ -132,7 +132,13 @@ std::vector<uint8_t> CookResource(int32_t streamingId) {
         const int32_t index = streamingId - game::kTxdStreamingBase;
         file = vehicle::CookDictionary(index);
         file = file.empty() ? ped::CookDictionary(index) : file;
-        return file.empty() ? ui::CookStreamedDictionary(index) : file;
+        file = file.empty() ? ui::CookStreamedDictionary(index) : file;
+        if (!file.empty()) {
+            return file;
+        }
+        file = object::BuildObjectTxd(index);
+        return file.empty() ? file
+                            : cook::WriteCooked(cook::Kind::kTextureDictionary, {}, file);
     }
     if (streamingId >= game::kIfpBase && streamingId < game::kRrrBase) {
         return anim::CookBlock(streamingId - game::kIfpBase);
