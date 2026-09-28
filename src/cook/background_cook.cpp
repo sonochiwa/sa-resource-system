@@ -11,6 +11,10 @@
 namespace cook {
 namespace {
 
+// A progress line after every so many resources, since a session may end
+// before the cooker does.
+constexpr size_t kProgressStep = 2000;
+
 std::atomic<bool> g_started = false;
 Builder g_builder = nullptr;
 // The main thread's x87 and SSE control words: Direct3D lowers the x87
@@ -30,10 +34,20 @@ DWORD WINAPI CookAll(LPVOID) {
     const DWORD start = GetTickCount();
     const std::vector<std::pair<int32_t, Target>> targets = TargetsWithoutFile();
     size_t cooked = 0;
+    size_t done = 0;
     for (const auto& [streamingId, target] : targets) {
-        std::vector<uint8_t> file = g_builder(streamingId);
+        // The loaders cook what the game streams meanwhile.
+        CookedFile existing;
+        std::vector<uint8_t> file = Find(target.name, target.stamp, existing)
+                                        ? std::vector<uint8_t>()
+                                        : g_builder(streamingId);
         if (!file.empty() && SaveTarget(streamingId, std::move(file), &target)) {
             ++cooked;
+        }
+        if (++done % kProgressStep == 0) {
+            core::Log("cook: %u of %u resources done in the background, %lu ms",
+                      static_cast<unsigned>(done), static_cast<unsigned>(targets.size()),
+                      GetTickCount() - start);
         }
     }
     core::Log("cook: %u of %u resources cooked in the background in %lu ms",
