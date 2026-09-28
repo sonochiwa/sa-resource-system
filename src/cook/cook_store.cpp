@@ -20,7 +20,7 @@ namespace cook {
 namespace {
 
 // Raised whenever the layout of a cooked file changes.
-constexpr uint64_t kFormatVersion = 4;
+constexpr uint64_t kFormatVersion = 5;
 constexpr wchar_t kFolder[] = L"\\cooked";
 constexpr uint64_t kFnvOffset = 14695981039346656037ull;
 constexpr uint64_t kFnvPrime = 1099511628211ull;
@@ -144,21 +144,27 @@ void Record(const std::string& name, const Entry& added) {
     }
 }
 
-void Write(Job& job) {
-    const std::wstring path = PathOf(job.name, job.stamp);
-    if (!core::WriteWholeFile(path, job.bytes)) {
-        return;
+bool WriteEntry(const std::string& name, uint64_t stamp, const std::vector<uint8_t>& bytes,
+                CookedFile& file) {
+    file = {PathOf(name, stamp), bytes.size()};
+    if (!core::WriteWholeFile(file.path, bytes)) {
+        return false;
     }
     FILETIME now = {};
     GetSystemTimeAsFileTime(&now);
     Entry entry;
-    entry.stamp = job.stamp;
-    entry.size = job.bytes.size();
+    entry.stamp = stamp;
+    entry.size = bytes.size();
     entry.writeTime = static_cast<uint64_t>(now.dwHighDateTime) << 32 | now.dwLowDateTime;
-    Record(job.name, entry);
-    if (job.streamingId >= 0) {
+    Record(name, entry);
+    return true;
+}
+
+void Write(Job& job) {
+    CookedFile file;
+    if (WriteEntry(job.name, job.stamp, job.bytes, file) && job.streamingId >= 0) {
         std::lock_guard<std::mutex> lock(g_mutex);
-        g_saved.push_back({job.streamingId, path, entry.size});
+        g_saved.push_back({job.streamingId, file.path, file.size});
     }
 }
 
@@ -235,6 +241,17 @@ void Save(const std::string& name, uint64_t stamp, std::vector<uint8_t> bytes,
     }
     g_jobs.push_back({name, stamp, std::move(bytes), streamingId});
     g_wake.notify_one();
+}
+
+bool SaveNow(const std::string& name, uint64_t stamp, const std::vector<uint8_t>& bytes,
+             CookedFile& file) {
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        if (g_root.empty()) {
+            return false;
+        }
+    }
+    return WriteEntry(name, stamp, bytes, file);
 }
 
 void SetTarget(int32_t streamingId, const std::string& name, uint64_t stamp) {

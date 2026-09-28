@@ -87,14 +87,21 @@ bool UsesSharedDictionary(registry::AssetType type) {
 
 // A model whose model or dictionary failed to build from its current copy in
 // an earlier start begins at the next copy, down to the lowest (format.md
-// 2.3), so its resources bind and cook that copy.
+// 2.3), so its resources bind and cook that copy. A shared dictionary has no
+// copies of its own.
 void SkipFailedCopies(const registry::Content& content, const registry::Asset& asset,
                       int32_t modelId) {
+    if (asset.lower.empty()) {
+        return;
+    }
+    const bool ownDictionary = !UsesSharedDictionary(asset.type);
     const std::vector<cook::Target> models = AssetTargets(content, asset, "dff", false);
-    const std::vector<cook::Target> dictionaries = AssetTargets(content, asset, "txd", true);
-    for (size_t i = 0; i + 1 < models.size() &&
-                       (cook::Failed(models[i]) || cook::Failed(dictionaries[i]));
-         ++i) {
+    const std::vector<cook::Target> dictionaries =
+        ownDictionary ? AssetTargets(content, asset, "txd", true) : std::vector<cook::Target>();
+    const auto failed = [&](size_t i) {
+        return cook::Failed(models[i]) || (ownDictionary && cook::Failed(dictionaries[i]));
+    };
+    for (size_t i = 0; i + 1 < models.size() && failed(i); ++i) {
         UseLowerLayer(modelId);
     }
 }
@@ -188,16 +195,9 @@ ModelBindingCounts BindServedModels(const registry::Content& content) {
                           id);
                 continue;
             }
-            // Only vehicle and ped models cook; world objects and weapons read
-            // their glb.
-            if (!UsesSharedDictionary(asset.type)) {
-                SkipFailedCopies(content, asset, id);
-            }
-            const bool modelBound =
-                UsesSharedDictionary(asset.type)
-                    ? BindFile(id, asset.glbPath, asset.glbSize) != 0
-                    : BindCookable(id, asset, AssetTargets(content, asset, "dff", false),
-                                   false, id);
+            SkipFailedCopies(content, asset, id);
+            const bool modelBound = BindCookable(
+                id, asset, AssetTargets(content, asset, "dff", false), false, id);
             counts.models += modelBound ? 1 : 0;
             if (asset.type == registry::AssetType::kVehicle && game::IsVehicleModel(modelInfo)) {
                 counts.paintjobs += BindPaintjobs(content, asset, id, modelInfo);

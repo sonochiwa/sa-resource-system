@@ -46,6 +46,11 @@ bool Load(const std::string& name, uint64_t stamp, std::vector<uint8_t>& bytes);
 void Save(const std::string& name, uint64_t stamp, std::vector<uint8_t> bytes,
           int32_t streamingId = -1);
 
+// Writes the cooked file on the calling thread, for a caller that binds it
+// right away; false when it cannot be written.
+bool SaveNow(const std::string& name, uint64_t stamp, const std::vector<uint8_t>& bytes,
+             CookedFile& file);
+
 // A cooked file by name and stamp.
 struct Target {
     std::string name;
@@ -54,7 +59,10 @@ struct Target {
 
 // The cooked file a streamed resource should read, set when it is bound:
 // its loader cooks it after building the resource from content. The first
-// target set for a resource stays.
+// target set for a resource stays. A resource outside the streaming table
+// (a model loaded by name, whose slot changes with every request) takes a
+// negative ID below -1: it cooks in the background like the others, and its
+// file is only bound at the next start.
 void SetTarget(int32_t streamingId, const std::string& name, uint64_t stamp);
 
 // The same for a resource with copies in several layers: the targets of the

@@ -131,6 +131,14 @@ void WriteAtomic(const AtomicRecord& atomic, core::ByteWriter& writer) {
     }
     writer.Array(atomic.geometry.effects);
     writer.Array(atomic.geometry.skin);
+    writer.Array(atomic.geometry.breakable);
+    writer.Value(static_cast<uint32_t>(atomic.geometry.uvAnimations.size()));
+    for (const UvAnimationSlots& slots : atomic.geometry.uvAnimations) {
+        writer.Value(static_cast<uint32_t>(slots.size()));
+        for (const std::vector<uint8_t>& stream : slots) {
+            writer.Array(stream);
+        }
+    }
 }
 
 bool ReadAtomic(core::ByteReader& reader, AtomicRecord& atomic) {
@@ -148,7 +156,26 @@ bool ReadAtomic(core::ByteReader& reader, AtomicRecord& atomic) {
             return false;
         }
     }
-    return reader.Array(atomic.geometry.effects) && reader.Array(atomic.geometry.skin);
+    uint32_t animated = 0;
+    if (!reader.Array(atomic.geometry.effects) || !reader.Array(atomic.geometry.skin) ||
+        !reader.Array(atomic.geometry.breakable) || !reader.Value(animated) ||
+        animated > materials) {
+        return false;
+    }
+    atomic.geometry.uvAnimations.resize(animated);
+    for (UvAnimationSlots& slots : atomic.geometry.uvAnimations) {
+        uint32_t count = 0;
+        if (!reader.Value(count) || count > kUvAnimationSlots) {
+            return false;
+        }
+        slots.resize(count);
+        for (std::vector<uint8_t>& stream : slots) {
+            if (!reader.Array(stream)) {
+                return false;
+            }
+        }
+    }
+    return true;
 }
 
 }  // namespace

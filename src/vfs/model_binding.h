@@ -15,9 +15,10 @@ struct ModelBindingCounts {
     size_t cooked = 0;
 };
 
-// Binds the model and texture dictionary of every served asset to its glb.
-// A dictionary is bound only when every model using it is served; vehicle
-// paintjob dictionaries follow the glb's variants.
+// Binds the model and texture dictionary of every served asset to its
+// current cooked file, else to its glb, whose loader cooks it. A dictionary
+// is bound only when every model using it is served; vehicle paintjob
+// dictionaries follow the glb's variants.
 ModelBindingCounts BindServedModels(const registry::Content& content);
 
 }  // namespace vfs

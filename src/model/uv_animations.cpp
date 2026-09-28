@@ -19,7 +19,6 @@ constexpr uint32_t kParamKeyFrames = 0x1C1;
 constexpr size_t kNameSize = 32;
 constexpr size_t kChannelMapSize = 8;
 constexpr size_t kKeyValues = 6;
-constexpr size_t kMaxSlots = 8;
 // rpMATFXEFFECTUVTRANSFORM.
 constexpr int32_t kMatFxUvTransform = 5;
 
@@ -68,26 +67,34 @@ std::vector<uint8_t> AnimationStream(const core::JsonValue& animation) {
 
 }  // namespace
 
-bool AttachUvAnimations(const cgltf_material* material, game::RpMaterial* target) {
+UvAnimationSlots UvAnimationStreams(const cgltf_material* material) {
     const char* json = material ? material->extras.data : nullptr;
     core::JsonValue root;
     std::string error;
     if (!json || !core::ParseJson(json, std::strlen(json), root, error)) {
-        return false;
+        return {};
     }
     const core::JsonValue* gtasa = root.Find("gtasa");
     const core::JsonValue* animations = gtasa ? gtasa->Find("uvAnimations") : nullptr;
+    UvAnimationSlots slots;
+    for (size_t slot = 0;
+         animations && slot < animations->Items().size() && slot < kUvAnimationSlots; ++slot) {
+        slots.push_back(AnimationStream(animations->Items()[slot]));
+    }
+    return slots;
+}
+
+bool AttachUvAnimations(const UvAnimationSlots& slots, game::RpMaterial* target) {
     bool attached = false;
-    for (size_t slot = 0; animations && slot < animations->Items().size() && slot < kMaxSlots;
-         ++slot) {
-        const std::vector<uint8_t> stream = AnimationStream(animations->Items()[slot]);
+    for (size_t slot = 0; slot < slots.size() && slot < kUvAnimationSlots; ++slot) {
+        const std::vector<uint8_t>& stream = slots[slot];
         void* animation = stream.empty()
                               ? nullptr
                               : game::ReadUvAnimation(stream.data(),
                                                       static_cast<uint32_t>(stream.size()));
         if (!animation) {
-            core::Log("material %s: UV animation %u cannot be read",
-                      material->name ? material->name : "", static_cast<unsigned>(slot));
+            core::Log("UV animation %u of a material cannot be read",
+                      static_cast<unsigned>(slot));
             continue;
         }
         game::SetMaterialUvAnimation(target, animation, static_cast<uint32_t>(slot));

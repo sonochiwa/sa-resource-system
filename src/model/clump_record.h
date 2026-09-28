@@ -3,6 +3,7 @@
 #include "core/byte_stream.h"
 #include "model/clump_builder.h"
 #include "model/material_builder.h"
+#include "model/uv_animations.h"
 #include "model/mesh_data.h"
 
 #include <cstdint>
@@ -23,9 +24,14 @@ struct GeometryRecord {
     // The mesh without its glTF links (materials, joints and weights).
     MeshData mesh;
     std::vector<MaterialSpec> materials;
-    // 2dfx and skin plugin streams in the DFF layout; empty for none.
+    // 2dfx, skin and Breakable plugin streams in the DFF layout; empty for
+    // none.
     std::vector<uint8_t> effects;
     std::vector<uint8_t> skin;
+    std::vector<uint8_t> breakable;
+    // The UV animations of each material in order, up to the last animated
+    // one; empty when no material has any.
+    std::vector<UvAnimationSlots> uvAnimations;
 };
 
 struct AtomicRecord {

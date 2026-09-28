@@ -193,7 +193,8 @@ std::vector<uint8_t> CookResource(int32_t streamingId) {
     std::vector<uint8_t> file;
     if (streamingId < game::kTxdStreamingBase) {
         file = vehicle::CookModel(streamingId);
-        return file.empty() ? ped::CookModel(streamingId) : file;
+        file = file.empty() ? ped::CookModel(streamingId) : file;
+        return file.empty() ? object::CookModel(streamingId) : file;
     }
     if (streamingId < game::kColBase) {
         const int32_t index = streamingId - game::kTxdStreamingBase;

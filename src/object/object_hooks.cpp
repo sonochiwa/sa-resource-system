@@ -1,5 +1,6 @@
 #include "object/object_hooks.h"
 
+#include "cook/cook_store.h"
 #include "core/hook.h"
 #include "core/log.h"
 #include "core/patch.h"
@@ -20,7 +21,9 @@ using LoadAtomicFileFn = bool(__cdecl*)(game::RwStream*, uint32_t);
 LoadAtomicFileFn g_loadAtomicFile = nullptr;
 
 // A glb that cannot be built falls back to the lower layers' copies, then to
-// the model's IMG archive entry (format.md 2.3).
+// the model's IMG archive entry (format.md 2.3). The copy that failed is
+// marked, so later starts begin at the next one, and the model cooks to the
+// next copy's name.
 bool __cdecl LoadAtomicFileHook(game::RwStream* stream, uint32_t modelId) {
     const auto id = static_cast<int32_t>(modelId);
     if (LoadAtomicModel(id, stream)) {
@@ -29,7 +32,7 @@ bool __cdecl LoadAtomicFileHook(game::RwStream* stream, uint32_t modelId) {
     if (!vfs::IsBound(id)) {
         return g_loadAtomicFile(stream, modelId);
     }
-    while (vfs::UseLowerLayer(id)) {
+    for (cook::FailTarget(id); vfs::UseLowerLayer(id); cook::FailTarget(id)) {
         if (LoadAtomicModel(id, nullptr)) {
             return true;
         }

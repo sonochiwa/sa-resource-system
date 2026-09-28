@@ -1,12 +1,17 @@
 #include "object/object_loader.h"
 
+#include "cook/cook_store.h"
+#include "cook/cooked_file.h"
+#include "core/byte_stream.h"
 #include "core/log.h"
 #include "core/module.h"
 #include "game/addresses.h"
 #include "game/game_api.h"
 #include "game/object_api.h"
 #include "game/rw_api.h"
-#include "model/clump_builder.h"
+#include "model/clump_record.h"
+#include "model/gltf_document.h"
+#include "model/record_clump.h"
 #include "object/object_breakable.h"
 #include "object/object_effects.h"
 #include "object/object_geometry.h"
@@ -14,8 +19,10 @@
 #include "registry/content_scan.h"
 
 #include <cstddef>
+#include <cstring>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace object {
@@ -38,17 +45,6 @@ std::vector<game::RpAtomic*> ClumpAtomics(game::RpClump* clump) {
     return atomics;
 }
 
-// Pipeline Set plugin data goes in before the model info sees the atomic.
-void SetPipelines(game::RpClump* clump, const std::vector<GeometryResult>& results) {
-    for (game::RpAtomic* atomic : ClumpAtomics(clump)) {
-        for (const GeometryResult& result : results) {
-            if (atomic->geometry == result.geometry && result.pipeline != 0) {
-                game::ReadPipelinePlugin(atomic, &result.pipeline, sizeof(result.pipeline));
-            }
-        }
-    }
-}
-
 std::vector<uint8_t> BreakableOf(const model::GltfDocument& document, const ObjectTree& tree,
                                  int owner, const std::string& modelName) {
     for (const DataNode& breakable : tree.breakables) {
@@ -65,16 +61,11 @@ std::vector<uint8_t> BreakableOf(const model::GltfDocument& document, const Obje
     return {};
 }
 
-void Release(std::vector<GeometryResult>& results) {
-    for (const GeometryResult& result : results) {
-        game::RpGeometryDestroy(result.geometry);
-    }
-    results.clear();
-}
-
-bool BuildAtomics(const registry::Asset& asset, void* modelInfo,
-                  const model::GltfDocument& document, const ObjectTree& tree,
-                  std::vector<GeometryResult>& results, std::string& error) {
+// The model's atomic on frame 0 and, for damageable models, the damaged
+// atomic on a child frame.
+bool PlanAtomics(const registry::Asset& asset, bool damageable,
+                 const model::GltfDocument& document, const ObjectTree& tree,
+                 model::ClumpRecord& record, std::string& error) {
     std::vector<MeshNode> meshes[2];
     for (const MeshNode& mesh : tree.meshes) {
         meshes[mesh.owner == 1 ? 1 : 0].push_back(mesh);
@@ -83,31 +74,33 @@ bool BuildAtomics(const registry::Asset& asset, void* modelInfo,
         error = "no mesh without state";
         return false;
     }
-    const bool damageable = game::IsDamageAtomicModel(modelInfo);
     if (!meshes[1].empty() && !damageable) {
         core::Log("%s: damaged mesh ignored; the IDE line lacks the damageable flag",
                   asset.modelName.c_str());
     }
-    const std::vector<uint8_t> effects = BuildEffectStream(tree.effects);
-    const std::vector<uint8_t> none;
-    for (int owner = 0; owner < (damageable && !meshes[1].empty() ? 2 : 1); ++owner) {
-        GeometryResult result;
-        if (!BuildObjectGeometry(document, meshes[owner], model::Identity(),
-                                 owner == 0 ? effects : none,
-                                 BreakableOf(document, tree, owner, asset.modelName), result,
-                                 error)) {
-            Release(results);
+    record.frames = {{kAtomicFrame, -1, model::Identity()}};
+    const int owners = damageable && !meshes[1].empty() ? 2 : 1;
+    for (int owner = 0; owner < owners; ++owner) {
+        model::AtomicRecord atomic;
+        atomic.frame = owner;
+        if (!PlanObjectGeometry(document, meshes[owner], model::Identity(),
+                                owner == 0 ? BuildEffectStream(tree.effects)
+                                           : std::vector<uint8_t>(),
+                                BreakableOf(document, tree, owner, asset.modelName), atomic,
+                                error)) {
             return false;
         }
-        results.push_back(result);
+        record.atomics.push_back(std::move(atomic));
+    }
+    if (owners > 1) {
+        record.frames.push_back({kDamagedFrame, 0, model::Identity()});
     }
     return true;
 }
 
-bool BuildClumpParts(const model::GltfDocument& document, const ObjectTree& tree,
-                     const std::string& modelName, std::vector<model::FrameSpec>& frames,
-                     std::vector<model::AtomicSpec>& atomics, std::vector<GeometryResult>& results,
-                     std::string& error) {
+bool PlanClumpParts(const model::GltfDocument& document, const ObjectTree& tree,
+                    const std::string& modelName, model::ClumpRecord& record,
+                    std::string& error) {
     std::vector<model::Mat4> rigid;
     for (const FrameNode& frame : tree.frames) {
         rigid.push_back(frame.parent < 0 ? model::Identity() : model::RigidPart(frame.world));
@@ -116,20 +109,18 @@ bool BuildClumpParts(const model::GltfDocument& document, const ObjectTree& tree
                              : model::Multiply(model::InverseAffine(
                                                    rigid[static_cast<size_t>(frame.parent)]),
                                                rigid.back());
-        frames.push_back({frame.name, frame.parent, local});
+        record.frames.push_back({frame.name, frame.parent, local});
     }
     std::vector<uint8_t> effects = BuildEffectStream(tree.effects);
-    const std::vector<uint8_t> none;
     for (const MeshNode& mesh : tree.meshes) {
-        GeometryResult result;
+        model::AtomicRecord atomic;
+        atomic.frame = mesh.owner;
         const model::Mat4 space = model::InverseAffine(rigid[static_cast<size_t>(mesh.owner)]);
-        if (!BuildObjectGeometry(document, {mesh}, space, effects, none, result, error)) {
-            Release(results);
+        if (!PlanObjectGeometry(document, {mesh}, space, std::move(effects), {}, atomic, error)) {
             return false;
         }
         effects.clear();
-        results.push_back(result);
-        atomics.push_back({mesh.owner, result.geometry, result.matFx});
+        record.atomics.push_back(std::move(atomic));
     }
     if (!effects.empty()) {
         core::Log("%s: 2dfx dropped; the model has no atomic to carry them", modelName.c_str());
@@ -137,12 +128,99 @@ bool BuildClumpParts(const model::GltfDocument& document, const ObjectTree& tree
     return true;
 }
 
-// The glb the streaming code read into the stream, if it holds one.
-model::GlbView StreamedGlb(game::RwStream* stream) {
+// The layout the asset calls for, when the model info is of the matching
+// type: objs and tobj models are atomics, anim and hier models clumps.
+bool KindOf(const registry::Asset& asset, void* modelInfo, ModelKind& kind) {
+    const uint8_t type = game::ModelType(modelInfo);
+    switch (asset.type) {
+    case registry::AssetType::kObject:
+    case registry::AssetType::kTimedObject:
+        kind = ModelKind::kAtomic;
+        return type == game::kModelInfoTypeAtomic || type == game::kModelInfoTypeTime;
+    case registry::AssetType::kAnimatedObject:
+    case registry::AssetType::kClump:
+        kind = ModelKind::kClump;
+        return type == game::kModelInfoTypeClump;
+    case registry::AssetType::kWeapon:
+        kind = ModelKind::kWeapon;
+        return type == game::kModelInfoTypeWeapon;
+    default:
+        return false;
+    }
+}
+
+// What the record was planned for besides the asset's files: the model info
+// type and the damageable flag, which the IDE line decides.
+std::vector<uint8_t> CheckOf(void* modelInfo) {
+    return {game::ModelType(modelInfo),
+            static_cast<uint8_t>(game::IsDamageAtomicModel(modelInfo) ? 1 : 0)};
+}
+
+bool PlanRecord(const registry::Asset& asset, ModelKind kind, bool damageable,
+                const model::GlbView& glb, model::ClumpRecord& record, std::string& error) {
+    model::GltfDocument document;
+    ObjectTree tree;
+    return document.Load(asset.glbPath, error, glb) &&
+           BuildObjectTree(document, kind, asset.modelName, tree, error) &&
+           (kind == ModelKind::kAtomic
+                ? PlanAtomics(asset, damageable, document, tree, record, error)
+                : PlanClumpParts(document, tree, asset.modelName, record, error));
+}
+
+// The record of a model: from its cooked file when the stream holds one
+// planned for the same model info, else planned from the glb (the streamed
+// copy, or the file).
+bool ReadRecord(const registry::Asset& asset, ModelKind kind, void* modelInfo,
+                game::RwStream* stream, model::ClumpRecord& record, bool& cooked,
+                std::string& error) {
     const uint8_t* data = nullptr;
     size_t size = 0;
-    return game::MemoryStreamBytes(stream, data, size) ? model::GlbInBuffer(data, size)
-                                                         : model::GlbView{};
+    if (!game::MemoryStreamBytes(stream, data, size)) {
+        data = nullptr;
+        size = 0;
+    }
+    const std::vector<uint8_t> check = CheckOf(modelInfo);
+    cook::CookedView view;
+    if (cook::ReadCooked(data, size, view) && view.kind == cook::Kind::kClump &&
+        view.checkSize == check.size() &&
+        std::memcmp(view.check, check.data(), check.size()) == 0) {
+        core::ByteReader reader(view.payload, view.payloadSize);
+        if (model::ReadClumpRecord(reader, record)) {
+            cooked = true;
+            return true;
+        }
+    }
+    record = {};
+    const model::GlbView glb =
+        cook::IsCooked(data, size) ? model::GlbView{} : model::GlbInBuffer(data, size);
+    return PlanRecord(asset, kind, check[1] != 0, glb, record, error);
+}
+
+std::vector<uint8_t> CookedRecord(void* modelInfo, const model::ClumpRecord& record) {
+    std::vector<uint8_t> bytes;
+    core::ByteWriter writer(bytes);
+    model::WriteClumpRecord(record, writer);
+    return cook::WriteCooked(cook::Kind::kClump, CheckOf(modelInfo), bytes);
+}
+
+// Builds the clump of a model's record; a record planned from the glb is
+// cooked for the next time the model streams in.
+game::RpClump* BuildClump(const registry::Asset& asset, ModelKind kind, int32_t modelId,
+                          void* modelInfo, game::RwStream* stream) {
+    model::ClumpRecord record;
+    bool cooked = false;
+    std::string error;
+    game::RpClump* clump = ReadRecord(asset, kind, modelInfo, stream, record, cooked, error)
+                               ? model::CreateClumpFromRecord(record, error)
+                               : nullptr;
+    if (!clump) {
+        core::Log("%s: %s", asset.modelName.c_str(), error.c_str());
+        return nullptr;
+    }
+    if (!cooked) {
+        cook::SaveTarget(modelId, CookedRecord(modelInfo, record));
+    }
+    return clump;
 }
 
 }  // namespace
@@ -172,33 +250,15 @@ bool LoadAtomicModel(int32_t modelId, game::RwStream* stream) {
                                      asset->type != registry::AssetType::kTimedObject)) {
         return false;
     }
-    const uint8_t type = game::ModelType(modelInfo);
-    if (type != game::kModelInfoTypeAtomic && type != game::kModelInfoTypeTime) {
+    ModelKind kind = ModelKind::kAtomic;
+    if (!KindOf(*asset, modelInfo, kind)) {
         core::Log("%s: model %d is not an atomic model", asset->modelName.c_str(), modelId);
         return false;
     }
-    model::GltfDocument document;
-    ObjectTree tree;
-    std::vector<GeometryResult> results;
-    std::string error;
-    if (!document.Load(asset->glbPath, error, StreamedGlb(stream)) ||
-        !BuildObjectTree(document, ModelKind::kAtomic, asset->modelName, tree, error) ||
-        !BuildAtomics(*asset, modelInfo, document, tree, results, error)) {
-        core::Log("%s: %s", asset->modelName.c_str(), error.c_str());
-        return false;
-    }
-    std::vector<model::FrameSpec> frames = {{kAtomicFrame, -1, model::Identity()}};
-    std::vector<model::AtomicSpec> atomics = {{0, results[0].geometry, results[0].matFx}};
-    if (results.size() > 1) {
-        frames.push_back({kDamagedFrame, 0, model::Identity()});
-        atomics.push_back({1, results[1].geometry, results[1].matFx});
-    }
-    game::RpClump* clump = model::CreateClump(frames, atomics);
+    game::RpClump* clump = BuildClump(*asset, kind, modelId, modelInfo, stream);
     if (!clump) {
-        core::Log("%s: clump creation failed", asset->modelName.c_str());
         return false;
     }
-    SetPipelines(clump, results);
     for (game::RpAtomic* atomic : ClumpAtomics(clump)) {
         game::SetRelatedModelInfo(modelId, atomic, clump);
     }
@@ -213,49 +273,44 @@ bool LoadClumpModel(int32_t modelId, game::RwStream* stream) {
     g_loadedFromAsset.erase(modelId);
     const registry::Asset* asset = ServedObject(modelId);
     void* modelInfo = game::ModelInfo(modelId);
-    if (!asset || !modelInfo) {
+    if (!asset || !modelInfo || asset->type == registry::AssetType::kObject ||
+        asset->type == registry::AssetType::kTimedObject) {
         return false;
     }
-    const bool weapon = asset->type == registry::AssetType::kWeapon;
-    if (!weapon && asset->type != registry::AssetType::kAnimatedObject &&
-        asset->type != registry::AssetType::kClump) {
-        return false;
-    }
-    const uint8_t type = game::ModelType(modelInfo);
-    if (type != (weapon ? game::kModelInfoTypeWeapon : game::kModelInfoTypeClump)) {
+    ModelKind kind = ModelKind::kClump;
+    if (!KindOf(*asset, modelInfo, kind)) {
         core::Log("%s: model %d is not a %s model", asset->modelName.c_str(), modelId,
-                  weapon ? "weapon" : "clump");
+                  kind == ModelKind::kWeapon ? "weapon" : "clump");
         return false;
     }
-    model::GltfDocument document;
-    ObjectTree tree;
-    std::vector<model::FrameSpec> frames;
-    std::vector<model::AtomicSpec> atomics;
-    std::vector<GeometryResult> results;
-    std::string error;
-    if (!document.Load(asset->glbPath, error, StreamedGlb(stream)) ||
-        !BuildObjectTree(document, weapon ? ModelKind::kWeapon : ModelKind::kClump,
-                         asset->modelName, tree, error) ||
-        !BuildClumpParts(document, tree, asset->modelName, frames, atomics, results, error)) {
-        core::Log("%s: %s", asset->modelName.c_str(), error.c_str());
-        return false;
-    }
-    game::RpClump* clump = model::CreateClump(frames, atomics);
+    game::RpClump* clump = BuildClump(*asset, kind, modelId, modelInfo, stream);
     if (!clump) {
-        core::Log("%s: clump creation failed", asset->modelName.c_str());
         return false;
     }
-    SetPipelines(clump, results);
     game::SetModelClump(modelInfo, clump);
     g_loadedFromAsset.insert(modelId);
-    core::Log("%s: model %d loaded from %s (%u frames, %u atomics)", asset->modelName.c_str(),
-              modelId, core::Narrow(asset->glbPath).c_str(),
-              static_cast<unsigned>(frames.size()), static_cast<unsigned>(atomics.size()));
+    core::Log("%s: model %d loaded from %s", asset->modelName.c_str(), modelId,
+              core::Narrow(asset->glbPath).c_str());
     return true;
 }
 
 bool LoadedFromAsset(int32_t modelId) {
     return g_loadedFromAsset.count(modelId) != 0;
+}
+
+std::vector<uint8_t> CookModel(int32_t modelId) {
+    const registry::Asset* asset = ServedObject(modelId);
+    void* modelInfo = asset ? game::ModelInfo(modelId) : nullptr;
+    ModelKind kind = ModelKind::kAtomic;
+    if (!modelInfo || !KindOf(*asset, modelInfo, kind)) {
+        return {};
+    }
+    model::ClumpRecord record;
+    std::string error;
+    if (!PlanRecord(*asset, kind, game::IsDamageAtomicModel(modelInfo), {}, record, error)) {
+        return {};
+    }
+    return CookedRecord(modelInfo, record);
 }
 
 }  // namespace object

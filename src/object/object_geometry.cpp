@@ -1,9 +1,6 @@
 #include "object/object_geometry.h"
 
 #include "core/json.h"
-#include "game/game_api.h"
-#include "game/object_api.h"
-#include "model/geometry_builder.h"
 #include "model/material_builder.h"
 #include "model/mesh_data.h"
 #include "model/uv_animations.h"
@@ -49,11 +46,12 @@ void PlaceTagLayer(model::MeshData& mesh) {
 
 }  // namespace
 
-bool BuildObjectGeometry(const model::GltfDocument& document, const std::vector<MeshNode>& meshes,
-                         const model::Mat4& space, const std::vector<uint8_t>& effects,
-                         const std::vector<uint8_t>& breakable, GeometryResult& result,
-                         std::string& error) {
-    model::MeshData mesh;
+bool PlanObjectGeometry(const model::GltfDocument& document, const std::vector<MeshNode>& meshes,
+                        const model::Mat4& space, std::vector<uint8_t> effects,
+                        std::vector<uint8_t> breakable, model::AtomicRecord& atomic,
+                        std::string& error) {
+    model::GeometryRecord& geometry = atomic.geometry;
+    model::MeshData& mesh = geometry.mesh;
     for (const MeshNode& node : meshes) {
         const model::Mat4 bake = model::Multiply(space, node.world);
         if (!model::AppendMesh(document, node.node->mesh, bake, mesh, error)) {
@@ -62,28 +60,19 @@ bool BuildObjectGeometry(const model::GltfDocument& document, const std::vector<
     }
     model::WeldVertices(mesh);
     PlaceTagLayer(mesh);
-    std::vector<model::MaterialSpec> specs;
-    for (const cgltf_material* material : mesh.materials) {
-        specs.push_back(model::DescribeMaterial(document, material));
-        result.matFx = result.matFx || specs.back().envMap.present;
-    }
-    game::RpGeometry* geometry = model::CreateGeometry(mesh, specs, error);
-    if (!geometry) {
-        return false;
-    }
     for (size_t i = 0; i < mesh.materials.size(); ++i) {
-        game::RpMaterial* material = geometry->matList.materials[i];
-        result.matFx = model::AttachUvAnimations(mesh.materials[i], material) || result.matFx;
+        geometry.materials.push_back(model::DescribeMaterial(document, mesh.materials[i]));
+        atomic.matFx = atomic.matFx || geometry.materials.back().envMap.present;
+        model::UvAnimationSlots slots = model::UvAnimationStreams(mesh.materials[i]);
+        if (!slots.empty()) {
+            geometry.uvAnimations.resize(i + 1);
+            geometry.uvAnimations[i] = std::move(slots);
+        }
     }
-    if (!effects.empty()) {
-        game::Read2dEffectPlugin(geometry, effects.data(), static_cast<uint32_t>(effects.size()));
-    }
-    if (!breakable.empty()) {
-        game::ReadBreakablePlugin(geometry, breakable.data(),
-                                  static_cast<uint32_t>(breakable.size()));
-    }
-    result.geometry = geometry;
-    result.pipeline = meshes.empty() ? 0 : document.Mesh(meshes.front().node->mesh).pipeline;
+    model::StripGltfLinks(mesh);
+    geometry.effects = std::move(effects);
+    geometry.breakable = std::move(breakable);
+    atomic.pipeline = meshes.empty() ? 0 : document.Mesh(meshes.front().node->mesh).pipeline;
     return true;
 }
 

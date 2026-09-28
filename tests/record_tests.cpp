@@ -73,6 +73,8 @@ model::ClumpRecord SampleRecord() {
     atomic.geometry.materials = {PbrMaterial(), model::MaterialSpec{}};
     atomic.geometry.effects = {7, 8, 9};
     atomic.geometry.skin = {10, 11};
+    atomic.geometry.breakable = {12, 13, 14, 15};
+    atomic.geometry.uvAnimations = {{}, {{}, {16, 17}}};
     record.atomics.push_back(atomic);
     return record;
 }
@@ -134,8 +136,23 @@ void TestRoundTrip() {
           "record: frames survive");
     Check(read.atomics[0].matFx && read.atomics[0].skinned && read.atomics[0].pipeline == 7 &&
               geometry.skin.size() == 2 &&
-              geometry.effects.size() == 3,
+              geometry.effects.size() == 3 && geometry.breakable.size() == 4,
           "record: atomic flags and plugin streams survive");
+    Check(geometry.uvAnimations.size() == 2 && geometry.uvAnimations[0].empty() &&
+              geometry.uvAnimations[1].size() == 2 && geometry.uvAnimations[1][0].empty() &&
+              geometry.uvAnimations[1][1] == std::vector<uint8_t>({16, 17}),
+          "record: UV animation slots survive");
+}
+
+// A record may not name UV animations of more materials than it has.
+void TestAnimationsBeyondMaterials() {
+    model::ClumpRecord record = SampleRecord();
+    record.atomics[0].geometry.uvAnimations.resize(3);
+    const std::vector<uint8_t> bytes = Write(record);
+    core::ByteReader reader(bytes.data(), bytes.size());
+    model::ClumpRecord read;
+    Check(!model::ReadClumpRecord(reader, read),
+          "record: UV animations beyond the materials are rejected");
 }
 
 void TestTruncated() {
@@ -152,6 +169,7 @@ void TestTruncated() {
 void RunRecordTests() {
     TestRoundTrip();
     TestTruncated();
+    TestAnimationsBeyondMaterials();
 }
 
 }  // namespace tests
