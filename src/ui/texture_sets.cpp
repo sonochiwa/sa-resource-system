@@ -27,12 +27,13 @@ constexpr char kTxdSuffix[] = ".txd";
 
 // Where texture sets live and how deep below that the scan looks: ui/hud,
 // ui/radar/radar00 and ui/script/ld_beat, but only textures/<name>, so the
-// thousands of shared model textures are never walked.
+// thousands of shared model textures are never walked. vehicle.txd is the
+// folder of its textures the vehicles share (depth 0: the folder itself).
 struct Root {
     const char* path;
     int depth;
 };
-constexpr Root kRoots[] = {{"ui", 2}, {"textures", 1}};
+constexpr Root kRoots[] = {{"ui", 2}, {"textures/shared/vehicle", 0}, {"textures", 1}};
 
 struct Candidate {
     uint32_t layer = 0;
@@ -119,6 +120,12 @@ const Index* WaitForIndex() {
 bool IsTextureSetLocation(std::string_view logicalPath) {
     const std::string key = vfs::PathKey(logicalPath);
     for (const Root& root : kRoots) {
+        if (root.depth == 0) {
+            if (key == root.path) {
+                return true;
+            }
+            continue;
+        }
         const std::string prefix = std::string(root.path) + "/";
         if (key.compare(0, prefix.size(), prefix) != 0 || key.size() == prefix.size()) {
             continue;
@@ -172,8 +179,12 @@ void ScanTextureSets(const std::wstring& gameDirectory) {
     std::map<std::string, std::vector<Candidate>> candidates;
     for (uint32_t layer = 0; layer < layers.size(); ++layer) {
         for (const Root& root : kRoots) {
-            Walk(layer, layers[layer].root + L"\\" + Widen(root.path), root.path, root.depth,
-                 candidates);
+            const std::wstring directory = layers[layer].root + L"\\" + Widen(root.path);
+            if (root.depth > 0) {
+                Walk(layer, directory, root.path, root.depth, candidates);
+            } else if (core::FileExists(directory + L"\\" + kManifestName)) {
+                candidates[vfs::PathKey(root.path)].push_back({layer, directory, root.path});
+            }
         }
     }
     auto index = std::make_unique<Index>();

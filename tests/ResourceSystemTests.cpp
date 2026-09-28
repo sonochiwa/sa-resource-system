@@ -6,8 +6,8 @@
 // tree, the clothes keys and the clothing glb plan, ResourceConverter validate
 // with its JSON Schema subset, the PBR data path (material description,
 // tangents, the normal map swizzle), the COL entries of the collision cache,
-// the legacy files the file audit looks for and the level files convert-data
-// rewrites.
+// the legacy files the file audit looks for, the level files convert-data
+// rewrites and the folders that may hold texture sets.
 // Each test works in its own directory under %TEMP%; the exit code is the
 // failure count.
 
@@ -20,6 +20,7 @@
 #include "registry_tests.h"
 #include "render_tests.h"
 #include "test_support.h"
+#include "ui_tests.h"
 #include "validate_tests.h"
 #include "vfs_tests.h"
 
@@ -37,6 +38,7 @@ int main() {
     tests::RunCollisionTests();
     tests::RunAuditTests();
     tests::RunDataTests();
+    tests::RunTextureSetTests();
     tests::RemoveTemporaryDirectories();
     const int failures = tests::FailureCount();
     std::printf(failures == 0 ? "all tests passed\n" : "%d failure(s)\n", failures);
