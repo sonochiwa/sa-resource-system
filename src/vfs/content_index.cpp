@@ -1,9 +1,11 @@
 #include "vfs/content_index.h"
 
+#include "core/log.h"
 #include "registry/content_scan.h"
 
 #include <map>
 #include <mutex>
+#include <string>
 
 namespace vfs {
 namespace {
@@ -61,6 +63,30 @@ const PedAsset* FindPed(int32_t legacyId) {
 const std::vector<PedAsset>& Peds() {
     Publish();
     return g_peds;
+}
+
+bool UseLowerLayer(int32_t modelId) {
+    Publish();
+    const registry::Asset* before = registry::ServedAsset(modelId);
+    if (!before) {
+        return false;
+    }
+    const std::string failed = before->layerName;
+    const registry::Asset* asset = registry::UseLowerSource(modelId);
+    if (!asset) {
+        return false;
+    }
+    core::Log("vfs: %s: the glb of layer %s cannot be built; using the copy of layer %s",
+              asset->path.c_str(), failed.c_str(), asset->layerName.c_str());
+    if (auto found = g_byId.find(modelId); found != g_byId.end()) {
+        g_vehicles[found->second].directory = asset->directory;
+        g_vehicles[found->second].glbPath = asset->glbPath;
+    }
+    if (auto found = g_pedById.find(modelId); found != g_pedById.end()) {
+        g_peds[found->second].directory = asset->directory;
+        g_peds[found->second].glbPath = asset->glbPath;
+    }
+    return true;
 }
 
 const std::wstring& ContentRoot() {

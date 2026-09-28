@@ -163,6 +163,11 @@ std::wstring MakeRegistryGame() {
     boat.replace(boat.find("automobile"), 10, "boat");
     WriteFile(game + L"\\mods\\zextra\\vehicles\\newboat\\asset.json", boat);
     WriteFile(game + L"\\mods\\zextra\\vehicles\\newboat\\newboat.glb", MakeGlb("{}"));
+    // A basedOn chain through a new vehicle.
+    std::string grandchild = kNewCar;
+    grandchild.replace(grandchild.find("vehicles/infernus"), 17, "vehicles/newcar");
+    WriteFile(game + L"\\mods\\zextra\\vehicles\\grandcar\\asset.json", grandchild);
+    WriteFile(game + L"\\mods\\zextra\\vehicles\\grandcar\\grandcar.glb", MakeGlb("{}"));
     // A vehicle with a vanilla ID must name its line.
     std::string unnamed = kInfernus;
     unnamed.replace(unnamed.find("411"), 3, "415");
@@ -201,8 +206,19 @@ void TestRegistry() {
     Check(infernus && infernus->ideTail.find("executive 9") != std::string::npos,
           "the replacing manifest's data is used");
     Check(infernus && infernus->paintjobs == 0, "the replacing glb's variants are counted");
+    Check(infernus && infernus->lower.size() == 1 && infernus->lower[0].layerName == "base",
+          "the lower layer's copy is kept for a glb that cannot be built");
+    const registry::Asset* lowered = assets.UseLowerSource(411);
+    Check(lowered && lowered->layerName == "base" && lowered->lower.empty() &&
+              lowered->glbPath.find(L"content\\base") != std::wstring::npos &&
+              !assets.UseLowerSource(411),
+          "the model moves to the lower layer's glb once");
     Check(newCar && newCar->Id() == 11682 && newCar->newId, "a new path gets a new ID");
     Check(newCar && newCar->parentId == 411, "basedOn resolves to the parent ID");
+    const registry::Asset* grandcar = assets.FindByPath("vehicles/grandcar");
+    Check(newCar && grandcar && grandcar->parentId == newCar->Id() &&
+              assets.VanillaVehicleParent(*grandcar) == 411,
+          "the basedOn chain ends at the vanilla vehicle");
     const registry::Asset* duplicate = assets.FindByPath("vehicles/duplicate");
     Check(duplicate && duplicate->Id() == 11683, "a second new path gets the next ID");
     Check(assets.FindByPath("vehicles2/newcar") == nullptr, "a duplicate model name is rejected");

@@ -83,8 +83,7 @@ bool BuildObjectGeometry(const model::GltfDocument& document, const std::vector<
                                   static_cast<uint32_t>(breakable.size()));
     }
     result.geometry = geometry;
-    result.pipeline =
-        meshes.empty() ? 0 : model::PipelineId(document.Mesh(meshes.front().node->mesh).pipeline);
+    result.pipeline = meshes.empty() ? 0 : document.Mesh(meshes.front().node->mesh).pipeline;
     return true;
 }
 

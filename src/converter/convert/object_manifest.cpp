@@ -4,11 +4,14 @@
 #include "converter/convert/loose_textures.h"
 #include "converter/json_writer.h"
 
+#include <string>
+
 namespace convert {
 
 namespace {
 
 constexpr int kFormatVersion = 1;
+constexpr float kMinDrawDistance = 4.0f;
 
 struct NamedFlag {
     uint32_t bit;
@@ -112,7 +115,15 @@ std::string BuildObjectManifest(const ModelDefinition& definition, uint32_t flag
         json.StringField("modelName", definition.name);
     }
     if (definition.kind != ObjectKind::Clump) {
-        json.FloatField("drawDistance", definition.drawDistance);
+        // The IDE loaders read a draw distance below 4 as the mesh count of the
+        // legacy form, so the registry rejects such values.
+        float drawDistance = definition.drawDistance;
+        if (drawDistance < kMinDrawDistance) {
+            notes.push_back("draw distance " + std::to_string(drawDistance) +
+                            " is below 4; written as 4");
+            drawDistance = kMinDrawDistance;
+        }
+        json.FloatField("drawDistance", drawDistance);
     }
     if (definition.legacyForm) {
         notes.push_back("IDE line in the legacy mesh-count form; later draw distances dropped");

@@ -151,6 +151,31 @@ const char kVehicle[] = R"({
     "rearLights":"small","animGroup":1}
 })";
 
+void TestHandlingGroups(const validate::Schemas& schemas) {
+    const char* partial = R"({"formatVersion":1,"type":"vehicle","vehicleType":"automobile",
+        "gameName":"TESTCAR","vehicleClass":"executive","frequency":1,%s
+        "handling":{%s"mass":1500,"transmission":{"maxVelocity":250}}})";
+    char text[512];
+    std::snprintf(text, sizeof(text), partial, "", "\"legacyName\":\"INFERNUS\",");
+    Check(Issues(schemas.asset, "#", text).empty(),
+          "a partial car group over a legacyName line passes" +
+              Dump(Issues(schemas.asset, "#", text)));
+    std::snprintf(text, sizeof(text), partial, "\"basedOn\":\"vehicles/infernus\",", "");
+    Check(Issues(schemas.asset, "#", text).empty(), "a partial car group over basedOn passes");
+    std::snprintf(text, sizeof(text), partial, "", "");
+    const auto incomplete = Issues(schemas.asset, "#", text);
+    Check(Has(incomplete, "handling", "missing required key \"turnMass\"") &&
+              Has(incomplete, "handling.transmission", "missing required key \"gears\""),
+          "without a base line the car group is complete" + Dump(incomplete));
+    std::snprintf(text, sizeof(text), partial, "", "\"legacyName\":\"ABCDEFGHIJKLMN\",");
+    Check(Has(Issues(schemas.asset, "#", text), "handling.legacyName", "at most 13"),
+          "legacyName holds 13 characters");
+    std::snprintf(text, sizeof(text), partial, "\"basedOn\":\"mod.v2/infernus\",", "");
+    Check(Issues(schemas.asset, "#", text).empty(), "a path segment may contain a dot");
+    std::snprintf(text, sizeof(text), partial, "\"basedOn\":\"vehicles/../infernus\",", "");
+    Check(!Issues(schemas.asset, "#", text).empty(), "a .. segment is rejected");
+}
+
 void TestEmbeddedSchemas() {
     validate::Schemas schemas;
     std::string error;
@@ -185,6 +210,14 @@ void TestEmbeddedSchemas() {
     Check(Has(Issues(schemas.extras, "#/$defs/node", R"({"collision":{"shape":"sphere"}})"),
               "collision", "missing required key \"radius\""),
           "a sphere needs a radius");
+    TestHandlingGroups(schemas);
+    Check(Issues(schemas.extras, "#/$defs/animation", R"({"compressed":false})").empty() &&
+              Issues(schemas.extras, "#/$defs/animationSampler", R"({"start":0.5})").empty(),
+          "animation extras");
+    Check(Issues(schemas.extras, "#/$defs/material",
+                 R"({"textureHints":{"normal":{"compression":"bc3"},"emissive":{}}})")
+              .empty(),
+          "pbr texture hint slots");
 }
 
 std::string ResourceText(int id) {

@@ -31,10 +31,10 @@ void TestMeshExtras() {
     const cgltf_data& data = document.data();
     const model::MeshExtras& plain = document.Mesh(&data.meshes[0]);
     const model::MeshExtras& car = document.Mesh(&data.meshes[1]);
-    Check(plain.lit && plain.normals && plain.pipeline.empty(),
+    Check(plain.lit && plain.normals && plain.pipeline == 0,
           "a mesh without extras keeps the defaults");
     Check(!car.lit && !car.normals, "mesh extras lit and normals are read");
-    Check(car.pipeline == "vehicle" && model::PipelineId(car.pipeline) == 0x53F2009A,
+    Check(car.pipeline == 0x53F2009A,
           "mesh extras pipeline vehicle is the vehicle pipeline ID");
 }
 

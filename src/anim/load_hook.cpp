@@ -139,6 +139,28 @@ bool BuildPackage(const std::vector<uint8_t>& glb, const std::string& name, bool
     return written;
 }
 
+// A library whose glb cannot be built tries the lower layers' copies of its
+// asset, highest first, before the IFP (format.md 2.3).
+bool BuildFromLowerLayers(const registry::Asset* library, const std::string& name, bool anpk,
+                          std::vector<uint8_t>& package) {
+    for (size_t i = 0; library && i < library->lower.size(); ++i) {
+        const registry::LowerSource& source = library->lower[i];
+        std::vector<uint8_t> glb;
+        std::string error = "cannot read the glb";
+        package.clear();
+        if (core::ReadWholeFile(source.glbPath, glb) &&
+            BuildPackage(glb, name, anpk, package, error)) {
+            core::Log("anim: %s: using the copy of layer %s", library->path.c_str(),
+                      source.layerName.c_str());
+            return true;
+        }
+        core::Log("anim: %s (%s): %s", library->path.c_str(), source.layerName.c_str(),
+                  error.c_str());
+    }
+    package.clear();
+    return false;
+}
+
 void Notify(const std::string& name) {
     if (g_observer) {
         g_observer(name.c_str());
@@ -170,8 +192,15 @@ void LoadGlb(game::RwStream* stream, std::vector<uint8_t>& glb, bool compressed,
         Notify(block->name);
         return;
     }
-    core::Log("anim: %s: %s; loading the IFP", block->name.c_str(),
+    core::Log("anim: %s: %s", block->name.c_str(),
               error.empty() ? "the glb is incomplete" : error.c_str());
+    if (BuildFromLowerLayers(FindServedLibrary(block->name.c_str()), block->name, false,
+                             package)) {
+        LoadPackage(package, compressed, uncompressed);
+        Notify(block->name);
+        return;
+    }
+    core::Log("anim: %s: loading the IFP", block->name.c_str());
     if (!ReadArchivedIfp(*block, package)) {
         core::Log("anim: %s: no IFP to fall back to; the block stays empty", block->name.c_str());
         return;
@@ -208,7 +237,13 @@ void LoadIfp(game::RwStream* stream, std::vector<uint8_t>& ifp, bool compressed,
             Notify(name);
             return;
         }
-        core::Log("anim: %s: %s; loading the IFP", library->path.c_str(), error.c_str());
+        core::Log("anim: %s: %s", library->path.c_str(), error.c_str());
+        if (BuildFromLowerLayers(library, name, anpk, package)) {
+            LoadPackage(package, compressed, uncompressed);
+            Notify(name);
+            return;
+        }
+        core::Log("anim: %s: loading the IFP", library->path.c_str());
     }
     LoadPackage(ifp, compressed, uncompressed);
     Notify(name);

@@ -77,6 +77,9 @@ game::RpClump* CreateClump(const std::vector<FrameSpec>& frames,
         if (atomics[i].matFx) {
             game::RpMatFXAtomicEnableEffects(atomic);
         }
+        if (atomics[i].pipeline != 0) {
+            game::ReadPipelinePlugin(atomic, &atomics[i].pipeline, sizeof(atomics[i].pipeline));
+        }
         if (atomics[i].skinned) {
             game::RpSkinAtomicSetType(atomic, atomics[i].matFx ? game::kSkinTypeMatFx
                                                                : game::kSkinTypeGeneric);

@@ -8,6 +8,7 @@
 #include "converter/validate/vehicle_checks.h"
 #include "core/file.h"
 #include "model/extras.h"
+#include "model/gltf_document.h"
 
 #include <cstring>
 
@@ -18,13 +19,6 @@ constexpr uint32_t kGlbMagic = 0x46546C67;
 constexpr uint32_t kGlbVersion = 2;
 constexpr size_t kGlbHeaderSize = 12;
 constexpr size_t kMaxFrameName = 23;
-
-// Extensions the loader accepts (format.md 3.1); others in extensionsUsed
-// are ignored.
-constexpr const char* kSupportedExtensions[] = {
-    "KHR_lights_punctual", "KHR_materials_variants", "KHR_texture_transform",
-    "KHR_mesh_quantization", "MSFT_texture_dds", "KHR_texture_basisu",
-};
 
 uint32_t ReadU32(const std::vector<uint8_t>& bytes, size_t offset) {
     uint32_t value = 0;
@@ -57,11 +51,7 @@ void CheckExtensions(const GlbCheck& glb) {
     const cgltf_data& data = glb.Data();
     for (cgltf_size i = 0; i < data.extensions_used_count; ++i) {
         const char* name = data.extensions_used[i];
-        bool supported = false;
-        for (const char* known : kSupportedExtensions) {
-            supported = supported || std::strcmp(name, known) == 0;
-        }
-        if (!supported) {
+        if (!model::IsSupportedExtension(name)) {
             glb.Out().Warning(glb.File(), std::string("extension ") + name +
                                               " is not supported and is ignored");
         }

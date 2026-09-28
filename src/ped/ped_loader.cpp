@@ -78,7 +78,7 @@ bool LoadClump(game::RwStream* stream, int32_t modelId) {
         return false;
     }
     if (!game::IsPedModel(modelInfo)) {
-        core::Log("%s: model %d is not a ped; loading the DFF instead", asset->modelName.c_str(),
+        core::Log("%s: model %d is not a ped", asset->modelName.c_str(),
                   modelId);
         return false;
     }
@@ -119,7 +119,7 @@ std::vector<uint8_t> BuildTxd(int32_t txdIndex) {
         model::GltfDocument document;
         std::string error;
         if (!document.Load(asset.glbPath, error)) {
-            core::Log("%s: %s; loading the TXD instead", asset.modelName.c_str(), error.c_str());
+            core::Log("%s: %s", asset.modelName.c_str(), error.c_str());
             return {};
         }
         texture::DictionarySource source;

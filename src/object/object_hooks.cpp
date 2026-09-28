@@ -7,6 +7,8 @@
 #include "game/object_api.h"
 #include "game/rw_types.h"
 #include "object/object_loader.h"
+#include "vfs/content_index.h"
+#include "vfs/virtual_image.h"
 
 #include <cstdint>
 
@@ -17,11 +19,24 @@ using LoadAtomicFileFn = bool(__cdecl*)(game::RwStream*, uint32_t);
 
 LoadAtomicFileFn g_loadAtomicFile = nullptr;
 
+// A glb that cannot be built falls back to the lower layers' copies, then to
+// the model's IMG archive entry (format.md 2.3).
 bool __cdecl LoadAtomicFileHook(game::RwStream* stream, uint32_t modelId) {
-    if (LoadAtomicModel(static_cast<int32_t>(modelId))) {
+    const auto id = static_cast<int32_t>(modelId);
+    if (LoadAtomicModel(id)) {
         return true;
     }
-    return g_loadAtomicFile(stream, modelId);
+    if (!vfs::IsBound(id)) {
+        return g_loadAtomicFile(stream, modelId);
+    }
+    while (vfs::UseLowerLayer(id)) {
+        if (LoadAtomicModel(id)) {
+            return true;
+        }
+    }
+    return vfs::LoadArchiveEntry(id, [modelId](game::RwStream* archive) {
+        return g_loadAtomicFile(archive, modelId);
+    });
 }
 
 }  // namespace

@@ -1,7 +1,11 @@
 #pragma once
 
+#include "game/rw_types.h"
+
 #include <cstdint>
+#include <functional>
 #include <string>
+#include <vector>
 
 // The virtual IMG archive: files of the virtual file system bound to
 // streaming resources. A bound resource's CStreamingInfo names the virtual
@@ -41,6 +45,16 @@ const StreamedFile* FileAt(uint32_t offset);
 
 // True when the resource reads from the virtual image.
 bool IsBound(int32_t streamingId);
+
+// Runs a game loader over the IMG archive entry a bound resource had before
+// it was bound (the vanilla file of that name), for a resource whose content
+// cannot be built. False when it had none (new models), the archive cannot be
+// read or the loader fails.
+bool LoadArchiveEntry(int32_t streamingId, const std::function<bool(game::RwStream*)>& load);
+
+// Runs a game loader over bytes in memory.
+bool LoadFromMemory(std::vector<uint8_t>& bytes,
+                    const std::function<bool(game::RwStream*)>& load);
 
 // Number of bound files and the largest one in sectors.
 size_t BoundFileCount();

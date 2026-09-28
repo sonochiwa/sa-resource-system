@@ -137,4 +137,14 @@ const Asset* ServedAsset(int32_t modelId) {
     return asset && IsServed(asset->type) ? asset : nullptr;
 }
 
+const Asset* UseLowerSource(int32_t modelId) {
+    if (!ServedAsset(modelId)) {
+        return nullptr;
+    }
+    // ScanContent created the content without const; only the accessors
+    // hand it out read-only.
+    auto* content = const_cast<Content*>(g_active.load());
+    return content->assets.UseLowerSource(modelId);
+}
+
 }  // namespace registry

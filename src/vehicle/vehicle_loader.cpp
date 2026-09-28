@@ -65,6 +65,11 @@ bool BuildAtomic(const model::GltfDocument& document, const AtomicPlan& plan,
         game::Read2dEffectPlugin(geometry, effects.data(), static_cast<uint32_t>(effects.size()));
     }
     atomic = {plan.frame, geometry, matFx};
+    // Every member mesh has its own atomic; the first mesh decides as for world
+    // objects. The engine gives vehicle atomics the car pipeline in any case.
+    if (!plan.sources.empty()) {
+        atomic.pipeline = document.Mesh(plan.sources.front().node->mesh).pipeline;
+    }
     return true;
 }
 
@@ -186,7 +191,7 @@ bool LoadClump(game::RwStream* stream, int32_t modelId) {
     std::string error;
     if (!document.Load(asset->glbPath, error) ||
         !BuildModel(*asset, vehicleClass, document, clump, collision, error)) {
-        core::Log("%s: %s; loading the DFF instead", asset->modelName.c_str(), error.c_str());
+        core::Log("%s: %s", asset->modelName.c_str(), error.c_str());
         return false;
     }
     // The DFF reader builds the collision before SetClump runs.
@@ -226,7 +231,7 @@ std::vector<uint8_t> BuildTxd(int32_t txdIndex) {
         model::GltfDocument document;
         std::string error;
         if (!document.Load(asset.glbPath, error)) {
-            core::Log("%s: %s; loading the TXD instead", asset.modelName.c_str(), error.c_str());
+            core::Log("%s: %s", asset.modelName.c_str(), error.c_str());
             return {};
         }
         if (!own) {

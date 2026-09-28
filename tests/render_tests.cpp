@@ -66,6 +66,9 @@ void TestDescribePbr() {
     Check(Near(full.emissiveFactor[0], 4.0f) && Near(full.emissiveFactor[1], 2.0f) &&
               Near(full.emissiveFactor[2], 0.0f),
           "emissive factor includes KHR_materials_emissive_strength");
+    Check(model::IsSupportedExtension("KHR_materials_emissive_strength") &&
+              !model::IsSupportedExtension("KHR_materials_clearcoat"),
+          "KHR_materials_emissive_strength may be required");
     Check(full.baseColorTexCoord == 1, "base colour UV set is kept");
     Check(document.Material(&data.materials[2]).hints.normal.normalMap &&
               document.Material(&data.materials[2]).hints.normal.compression == "none",
