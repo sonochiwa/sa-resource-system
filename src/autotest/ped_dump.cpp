@@ -5,6 +5,7 @@
 #include "autotest/txd_dump.h"
 #include "core/log.h"
 #include "core/patch.h"
+#include "game/debug_addresses.h"
 #include "game/game_api.h"
 #include "game/rw_api.h"
 
@@ -113,17 +114,14 @@ Lines SkinBlock(const game::RpAtomic* atomic) {
     return lines;
 }
 
-// RxPipeline::pluginId and pluginData: the plugin that made the pipeline and
-// its variant (the skin plugin 0x116 with the skin type). The pipeline's
-// address changes between runs.
-constexpr size_t kPipelinePluginId = 0x2C;
-
+// The pipeline's address changes between runs, so the line names the plugin
+// that made it and its variant instead.
 std::string PipelineLine(const game::RpAtomic* atomic) {
     const auto address = reinterpret_cast<uintptr_t>(atomic->pipeline);
-    if (!address || !core::IsReadable(address + kPipelinePluginId, 2 * sizeof(uint32_t))) {
+    if (!address || !core::IsReadable(address + game::kPipelinePluginId, 2 * sizeof(uint32_t))) {
         return "atomic pipeline none";
     }
-    const auto* words = reinterpret_cast<const uint32_t*>(address + kPipelinePluginId);
+    const auto* words = reinterpret_cast<const uint32_t*>(address + game::kPipelinePluginId);
     return Format("atomic pipeline plugin=0x%X data=%u", words[0], words[1]);
 }
 
