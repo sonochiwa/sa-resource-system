@@ -174,6 +174,15 @@ constexpr size_t kCdStreamSectorsToRead = 0x04;
 constexpr size_t kCdStreamInUse = 0x0E;
 constexpr uint32_t kCdStreamFileShift = 24;
 constexpr uint32_t kSectorSize = 2048;
+// CdStreamInit, before RenderWare starts: push offset "MODELS\GTA3.IMG", the
+// file it opens and reads one sector of to decide whether streaming reads
+// overlapped; the pushed address is at +1.
+inline constexpr auto kStreamProbePath =
+    core::Site("CdStreamInit probe", 0x406C2A, "\x68\xF4\x8A\x85\x00");
+constexpr size_t kStreamProbePathOperand = 1;
+// gOverlappedIO: 0 after a failed probe, which also clears FILE_FLAG_OVERLAPPED
+// in the CdStreamOpen flags.
+constexpr uintptr_t kOverlappedIo = 0x8E3FE8;
 
 // gGameState value GAME_STATE_LOADING_STARTED: CGame::Initialise runs, and
 // with it LoadLevel and LoadCdDirectory, once per process.

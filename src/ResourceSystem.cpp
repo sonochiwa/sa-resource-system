@@ -88,6 +88,7 @@
 #include "ui/dictionary_hooks.h"
 #include "ui/texture_sets.h"
 #include "vehicle/parent_behaviour.h"
+#include "vfs/stream_probe.h"
 #include "vfs/streaming_binding.h"
 
 #include <windows.h>
@@ -154,7 +155,11 @@ bool CreateContentHooks() {
 DWORD WINAPI Initialize(LPVOID) {
     const bool vanilla = core::kDebugBuild && core::EnvironmentFlag(kVanillaSwitch);
     core::OpenLog(LogName(vanilla).c_str());
-    if (!game::VerifyExecutable() || !core::InitializeHooks()) {
+    if (!game::VerifyExecutable()) {
+        return 0;
+    }
+    vfs::RedirectStreamProbe();
+    if (!core::InitializeHooks()) {
         return 0;
     }
 

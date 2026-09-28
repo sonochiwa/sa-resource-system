@@ -460,6 +460,9 @@
     <ClCompile Include="vfs\model_binding.cpp">
       <Filter>vfs</Filter>
     </ClCompile>
+    <ClCompile Include="vfs\stream_probe.cpp">
+      <Filter>vfs</Filter>
+    </ClCompile>
     <ClCompile Include="vfs\stream_reader.cpp">
       <Filter>vfs</Filter>
     </ClCompile>
@@ -909,6 +912,9 @@
       <Filter>vfs</Filter>
     </ClInclude>
     <ClInclude Include="vfs\model_binding.h">
+      <Filter>vfs</Filter>
+    </ClInclude>
+    <ClInclude Include="vfs\stream_probe.h">
       <Filter>vfs</Filter>
     </ClInclude>
     <ClInclude Include="vfs\stream_reader.h">
