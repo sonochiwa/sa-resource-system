@@ -254,6 +254,7 @@
     <ClCompile Include="vfs\stream_probe.cpp" />
     <ClCompile Include="vfs\stream_reader.cpp" />
     <ClCompile Include="vfs\streaming_binding.cpp" />
+    <ClCompile Include="vfs\streaming_order.cpp" />
     <ClCompile Include="vfs\version_stamp.cpp" />
     <ClCompile Include="vfs\virtual_image.cpp" />
     <ClCompile Include="vfs\zip_extract.cpp" />
@@ -436,6 +437,7 @@
     <ClInclude Include="vfs\stream_probe.h" />
     <ClInclude Include="vfs\stream_reader.h" />
     <ClInclude Include="vfs\streaming_binding.h" />
+    <ClInclude Include="vfs\streaming_order.h" />
     <ClInclude Include="vfs\version_stamp.h" />
     <ClInclude Include="vfs\virtual_image.h" />
     <ClInclude Include="vfs\zip_extract.h" />

@@ -2,6 +2,7 @@
 
 #include "converter/convert/level_file.h"
 #include "test_support.h"
+#include "vfs/streaming_order.h"
 
 #include <string>
 #include <vector>
@@ -49,6 +50,24 @@ void RunDataTests() {
     Check(!convert::MapCollisionPath("MODELS\\COLL\\SUB\\X.COL", logical) &&
               !convert::MapCollisionPath("MODELS\\X.COL", logical),
           "level file: only files directly in models\\coll map to maps/coll");
+
+    vfs::StreamingOrder order;
+    std::string error;
+    Check(vfs::ParseStreamingOrder(
+              R"({"formatVersion": 1, "resources": ["collision/a.col", "paths/nodes0.dat"],
+                  "textureDictionaries": ["radar00", "infernus1"],
+                  "animationBlocks": ["bar"]})",
+              order, error) &&
+              order.resources.size() == 2 && order.textureDictionaries[1] == "infernus1" &&
+              order.animationBlocks.size() == 1,
+          "streaming order: the three lists are read");
+    Check(vfs::ParseStreamingOrder(R"({"formatVersion": 1, "resources": []})", order, error) &&
+              order.textureDictionaries.empty(),
+          "streaming order: a file of an older converter has no name lists");
+    Check(!vfs::ParseStreamingOrder(R"({"formatVersion": 2})", order, error) &&
+              !vfs::ParseStreamingOrder(R"({"formatVersion": 1, "animationBlocks": [1]})",
+                                        order, error),
+          "streaming order: another version or a list of numbers is rejected");
 }
 
 }  // namespace tests

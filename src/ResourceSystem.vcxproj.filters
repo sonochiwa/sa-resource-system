@@ -484,6 +484,9 @@
     <ClCompile Include="vfs\streaming_binding.cpp">
       <Filter>vfs</Filter>
     </ClCompile>
+    <ClCompile Include="vfs\streaming_order.cpp">
+      <Filter>vfs</Filter>
+    </ClCompile>
     <ClCompile Include="vfs\version_stamp.cpp">
       <Filter>vfs</Filter>
     </ClCompile>
@@ -960,6 +963,9 @@
       <Filter>vfs</Filter>
     </ClInclude>
     <ClInclude Include="vfs\streaming_binding.h">
+      <Filter>vfs</Filter>
+    </ClInclude>
+    <ClInclude Include="vfs\streaming_order.h">
       <Filter>vfs</Filter>
     </ClInclude>
     <ClInclude Include="vfs\version_stamp.h">
