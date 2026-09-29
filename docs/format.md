@@ -351,6 +351,7 @@ keys are ignored with a warning. Keys starting with `gltf2_` are Blender's.
 | `breakable` | `{positionRule}` | With `role: breakable`: breakable object fragments. |
 | `formatVersion` | 1 | Root only, required. |
 | `collisionBounds` | `{min, max, center, radius}` | Root only: collision bounds; computed when absent. |
+| `floatKeys` | `true` | Root of an animation library only: the game gets the keys as floats and cuts them to 16 bits itself (12.4). |
 | `corona` | 10 | On a node with a light: a 2dfx light. |
 | `effect` | 10 | On an empty node: a 2dfx effect. |
 | `collision` | 11 | A collision shape. |
@@ -403,7 +404,9 @@ is a preview only.
 | Where | Key | Default | Meaning |
 | --- | --- | --- | --- |
 | animation sampler | `start` | 0 | Time of the sequence's first key in the original clip (12.3). |
-| animation | `compressed` | true | false: keep the clip in full precision (12.3). |
+| animation sampler | `storedTimes` | none | `[index, seconds]` of keys whose time is not `start` plus the input time (12.3). |
+| animation sampler | `storedValues` | none | `[index, x, y, z(, w)]` of keys whose value the output cannot hold (12.3). |
+| animation | `compressed` | true | false: keep the clip in full precision (12.4). |
 
 ## 7. Vehicles
 
@@ -964,23 +967,72 @@ offsets are relative to the effect position.
 - A channel's target node with a `boneId` animates that bone; a node without
   `boneId` animates the frame of the same name (Blender's `.001` removed).
 - Node names hold at most 23 characters (27 in cutscene libraries).
-- `rotation` and `translation` channels are used; `scale` and morph weights
-  are ignored.
+- `rotation` and `translation` channels are used. The game has no scale
+  keys (ANP3 keys hold none and it skips the scale of ANPK `KRTS` keys), so
+  a `scale` channel must hold exactly 1 and is then ignored; any other scale
+  rejects the library. Morph weights are ignored.
 - `LINEAR` and `STEP` interpolation are used as stored; `CUBICSPLINE` is
-  resampled at 60 keys per second.
+  resampled at 60 keys per second and may not list stored keys (12.3).
 - Key times must increase. At most 65535 keys per bone.
-- q and -q are the same rotation; the loader aligns quaternion signs, so a
+- q and -q are the same rotation, but a cutscene plays its clips compressed
+  with the angle between keys as stored. The loader puts each key in the
+  hemisphere of the one before, except a key `storedValues` lists, so a
   Blender export with flipped keys plays the same.
 
-### 12.3 Clip timing
+### 12.3 Clip timing and stored keys
 
 The game plays every bone's keys from that bone's first key, and a clip lasts
 until its latest key. Converted clips count each bone's times from its first
 key and store the original time of that first key in the sampler's
-`extras.gtasa.start`, so the clip length survives; `compressed: false` on an
-animation keeps a clip in full precision. Both are optional; when an
-editor drops them, the clip starts at 0 and is compressed (1/4096
-rotation, 1/1024 m translation, 1/60 s time steps).
+`extras.gtasa.start`, so the clip length survives.
+
+A key the glTF data cannot hold is listed in the sampler's extras with what
+the game gets, and the loader uses the listed value:
+
+- `storedTimes`: `[index, seconds]` of keys whose time is not `start` plus
+  the input time. IFP keys may repeat a time or step back (cutscenes, by up
+  to 0.021 s), and inputs must increase, so such a key's input is 1 ms after
+  the previous one.
+- `storedValues`: `[index, x, y, z(, w)]` in glTF axes: rotations whose
+  length is off 1 by more than 0.00769 (the limit glTF-Validator accepts),
+  zero or not finite, rotations in the other hemisphere of the key before,
+  and translations that are not finite. The output holds the rotation at
+  unit length, or the previous key's when it has no direction, and the
+  previous key's translation.
+- `index` is the key's index in the sampler; indices increase. A float a
+  JSON number cannot carry exactly (not finite or subnormal) is `"0x"` and
+  the eight hexadecimal digits of its bits.
+
+All three keys are optional. Blender drops sampler extras: the clip then
+starts at 0, repeated times stay 1 ms apart and listed values become the
+outputs.
+
+### 12.4 Compression
+
+- The loader hands the game an ANP3 package. Its clips are compressed to
+  1/4096 rotation, 1/1024 m translation and 1/60 s time steps, each value
+  rounded to the nearest step, so converted keys come back exactly.
+- `compressed: false` on an animation keeps the clip in floats. A clip with
+  a time over 546 s, a translation over 32 m, a rotation component over 8
+  or a value that is not finite does not fit the steps and is kept in
+  floats as well (validate warns).
+- `floatKeys: true` on the root, written for libraries converted from an
+  ANPK file (`las` and the cutscenes): the loader hands the game the floats
+  as an ANPK package, and the game cuts them to 16 bits on load as it does
+  the vanilla file, truncating rotations and translations and rounding
+  times. Cutscene libraries always reach the game this way; the cutscene
+  decides which clips stay in floats.
+
+### 12.5 Converted libraries
+
+- Every key of the IFP becomes a glTF key, with 12.3 for the times and
+  values glTF cannot hold.
+- A sequence of a clip that a later one replaces (the same bone ID, or
+  without IDs the same name ignoring case) never plays and is left out; the
+  clip keeps its length.
+- The scale of ANPK `KRTS` keys is left out; the game skips it.
+- `ResourceConverter verify` rebuilds the package of each library and
+  compares every key with the IFP bit for bit.
 
 ## 13. Textures
 
@@ -1132,8 +1184,9 @@ a custom property.
 | Exports the active colour attribute as day colours | Keep the day colours active, not `_NIGHT_COLOR`. |
 | Writes Closest as a mip filter | Harmless; the add-on restores the original filter. |
 | Rebinds skinned meshes to the rest pose | Expected; clothes handle it. |
-| Flips some quaternion keys, merges keys closer than 0.01 frame | Handled by the loader and the converter. |
-| Drops texture-level extras, glTF light range, sampler extras | Keep GTA data on nodes, meshes and materials. |
+| Flips some quaternion keys | Nothing; the loader aligns them (12.2). |
+| Merges keys closer than 0.01 frame | Keep keys apart; converted repeated times are 1 ms apart, which it keeps. |
+| Drops texture-level extras, glTF light range, texture and animation sampler extras | Keep GTA data on nodes, meshes and materials; an animation then loses its stored keys (12.3). |
 | Adds `.001` to duplicate names | Stripped by the loader. |
 | Applies no modifiers on export | Apply them yourself (except armatures). |
 

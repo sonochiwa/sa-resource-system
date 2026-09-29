@@ -1,5 +1,7 @@
 #include "anim/channel_keys.h"
 
+#include "anim/key_rules.h"
+
 #include <algorithm>
 #include <cmath>
 
@@ -62,6 +64,80 @@ void Resample(const std::vector<float>& times, const std::vector<float>& output,
     }
 }
 
+struct StoredEntry {
+    size_t index = 0;
+    float values[4] = {};
+};
+
+// A storedTimes (width 1) or storedValues list: [index, value...] entries
+// whose key indices increase strictly and stay below count.
+bool ReadStoredList(const core::JsonValue& list, size_t width, size_t count,
+                    std::vector<StoredEntry>& entries) {
+    if (!list.IsArray()) {
+        return false;
+    }
+    for (const core::JsonValue& item : list.Items()) {
+        if (!item.IsArray() || item.Items().size() != width + 1 || !item.Items()[0].IsNumber()) {
+            return false;
+        }
+        const double number = item.Items()[0].AsNumber(-1.0);
+        if (!(number >= 0.0 && number < static_cast<double>(count))) {
+            return false;
+        }
+        StoredEntry entry;
+        entry.index = static_cast<size_t>(number);
+        if (static_cast<double>(entry.index) != number ||
+            (!entries.empty() && entry.index <= entries.back().index)) {
+            return false;
+        }
+        for (size_t c = 0; c < width; ++c) {
+            if (!ReadStoredFloat(item.Items()[c + 1], entry.values[c])) {
+                return false;
+            }
+        }
+        entries.push_back(entry);
+    }
+    return true;
+}
+
+// The stored times and values of a sampler's keys from its extras.gtasa.
+bool ReadStoredKeys(const core::JsonValue* gtasa, bool cubic, ChannelKeys& keys,
+                    std::string& error) {
+    const size_t count = keys.times.size();
+    const float start = gtasa ? static_cast<float>(gtasa->NumberOr("start", 0.0)) : 0.0f;
+    keys.storedTimes.resize(count);
+    for (size_t i = 0; i < count; ++i) {
+        keys.storedTimes[i] = StoredTime(keys.times[i], start);
+    }
+    keys.hasStored.assign(count, 0);
+    keys.stored.assign(count * keys.components, 0.0f);
+    const core::JsonValue* times = gtasa ? gtasa->Find("storedTimes") : nullptr;
+    const core::JsonValue* values = gtasa ? gtasa->Find("storedValues") : nullptr;
+    if ((times || values) && cubic) {
+        error = "a CUBICSPLINE sampler has stored keys";
+        return false;
+    }
+    std::vector<StoredEntry> entries;
+    if (times && !ReadStoredList(*times, 1, count, entries)) {
+        error = "a sampler's extras.gtasa.storedTimes is malformed";
+        return false;
+    }
+    for (const StoredEntry& entry : entries) {
+        keys.storedTimes[entry.index] = entry.values[0];
+    }
+    entries.clear();
+    if (values && !ReadStoredList(*values, keys.components, count, entries)) {
+        error = "a sampler's extras.gtasa.storedValues is malformed";
+        return false;
+    }
+    for (const StoredEntry& entry : entries) {
+        keys.hasStored[entry.index] = 1;
+        std::copy_n(entry.values, keys.components,
+                    keys.stored.data() + entry.index * keys.components);
+    }
+    return true;
+}
+
 // The key at or before the time, and the blend towards the next one.
 size_t Locate(const ChannelKeys& keys, float time, float& blend, bool& exact) {
     const auto upper = std::upper_bound(keys.times.begin(), keys.times.end(), time);
@@ -82,8 +158,8 @@ size_t Locate(const ChannelKeys& keys, float time, float& blend, bool& exact) {
 
 }  // namespace
 
-bool ReadChannel(const cgltf_animation_sampler& sampler, size_t components, ChannelKeys& keys,
-                 std::string& error) {
+bool ReadChannel(const cgltf_animation_sampler& sampler, size_t components,
+                 const core::JsonValue* gtasa, ChannelKeys& keys, std::string& error) {
     const cgltf_accessor* input = sampler.input;
     const cgltf_accessor* output = sampler.output;
     const bool cubic = sampler.interpolation == cgltf_interpolation_type_cubic_spline;
@@ -108,12 +184,12 @@ bool ReadChannel(const cgltf_animation_sampler& sampler, size_t components, Chan
     keys.components = components;
     if (cubic) {
         Resample(times, values, components, keys);
-        return true;
+    } else {
+        keys.step = sampler.interpolation == cgltf_interpolation_type_step;
+        keys.times = std::move(times);
+        keys.values = std::move(values);
     }
-    keys.step = sampler.interpolation == cgltf_interpolation_type_step;
-    keys.times = std::move(times);
-    keys.values = std::move(values);
-    return true;
+    return ReadStoredKeys(gtasa, cubic, keys, error);
 }
 
 std::vector<float> MergedTimes(const ChannelKeys* a, const ChannelKeys* b) {
@@ -127,6 +203,13 @@ std::vector<float> MergedTimes(const ChannelKeys* a, const ChannelKeys* b) {
         times.erase(std::unique(times.begin(), times.end()), times.end());
     }
     return times;
+}
+
+int KeyAt(const ChannelKeys& keys, float time) {
+    const auto found = std::lower_bound(keys.times.begin(), keys.times.end(), time);
+    return found != keys.times.end() && *found == time
+               ? static_cast<int>(found - keys.times.begin())
+               : -1;
 }
 
 void SampleRotation(const ChannelKeys& keys, float time, float* out) {

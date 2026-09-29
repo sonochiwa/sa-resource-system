@@ -8,10 +8,14 @@
   their map placements.
 - Changed vehicle upgrade parts into `upgrade` assets that replace
   `carmods.dat`; run `convert` again to update `content\base`.
+- Changed animation libraries with scale keys other than 1 to be rejected;
+  the game plays no scale.
 - Fixed `state: ok` below a damaged node, which now keeps a mesh on the
   intact object.
 - Fixed garage cars whose stored part came from a removed mod; they come
   out without it.
+- Fixed converted animations, most of them cutscenes, whose key times and
+  rotations differed from the game's files; run `convert` again.
 
 ## 0.1.0
 

@@ -13,6 +13,7 @@ ROLE_KEYS = {
     "upgradeSlot": ("upgradeMount",),
     "formatVersion": ("root",),
     "collisionBounds": ("root",),
+    "floatKeys": ("root",),
     "breakable": ("breakable",),
     "motion": ("mainRotor", "tailRotor", "propeller"),
 }

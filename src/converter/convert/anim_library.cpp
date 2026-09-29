@@ -78,13 +78,15 @@ void NoteAdjustments(const KeyAdjustments& adjustments, size_t durationChanges,
             notes.push_back(std::to_string(count) + " " + text);
         }
     };
-    note(adjustments.invalidKeys, "keys with NaN, infinite or zero values dropped");
-    note(adjustments.normalisedRotations,
-         "rotations normalised from a length off unit by over 0.05");
     note(adjustments.shiftedSequences,
          "sequences whose first key is not at time 0 now start at 0, as the engine plays them");
-    note(adjustments.raisedTimes,
-         "keys at or before the previous key's time moved 1 ms after it");
+    note(adjustments.storedTimes,
+         "key times that repeat, step back or do not survive start + input kept in extras");
+    note(adjustments.storedRotations,
+         "rotations off unit length, zero, not finite or in the other hemisphere kept in extras");
+    note(adjustments.storedTranslations, "translations that are not finite kept in extras");
+    note(adjustments.scaleKeys,
+         "KRTS keys with a scale other than 1 left out; the game skips scale");
     note(durationChanges, "clips end at a time other than the engine's clip length");
 }
 
@@ -115,7 +117,7 @@ bool ConvertAnimationLibrary(AnimationFiles& files, const PedSkeleton& skeleton,
     const bool anpk = ifp.format == "ANPK";
     gltf::Document document;
     document.generator = kGenerator;
-    AnimationDocumentBuilder builder(skeleton, source.name, document);
+    AnimationDocumentBuilder builder(skeleton, source.name, anpk, document);
     size_t durationChanges = 0;
     for (const formats::IfpClip& clip : ifp.clips) {
         const size_t channels = builder.AddClip(clip, anpk, result.adjustments, result.notes);

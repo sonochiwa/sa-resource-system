@@ -1,164 +1,140 @@
 #include "converter/convert/anim_keys.h"
 
+#include "anim/key_rules.h"
+
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <limits>
 
 namespace convert {
 
 namespace {
 
-// Squared quaternion lengths below this carry no direction.
-constexpr double kMinimumLengthSquared = 1e-12;
-// Gap given to a key that is not after the previous one: far below a rendered
-// frame, and above the 0.01 frames (0.42 ms at 24 fps) within which Blender
-// merges the keys of an imported curve.
+// Input gap given to a key whose stored time is not after the previous
+// key's: far below a rendered frame, and above the 0.01 frames (0.42 ms at
+// 24 fps) within which Blender merges the keys of an imported curve.
 constexpr float kRaisedKeyGap = 1e-3f;
 
-bool Finite(const formats::Vec3& value) {
-    return std::isfinite(value.x) && std::isfinite(value.y) && std::isfinite(value.z);
+bool SameBits(float a, float b) {
+    return std::memcmp(&a, &b, sizeof(float)) == 0;
 }
 
 bool IsUnitScale(const formats::Vec3& scale) {
     return scale.x == 1.0f && scale.y == 1.0f && scale.z == 1.0f;
 }
 
-formats::Quat Normalised(const formats::Quat& rotation, double& length) {
-    length = std::sqrt(static_cast<double>(rotation.x) * rotation.x +
-                       static_cast<double>(rotation.y) * rotation.y +
-                       static_cast<double>(rotation.z) * rotation.z +
-                       static_cast<double>(rotation.w) * rotation.w);
-    formats::Quat result;
-    result.x = static_cast<float>(rotation.x / length);
-    result.y = static_cast<float>(rotation.y / length);
-    result.z = static_cast<float>(rotation.z / length);
-    result.w = static_cast<float>(rotation.w / length);
-    return result;
-}
-
-void Append(std::vector<float>& target, const float* values, size_t count) {
-    target.insert(target.end(), values, values + count);
-}
-
-}
-
-formats::Quat EngineRotation(const formats::Quat& stored, bool anpk) {
-    if (!anpk) {
-        return stored;
-    }
-    formats::Quat result = stored;
-    result.x = -stored.x;
-    result.y = -stored.y;
-    result.z = -stored.z;
-    return result;
-}
-
-bool IsPlayableKey(const formats::IfpKeyFrame& frame, const formats::IfpSequence& sequence) {
-    const formats::Quat& q = frame.rotation;
-    if (!std::isfinite(q.x) || !std::isfinite(q.y) || !std::isfinite(q.z) ||
-        !std::isfinite(q.w) || !std::isfinite(frame.time)) {
-        return false;
-    }
-    const double lengthSquared = static_cast<double>(q.x) * q.x + static_cast<double>(q.y) * q.y +
-                                 static_cast<double>(q.z) * q.z + static_cast<double>(q.w) * q.w;
-    if (lengthSquared < kMinimumLengthSquared) {
-        return false;
-    }
-    return (!sequence.hasTranslation || Finite(frame.translation)) &&
-           (!sequence.hasScale || Finite(frame.scale));
-}
-
-std::array<float, 4> RotationToGltf(const formats::Quat& rotation) {
-    return {rotation.x, rotation.z, -rotation.y, rotation.w};
-}
-
-formats::Quat RotationFromGltf(const float* rotation) {
-    formats::Quat result;
-    result.x = rotation[0];
-    result.y = -rotation[2];
-    result.z = rotation[1];
-    result.w = rotation[3];
-    return result;
-}
-
-std::array<float, 3> TranslationToGltf(const formats::Vec3& translation) {
-    return {translation.x, translation.z, -translation.y};
-}
-
-formats::Vec3 TranslationFromGltf(const float* translation) {
-    return {translation[0], -translation[2], translation[1]};
-}
-
-std::array<float, 3> ScaleToGltf(const formats::Vec3& scale) {
-    return {scale.x, scale.z, scale.y};
-}
-
-formats::Vec3 ScaleFromGltf(const float* scale) {
-    return {scale[0], scale[2], scale[1]};
-}
-
-float PlaybackTime(float stored, float first, bool isFirst, float previous, bool& raised) {
-    raised = false;
-    if (isFirst) {
+// The input time of a key: its stored time counted from start, or just
+// after the previous input when that is not later, since glTF inputs
+// increase strictly.
+float InputTime(float stored, float start, float previous, bool first) {
+    if (first) {
         return 0.0f;
     }
-    // The engine turns key times into deltas and starts every sequence at its
-    // first key, so the first key's own time only shifts the sequence.
-    const float time = stored - first;
-    if (time > previous) {
-        return time;
+    const float input = stored - start;
+    if (std::isfinite(input) && input > previous) {
+        return input;
     }
-    // glTF needs strictly increasing times. Equal times hold two values at one
-    // instant and cutscene files step back by up to 0.021 s; keeping both keys
-    // just apart keeps every stored value.
-    raised = true;
     return std::max(previous + kRaisedKeyGap,
                     std::nextafter(previous, std::numeric_limits<float>::infinity()));
+}
+
+// A glTF rotation for a stored one the output cannot hold: the stored one at
+// unit length, or the fallback when it has no direction.
+void UnitRotation(const float* stored, const float* fallback, float* out) {
+    double squared = 0.0;
+    bool finite = true;
+    for (int i = 0; i < 4; ++i) {
+        finite = finite && std::isfinite(stored[i]);
+        squared += static_cast<double>(stored[i]) * stored[i];
+    }
+    if (!finite || squared == 0.0) {
+        std::copy_n(fallback, 4, out);
+        return;
+    }
+    const double length = std::sqrt(squared);
+    for (int i = 0; i < 4; ++i) {
+        out[i] = static_cast<float>(stored[i] / length);
+    }
+}
+
+StoredKey Stored(size_t index, const float* values, size_t count) {
+    StoredKey key;
+    key.index = index;
+    std::copy_n(values, count, key.values);
+    return key;
+}
+
+struct Previous {
+    float input = 0.0f;
+    // The rotation the loader holds for the key, in GTA axes.
+    float stored[4] = {0.0f, 0.0f, 0.0f, 1.0f};
+    float rotation[4] = {0.0f, 0.0f, 0.0f, 1.0f};
+    float translation[3] = {0.0f, 0.0f, 0.0f};
+};
+
+// The loader keeps a rotation of the glb and negates it when it is in the
+// other hemisphere of the key before, so a stored rotation that is in the
+// other hemisphere, like one the output cannot hold, is kept in extras.
+void AddRotation(const formats::IfpKeyFrame& frame, size_t index, bool anpk,
+                 Previous& previous, AnimationKeys& keys) {
+    const formats::Quat engine = formats::EngineRotation(frame.rotation, anpk);
+    const float stored[4] = {engine.x, engine.y, engine.z, engine.w};
+    float gltf[4];
+    anim::ToGltfAxes(stored, 4, gltf);
+    const bool held = anim::IsGltfRotation(gltf);
+    if (!held || (index > 0 && anim::OtherHemisphere(previous.stored, stored))) {
+        keys.storedRotations.push_back(Stored(index, gltf, 4));
+    }
+    if (!held) {
+        const float kept[4] = {gltf[0], gltf[1], gltf[2], gltf[3]};
+        UnitRotation(kept, previous.rotation, gltf);
+    }
+    keys.rotations.insert(keys.rotations.end(), gltf, gltf + 4);
+    std::copy_n(stored, 4, previous.stored);
+    std::copy_n(gltf, 4, previous.rotation);
+}
+
+void AddTranslation(const formats::IfpKeyFrame& frame, size_t index, Previous& previous,
+                    AnimationKeys& keys) {
+    const float stored[3] = {frame.translation.x, frame.translation.y, frame.translation.z};
+    float gltf[3];
+    anim::ToGltfAxes(stored, 3, gltf);
+    if (!std::isfinite(gltf[0]) || !std::isfinite(gltf[1]) || !std::isfinite(gltf[2])) {
+        keys.storedTranslations.push_back(Stored(index, gltf, 3));
+        std::copy_n(previous.translation, 3, gltf);
+    }
+    keys.translations.insert(keys.translations.end(), gltf, gltf + 3);
+    std::copy_n(gltf, 3, previous.translation);
+}
+
 }
 
 AnimationKeys ConvertKeys(const formats::IfpSequence& sequence, bool anpk,
                           KeyAdjustments& adjustments) {
     AnimationKeys keys;
-    bool hasScale = false;
-    for (const formats::IfpKeyFrame& frame : sequence.frames) {
-        hasScale = hasScale || (sequence.hasScale && !IsUnitScale(frame.scale));
-    }
-    float first = 0.0f;
-    formats::Quat previousRotation;
-    for (const formats::IfpKeyFrame& frame : sequence.frames) {
-        if (!IsPlayableKey(frame, sequence)) {
-            ++adjustments.invalidKeys;
-            continue;
+    Previous previous;
+    for (size_t index = 0; index < sequence.frames.size(); ++index) {
+        const formats::IfpKeyFrame& frame = sequence.frames[index];
+        if (index == 0) {
+            keys.start = std::isfinite(frame.time) ? frame.time : 0.0f;
+            adjustments.shiftedSequences += keys.start != 0.0f ? 1 : 0;
         }
-        const bool isFirst = keys.times.empty();
-        if (isFirst) {
-            first = frame.time;
-            keys.start = first;
-            adjustments.shiftedSequences += first != 0.0f ? 1 : 0;
+        previous.input = InputTime(frame.time, keys.start, previous.input, index == 0);
+        keys.times.push_back(previous.input);
+        if (!SameBits(anim::StoredTime(previous.input, keys.start), frame.time)) {
+            keys.storedTimes.push_back(Stored(index, &frame.time, 1));
         }
-        bool raised = false;
-        keys.times.push_back(PlaybackTime(frame.time, first, isFirst,
-                                          isFirst ? 0.0f : keys.times.back(), raised));
-        adjustments.raisedTimes += raised ? 1 : 0;
-        double length = 1.0;
-        formats::Quat rotation = Normalised(EngineRotation(frame.rotation, anpk), length);
-        adjustments.normalisedRotations += std::fabs(length - 1.0) > kReportedLengthError ? 1 : 0;
-        const float dot = rotation.x * previousRotation.x + rotation.y * previousRotation.y +
-                          rotation.z * previousRotation.z + rotation.w * previousRotation.w;
-        // The engine removes these flips on load, so interpolation takes the short way.
-        if (!isFirst && dot < 0.0f) {
-            rotation = {-rotation.x, -rotation.y, -rotation.z, -rotation.w};
-        }
-        previousRotation = rotation;
-        Append(keys.rotations, RotationToGltf(rotation).data(), 4);
+        AddRotation(frame, index, anpk, previous, keys);
         if (sequence.hasTranslation) {
-            Append(keys.translations, TranslationToGltf(frame.translation).data(), 3);
+            AddTranslation(frame, index, previous, keys);
         }
-        if (hasScale) {
-            Append(keys.scales, ScaleToGltf(frame.scale).data(), 3);
-        }
+        adjustments.scaleKeys += sequence.hasScale && !IsUnitScale(frame.scale) ? 1 : 0;
     }
     adjustments.keys += keys.times.size();
+    adjustments.storedTimes += keys.storedTimes.size();
+    adjustments.storedRotations += keys.storedRotations.size();
+    adjustments.storedTranslations += keys.storedTranslations.size();
     return keys;
 }
 

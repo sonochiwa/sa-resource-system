@@ -5,9 +5,10 @@
 #include <string>
 #include <vector>
 
-// An animation library read from its glb (format.md section 9), with the
+// An animation library read from its glb (format.md section 12), with the
 // converter's rules undone: key values in the engine's bone axes, key times
-// in seconds as the IFP stores them.
+// in seconds as the IFP stores them, and the keys the glb stores in
+// extras.gtasa as stored there.
 namespace anim {
 
 struct Key {
@@ -36,12 +37,20 @@ struct Clip {
 struct Library {
     std::string name;
     std::vector<Clip> clips;
-    // Channels the engine has no use for: scale and morph weights.
+    // extras.gtasa.floatKeys of the root: the game gets the keys as floats (an
+    // ANPK package) and cuts them to 16 bits itself.
+    bool floatKeys = false;
+    // Channels the engine has no use for: scale channels that hold one and
+    // morph weights.
     size_t ignoredChannels = 0;
 };
 
+// The name a node binds by: its name without the ".NNN" suffix Blender adds
+// to duplicate names.
+std::string BindingName(const char* name);
+
 // Reads a library from the bytes of its glb. False with a reason when the
-// file is not a glb, fails glTF validation or breaks a rule of section 9.
+// file is not a glb, fails glTF validation or breaks a rule of section 12.
 bool ReadLibrary(const uint8_t* bytes, size_t size, Library& library, std::string& error);
 
 }  // namespace anim

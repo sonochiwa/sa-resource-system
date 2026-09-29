@@ -94,6 +94,9 @@
     <ClCompile Include="anim\channel_keys.cpp">
       <Filter>anim</Filter>
     </ClCompile>
+    <ClCompile Include="anim\key_rules.cpp">
+      <Filter>anim</Filter>
+    </ClCompile>
     <ClCompile Include="anim\library.cpp">
       <Filter>anim</Filter>
     </ClCompile>
@@ -735,6 +738,9 @@
       <Filter>anim</Filter>
     </ClInclude>
     <ClInclude Include="anim\channel_keys.h">
+      <Filter>anim</Filter>
+    </ClInclude>
+    <ClInclude Include="anim\key_rules.h">
       <Filter>anim</Filter>
     </ClInclude>
     <ClInclude Include="anim\library.h">

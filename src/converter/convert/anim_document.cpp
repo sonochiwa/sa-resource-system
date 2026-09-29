@@ -4,8 +4,11 @@
 #include "converter/convert/skeleton_extras.h"
 #include "converter/json_writer.h"
 
-#include <algorithm>
+#include <cmath>
 #include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
 #include <utility>
 
 namespace convert {
@@ -15,13 +18,53 @@ namespace {
 // ANP3 clip flag of clips stored in the 16-bit frame types.
 constexpr uint32_t kClipCompressed = 1;
 
-// The engine's stored time of a sequence's first key, which the glTF times
-// count from: the clip lasts until the latest stored key time.
-std::string StartExtras(float start) {
+// A stored float: a number, or the bits of one a JSON number cannot carry
+// exactly (anim::ReadStoredFloat).
+void StoredFloat(JsonWriter& json, float value) {
+    if (value == 0.0f || std::isnormal(value)) {
+        json.Float(value);
+        return;
+    }
+    uint32_t bits = 0;
+    std::memcpy(&bits, &value, sizeof(bits));
+    char text[16];
+    std::snprintf(text, sizeof(text), "0x%08X", bits);
+    json.String(text);
+}
+
+void StoredList(JsonWriter& json, const char* key, const std::vector<StoredKey>& list,
+                size_t components) {
+    if (list.empty()) {
+        return;
+    }
+    json.BeginArrayField(key);
+    for (const StoredKey& stored : list) {
+        json.BeginArray();
+        json.UInt(stored.index);
+        for (size_t c = 0; c < components; ++c) {
+            StoredFloat(json, stored.values[c]);
+        }
+        json.EndArray();
+    }
+    json.EndArray();
+}
+
+// The sampler extras of a channel: the stored time of the sequence's first
+// key, which the input times count from, and the keys whose stored time or
+// value the glTF data does not give back.
+std::string SamplerExtras(const AnimationKeys& keys, const std::vector<StoredKey>& values,
+                          size_t components) {
+    if (keys.start == 0.0f && keys.storedTimes.empty() && values.empty()) {
+        return {};
+    }
     JsonWriter json(true);
     json.BeginObject();
     json.BeginObjectField("gtasa");
-    json.FloatField("start", start);
+    if (keys.start != 0.0f) {
+        json.FloatField("start", keys.start);
+    }
+    StoredList(json, "storedTimes", keys.storedTimes, 1);
+    StoredList(json, "storedValues", values, components);
     json.EndObject();
     json.EndObject();
     return json.Text();
@@ -41,12 +84,12 @@ std::string UncompressedExtras() {
 }
 
 AnimationDocumentBuilder::AnimationDocumentBuilder(const PedSkeleton& skeleton,
-                                                   const std::string& name,
+                                                   const std::string& name, bool floatKeys,
                                                    gltf::Document& document)
     : target(document) {
     gltf::Node node;
     node.name = name;
-    node.extras = RootNodeExtras();
+    node.extras = floatKeys ? FloatKeysRootExtras() : RootNodeExtras();
     root = target.AddNode(std::move(node));
     locals.push_back(Matrix4{});
     parents.push_back(-1);
@@ -128,25 +171,21 @@ size_t AnimationDocumentBuilder::AddClip(const formats::IfpClip& clip, bool anpk
     if (!anpk && (clip.flags & kClipCompressed) == 0) {
         animation.extras = UncompressedExtras();
     }
-    std::vector<int> nodes;
-    for (const formats::IfpSequence& sequence : clip.sequences) {
-        nodes.push_back(NodeFor(sequence));
-    }
     for (size_t i = 0; i < clip.sequences.size(); ++i) {
         const formats::IfpSequence& sequence = clip.sequences[i];
-        const int node = nodes[i];
-        // The engine binds sequences in order and a later one for the same
-        // frame replaces the earlier, so only the last one ever plays.
-        if (std::find(nodes.begin() + static_cast<std::ptrdiff_t>(i) + 1, nodes.end(), node) !=
-            nodes.end()) {
+        // One node carries one channel per path, and the engine plays only
+        // the later sequence for a frame.
+        if (formats::IsSuperseded(clip, i)) {
+            ++adjustments.supersededSequences;
             notes.push_back(clip.name + ": sequence " + sequence.name +
                             " dropped; a later one animates the same bone");
             continue;
         }
+        const int node = NodeFor(sequence);
         const AnimationKeys keys = ConvertKeys(sequence, anpk, adjustments);
         if (keys.times.empty()) {
             notes.push_back(clip.name + ": sequence " + sequence.name +
-                            " has no playable key and is dropped");
+                            " has no keys and is dropped");
             continue;
         }
         const int input = target.AddFloatAccessor(keys.times, gltf::AccessorType::Scalar, false);
@@ -156,24 +195,21 @@ size_t AnimationDocumentBuilder::AddClip(const formats::IfpClip& clip, bool anpk
         times.min[0] = keys.times.front();
         times.max[0] = keys.times.back();
         const auto addChannel = [&](const std::vector<float>& values, gltf::AccessorType type,
-                                    gltf::AnimationPath path) {
+                                    gltf::AnimationPath path, const std::vector<StoredKey>& stored,
+                                    size_t components) {
             gltf::AnimationChannel channel;
             channel.sampler = AddSampler(animation, input, values, type);
             channel.node = node;
             channel.path = path;
-            if (keys.start != 0.0f) {
-                animation.samplers[static_cast<size_t>(channel.sampler)].extras =
-                    StartExtras(keys.start);
-            }
+            animation.samplers[static_cast<size_t>(channel.sampler)].extras =
+                SamplerExtras(keys, stored, components);
             animation.channels.push_back(channel);
         };
-        addChannel(keys.rotations, gltf::AccessorType::Vec4, gltf::AnimationPath::Rotation);
-        if (!keys.translations.empty()) {
+        addChannel(keys.rotations, gltf::AccessorType::Vec4, gltf::AnimationPath::Rotation,
+                   keys.storedRotations, 4);
+        if (sequence.hasTranslation) {
             addChannel(keys.translations, gltf::AccessorType::Vec3,
-                       gltf::AnimationPath::Translation);
-        }
-        if (!keys.scales.empty()) {
-            addChannel(keys.scales, gltf::AccessorType::Vec3, gltf::AnimationPath::Scale);
+                       gltf::AnimationPath::Translation, keys.storedTranslations, 3);
         }
     }
     if (animation.channels.empty()) {

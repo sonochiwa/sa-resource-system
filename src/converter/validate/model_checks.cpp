@@ -152,7 +152,7 @@ void CheckObject(const GlbCheck& glb, bool worldObject) {
 
 // The loader's steps (anim/load_hook.cpp): the library read back with the
 // converter's rules undone, then written as the package the game's IFP
-// loader reads (ANP3, or ANPK where the vanilla file is one).
+// loader reads (ANPK for a cutscene or a library with floatKeys, else ANP3).
 void CheckLibraryPackage(const GlbCheck& glb) {
     std::vector<uint8_t> bytes;
     if (glb.Out().AssetHasErrors() || !core::ReadWholeFile(glb.Subject().physical, bytes)) {
@@ -164,8 +164,24 @@ void CheckLibraryPackage(const GlbCheck& glb) {
     if (!anim::ReadLibrary(bytes.data(), bytes.size(), library, error) ||
         !anim::WriteAnp3(library, package, error) || !anim::WriteAnpk(library, package, error)) {
         glb.Out().Error(glb.File(), "the loader rejects the library: " + error,
-                        "clip names need 1 to 23 characters, bone names 27; keep one action "
-                        "per clip");
+                        "see docs/format.md section 12");
+        return;
+    }
+    if (library.ignoredChannels > 0) {
+        glb.Out().Info(glb.File(), std::to_string(library.ignoredChannels) +
+                                       " scale channels that hold 1 or shape-key channels are "
+                                       "ignored");
+    }
+    const core::JsonValue* manifest = glb.Subject().manifest;
+    if ((manifest && manifest->BoolOr("cutscene", false)) || library.floatKeys) {
+        return;
+    }
+    for (const std::string& clip : anim::ClipsBeyondCompressedRange(library)) {
+        glb.Out().Warning(glb.File() + " animation \"" + clip + "\"",
+                          "a time over 546 s, a translation over 32 m, a rotation component "
+                          "over 8 or a value that is not finite does not fit the compressed "
+                          "keys; the game keeps the clip in floats",
+                          "set extras.gtasa.compressed to false on the animation");
     }
 }
 
@@ -185,9 +201,8 @@ void CheckAnimationLibrary(const GlbCheck& glb) {
         }
         for (cgltf_size c = 0; c < clip.channels_count; ++c) {
             const cgltf_animation_channel& channel = clip.channels[c];
-            if (channel.target_path == cgltf_animation_path_type_scale ||
-                channel.target_path == cgltf_animation_path_type_weights) {
-                glb.Out().Warning(subject, "scale and shape-key channels are ignored");
+            if (channel.target_path == cgltf_animation_path_type_weights) {
+                glb.Out().Warning(subject, "shape-key channels are ignored");
             }
             if (channel.sampler &&
                 channel.sampler->interpolation == cgltf_interpolation_type_cubic_spline) {

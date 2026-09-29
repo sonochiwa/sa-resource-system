@@ -1,52 +1,63 @@
 #include "converter/verify/anim_verifier.h"
 
+#include "anim/key_rules.h"
+#include "anim/library.h"
 #include "converter/ascii_text.h"
 #include "converter/convert/anim_command.h"
-#include "converter/convert/anim_keys.h"
 #include "converter/convert/anim_library.h"
 #include "converter/file_io.h"
 #include "converter/formats/ifp.h"
 #include "converter/gltf/glb_reader.h"
 #include "converter/json_reader.h"
-#include "converter/verify/anim_key_compare.h"
-#include "converter/verify/anim_rebuild.h"
 
 #pragma warning(push, 3)
 #include <cgltf.h>
 #pragma warning(pop)
 
-#include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdio>
 #include <map>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace verify {
 
 namespace {
 
+constexpr size_t kExamples = 3;
+
+struct Report {
+    size_t clips = 0;
+    size_t channels = 0;
+    size_t keys = 0;
+    size_t storedTimes = 0;
+    size_t storedValues = 0;
+    size_t superseded = 0;
+    size_t problemCount = 0;
+    std::map<std::string, std::pair<size_t, std::vector<std::string>>> problems;
+
+    void Problem(const std::string& kind, const std::string& text) {
+        auto& entry = problems[kind];
+        if (entry.second.size() < kExamples) {
+            entry.second.push_back(text);
+        }
+        ++entry.first;
+        ++problemCount;
+    }
+};
+
+// The loader's binding of a node: its bone ID, else its name.
 struct NodeBinding {
     int32_t boneId = -1;
-    // Lower case, without the ".NNN" suffix Blender adds to duplicate names.
     std::string name;
 };
 
-std::string BaseName(const char* name) {
-    std::string text = name != nullptr ? name : "";
-    const size_t dot = text.find_last_of('.');
-    if (dot != std::string::npos && dot + 4 == text.size() &&
-        std::all_of(text.begin() + static_cast<std::ptrdiff_t>(dot) + 1, text.end(),
-                    [](char c) { return c >= '0' && c <= '9'; })) {
-        text.resize(dot);
-    }
-    return ToLowerAscii(text);
-}
-
 NodeBinding ReadBinding(const cgltf_node& node) {
     NodeBinding binding;
-    binding.name = BaseName(node.name);
+    binding.name = anim::BindingName(node.name);
     JsonValue extras;
     std::string error;
     if (node.extras.data != nullptr && ParseJson(node.extras.data, extras, error)) {
@@ -58,169 +69,127 @@ NodeBinding ReadBinding(const cgltf_node& node) {
     return binding;
 }
 
-// The last sequence bound to the node: the engine lets a later sequence for a
-// frame replace an earlier one.
-int FindSequence(const formats::IfpClip& clip, const NodeBinding& binding) {
-    int found = -1;
-    for (size_t i = 0; i < clip.sequences.size(); ++i) {
-        const formats::IfpSequence& sequence = clip.sequences[i];
-        const bool match =
-            binding.boneId >= 0
-                ? sequence.boneTag == binding.boneId
-                : sequence.boneTag == -1 && ToLowerAscii(sequence.name) == binding.name;
-        found = match ? static_cast<int>(i) : found;
-    }
-    return found;
+bool Binds(const NodeBinding& binding, const formats::IfpSequence& sequence) {
+    return binding.boneId >= 0 ? sequence.boneTag == binding.boneId
+                               : sequence.boneTag == -1 &&
+                                     ToLowerAscii(sequence.name) == ToLowerAscii(binding.name);
 }
 
-bool IsSuperseded(const formats::IfpClip& clip, size_t index) {
-    const formats::IfpSequence& sequence = clip.sequences[index];
-    for (size_t i = index + 1; i < clip.sequences.size(); ++i) {
-        const formats::IfpSequence& later = clip.sequences[i];
-        const bool same = sequence.boneTag != -1
-                              ? later.boneTag == sequence.boneTag
-                              : later.boneTag == -1 &&
-                                    ToLowerAscii(later.name) == ToLowerAscii(sequence.name);
-        if (same) {
-            return true;
+// The sequence of the clip the engine plays through the node, or -1.
+int FindSequence(const formats::IfpClip& clip, const NodeBinding& binding) {
+    for (size_t i = 0; i < clip.sequences.size(); ++i) {
+        if (Binds(binding, clip.sequences[i]) && !formats::IsSuperseded(clip, i)) {
+            return static_cast<int>(i);
         }
     }
-    return false;
+    return -1;
 }
 
+size_t StoredEntries(const cgltf_animation_sampler& sampler, const char* key) {
+    JsonValue extras;
+    std::string error;
+    if (sampler.extras.data == nullptr || !ParseJson(sampler.extras.data, extras, error)) {
+        return 0;
+    }
+    const JsonValue* gtasa = extras.Find("gtasa");
+    const JsonValue* list = gtasa != nullptr ? gtasa->Find(key) : nullptr;
+    return list != nullptr && list->IsArray() ? list->items.size() : 0;
+}
 
-ChannelKeys ReadChannel(const cgltf_animation_channel& channel) {
-    ChannelKeys result;
+// The rules of glTF the converted data must keep: LINEAR keys at inputs that
+// start at 0 and increase strictly, finite outputs, rotations of the length
+// glTF-Validator accepts.
+void CheckSampler(const cgltf_animation_channel& channel, size_t keys, const std::string& label,
+                  Report& report) {
+    const cgltf_animation_sampler& sampler = *channel.sampler;
+    if (sampler.interpolation != cgltf_interpolation_type_linear) {
+        report.Problem("interpolation", label + ": not LINEAR");
+    }
     size_t components = 0;
-    result.times = gltf::ReadFloats(channel.sampler->input, components);
-    result.values = gltf::ReadFloats(channel.sampler->output, result.components);
-    return result;
-}
-
-// The node's rest value of a path in glTF axes; four floats cover every path.
-std::array<float, 4> RestValue(const cgltf_node& node, KeyPath path) {
-    if (path == KeyPath::Rotation) {
-        return node.has_rotation
-                   ? std::array<float, 4>{node.rotation[0], node.rotation[1], node.rotation[2],
-                                          node.rotation[3]}
-                   : std::array<float, 4>{0.0f, 0.0f, 0.0f, 1.0f};
+    const std::vector<float> times = gltf::ReadFloats(sampler.input, components);
+    const std::vector<float> values = gltf::ReadFloats(sampler.output, components);
+    if (times.size() != keys || values.size() != keys * components) {
+        report.Problem("key count", label + ": " + std::to_string(times.size()) +
+                                        " keys, the IFP stores " + std::to_string(keys));
+        return;
     }
-    if (path == KeyPath::Translation) {
-        return node.has_translation ? std::array<float, 4>{node.translation[0],
-                                                           node.translation[1],
-                                                           node.translation[2], 0.0f}
-                                    : std::array<float, 4>{};
+    for (size_t i = 0; i < times.size(); ++i) {
+        if (!std::isfinite(times[i]) || (i == 0 ? times[i] != 0.0f : times[i] <= times[i - 1])) {
+            report.Problem("input time", label + ": key " + std::to_string(i));
+        }
+        const float* value = values.data() + i * components;
+        bool finite = true;
+        for (size_t c = 0; c < components; ++c) {
+            finite = finite && std::isfinite(value[c]);
+        }
+        if (!finite || (components == 4 && !anim::IsGltfRotation(value))) {
+            report.Problem("output value", label + ": key " + std::to_string(i));
+        }
     }
-    return node.has_scale
-               ? std::array<float, 4>{node.scale[0], node.scale[1], node.scale[2], 0.0f}
-               : std::array<float, 4>{1.0f, 1.0f, 1.0f, 0.0f};
+    report.storedTimes += StoredEntries(sampler, "storedTimes");
+    report.storedValues += StoredEntries(sampler, "storedValues");
 }
 
-bool HasNonUnitScale(const formats::IfpSequence& sequence) {
-    return sequence.hasScale &&
-           std::any_of(sequence.frames.begin(), sequence.frames.end(), [](const auto& frame) {
-               return frame.scale.x != 1.0f || frame.scale.y != 1.0f || frame.scale.z != 1.0f;
-           });
-}
-
-// Index of the path among rotation, translation and scale, or -1.
+// Index of the path among rotation and translation, or -1.
 int PathSlot(cgltf_animation_path_type path) {
     switch (path) {
     case cgltf_animation_path_type_rotation:
         return 0;
     case cgltf_animation_path_type_translation:
         return 1;
-    case cgltf_animation_path_type_scale:
-        return 2;
     default:
         return -1;
     }
 }
 
-bool ExpectsPath(const formats::IfpSequence& sequence, int slot) {
-    return slot == 0 || (slot == 1 && sequence.hasTranslation) ||
-           (slot == 2 && HasNonUnitScale(sequence));
-}
-
-struct ClipContext {
-    const cgltf_data* data = nullptr;
-    const std::vector<NodeBinding>* bindings = nullptr;
-    bool anpk = false;
-};
-
 void VerifyClip(const formats::IfpClip& clip, const cgltf_animation& animation,
-                const ClipContext& context, AnimationReport& report) {
-    static const char* const kPathNames[] = {"rotation", "translation", "scale"};
-    std::vector<std::vector<ExpectedKey>> expected(clip.sequences.size());
-    for (size_t s = 0; s < clip.sequences.size(); ++s) {
-        if (IsSuperseded(clip, s)) {
-            ++report.supersededSequences;
-        } else {
-            expected[s] = ExpectedKeys(clip.sequences[s], report);
-        }
-    }
-    std::vector<std::array<bool, 3>> covered(clip.sequences.size(), {false, false, false});
+                const cgltf_data& data, const std::vector<NodeBinding>& bindings,
+                Report& report) {
+    static const char* const kPathNames[] = {"rotation", "translation"};
+    std::vector<std::array<bool, 2>> covered(clip.sequences.size(), {false, false});
     for (size_t c = 0; c < animation.channels_count; ++c) {
-        const cgltf_animation_channel& source = animation.channels[c];
+        const cgltf_animation_channel& channel = animation.channels[c];
         ++report.channels;
-        const size_t nodeIndex = static_cast<size_t>(source.target_node - context.data->nodes);
-        const int slot = PathSlot(source.target_path);
-        const int s = FindSequence(clip, (*context.bindings)[nodeIndex]);
-        const std::string label = clip.name + "/" + (*context.bindings)[nodeIndex].name + " " +
-                                  (slot >= 0 ? kPathNames[slot] : "weights");
-        const ChannelKeys channel = ReadChannel(source);
-        if (source.sampler->interpolation != cgltf_interpolation_type_linear) {
-            report.Problem("interpolation", label + ": interpolation is not LINEAR");
-        }
-        if (s < 0 || slot < 0 || !ExpectsPath(clip.sequences[static_cast<size_t>(s)], slot)) {
-            const KeyPath path = static_cast<KeyPath>(slot);
-            if (slot >= 0 &&
-                IsRestChannel(channel, path, RestValue(*source.target_node, path).data())) {
-                ++report.addedChannels;
-            } else {
-                report.Problem("channel without sequence",
-                               label + ": no IFP sequence animates this");
-            }
+        const NodeBinding& binding =
+            bindings[static_cast<size_t>(channel.target_node - data.nodes)];
+        const int slot = PathSlot(channel.target_path);
+        const int s = FindSequence(clip, binding);
+        const std::string label = clip.name + "/" + binding.name + " " +
+                                  (slot >= 0 ? kPathNames[slot] : "channel");
+        if (slot < 0) {
+            report.Problem("channel the game cannot play", label);
             continue;
         }
-        const size_t index = static_cast<size_t>(s);
-        if (covered[index][static_cast<size_t>(slot)]) {
-            report.Problem("duplicate channel", label + ": a second channel");
+        if (s < 0) {
+            report.Problem("channel without sequence", label + ": no IFP sequence animates this");
             continue;
         }
-        covered[index][static_cast<size_t>(slot)] = true;
-        ChannelCheck check;
-        check.sequence = &clip.sequences[index];
-        check.expected = &expected[index];
-        check.anpk = context.anpk;
-        check.label = label;
-        CompareChannel(check, static_cast<KeyPath>(slot), channel, report);
+        const formats::IfpSequence& sequence = clip.sequences[static_cast<size_t>(s)];
+        bool& seen = covered[static_cast<size_t>(s)][static_cast<size_t>(slot)];
+        if (seen || (slot == 1 && !sequence.hasTranslation)) {
+            report.Problem("channel added", label);
+            continue;
+        }
+        seen = true;
+        report.keys += slot == 0 ? sequence.frames.size() : 0;
+        CheckSampler(channel, sequence.frames.size(), label, report);
     }
     for (size_t s = 0; s < clip.sequences.size(); ++s) {
-        for (int slot = 0; slot < 3 && !expected[s].empty(); ++slot) {
-            if (ExpectsPath(clip.sequences[s], slot) && !covered[s][static_cast<size_t>(slot)]) {
-                report.Problem("sequence without channel", clip.name + "/" +
-                                                                 clip.sequences[s].name + " " +
-                                                                 kPathNames[slot] + ": no channel");
-            }
+        const formats::IfpSequence& sequence = clip.sequences[s];
+        if (formats::IsSuperseded(clip, s)) {
+            ++report.superseded;
+            continue;
+        }
+        const std::string label = clip.name + "/" + sequence.name;
+        if (!covered[s][0] || covered[s][1] != sequence.hasTranslation) {
+            report.Problem("sequence without channel", label);
         }
     }
     ++report.clips;
 }
 
-bool HasPlayableKey(const formats::IfpClip& clip) {
-    for (const formats::IfpSequence& sequence : clip.sequences) {
-        for (const formats::IfpKeyFrame& frame : sequence.frames) {
-            if (convert::IsPlayableKey(frame, sequence)) {
-                return true;
-            }
-        }
-    }
-    return false;
-}
-
 void VerifyManifest(const std::filesystem::path& path, convert::AnimationOrigin origin,
-                    AnimationReport& report) {
+                    Report& report) {
     std::vector<uint8_t> bytes;
     std::string error;
     JsonValue manifest;
@@ -240,32 +209,25 @@ void VerifyManifest(const std::filesystem::path& path, convert::AnimationOrigin 
     }
 }
 
-void VerifyDocument(const cgltf_data& data, const formats::IfpFile& ifp,
-                    AnimationReport& report) {
+void VerifyDocument(const cgltf_data& data, const formats::IfpFile& ifp, Report& report) {
     std::vector<NodeBinding> bindings;
     for (size_t i = 0; i < data.nodes_count; ++i) {
         bindings.push_back(ReadBinding(data.nodes[i]));
     }
     std::map<std::string, const cgltf_animation*> animations;
     for (size_t i = 0; i < data.animations_count; ++i) {
-        if (!animations.emplace(BaseName(data.animations[i].name), &data.animations[i]).second) {
-            report.Problem("animation name", std::string("two animations are named ") +
-                           (data.animations[i].name != nullptr ? data.animations[i].name : ""));
+        const std::string name = data.animations[i].name != nullptr ? data.animations[i].name : "";
+        if (!animations.emplace(name, &data.animations[i]).second) {
+            report.Problem("animation name", "two animations are named " + name);
         }
     }
-    ClipContext context;
-    context.data = &data;
-    context.bindings = &bindings;
-    context.anpk = ifp.format == "ANPK";
     for (const formats::IfpClip& clip : ifp.clips) {
-        const auto found = animations.find(ToLowerAscii(clip.name));
+        const auto found = animations.find(clip.name);
         if (found == animations.end()) {
-            if (HasPlayableKey(clip)) {
-                report.Problem("clip without animation", clip.name + ": no animation");
-            }
+            report.Problem("clip without animation", clip.name);
             continue;
         }
-        VerifyClip(clip, *found->second, context, report);
+        VerifyClip(clip, *found->second, data, bindings, report);
         animations.erase(found);
     }
     for (const auto& remaining : animations) {
@@ -274,23 +236,24 @@ void VerifyDocument(const cgltf_data& data, const formats::IfpFile& ifp,
     }
 }
 
-void PrintReport(const std::string& label, const AnimationReport& report) {
-    std::printf("%s: verified %zu clips, %zu channels, %zu keys; largest difference: time %g s, "
-                "rotation %g, translation or scale %g m; explained: %zu unplayable keys dropped, "
-                "%zu times raised by up to %g s, %zu sequences shifted, "
-                "%zu sequences replaced by a later one, "
-                "%zu constant rest channels added, %zu one-key channels written with more keys; "
-                "%zu unexplained\n",
-                label.c_str(), report.clips, report.channels, report.keys, report.maxTime,
-                report.maxRotation, report.maxVector, report.droppedKeys, report.raisedTimes,
-                report.maxRaise, report.shiftedSequences, report.supersededSequences,
-                report.addedChannels, report.expandedSingleKeys, report.problemCount);
+void PrintReport(const std::string& label, const Report& report) {
+    std::printf("%s: verified %zu clips, %zu channels, %zu keys; kept in extras: %zu times, "
+                "%zu values; %zu superseded sequences left out; %zu problems\n",
+                label.c_str(), report.clips, report.channels, report.keys, report.storedTimes,
+                report.storedValues, report.superseded, report.problemCount);
     for (const auto& [kind, entry] : report.problems) {
-        std::printf("  difference: %zu x %s\n", entry.first, kind.c_str());
+        std::printf("  problem: %zu x %s\n", entry.first, kind.c_str());
         for (const std::string& example : entry.second) {
             std::printf("    %s\n", example.c_str());
         }
     }
+}
+
+void PrintTally(const char* kind, const RebuildTally& tally) {
+    std::printf("%s: %zu sequences: %zu identical, %zu differ only where the engine reads "
+                "nothing, %zu superseded, %zu differ\n",
+                kind, tally.sequences, tally.identical, tally.unread, tally.superseded,
+                tally.differing);
 }
 
 }
@@ -298,7 +261,7 @@ void PrintReport(const std::string& label, const AnimationReport& report) {
 bool VerifyAnimationLibrary(convert::AnimationFiles& files,
                             const convert::AnimationSource& source,
                             const std::filesystem::path& outDir,
-                            const std::filesystem::path& glbOverride) {
+                            const std::filesystem::path& glbOverride, AnimationTotals& totals) {
     const std::string label = std::string(convert::kAnimationsDir) + "/" + source.name;
     const std::filesystem::path directory = convert::AnimationLibraryDirectory(outDir, source.name);
     const std::filesystem::path path =
@@ -318,18 +281,24 @@ bool VerifyAnimationLibrary(convert::AnimationFiles& files,
                     status.message.c_str());
         return false;
     }
-    AnimationReport report;
+    Report report;
     if (glbOverride.empty()) {
         VerifyManifest(directory / "asset.json", source.origin, report);
     }
     VerifyDocument(*glb.Data(), ifp, report);
     PrintReport(label, report);
+    const bool cutscene = source.origin == convert::AnimationOrigin::Cutscene;
     std::vector<uint8_t> glbBytes;
-    const bool rebuilt = ReadFileBytes(path, glbBytes, error) &&
-                         CheckRebuild(label, source.name,
-                                      source.origin == convert::AnimationOrigin::Cutscene,
-                                      glbBytes, ifp);
+    const bool rebuilt =
+        ReadFileBytes(path, glbBytes, error) &&
+        CheckRebuild(label, source.name, cutscene, glbBytes, ifp,
+                     cutscene ? totals.cutscene : totals.other);
     return report.problemCount == 0 && rebuilt;
+}
+
+void PrintAnimationTotals(const AnimationTotals& totals) {
+    PrintTally("cutscene libraries", totals.cutscene);
+    PrintTally("other libraries", totals.other);
 }
 
 int VerifyAnimationAssets(const convert::AssetOptions& options) {
@@ -342,11 +311,13 @@ int VerifyAnimationAssets(const convert::AssetOptions& options) {
         return 1;
     }
     int failures = 0;
+    AnimationTotals totals;
     for (const convert::AnimationSource* source : selected) {
-        if (!VerifyAnimationLibrary(files, *source, options.outDir, options.glbOverride)) {
+        if (!VerifyAnimationLibrary(files, *source, options.outDir, options.glbOverride, totals)) {
             ++failures;
         }
     }
+    PrintAnimationTotals(totals);
     std::printf("%zu animation librar%s verified, %d with differences\n", selected.size(),
                 selected.size() == 1 ? "y" : "ies", failures);
     return failures;

@@ -18,7 +18,6 @@
 #include "streaming/convert_hook.h"
 
 #include <algorithm>
-#include <cfloat>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -39,8 +38,9 @@ constexpr size_t kGlbHeaderSize = 12;
 constexpr size_t kAnp3NameOffset = 8;
 constexpr size_t kAnp3NameSize = 24;
 constexpr size_t kAnpkNameOffset = 20;
-// The largest package the loader accepts, far above any vanilla IFP.
-constexpr uint32_t kMaxPackageSize = 64u << 20;
+// A package is read in pieces of this size, so a damaged size field costs no
+// more memory than the stream holds.
+constexpr size_t kReadPiece = 64u << 10;
 
 LoadAnimFileFunction g_loadAnimFile = nullptr;
 LoadObserver g_observer = nullptr;
@@ -56,18 +56,20 @@ uint32_t ReadStream(game::RwStream* stream, void* buffer, uint32_t length) {
 
 // Appends the rest of a package of `total` bytes whose start is in `bytes`.
 bool ReadRest(game::RwStream* stream, size_t total, std::vector<uint8_t>& bytes) {
-    const size_t have = bytes.size();
-    if (total < have || total > kMaxPackageSize) {
+    if (total < bytes.size()) {
         core::Log("anim: a package declares %u bytes", static_cast<unsigned>(total));
         return false;
     }
-    bytes.resize(total);
-    const uint32_t wanted = static_cast<uint32_t>(total - have);
-    const uint32_t read = wanted > 0 ? ReadStream(stream, bytes.data() + have, wanted) : 0;
-    if (read != wanted) {
-        core::Log("anim: a package of %u bytes ends after %u", static_cast<unsigned>(total),
-                  static_cast<unsigned>(have + read));
-        return false;
+    while (bytes.size() < total) {
+        const size_t have = bytes.size();
+        const auto wanted = static_cast<uint32_t>(std::min(kReadPiece, total - have));
+        bytes.resize(have + wanted);
+        const uint32_t read = ReadStream(stream, bytes.data() + have, wanted);
+        if (read != wanted) {
+            core::Log("anim: a package of %u bytes ends after %u", static_cast<unsigned>(total),
+                      static_cast<unsigned>(have + read));
+            return false;
+        }
     }
     return true;
 }
@@ -97,41 +99,24 @@ void LoadPackage(const uint8_t* data, size_t size, bool compressed,
     game::RwStreamClose(stream, &memory);
 }
 
-// Direct3D leaves the x87 unit at 24-bit precision, under which the CRT's
-// double math (sqrt, rounding) gives other results than in the converter;
-// undoing the converter's normalisation needs them to agree bit for bit.
-class DoublePrecision {
-public:
-    DoublePrecision() {
-        _controlfp_s(&saved_, 0, 0);
-        unsigned int unused = 0;
-        _controlfp_s(&unused, _PC_53 | _RC_NEAR, _MCW_PC | _MCW_RC);
-    }
-    ~DoublePrecision() {
-        unsigned int unused = 0;
-        _controlfp_s(&unused, saved_, _MCW_PC | _MCW_RC);
-    }
-    DoublePrecision(const DoublePrecision&) = delete;
-    DoublePrecision& operator=(const DoublePrecision&) = delete;
-
-private:
-    unsigned int saved_ = 0;
-};
-
 bool BuildPackage(const std::vector<uint8_t>& glb, const std::string& name, bool anpk,
                   std::vector<uint8_t>& package, std::string& error) {
-    const DoublePrecision precision;
     Library library;
     if (!ReadLibrary(glb.data(), glb.size(), library, error)) {
         return false;
     }
     library.name = name;
     if (library.ignoredChannels > 0) {
-        core::Log("anim: %s: %u scale or weight channels ignored", name.c_str(),
+        core::Log("anim: %s: %u channels ignored (scale of 1, morph weights)", name.c_str(),
                   static_cast<unsigned>(library.ignoredChannels));
     }
-    const bool written =
-        anpk ? WriteAnpk(library, package, error) : WriteAnp3(library, package, error);
+    if (!anpk && !library.floatKeys) {
+        for (const std::string& clip : ClipsBeyondCompressedRange(library)) {
+            core::Log("anim: %s: %s is beyond the compressed range; kept in floats", name.c_str(),
+                      clip.c_str());
+        }
+    }
+    const bool written = WritePackage(library, anpk, package, error);
     if (written) {
         core::Log("anim: %s: %u clips from its library", name.c_str(),
                   static_cast<unsigned>(library.clips.size()));

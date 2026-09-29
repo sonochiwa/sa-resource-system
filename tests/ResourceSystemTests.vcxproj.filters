@@ -193,6 +193,9 @@
     <ClCompile Include="..\src\anim\channel_keys.cpp">
       <Filter>src\anim</Filter>
     </ClCompile>
+    <ClCompile Include="..\src\anim\key_rules.cpp">
+      <Filter>src\anim</Filter>
+    </ClCompile>
     <ClCompile Include="..\src\anim\library.cpp">
       <Filter>src\anim</Filter>
     </ClCompile>

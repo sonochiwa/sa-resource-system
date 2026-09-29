@@ -1,5 +1,7 @@
 #include "anim/anpk_writer.h"
 
+#include "anim/anp3_writer.h"
+
 #include <cstring>
 
 namespace anim {
@@ -111,6 +113,12 @@ bool WriteAnpk(const Library& library, std::vector<uint8_t>& out, std::string& e
     writer.End(package);
     out = std::move(writer.out);
     return true;
+}
+
+bool WritePackage(const Library& library, bool anpk, std::vector<uint8_t>& out,
+                  std::string& error) {
+    return anpk || library.floatKeys ? WriteAnpk(library, out, error)
+                                         : WriteAnp3(library, out, error);
 }
 
 }  // namespace anim

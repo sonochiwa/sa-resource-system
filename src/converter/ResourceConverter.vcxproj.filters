@@ -343,9 +343,6 @@
     <ClCompile Include="rw_ids.cpp" />
     <ClCompile Include="rw_scan.cpp" />
     <ClCompile Include="texture_usage.cpp" />
-    <ClCompile Include="verify\anim_key_compare.cpp">
-      <Filter>verify</Filter>
-    </ClCompile>
     <ClCompile Include="..\collision\col_entry.cpp">
       <Filter>collision</Filter>
     </ClCompile>
@@ -359,6 +356,9 @@
       <Filter>anim</Filter>
     </ClCompile>
     <ClCompile Include="..\anim\channel_keys.cpp">
+      <Filter>anim</Filter>
+    </ClCompile>
+    <ClCompile Include="..\anim\key_rules.cpp">
       <Filter>anim</Filter>
     </ClCompile>
     <ClCompile Include="..\anim\library.cpp">
@@ -1088,9 +1088,6 @@
     <ClInclude Include="rw_ids.h" />
     <ClInclude Include="rw_scan.h" />
     <ClInclude Include="texture_usage.h" />
-    <ClInclude Include="verify\anim_key_compare.h">
-      <Filter>verify</Filter>
-    </ClInclude>
     <ClInclude Include="..\collision\col_entry.h">
       <Filter>collision</Filter>
     </ClInclude>
@@ -1104,6 +1101,9 @@
       <Filter>anim</Filter>
     </ClInclude>
     <ClInclude Include="..\anim\channel_keys.h">
+      <Filter>anim</Filter>
+    </ClInclude>
+    <ClInclude Include="..\anim\key_rules.h">
       <Filter>anim</Filter>
     </ClInclude>
     <ClInclude Include="..\anim\library.h">

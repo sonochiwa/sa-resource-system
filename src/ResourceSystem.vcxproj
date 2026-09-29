@@ -112,6 +112,7 @@
     <ClCompile Include="anim\anp3_writer.cpp" />
     <ClCompile Include="anim\anpk_writer.cpp" />
     <ClCompile Include="anim\channel_keys.cpp" />
+    <ClCompile Include="anim\key_rules.cpp" />
     <ClCompile Include="anim\library.cpp" />
     <ClCompile Include="anim\load_hook.cpp" />
     <ClCompile Include="anim\ped_package.cpp" />
@@ -359,6 +360,7 @@
     <ClInclude Include="anim\anp3_writer.h" />
     <ClInclude Include="anim\anpk_writer.h" />
     <ClInclude Include="anim\channel_keys.h" />
+    <ClInclude Include="anim\key_rules.h" />
     <ClInclude Include="anim\library.h" />
     <ClInclude Include="anim\load_hook.h" />
     <ClInclude Include="anim\ped_package.h" />

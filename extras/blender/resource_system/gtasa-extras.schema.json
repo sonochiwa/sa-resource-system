@@ -79,6 +79,7 @@
           "enum": ["normal", "fat", "ripped"]
         },
         "formatVersion": { "description": "Root node only: extras.gtasa format version. Specification 0.4 still defines 1.", "const": 1 },
+        "floatKeys": { "description": "Root node of an animation library only: the keys reach the game as floats and the game cuts them to 16 bits when it loads them, as it does a vanilla ANPK file (rotations and translations truncated, times rounded). Default false: the loader stores compressed clips in 16 bits, each value rounded to the nearest step (format.md 12.4).", "type": "boolean" },
         "collisionBounds": {
           "description": "Root node only: explicit collision bounding box and sphere in model space (COL TBounds). Absent: computed from all collision shapes. The converter writes the vanilla values.",
           "type": "object",
@@ -104,7 +105,7 @@
         "collision": { "$ref": "#/$defs/collision" }
       },
       "allOf": [
-        { "if": { "properties": { "role": { "const": "root" } }, "required": ["role"] }, "then": { "required": ["formatVersion"] }, "else": { "not": { "anyOf": [{ "required": ["formatVersion"] }, { "required": ["collisionBounds"] }] } } },
+        { "if": { "properties": { "role": { "const": "root" } }, "required": ["role"] }, "then": { "required": ["formatVersion"] }, "else": { "not": { "anyOf": [{ "required": ["formatVersion"] }, { "required": ["collisionBounds"] }, { "required": ["floatKeys"] }] } } },
         { "if": { "properties": { "role": { "const": "dummy" } }, "required": ["role"] }, "then": { "required": ["dummy"] }, "else": { "not": { "required": ["dummy"] } } },
         { "if": { "properties": { "role": { "const": "upgradeMount" } }, "required": ["role"] }, "then": { "required": ["upgradeSlot"] }, "else": { "not": { "required": ["upgradeSlot"] } } },
         { "if": { "properties": { "role": { "enum": ["extra", "misc"] } }, "required": ["role"] }, "then": { "required": ["index"] } },
@@ -453,8 +454,13 @@
       "additionalProperties": false,
       "properties": {}
     },
+    "storedKey": {
+      "description": "One key of a stored-key list: the key index, then its time or value components. A float a JSON number cannot carry exactly (not finite or subnormal) is \"0x\" and the eight hexadecimal digits of its bits.",
+      "type": "array",
+      "items": { "anyOf": [{ "type": "number" }, { "type": "string", "pattern": "^0x[0-9A-Fa-f]{8}$" }] }
+    },
     "animation": {
-      "description": "extras.gtasa on a glTF animation of an animation library (format.md 9.4).",
+      "description": "extras.gtasa on a glTF animation of an animation library (format.md 12.4).",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -462,11 +468,13 @@
       }
     },
     "animationSampler": {
-      "description": "extras.gtasa on a glTF animation sampler of an animation library (format.md 9.4). cgltf reads channel extras only inside target, so the value sits on the sampler.",
+      "description": "extras.gtasa on a glTF animation sampler of an animation library (format.md 12.3). cgltf reads channel extras only inside target, so the values sit on the sampler.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "start": { "description": "Stored time in seconds of the sequence's first key; the sampler input times count from it, so the engine clip length (the latest stored key time) is kept. Default 0.", "type": "number" }
+        "start": { "description": "Stored time in seconds of the sequence's first key; the sampler input times count from it, so the engine clip length (the latest stored key time) is kept. Default 0.", "type": "number" },
+        "storedTimes": { "description": "[index, seconds] of the keys whose stored time is not start plus the input time: times that repeat or step back, which inputs cannot hold. Key indices increase.", "type": "array", "items": { "$ref": "#/$defs/storedKey", "minItems": 2, "maxItems": 2 } },
+        "storedValues": { "description": "[index, x, y, z(, w)] of the keys whose stored value the output cannot hold, in glTF axes: rotations off unit length by more than 0.00769, zero or not finite, or in the other hemisphere of the key before; translations that are not finite. Key indices increase.", "type": "array", "items": { "$ref": "#/$defs/storedKey", "minItems": 4, "maxItems": 5 } }
       }
     }
   }

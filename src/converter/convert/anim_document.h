@@ -20,7 +20,9 @@ namespace convert {
 // library as one armature with one action per clip.
 class AnimationDocumentBuilder {
 public:
-    AnimationDocumentBuilder(const PedSkeleton& skeleton, const std::string& name,
+    // floatKeys: the vanilla file is an ANPK package, whose floats the game
+    // cuts to 16 bits on load.
+    AnimationDocumentBuilder(const PedSkeleton& skeleton, const std::string& name, bool floatKeys,
                              gltf::Document& document);
 
     // Adds a glTF animation named like the clip. Returns the number of channels.

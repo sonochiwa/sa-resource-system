@@ -43,6 +43,7 @@ int ConvertAnimationAssets(const AssetOptions& options) {
     int failures = 0;
     size_t clips = 0;
     KeyAdjustments totals;
+    verify::AnimationTotals verified;
     for (const AnimationSource* source : selected) {
         AnimationConversion result;
         error.clear();
@@ -60,16 +61,21 @@ int ConvertAnimationAssets(const AssetOptions& options) {
         }
         clips += result.clips;
         totals.keys += result.adjustments.keys;
-        totals.invalidKeys += result.adjustments.invalidKeys;
-        totals.raisedTimes += result.adjustments.raisedTimes;
-        if (options.verify && !verify::VerifyAnimationLibrary(files, *source, options.outDir, {})) {
+        totals.storedTimes += result.adjustments.storedTimes;
+        totals.storedRotations += result.adjustments.storedRotations;
+        totals.storedTranslations += result.adjustments.storedTranslations;
+        if (options.verify &&
+            !verify::VerifyAnimationLibrary(files, *source, options.outDir, {}, verified)) {
             ++failures;
         }
     }
-    std::printf("%zu animation librar%s, %d failed: %zu clips, %zu keys, %zu keys dropped, "
-                "%zu key times raised\n",
+    if (options.verify) {
+        verify::PrintAnimationTotals(verified);
+    }
+    std::printf("%zu animation librar%s, %d failed: %zu clips, %zu keys; kept in extras: %zu "
+                "times, %zu rotations, %zu translations\n",
                 selected.size(), selected.size() == 1 ? "y" : "ies", failures, clips, totals.keys,
-                totals.invalidKeys, totals.raisedTimes);
+                totals.storedTimes, totals.storedRotations, totals.storedTranslations);
     return failures;
 }
 

@@ -226,8 +226,19 @@ void TestEmbeddedSchemas() {
         "drawDistance":100})"), "", "missing required key \"slot\""),
           "an upgrade part needs a slot");
     Check(Issues(schemas.extras, "#/$defs/animation", R"({"compressed":false})").empty() &&
-              Issues(schemas.extras, "#/$defs/animationSampler", R"({"start":0.5})").empty(),
+              Issues(schemas.extras, "#/$defs/animationSampler", R"({"start":0.5,
+                  "storedTimes":[[1,0.5]],"storedValues":[[2,0,"0x7FC00000",0,1]]})")
+                  .empty(),
           "animation extras");
+    Check(!Issues(schemas.extras, "#/$defs/animationSampler",
+                  R"({"storedValues":[[2,"nan",0,0,1]]})")
+               .empty(),
+          "a stored float is a number or 0x and eight hex digits");
+    Check(Issues(schemas.extras, "#/$defs/node",
+                 R"({"role":"root","formatVersion":1,"floatKeys":true})")
+                  .empty() &&
+              !Issues(schemas.extras, "#/$defs/node", R"({"floatKeys":true})").empty(),
+          "floatKeys on the root only");
     Check(Issues(schemas.extras, "#/$defs/material",
                  R"({"textureHints":{"normal":{"compression":"bc3"},"emissive":{}}})")
               .empty(),

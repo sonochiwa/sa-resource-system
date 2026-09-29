@@ -179,6 +179,7 @@
     <ClCompile Include="..\anim\anp3_writer.cpp" />
     <ClCompile Include="..\anim\anpk_writer.cpp" />
     <ClCompile Include="..\anim\channel_keys.cpp" />
+    <ClCompile Include="..\anim\key_rules.cpp" />
     <ClCompile Include="..\anim\library.cpp" />
     <ClCompile Include="..\core\json.cpp" />
     <ClCompile Include="formats\breakable.cpp" />
@@ -224,7 +225,6 @@
     <ClCompile Include="rw_ids.cpp" />
     <ClCompile Include="rw_scan.cpp" />
     <ClCompile Include="texture_usage.cpp" />
-    <ClCompile Include="verify\anim_key_compare.cpp" />
     <ClCompile Include="verify\anim_rebuild.cpp" />
     <ClCompile Include="verify\anim_verifier.cpp" />
     <ClCompile Include="verify\clothes_compare.cpp" />
@@ -750,6 +750,7 @@
     <ClInclude Include="..\anim\anp3_writer.h" />
     <ClInclude Include="..\anim\anpk_writer.h" />
     <ClInclude Include="..\anim\channel_keys.h" />
+    <ClInclude Include="..\anim\key_rules.h" />
     <ClInclude Include="..\anim\library.h" />
     <ClInclude Include="..\core\json.h" />
     <ClInclude Include="formats\breakable.h" />
@@ -790,7 +791,6 @@
     <ClInclude Include="rw_ids.h" />
     <ClInclude Include="rw_scan.h" />
     <ClInclude Include="texture_usage.h" />
-    <ClInclude Include="verify\anim_key_compare.h" />
     <ClInclude Include="verify\anim_rebuild.h" />
     <ClInclude Include="verify\anim_verifier.h" />
     <ClInclude Include="verify\clothes_compare.h" />

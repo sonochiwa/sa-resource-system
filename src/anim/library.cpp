@@ -1,6 +1,7 @@
 #include "anim/library.h"
 
 #include "anim/channel_keys.h"
+#include "anim/key_rules.h"
 #include "core/json.h"
 
 #include "cgltf.h"
@@ -40,18 +41,6 @@ const core::JsonValue* Gtasa(const cgltf_extras& extras, core::JsonValue& docume
     return gtasa && gtasa->IsObject() ? gtasa : nullptr;
 }
 
-// Blender appends .NNN to duplicate names; the engine never sees it.
-std::string BaseName(const char* name) {
-    std::string text = name ? name : "";
-    const size_t dot = text.find_last_of('.');
-    if (dot != std::string::npos && dot + 4 == text.size() &&
-        std::all_of(text.begin() + static_cast<std::ptrdiff_t>(dot) + 1, text.end(),
-                    [](char c) { return c >= '0' && c <= '9'; })) {
-        text.resize(dot);
-    }
-    return text;
-}
-
 bool SameNameIgnoringCase(std::string_view a, std::string_view b) {
     return a.size() == b.size() &&
            std::equal(a.begin(), a.end(), b.begin(), [](char x, char y) {
@@ -67,23 +56,41 @@ struct NodeChannels {
     const cgltf_node* node = nullptr;
     const cgltf_animation_sampler* rotation = nullptr;
     const cgltf_animation_sampler* translation = nullptr;
-    // extras.gtasa.start of a sampler: the stored time of the sequence's first key.
-    float start = 0.0f;
 };
 
-void ReadStart(const cgltf_animation_sampler& sampler, NodeChannels& target) {
-    core::JsonValue document;
-    if (const core::JsonValue* gtasa = Gtasa(sampler.extras, document)) {
-        target.start = static_cast<float>(gtasa->NumberOr("start", target.start));
+// True when every key of a scale sampler is exactly one.
+bool HoldsUnitScale(const cgltf_animation_sampler& sampler) {
+    const cgltf_accessor* output = sampler.output;
+    if (!output || cgltf_num_components(output->type) != 3) {
+        return false;
     }
+    for (cgltf_size i = 0; i < output->count; ++i) {
+        float scale[3] = {};
+        cgltf_accessor_read_float(output, i, scale, 3);
+        if (scale[0] != 1.0f || scale[1] != 1.0f || scale[2] != 1.0f) {
+            return false;
+        }
+    }
+    return true;
 }
 
-std::vector<NodeChannels> GroupChannels(const cgltf_animation& animation, size_t& ignored) {
-    std::vector<NodeChannels> groups;
+// Groups the rotation and translation channels by node. The game has no
+// scale keys (ANP3 frames hold none and CAnimManager::LoadAnimFile skips
+// the scale of ANPK KRTS keys), so a scale channel other than one is an
+// error; scale channels of one and morph weights, which animate the meshes
+// a library does not load, are counted as ignored.
+bool GroupChannels(const cgltf_animation& animation, std::vector<NodeChannels>& groups,
+                   size_t& ignored, std::string& error) {
     for (cgltf_size i = 0; i < animation.channels_count; ++i) {
         const cgltf_animation_channel& channel = animation.channels[i];
         if (!channel.target_node || !channel.sampler) {
             continue;
+        }
+        if (channel.target_path == cgltf_animation_path_type_scale &&
+            !HoldsUnitScale(*channel.sampler)) {
+            error = "node " + BindingName(channel.target_node->name) +
+                    " has scale keys other than 1; the game plays no scale";
+            return false;
         }
         const bool rotation = channel.target_path == cgltf_animation_path_type_rotation;
         const bool translation = channel.target_path == cgltf_animation_path_type_translation;
@@ -99,13 +106,12 @@ std::vector<NodeChannels> GroupChannels(const cgltf_animation& animation, size_t
             found = groups.end() - 1;
         }
         (rotation ? found->rotation : found->translation) = channel.sampler;
-        ReadStart(*channel.sampler, *found);
     }
-    return groups;
+    return true;
 }
 
 void BindSequence(const cgltf_node& node, Sequence& sequence) {
-    sequence.name = BaseName(node.name);
+    sequence.name = BindingName(node.name);
     core::JsonValue document;
     if (const core::JsonValue* gtasa = Gtasa(node.extras, document)) {
         const core::JsonValue* boneId = gtasa->Find("boneId");
@@ -115,22 +121,52 @@ void BindSequence(const cgltf_node& node, Sequence& sequence) {
     }
 }
 
-// q and -q are one rotation, and an editor may store either (Blender flips
-// some). The engine removes such flips from float clips when it loads them,
-// but interpolates compressed keys with the angle between them as stored, so
-// every key is put in the hemisphere of the one before, as the vanilla
-// packages store them.
-void AlignRotations(Sequence& sequence) {
-    for (size_t i = 1; i < sequence.keys.size(); ++i) {
-        float* q = sequence.keys[i].rotation;
-        const float* previous = sequence.keys[i - 1].rotation;
-        if (q[0] * previous[0] + q[1] * previous[1] + q[2] * previous[2] + q[3] * previous[3] <
-            0.0f) {
-            for (int c = 0; c < 4; ++c) {
-                q[c] = -q[c];
-            }
+// The rotation of a key the glb does not store. q and -q are one rotation,
+// and an editor may store either (Blender flips some). The engine removes
+// such flips when it uncompresses a clip, but a cutscene plays its clips
+// compressed (CCutsceneMgr::SetCutsceneAnim) with the angle between the keys
+// as stored, so the key is put in the hemisphere of the one before, where
+// the vanilla packages keep their keys; the few they keep in the other one
+// are stored keys.
+void PlayedRotation(const ChannelKeys* rotation, const float* rest, float time,
+                    const Key* previous, Key& key) {
+    float value[4] = {rest[0], rest[1], rest[2], rest[3]};
+    if (rotation) {
+        SampleRotation(*rotation, time, value);
+    }
+    FromGltfAxes(value, 4, key.rotation);
+    if (previous && OtherHemisphere(previous->rotation, key.rotation)) {
+        for (float& component : key.rotation) {
+            component = -component;
         }
     }
+}
+
+// The key at one input time: the stored time and values of the keys at that
+// time where extras.gtasa gives them, else the channels' values in GTA axes.
+void ReadKey(const NodeChannels& group, const ChannelKeys& rotation,
+             const ChannelKeys& translation, const float* rest, float time, const Key* previous,
+             Key& key) {
+    const int r = group.rotation ? KeyAt(rotation, time) : -1;
+    const int t = group.translation ? KeyAt(translation, time) : -1;
+    const size_t ri = static_cast<size_t>(r);
+    const size_t ti = static_cast<size_t>(t);
+    key.time = r >= 0 ? rotation.storedTimes[ri] : translation.storedTimes[ti];
+    if (r >= 0 && rotation.hasStored[ri]) {
+        FromGltfAxes(rotation.stored.data() + ri * 4, 4, key.rotation);
+    } else {
+        PlayedRotation(group.rotation ? &rotation : nullptr, rest, time, previous, key);
+    }
+    if (!group.translation) {
+        return;
+    }
+    float value[3] = {};
+    if (t >= 0 && translation.hasStored[ti]) {
+        std::copy_n(translation.stored.data() + ti * 3, 3, value);
+    } else {
+        SampleVector(translation, time, value);
+    }
+    FromGltfAxes(value, 3, key.translation);
 }
 
 bool ReadSequence(const NodeChannels& group, Sequence& sequence, std::string& error) {
@@ -141,10 +177,16 @@ bool ReadSequence(const NodeChannels& group, Sequence& sequence, std::string& er
     }
     ChannelKeys rotation;
     ChannelKeys translation;
-    if (group.rotation && !ReadChannel(*group.rotation, 4, rotation, error)) {
+    core::JsonValue rotationExtras;
+    core::JsonValue translationExtras;
+    if (group.rotation &&
+        !ReadChannel(*group.rotation, 4, Gtasa(group.rotation->extras, rotationExtras),
+                     rotation, error)) {
         return false;
     }
-    if (group.translation && !ReadChannel(*group.translation, 3, translation, error)) {
+    if (group.translation &&
+        !ReadChannel(*group.translation, 3, Gtasa(group.translation->extras, translationExtras),
+                     translation, error)) {
         return false;
     }
     const std::vector<float> times = MergedTimes(group.rotation ? &rotation : nullptr,
@@ -160,26 +202,9 @@ bool ReadSequence(const NodeChannels& group, Sequence& sequence, std::string& er
     sequence.translation = group.translation != nullptr;
     sequence.keys.resize(times.size());
     for (size_t i = 0; i < times.size(); ++i) {
-        Key& key = sequence.keys[i];
-        key.time = times[i] + group.start;
-        float value[4] = {rest[0], rest[1], rest[2], rest[3]};
-        if (group.rotation) {
-            SampleRotation(rotation, times[i], value);
-        }
-        // glTF (x, y, z) is GTA (x, -z, y); a bone's local rotation and
-        // translation change the same way.
-        key.rotation[0] = value[0];
-        key.rotation[1] = -value[2];
-        key.rotation[2] = value[1];
-        key.rotation[3] = value[3];
-        if (group.translation) {
-            SampleVector(translation, times[i], value);
-            key.translation[0] = value[0];
-            key.translation[1] = -value[2];
-            key.translation[2] = value[1];
-        }
+        ReadKey(group, rotation, translation, rest, times[i],
+                i > 0 ? &sequence.keys[i - 1] : nullptr, sequence.keys[i]);
     }
-    AlignRotations(sequence);
     return true;
 }
 
@@ -200,7 +225,12 @@ bool ReadClip(const cgltf_animation& animation, Library& library, std::string& e
     if (const core::JsonValue* gtasa = Gtasa(animation.extras, document)) {
         clip.uncompressed = !gtasa->BoolOr("compressed", true);
     }
-    for (const NodeChannels& group : GroupChannels(animation, library.ignoredChannels)) {
+    std::vector<NodeChannels> groups;
+    if (!GroupChannels(animation, groups, library.ignoredChannels, error)) {
+        error = clip.name + ": " + error;
+        return false;
+    }
+    for (const NodeChannels& group : groups) {
         Sequence sequence;
         if (!ReadSequence(group, sequence, error)) {
             error = clip.name + ": " + error;
@@ -210,6 +240,18 @@ bool ReadClip(const cgltf_animation& animation, Library& library, std::string& e
     }
     library.clips.push_back(std::move(clip));
     return true;
+}
+
+// extras.gtasa.floatKeys of the node with role root.
+bool ReadFloatKeys(const cgltf_data& data) {
+    for (cgltf_size i = 0; i < data.nodes_count; ++i) {
+        core::JsonValue document;
+        const core::JsonValue* gtasa = Gtasa(data.nodes[i].extras, document);
+        if (gtasa && gtasa->StringOr("role", "") == "root") {
+            return gtasa->BoolOr("floatKeys", false);
+        }
+    }
+    return false;
 }
 
 bool HasExternalBuffer(const cgltf_data& data) {
@@ -223,6 +265,17 @@ bool HasExternalBuffer(const cgltf_data& data) {
 }
 
 }  // namespace
+
+std::string BindingName(const char* name) {
+    std::string text = name ? name : "";
+    const size_t dot = text.find_last_of('.');
+    if (dot != std::string::npos && dot + 4 == text.size() &&
+        std::all_of(text.begin() + static_cast<std::ptrdiff_t>(dot) + 1, text.end(),
+                    [](char c) { return c >= '0' && c <= '9'; })) {
+        text.resize(dot);
+    }
+    return text;
+}
 
 bool ReadLibrary(const uint8_t* bytes, size_t size, Library& library, std::string& error) {
     cgltf_options options = {};
@@ -247,6 +300,7 @@ bool ReadLibrary(const uint8_t* bytes, size_t size, Library& library, std::strin
         error = ResultName(result);
         return false;
     }
+    library.floatKeys = ReadFloatKeys(*data);
     bool ok = data->animations_count > 0;
     if (!ok) {
         error = "no animations";

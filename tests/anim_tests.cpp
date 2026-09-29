@@ -5,10 +5,12 @@
 #include "anim/library.h"
 #include "test_support.h"
 
+#include <cfloat>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace tests {
@@ -171,6 +173,174 @@ void TestAnpk(const anim::Library& library) {
           "ANPK stores conjugated rotations and float times");
 }
 
+// One bone keyed at inputs 0, 0.001 and 0.002 (floats 0-2) with rotations
+// (0, 0, 0, 1), (0, 0, 0, -1), (0, 0, 0, 1) (3-14), translations (0, 0, 0)
+// and twice (1, 2, 3) (15-23) and the given scales (24-32). The sampler
+// extras.gtasa objects are passed in.
+std::string StoredKeysGlb(const std::string& rotation, const std::string& translation,
+                          float scale) {
+    const std::vector<float> data = {0.0f, 0.001f, 0.002f,
+                                     0.0f, 0.0f, 0.0f, 1.0f,
+                                     0.0f, 0.0f, 0.0f, -1.0f,
+                                     0.0f, 0.0f, 0.0f, 1.0f,
+                                     0.0f, 0.0f, 0.0f,
+                                     1.0f, 2.0f, 3.0f,
+                                     1.0f, 2.0f, 3.0f,
+                                     1.0f, 1.0f, 1.0f,
+                                     1.0f, 1.0f, 1.0f,
+                                     1.0f, 1.0f, scale};
+    const std::string json =
+        R"({"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0]}],)"
+        R"("nodes":[{"name":"lib","children":[1],)"
+        R"("extras":{"gtasa":{"role":"root","formatVersion":1,"floatKeys":true}}},)"
+        R"({"name":"Bone","extras":{"gtasa":{"boneId":3}}}],)"
+        R"("buffers":[{"byteLength":132,"uri":"data:application/octet-stream;base64,)" +
+        Base64(data) +
+        R"("}],"bufferViews":[{"buffer":0,"byteLength":132}],"accessors":[)"
+        R"({"bufferView":0,"componentType":5126,"count":3,"type":"SCALAR","min":[0],)"
+        R"("max":[0.002]},)"
+        R"({"bufferView":0,"byteOffset":12,"componentType":5126,"count":3,"type":"VEC4"},)"
+        R"({"bufferView":0,"byteOffset":60,"componentType":5126,"count":3,"type":"VEC3"},)"
+        R"({"bufferView":0,"byteOffset":96,"componentType":5126,"count":3,"type":"VEC3"}],)"
+        R"("animations":[{"name":"clip","samplers":[)"
+        R"({"input":0,"output":1,"extras":{"gtasa":)" + rotation + R"(}},)"
+        R"({"input":0,"output":2,"extras":{"gtasa":)" + translation + R"(}},)"
+        R"({"input":0,"output":3}],)"
+        R"("channels":[{"sampler":0,"target":{"node":1,"path":"rotation"}},)"
+        R"({"sampler":1,"target":{"node":1,"path":"translation"}},)"
+        R"({"sampler":2,"target":{"node":1,"path":"scale"}}]}]})";
+    return MakeGlb(json);
+}
+
+// Stored times 1, 1 and 0.99 s; key 1 rotation in the other hemisphere, key 2
+// rotation with a NaN and a subnormal component; key 0 translation infinite.
+std::string RotationExtras() {
+    return R"({"start":1,"storedTimes":[[1,1],[2,0.99]],)"
+           R"("storedValues":[[1,0,0,0,-1],[2,"0x7FC00000","0x00000001",0,1]]})";
+}
+
+std::string TranslationExtras() {
+    return R"({"start":1,"storedTimes":[[1,1],[2,0.99]],"storedValues":[[0,"0x7F800000",0,0]]})";
+}
+
+bool ReadGlb(const std::string& glb, anim::Library& library, std::string& error) {
+    return anim::ReadLibrary(reinterpret_cast<const uint8_t*>(glb.data()), glb.size(), library,
+                             error);
+}
+
+uint32_t Bits(float value) {
+    uint32_t bits = 0;
+    std::memcpy(&bits, &value, sizeof(bits));
+    return bits;
+}
+
+void TestStoredKeys() {
+    anim::Library library;
+    std::string error;
+    const bool read =
+        ReadGlb(StoredKeysGlb(RotationExtras(), TranslationExtras(), 1.0f), library, error);
+    Check(read, "a library with stored keys reads: " + error);
+    if (!read || library.clips.size() != 1 || library.clips[0].sequences.size() != 1 ||
+        library.clips[0].sequences[0].keys.size() != 3) {
+        Check(false, "one sequence of three keys");
+        return;
+    }
+    const std::vector<anim::Key>& keys = library.clips[0].sequences[0].keys;
+    Check(library.floatKeys && library.ignoredChannels == 1,
+          "floatKeys is read from the root and a scale channel of one is ignored");
+    Check(keys[0].time == 1.0f && keys[1].time == 1.0f && keys[2].time == 0.99f,
+          "stored times that repeat and step back come back exactly");
+    Check(keys[1].rotation[3] == -1.0f,
+          "a stored rotation in the other hemisphere is not aligned");
+    Check(Bits(keys[2].rotation[0]) == 0x7FC00000u && Bits(keys[2].rotation[2]) == 1u &&
+              keys[2].rotation[3] == 1.0f,
+          "stored NaN and subnormal components come back bit for bit, in GTA axes");
+    Check(Bits(keys[0].translation[0]) == 0x7F800000u && keys[1].translation[1] == -3.0f,
+          "a stored translation replaces the output value");
+    Check(anim::ClipsBeyondCompressedRange(library) == std::vector<std::string>{"clip"},
+          "a NaN rotation is beyond the compressed range");
+    library.name = "block";
+    std::vector<uint8_t> bytes;
+    Check(anim::WritePackage(library, false, bytes, error) &&
+              NameAt(bytes, 0).rfind("ANPK", 0) == 0,
+          "a library with floatKeys is handed over as ANPK");
+    const size_t frames = std::string(bytes.begin(), bytes.end()).find("KRT0");
+    // Third key: the conjugate rotation, the translation, then the time.
+    const size_t key2 = frames + 8 + 2 * 32;
+    Check(frames != std::string::npos && At<uint32_t>(bytes, key2) == 0xFFC00000u &&
+              At<float>(bytes, key2 + 28) == 0.99f,
+          "ANPK keys carry the stored bits");
+}
+
+void TestRejectedLibraries() {
+    const std::pair<std::string, const char*> cases[] = {
+        {R"({"storedTimes":[[3,1]]})", "a stored key past the last key"},
+        {R"({"storedTimes":[[2,1],[1,1]]})", "stored keys out of order"},
+        {R"({"storedValues":[[1,0,0,0]]})", "a stored rotation of three components"},
+        {R"({"storedValues":[[1,"0x7FC0000",0,0,1]]})", "a bit pattern of seven digits"},
+    };
+    for (const auto& [extras, what] : cases) {
+        anim::Library library;
+        std::string error;
+        Check(!ReadGlb(StoredKeysGlb(extras, "{}", 1.0f), library, error), what);
+    }
+    anim::Library library;
+    std::string error;
+    Check(!ReadGlb(StoredKeysGlb("{}", "{}", 2.0f), library, error) &&
+              error.find("scale") != std::string::npos,
+          "a scale channel other than one is rejected: " + error);
+}
+
+// A compressed clip of one key whose values sit just off the grid, as an
+// editor's float math leaves them.
+anim::Library OffGridLibrary() {
+    anim::Library library;
+    library.name = "block";
+    anim::Clip clip;
+    clip.name = "clip";
+    anim::Sequence sequence;
+    sequence.name = "Bone";
+    sequence.translation = true;
+    anim::Key key;
+    key.time = 0.74999994f;
+    const float rotation[4] = {0.49999997f, -0.49999997f, 0.1234567f, 0.8660254f};
+    std::memcpy(key.rotation, rotation, sizeof(rotation));
+    key.translation[0] = 0.99999994f;
+    sequence.keys.push_back(key);
+    clip.sequences.push_back(sequence);
+    library.clips.push_back(clip);
+    return library;
+}
+
+void TestRounding() {
+    const anim::Library library = OffGridLibrary();
+    std::vector<uint8_t> bytes;
+    std::string error;
+    Check(anim::WriteAnp3(library, bytes, error), "ANP3 written: " + error);
+    // The key after the package, clip and sequence headers.
+    const size_t key = 36 + 36 + 36;
+    Check(At<int16_t>(bytes, key) == 2048 && At<int16_t>(bytes, key + 2) == -2048 &&
+              At<int16_t>(bytes, key + 4) == 506 && At<int16_t>(bytes, key + 8) == 45 &&
+              At<int16_t>(bytes, key + 10) == 1024,
+          "compressed values are rounded to the nearest step");
+    unsigned int saved = 0;
+    unsigned int unused = 0;
+    _controlfp_s(&saved, 0, 0);
+    _controlfp_s(&unused, _PC_24, _MCW_PC);
+    std::vector<uint8_t> single;
+    anim::Library read;
+    const std::string glb = StoredKeysGlb(RotationExtras(), TranslationExtras(), 1.0f);
+    const bool written = anim::WriteAnp3(library, single, error) && ReadGlb(glb, read, error);
+    _controlfp_s(&unused, saved, _MCW_PC);
+    anim::Library expected;
+    ReadGlb(glb, expected, error);
+    const auto& a = read.clips.empty() ? std::vector<anim::Key>() : read.clips[0].sequences[0].keys;
+    const auto& b = expected.clips[0].sequences[0].keys;
+    Check(written && single == bytes && a.size() == b.size() &&
+              std::memcmp(a.data(), b.data(), a.size() * sizeof(anim::Key)) == 0,
+          "the x87 precision Direct3D sets changes no key");
+}
+
 }  // namespace
 
 void RunAnimationTests() {
@@ -183,6 +353,9 @@ void RunAnimationTests() {
     library.name = "block";
     TestAnp3(library);
     TestAnpk(library);
+    TestStoredKeys();
+    TestRejectedLibraries();
+    TestRounding();
 }
 
 }  // namespace tests

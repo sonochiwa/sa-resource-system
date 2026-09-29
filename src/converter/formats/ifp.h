@@ -59,4 +59,14 @@ struct IfpFile {
 // Zero bytes after the package are IMG padding.
 ParseStatus ParseIfp(ByteSpan file, IfpFile& ifp);
 
+// The rotation the engine uses: CAnimManager::LoadAnimFile conjugates the
+// rotations of an ANPK package.
+Quat EngineRotation(const Quat& stored, bool anpk);
+
+// True when a later sequence of the clip binds the same frame: the same bone
+// tag, or without tags the same name ignoring case (the engine binds by the
+// upper-case hash). CAnimBlendAssociation::Init binds the sequences in
+// order, so the later one takes the frame and this one never plays.
+bool IsSuperseded(const IfpClip& clip, size_t index);
+
 }

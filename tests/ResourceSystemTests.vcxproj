@@ -104,6 +104,7 @@
     <ClCompile Include="..\src\anim\anp3_writer.cpp" />
     <ClCompile Include="..\src\anim\anpk_writer.cpp" />
     <ClCompile Include="..\src\anim\channel_keys.cpp" />
+    <ClCompile Include="..\src\anim\key_rules.cpp" />
     <ClCompile Include="..\src\anim\library.cpp" />
     <ClCompile Include="..\src\autotest\legacy_files.cpp" />
     <ClCompile Include="..\src\clothes\clothes_keys.cpp" />

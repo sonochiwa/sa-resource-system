@@ -1,5 +1,7 @@
 #include "converter/formats/ifp.h"
 
+#include "converter/ascii_text.h"
+
 #include <cstring>
 
 namespace formats {
@@ -307,6 +309,31 @@ ParseStatus ParseIfp(ByteSpan file, IfpFile& ifp) {
         }
     }
     return status;
+}
+
+Quat EngineRotation(const Quat& stored, bool anpk) {
+    if (!anpk) {
+        return stored;
+    }
+    Quat result = stored;
+    result.x = -stored.x;
+    result.y = -stored.y;
+    result.z = -stored.z;
+    return result;
+}
+
+bool IsSuperseded(const IfpClip& clip, size_t index) {
+    const IfpSequence& sequence = clip.sequences[index];
+    for (size_t i = index + 1; i < clip.sequences.size(); ++i) {
+        const IfpSequence& later = clip.sequences[i];
+        const bool same = sequence.boneTag != -1 || later.boneTag != -1
+                              ? sequence.boneTag == later.boneTag
+                              : ToLowerAscii(sequence.name) == ToLowerAscii(later.name);
+        if (same) {
+            return true;
+        }
+    }
+    return false;
 }
 
 }
