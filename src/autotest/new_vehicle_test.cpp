@@ -12,9 +12,13 @@
 #include "registry/content_scan.h"
 #include "vehicle/parent_behaviour.h"
 
+#include <intrin.h>
+
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <iterator>
+#include <map>
 #include <set>
 #include <string>
 
@@ -30,12 +34,12 @@ constexpr const char* kPlaneClone = "vehicles/testplane";
 // saved.
 constexpr int32_t kSpawnFrame = 90;
 constexpr int32_t kSirenFrame = 100;
-constexpr int32_t kCheckFrame = 130;
 constexpr int32_t kBoatFrame = 170;
 // Metres the parent moves aside from the spot the cheat spawner reuses.
 constexpr float kParentAside = 6.0f;
-// Corona IDs a vehicle registers lie this close above its address.
-constexpr uint32_t kCoronaIdRange = 0x100;
+// The siren lights change colour every 256 ms and repeat after 1024 ms
+// (CAutomobile::PreRender); two whole cycles are recorded.
+constexpr uint32_t kSirenMilliseconds = 2100;
 constexpr uint32_t kMeasureMilliseconds = 6000;
 constexpr uint32_t kLogMilliseconds = 1000;
 
@@ -66,16 +70,25 @@ using FlagFunction = bool(__thiscall*)(void*);
 using PedInCarFunction = void(__cdecl*)(void*, void*, int32_t, bool);
 using WaterLevelFunction = bool(__cdecl*)(Vector, float*, float*, float*);
 using LoadSceneFunction = void(__cdecl*)(const Vector*);
+using RegisterCoronaFunction = void(__cdecl*)(uint32_t, void*, uint8_t, uint8_t, uint8_t, uint8_t,
+                                              const Vector*, float, float, uint8_t, uint8_t,
+                                              uint8_t, uint8_t, uint8_t, float, bool, float,
+                                              bool, float, bool, bool);
 
 enum class Phase { kPolice, kBoat, kPlane, kDone };
 
 Phase g_phase = Phase::kPolice;
 uint8_t* g_police[2] = {};
-// Corona IDs the engine registered for each police car, as offsets from the
-// vehicle's address (it derives a vehicle's corona IDs from it), before and
-// while the siren is on.
-std::set<uint32_t> g_idleCoronas[2];
-std::set<uint32_t> g_sirenCoronas[2];
+RegisterCoronaFunction g_registerCorona = nullptr;
+// The siren lights CAutomobile::PreRender registered for each police car:
+// light number, position relative to the car and colour, before the siren
+// was switched on and, per game frame, while it was on.
+std::set<std::string> g_idleLights[2];
+std::map<int32_t, std::set<std::string>> g_sirenLights[2];
+int32_t g_frame = 0;
+uint32_t g_sirenStart = 0;
+bool g_sirenOn = false;
+bool g_policeChecked = false;
 uint8_t* g_boat = nullptr;
 uint8_t* g_plane = nullptr;
 Vector g_water = {};
@@ -139,33 +152,42 @@ bool Flag(const core::PatternSite& site, void* vehicle) {
     return reinterpret_cast<FlagFunction>(site.address)(vehicle);
 }
 
-// Adds the active coronas of the vehicle (lamps, siren lights): attached to
-// it, or with an ID the engine derived from its address.
-void CollectCoronas(const void* vehicle, std::set<uint32_t>& ids) {
-    for (size_t i = 0; i < game::kCoronaCount; ++i) {
-        const uintptr_t corona = game::kCoronas + i * game::kCoronaSize;
-        const uint32_t id = At<uint32_t>(corona + game::kCoronaId);
-        const uint32_t offset = id - static_cast<uint32_t>(reinterpret_cast<uintptr_t>(vehicle));
-        if (id != 0 && (At<const void*>(corona + game::kCoronaAttachedTo) == vehicle ||
-                        offset < kCoronaIdRange)) {
-            ids.insert(offset);
+// Records the siren lights of the police cars; the position is relative to
+// the car the corona is attached to.
+void __cdecl RegisterCoronaHook(uint32_t id, void* attachTo, uint8_t r, uint8_t g, uint8_t b,
+                                uint8_t alpha, const Vector* pos, float size, float farClip,
+                                uint8_t type, uint8_t flare, uint8_t reflection, uint8_t los,
+                                uint8_t trail, float normalAngle, bool neonFade, float pull,
+                                bool fullBright, float fadeSpeed, bool onlyFromBelow,
+                                bool whiteCore) {
+    const auto caller = reinterpret_cast<uintptr_t>(_ReturnAddress());
+    if (caller == game::kSirenCoronaReturn || caller == game::kSingleSirenCoronaReturn) {
+        for (size_t i = 0; i < std::size(g_police); ++i) {
+            if (!g_police[i] || attachTo != g_police[i]) {
+                continue;
+            }
+            const uint32_t light = id - static_cast<uint32_t>(reinterpret_cast<uintptr_t>(
+                                            attachTo)) - game::kSirenCoronaIdBase;
+            char key[96];
+            std::snprintf(key, sizeof(key),
+                          "light %u pos=(%.4f %.4f %.4f) rgba=%u,%u,%u,%u size=%.3f", light,
+                          pos->x, pos->y, pos->z, r, g, b, alpha, size);
+            if (g_sirenOn) {
+                g_sirenLights[i][g_frame].insert(key);
+            } else {
+                g_idleLights[i].insert(key);
+            }
         }
     }
+    g_registerCorona(id, attachTo, r, g, b, alpha, pos, size, farClip, type, flare, reflection,
+                     los, trail, normalAngle, neonFade, pull, fullBright, fadeSpeed,
+                     onlyFromBelow, whiteCore);
 }
 
-// Coronas the engine holds this frame, any owner.
-int ActiveCoronas() {
-    int count = 0;
-    for (size_t i = 0; i < game::kCoronaCount; ++i) {
-        count += At<uint32_t>(game::kCoronas + i * game::kCoronaSize + game::kCoronaId) != 0;
-    }
-    return count;
-}
-
-std::string IdList(const std::set<uint32_t>& ids) {
+std::string Joined(const std::set<std::string>& values) {
     std::string text;
-    for (const uint32_t id : ids) {
-        text += (text.empty() ? "" : " ") + std::to_string(static_cast<int32_t>(id));
+    for (const std::string& value : values) {
+        text += (text.empty() ? "" : "; ") + value;
     }
     return text.empty() ? "none" : text;
 }
@@ -183,33 +205,55 @@ void LogHandling(const char* path, uint8_t* vehicle) {
               vehicle::BehaviourModel(model));
 }
 
+// The colour of each light depends on the game time only, so in a frame in
+// which the engine pre-rendered both cars they register the same lights.
 void CheckPolice() {
-    std::set<uint32_t> sirenOnly[2];
+    std::set<std::string> all[2];
     for (size_t i = 0; i < std::size(g_police); ++i) {
         uint8_t* vehicle = g_police[i];
         if (!vehicle) {
             continue;
         }
-        for (const uint32_t id : g_sirenCoronas[i]) {
-            if (g_idleCoronas[i].count(id) == 0) {
-                sirenOnly[i].insert(id);
-            }
+        for (const auto& [frame, lights] : g_sirenLights[i]) {
+            all[i].insert(lights.begin(), lights.end());
         }
-        core::Log("new vehicle test: %s: law enforcement %d, siren %d, siren flag %d, coronas "
-                  "%s, with the siren on %s (%d coronas in the world)",
+        core::Log("new vehicle test: %s: law enforcement %d, siren %d, siren flag %d, lights "
+                  "before the siren: %s; siren lights in %u frames: %s",
                   kPoliceCars[i], Flag(game::kIsLawEnforcementVehicle, vehicle),
                   Flag(game::kUsesSiren, vehicle),
                   (Field<uint8_t>(vehicle, game::kVehicleSirenByte) & game::kVehicleSirenBit) != 0,
-                  IdList(g_idleCoronas[i]).c_str(), IdList(g_sirenCoronas[i]).c_str(),
-                  ActiveCoronas());
+                  Joined(g_idleLights[i]).c_str(),
+                  static_cast<unsigned>(g_sirenLights[i].size()), Joined(all[i]).c_str());
         LogHandling(kPoliceCars[i], vehicle);
     }
-    if (g_police[0] && g_police[1]) {
-        const bool same = !sirenOnly[0].empty() && sirenOnly[0] == sirenOnly[1];
-        core::Log("new vehicle test: %s siren lights %s %s's (%s against %s)", kPoliceCars[1],
-                  same ? "match" : "DO NOT MATCH", kPoliceCars[0], IdList(sirenOnly[1]).c_str(),
-                  IdList(sirenOnly[0]).c_str());
+    if (!g_police[0] || !g_police[1]) {
+        return;
     }
+    if (all[0].empty()) {
+        core::Log("new vehicle test: %s registered no siren light (not pre-rendered); siren NOT "
+                  "TESTED",
+                  kPoliceCars[0]);
+        return;
+    }
+    int32_t compared = 0;
+    int32_t differing = 0;
+    for (const auto& [frame, lights] : g_sirenLights[0]) {
+        const auto clone = g_sirenLights[1].find(frame);
+        if (clone == g_sirenLights[1].end()) {
+            continue;
+        }
+        ++compared;
+        if (clone->second != lights && ++differing <= 3) {
+            core::Log("new vehicle test: frame %d: %s %s; %s %s", frame, kPoliceCars[0],
+                      Joined(lights).c_str(), kPoliceCars[1], Joined(clone->second).c_str());
+        }
+    }
+    const bool same = compared > 0 && differing == 0 && all[0] == all[1];
+    core::Log("new vehicle test: %s siren lights %s %s's (%d frames with both cars, %d "
+              "differ; %u distinct lights against %u)",
+              kPoliceCars[1], same ? "match" : "DO NOT MATCH", kPoliceCars[0], compared,
+              differing, static_cast<unsigned>(all[1].size()),
+              static_cast<unsigned>(all[0].size()));
 }
 
 void RunPolice(int32_t frame) {
@@ -228,17 +272,12 @@ void RunPolice(int32_t frame) {
                 Field<uint8_t>(g_police[i], game::kVehicleSirenByte) |= game::kVehicleSirenBit;
             }
         }
-    } else if (frame > kSpawnFrame && frame < kCheckFrame) {
-        // The lamps flash, so the coronas are collected over several frames.
-        for (size_t i = 0; i < std::size(g_police); ++i) {
-            if (g_police[i]) {
-                CollectCoronas(g_police[i],
-                               frame < kSirenFrame ? g_idleCoronas[i] : g_sirenCoronas[i]);
-            }
-        }
-    } else if (frame == kCheckFrame) {
+        g_sirenOn = true;
+        g_sirenStart = Now();
+    } else if (g_sirenOn && !g_policeChecked && Now() - g_sirenStart >= kSirenMilliseconds) {
+        g_policeChecked = true;
         CheckPolice();
-    } else if (frame == kBoatFrame) {
+    } else if (frame >= kBoatFrame && g_policeChecked) {
         g_phase = Phase::kBoat;
     }
 }
@@ -383,10 +422,17 @@ bool PrepareNewVehicleTest() {
             return false;
         }
     }
+    if (!core::CreatePatternHook(game::kRegisterCorona,
+                                 reinterpret_cast<void*>(&RegisterCoronaHook),
+                                 reinterpret_cast<void**>(&g_registerCorona))) {
+        core::Log("new vehicle test: CCoronas::RegisterCorona not hooked, not started");
+        return false;
+    }
     return true;
 }
 
 bool RunNewVehicleTest(int32_t frame) {
+    g_frame = frame;
     switch (g_phase) {
     case Phase::kPolice:
         RunPolice(frame);

@@ -41,13 +41,23 @@ constexpr size_t kPlanePropSpeed = 0x9C4;
 constexpr size_t kEntityStatusByte = 0x36;
 constexpr uint8_t kEntityStatusKeep = 0x07;
 
-// CCoronas::aCoronas[64] of 0x3C bytes: the uint32 ID at 0xC (0 for a free
-// entry) and the entity the corona is attached to at 0x38.
-constexpr uintptr_t kCoronas = 0xC3E058;
-constexpr size_t kCoronaCount = 64;
-constexpr size_t kCoronaSize = 0x3C;
-constexpr size_t kCoronaId = 0x0C;
-constexpr size_t kCoronaAttachedTo = 0x38;
+// CCoronas::RegisterCorona(uint32 id, CEntity* attachTo, uint8 r, g, b, a,
+// const CVector* pos, float size, float farClip, uint8 type, flare, refl,
+// losCheck, trail, float normalAngle, bool neonFade, float pullTowardsCam,
+// bool fullBright, float fadeSpeed, bool onlyFromBelow, bool whiteCore),
+// the overload with a corona type: movzx edx,byte [esp+28h]. Open Limit
+// Adjuster rewrites the table address of the next instruction.
+inline constexpr core::PatternSite kRegisterCorona = {"CCoronas::RegisterCorona", 0x6FC580,
+                                                      "0F B6 54 24 28|E9 ?? ?? ?? ??"};
+// CAutomobile::PreRender registers the siren lights of the models its switch
+// at 0x6AB350 names (the police cars, ENFORCER, AMBULAN, FIRETRUK, FBIRANCH)
+// with the ID vehicle + 0x15 + light; these are the return addresses of its
+// two RegisterCorona calls (four two-colour lights; one single-colour
+// light). The light positions are chosen by a second switch on the model
+// (0x6ACD94), not read from the model.
+constexpr uintptr_t kSirenCoronaReturn = 0x6ABA65;
+constexpr uintptr_t kSingleSirenCoronaReturn = 0x6ABC6E;
+constexpr uint32_t kSirenCoronaIdBase = 0x15;
 // CVehicle::m_nCreatedBy; 2 (MISSION_VEHICLE) keeps the game from removing
 // the vehicle.
 constexpr size_t kVehicleCreatedBy = 0x4A4;
