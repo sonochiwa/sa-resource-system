@@ -126,6 +126,19 @@ inline constexpr PatternSite kAddIplSlot = {"CIplStore::AddIplSlot", 0x405AC0, "
 // CColStore::AddColSlot(const char*): a COL slot has no name afterwards (the
 // game's FindColSlot always fails), so the hook records it.
 inline constexpr PatternSite kAddColSlot = {"CColStore::AddColSlot", 0x411140, "E9 ?? ?? ?? ??"};
+// CColStore::LoadAllBoundingBoxes(): LoadLevel's one-time setup streams every
+// COL slot in once, after CStreaming::Init2 and before the IPL files: each
+// entry gives its model a collision model tagged with the slot, and the IPL
+// instances of those models then make up the slot's area. call
+// CColAccel::isCacheLoading; test al,al; je.
+inline constexpr PatternSite kLoadAllBoundingBoxes = {
+    "CColStore::LoadAllBoundingBoxes", 0x4113D0, "E8 ?? ?? ?? ?? 84 C0 74 05|E9 ?? ?? ?? ??"};
+// CColStore::ms_pColPool: CPool<ColDef>, ColDef* objects, uint8* byte map
+// (bit 7 set for a free slot), int32 size.
+constexpr uintptr_t kColPool = 0x965560;
+constexpr size_t kPoolByteMap = 0x04;
+constexpr size_t kPoolSize = 0x08;
+constexpr uint8_t kPoolFreeBit = 0x80;
 inline constexpr PatternSite kRegisterRecordingFile = {
     "CVehicleRecording::RegisterRecordingFile", 0x459F80, "E9 ?? ?? ?? ??"};
 // CStreamedScripts::RegisterScript(const char*), __thiscall on StreamedScripts.

@@ -25,7 +25,6 @@ inline constexpr core::CodeSite kAutotestSites[] = {
          "\xA0\x7B\x67\xBA\x00\x84\xC0\x74\x07\xC6\x05\xA4\x67\xBA\x00\x01"),
     // FrontendIdle: mov eax,[RsGlobal.quit]
     Site("FrontendIdle quit check", 0x53E7AA, "\xA1\x50\x70\xC1\x00"),
-    Site("CStreaming::RemoveModel", 0x4089A0, "\x56\x8B\x74\x24\x08\x57\x8D\x3C\xB6"),
     Site("CBaseModelInfo::Get2dEffect", 0x4C4C70, "\x53\x55\x8B\xD9\x8B\x03\x0F\xB6\x6B\x0D"),
     Site("RwRasterLock", 0x7FB2D0, "\x8B\x44\x24\x08\x8B\x54\x24\x0C"),
     Site("RwRasterUnlock", 0x7FAEC0, "\xA1\x24\x7B\xC9\x00\x56\x8B\x74"),
@@ -39,7 +38,7 @@ inline constexpr core::CodeSite kAutotestSites[] = {
     Site("RpSkinGetVertexBoneWeights", 0x7C77F0, "\x8B\x44\x24\x04\x8B\x40\x18\xC3"),
 };
 enum AutotestSite : size_t {
-    kGameStateSwitch, kMenuActivation, kQuitCheck, kRemoveModel, kGet2dEffect, kRasterLock,
+    kGameStateSwitch, kMenuActivation, kQuitCheck, kGet2dEffect, kRasterLock,
     kRasterUnlock, kD3D9RasterDestructor, kSkinGetNumBones, kSkinGetSkinToBoneMatrices,
     kSkinGetVertexBoneIndices, kSkinGetVertexBoneWeights, kAutotestSiteCount,
 };

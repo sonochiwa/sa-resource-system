@@ -128,6 +128,10 @@ DataBindingCounts BindStreamedData(const registry::Content& content,
     return counts;
 }
 
+int32_t AddCollisionSlot(const char* name) {
+    return g_addColSlot ? AddColSlotHook(name) : -1;
+}
+
 bool CreateColSlotHook() {
     return core::CreatePatternHook(game::kAddColSlot, reinterpret_cast<void*>(&AddColSlotHook),
                                    reinterpret_cast<void**>(&g_addColSlot));

@@ -102,6 +102,7 @@ inline constexpr core::CodeSite kGameFunctions[] = {
     Site("CStreaming::RequestModel", 0x4087E0, "\x53\x8B\x5C\x24\x0C\x55\x8B\x6C"),
     Site("CStreaming::LoadAllRequestedModels", 0x40EA10, "\xE9\x49\xBA\xFF\xFF"),
     Site("CStreaming::SetModelIsDeletable", 0x409C10, "\x56\x8B\x74\x24\x08\x8D\x04\xB6"),
+    Site("CStreaming::RemoveModel", 0x4089A0, "\x56\x8B\x74\x24\x08\x57\x8D\x3C\xB6"),
     // SetFrameNodeName: mov eax,[gNodeNamePluginOffset]
     Site("SetFrameNodeName", 0x72FB00, "\xA1\x5C\x7C\xC8\x00\x85\xC0"),
     // CVisibilityPlugins::GetAtomicId: mov ecx,[ms_atomicPluginOffset]
@@ -145,7 +146,7 @@ enum GameFunction : size_t {
     kUseCommonVehicleTexDictionary, kStopUsingCommonVehicleTexDictionary,
     kCollisionSetModelInfo, kClumpCollisionStreamRead, kEnvMatStreamRead, kSpecMatStreamRead,
     kExtraVertColourStreamRead, kRequestModel, kLoadAllRequestedModels,
-    kSetModelIsDeletable, kSetFrameNodeName, kGetAtomicId, kGetFrameHierarchyId,
+    kSetModelIsDeletable, kRemoveModel, kSetFrameNodeName, kGetAtomicId, kGetFrameHierarchyId,
     kGetFxEnvShininess, k2dEffectStreamRead, kGet2dFxCount, kFindVehicleTexture,
     kHAnimFrameStreamRead, kSkinGeometryStreamRead, kGameFunctionCount,
 };

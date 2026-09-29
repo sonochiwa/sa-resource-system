@@ -35,7 +35,10 @@
 // and hier models and weapons get their frame tree and SetClump. 2dfx,
 // breakable fragments, night colours, pipelines and UV animations are fed
 // through the plugins' stream readers. Weapons and hier clumps keep the
-// engine's shared collision models.
+// engine's shared collision models. New world objects, which no COL archive
+// names, get extra COL slots whose archives are compiled from their glbs;
+// the slots load once right after the game's own, so the IPL placements
+// that follow make up their areas as for the vanilla archives.
 //
 // Vehicle upgrade parts are upgrade assets, loaded as world objects are.
 // Where CVehicleModelInfo::LoadVehicleUpgrades would read carmods.dat, the
@@ -99,6 +102,7 @@
 #include "autotest/file_audit.h"
 #include "autotest/render_test.h"
 #include "clothes/clothes_loader.h"
+#include "collision/new_objects.h"
 #include "cook/cook_store.h"
 #include "core/hook.h"
 #include "core/log.h"
@@ -185,6 +189,9 @@ bool CreateContentHooks(bool& streamed) {
     }
     registry::CreateModelFeedHooks(&limits::ClaimModelInfo, &PrepareNewModels);
     streamed = vfs::CreateStreamingHooks() && streaming::CreateRequestGuardHook();
+    if (streamed) {
+        collision::CreateNewObjectHook();
+    }
     limits::CreateKillCounterPatches();
     limits::CreateHandlingHooks();
     vehicle::CreateParentBehaviourHooks();

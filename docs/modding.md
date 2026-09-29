@@ -202,6 +202,44 @@ spoiler):
   the part's ID. When a part's mod is removed, cars come out of the garage
   without it.
 
+## Add a map object
+
+A new world object is an `object` asset, placed by an IPL file of the mod:
+
+1. Create `mods/my-map/objects/my-map/my_crate/` with `my_crate.glb` and
+   `asset.json`. Give the glb collision nodes (boxes, spheres or a
+   collision mesh, format section 11); without them the player walks
+   through the object.
+2. IPL lines give model IDs, so request a free ID in `legacyId`; validate
+   reports an ID that is taken:
+
+   ```json
+   {
+     "formatVersion": 1,
+     "type": "object",
+     "legacyId": 19000,
+     "drawDistance": 150
+   }
+   ```
+
+3. Place it in `mods/my-map/maps/my-map/my-map.ipl`, in the game's text
+   format (ID, model, interior, position, rotation quaternion, LOD):
+
+   ```text
+   inst
+   19000, my_crate, 0, 2498.0, -1672.0, 14.1, 0, 0, 0, 1, -1
+   end
+   ```
+
+4. Copy `content/base/maps/gta.dat` to `mods/my-map/maps/gta.dat` and add a
+   line `IPL maps/my-map/my-map.ipl` at its end.
+5. Run validate and start the game.
+
+The game streams the collision of new objects by the area their placements
+cover, one collision slot per asset folder, so keep one map area per
+folder. Two mods that both change `maps/gta.dat` replace each other's copy;
+merge their `IPL` lines into one mod.
+
 ## Retexture the UI
 
 The HUD, fonts, menus, radar tiles, particles and loading screens are

@@ -89,7 +89,9 @@ none of its IMG archives, DFF, TXD, IFP, COL, IDE or IPL files:
   last. The ID is stored in `mods/ids.json` and kept while the path exists,
   also while the mod is disabled. To request a specific free ID, set
   `legacyId` (warning; an ID that is reserved or in use is an error).
-- Scripts and plugins find new assets by logical path.
+- Scripts and plugins find new assets by logical path. IPL files place
+  objects by model ID, so a new object that a mod's IPL places requests its
+  ID with `legacyId` (14).
 
 ## 3. Asset types
 
@@ -936,6 +938,12 @@ offsets are relative to the effect position.
 - Vehicles need collision. World objects get their collision compiled into
   the collision file that names them; peds, clothes, weapons and upgrade
   parts use the game's or the vehicle's collision.
+- New world objects, which no collision file names, get theirs in extra
+  collision slots, one per asset folder (`objects/my-map/...`) while the
+  game's 255 slots last, the rest sharing the last one. Each slot streams by
+  the area its objects' IPL placements cover, like the game's own files, so
+  keep one map area per folder. A new object without collision nodes gets
+  an empty collision model.
 
 ## 12. Animation libraries
 
@@ -1074,6 +1082,11 @@ manifest:
 - IPL, COL, path node (`nodes<N>.dat`), recording (`.rrr`) and script
   (`.scm`) files keep the game's formats; replace a file by providing the same
   path in a mod.
+- A mod places objects with an IPL file of its own, for example
+  `maps/my-map/my-map.ipl`, named by an `IPL` line in its copy of
+  `maps/gta.dat`. IPL lines give model IDs, so a new object placed there
+  requests its ID with `legacyId` (2.3). Two mods that change
+  `maps/gta.dat` replace each other's copy (2.2).
 
 ## 15. Blender workflow
 

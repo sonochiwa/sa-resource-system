@@ -208,6 +208,9 @@
     <ClCompile Include="collision\glb_collision.cpp">
       <Filter>collision</Filter>
     </ClCompile>
+    <ClCompile Include="collision\new_objects.cpp">
+      <Filter>collision</Filter>
+    </ClCompile>
     <ClCompile Include="core\byte_stream.cpp">
       <Filter>core</Filter>
     </ClCompile>
@@ -628,6 +631,9 @@
       <Filter>collision</Filter>
     </ClInclude>
     <ClInclude Include="collision\glb_collision.h">
+      <Filter>collision</Filter>
+    </ClInclude>
+    <ClInclude Include="collision\new_objects.h">
       <Filter>collision</Filter>
     </ClInclude>
     <ClInclude Include="core\call_redirect.h">

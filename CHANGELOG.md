@@ -4,6 +4,8 @@
 
 - Added new tuning parts in mods: a part names the vehicles or wheel set
   that take it, and the mod garages sell it at its own price and name.
+- Added collision for world objects that mods add, streamed by the area of
+  their map placements.
 - Changed vehicle upgrade parts into `upgrade` assets that replace
   `carmods.dat`; run `convert` again to update `content\base`.
 - Fixed `state: ok` below a damaged node, which now keeps a mesh on the

@@ -150,6 +150,7 @@
     <ClCompile Include="collision\col_entry.cpp" />
     <ClCompile Include="collision\collision_cache.cpp" />
     <ClCompile Include="collision\glb_collision.cpp" />
+    <ClCompile Include="collision\new_objects.cpp" />
     <ClCompile Include="core\byte_stream.cpp" />
     <ClCompile Include="core\call_redirect.cpp" />
     <ClCompile Include="core\code_patch.cpp" />
@@ -322,6 +323,7 @@
     <ClInclude Include="collision\col_entry.h" />
     <ClInclude Include="collision\collision_cache.h" />
     <ClInclude Include="collision\glb_collision.h" />
+    <ClInclude Include="collision\new_objects.h" />
     <ClInclude Include="core\call_redirect.h" />
     <ClInclude Include="game\object_api.h" />
     <ClInclude Include="model\clump_record.h" />

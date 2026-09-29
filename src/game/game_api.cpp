@@ -257,7 +257,7 @@ void SetModelIsDeletable(int32_t modelId) {
 }
 
 void RemoveModel(int32_t modelId) {
-    reinterpret_cast<void(__cdecl*)(int32_t)>(kAutotestSites[kRemoveModel].address)(modelId);
+    At<void(int32_t)>(kRemoveModel)(modelId);
 }
 
 bool IsPedModel(void* modelInfo) {

@@ -26,7 +26,7 @@ animation, collision and map files; only its data files, such as
   decides which mod wins.
 - New models get a free model ID automatically, kept in `mods\ids.json`.
 - New tuning parts fit the vehicles or wheel sets they name and are sold in
-  the mod garages.
+  the mod garages; new map objects collide like the game's own.
 - New vehicles take their handling from their manifest and can behave as a
   stock vehicle for sounds, sirens, weapons and other special features.
 - An asset a mod breaks falls back to the next lower mod, then to the

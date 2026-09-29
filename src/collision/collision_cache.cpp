@@ -76,11 +76,6 @@ std::string HashOf(const SeedKey& recorded, const std::string& name, const std::
                                             : std::string();
 }
 
-bool IsWorldObject(registry::AssetType type) {
-    return type == registry::AssetType::kObject || type == registry::AssetType::kTimedObject ||
-           type == registry::AssetType::kAnimatedObject;
-}
-
 // The served world object asset an entry of the archive belongs to, by the
 // entry's name; other assets may share a name (an animation library).
 const registry::Asset* Member(const registry::Content& content, const Entry& entry) {
@@ -185,10 +180,6 @@ uint64_t CompiledStamp(const vfs::FileEntry& source, const Resolution& resolutio
     return stamp.Value();
 }
 
-uint64_t MemberStamp(const registry::Content& content, const registry::Asset& asset) {
-    return cook::AssetStamp(content, asset, kStampSuffix, false);
-}
-
 std::vector<uint8_t> WriteResolution(const Resolution& resolution) {
     std::vector<uint8_t> bytes;
     core::ByteWriter writer(bytes);
@@ -273,7 +264,7 @@ bool ReuseResolution(const registry::Content& content, const vfs::FileEntry& sou
     }
     for (size_t i = 0; i < resolution.members.size(); ++i) {
         const registry::Asset* asset = content.assets.FindByPath(resolution.members[i]);
-        if (!asset || MemberStamp(content, *asset) != resolution.stamps[i]) {
+        if (!asset || AssetCollisionStamp(content, *asset) != resolution.stamps[i]) {
             return false;
         }
     }
@@ -354,7 +345,7 @@ bool ResolveFromArchive(const registry::Content& content, const vfs::FileEntry& 
     for (size_t i = 0; i < entries.size(); ++i) {
         if ((members[i] = Member(content, entries[i])) != nullptr) {
             resolution.members.push_back(members[i]->key);
-            resolution.stamps.push_back(MemberStamp(content, *members[i]));
+            resolution.stamps.push_back(AssetCollisionStamp(content, *members[i]));
         }
     }
     if (resolution.members.empty()) {
@@ -373,6 +364,15 @@ bool ResolveFromArchive(const registry::Content& content, const vfs::FileEntry& 
 }
 
 }  // namespace
+
+bool IsWorldObject(registry::AssetType type) {
+    return type == registry::AssetType::kObject || type == registry::AssetType::kTimedObject ||
+           type == registry::AssetType::kAnimatedObject;
+}
+
+uint64_t AssetCollisionStamp(const registry::Content& content, const registry::Asset& asset) {
+    return cook::AssetStamp(content, asset, kStampSuffix, false);
+}
 
 ArchiveFile ResolveArchive(const registry::Content& content, const vfs::FileEntry& source) {
     const std::string archive(vfs::LastSegment(source.path));

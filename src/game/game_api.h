@@ -72,7 +72,6 @@ bool MaterialSpecular(const RpMaterial* material, float& specularity, const RwTe
 void RequestModel(int32_t modelId, int32_t flags);
 void LoadAllRequestedModels(bool onlyPriority);
 void SetModelIsDeletable(int32_t modelId);
-// Debug autotest only (its site is verified there).
 void RemoveModel(int32_t modelId);
 
 bool IsPedModel(void* modelInfo);

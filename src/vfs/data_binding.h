@@ -3,6 +3,7 @@
 #include "registry/content_scan.h"
 
 #include <cstddef>
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -28,5 +29,8 @@ DataBindingCounts BindStreamedData(const registry::Content& content,
 // Hooks CColStore::AddColSlot to remember each slot's name; live after
 // core::ApplyQueuedHooks().
 bool CreateColSlotHook();
+
+// Adds a COL slot of that name through the hook; -1 without the hook.
+int32_t AddCollisionSlot(const char* name);
 
 }  // namespace vfs
