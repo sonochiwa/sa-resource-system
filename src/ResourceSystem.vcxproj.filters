@@ -145,6 +145,9 @@
     <ClCompile Include="autotest\legacy_files.cpp">
       <Filter>autotest</Filter>
     </ClCompile>
+    <ClCompile Include="autotest\model_test.cpp">
+      <Filter>autotest</Filter>
+    </ClCompile>
     <ClCompile Include="autotest\new_object_test.cpp">
       <Filter>autotest</Filter>
     </ClCompile>
@@ -164,6 +167,9 @@
       <Filter>autotest</Filter>
     </ClCompile>
     <ClCompile Include="autotest\perf_test.cpp">
+      <Filter>autotest</Filter>
+    </ClCompile>
+    <ClCompile Include="autotest\reload_pass.cpp">
       <Filter>autotest</Filter>
     </ClCompile>
     <ClCompile Include="autotest\render_test.cpp">
@@ -618,6 +624,9 @@
     <ClInclude Include="autotest\geometry_sets.h">
       <Filter>autotest</Filter>
     </ClInclude>
+    <ClInclude Include="autotest\model_test.h">
+      <Filter>autotest</Filter>
+    </ClInclude>
     <ClInclude Include="autotest\new_vehicle_test.h">
       <Filter>autotest</Filter>
     </ClInclude>
@@ -631,6 +640,9 @@
       <Filter>autotest</Filter>
     </ClInclude>
     <ClInclude Include="autotest\perf_test.h">
+      <Filter>autotest</Filter>
+    </ClInclude>
+    <ClInclude Include="autotest\reload_pass.h">
       <Filter>autotest</Filter>
     </ClInclude>
     <ClInclude Include="autotest\render_test.h">

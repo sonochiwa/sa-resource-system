@@ -23,6 +23,15 @@ inline constexpr core::PatternSite kCreateCarGenerator = {
 // it (sub esp,8; push ebx; mov ebx,[esp+10h]; push ebp).
 inline constexpr core::PatternSite kRequestNamedModel = {
     "CStreaming::RequestSpecialModel", 0x409D10, "83 EC 08 53 8B 5C 24 10 55"};
+// CStreaming::DeleteAllRwObjects(): deletes the RW objects of the buildings,
+// objects and dummies of every sector that are not being rendered or kept
+// by the streaming (mov eax,[TheCamera.m_matrix]; sub esp,14h; test eax,eax).
+inline constexpr core::PatternSite kDeleteAllRwObjects = {
+    "CStreaming::DeleteAllRwObjects", 0x4090A0, "A1 ?? ?? ?? ?? 83 EC 14 85 C0"};
+// MODEL_MALE01: CStreaming::Init requests it for good (the game "crashes
+// without it"), and CStreaming::RequestModelStream (0x40CBA0) streams no
+// animation block while it is not loaded.
+constexpr int32_t kMaleModel = 7;
 // FindPlayerCoors(CVector* out, int32 player).
 inline constexpr core::PatternSite kFindPlayerCoors = {"FindPlayerCoors", 0x56E010,
                                                        "8B 44 24 08 33 D2 3B C2"};

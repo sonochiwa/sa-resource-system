@@ -3,29 +3,22 @@
 #include "autotest/anim_test.h"
 #include "autotest/clothes_test.h"
 #include "autotest/cutscene_test.h"
-#include "autotest/object_dump.h"
-#include "autotest/ped_dump.h"
+#include "autotest/model_test.h"
 #include "autotest/perf_test.h"
+#include "autotest/reload_pass.h"
 #include "autotest/texture_set_dump.h"
 #include "autotest/upgrade_test.h"
-#include "autotest/vehicle_dump.h"
 #include "autotest/watchdog.h"
 #include "core/file.h"
 #include "core/hook.h"
 #include "core/log.h"
 #include "core/module.h"
 #include "core/patch.h"
-#include "core/pattern_hook.h"
 #include "game/addresses.h"
 #include "game/debug_addresses.h"
 #include "game/frontend.h"
 #include "game/game_api.h"
-#include "game/object_api.h"
-#include "game/test_addresses.h"
-#include "object/object_loader.h"
-#include "ped/ped_loader.h"
 #include "streaming/streaming_hooks.h"
-#include "vehicle/vehicle_loader.h"
 
 #include <windows.h>
 
@@ -37,27 +30,6 @@
 #include <vector>
 
 namespace autotest {
-
-void ReleaseModel(int32_t modelId) {
-    void* modelInfo = game::ModelInfo(modelId);
-    game::SetModelIsDeletable(modelId);
-    if (!modelInfo || game::ModelRefCount(modelInfo) != 0) {
-        return;
-    }
-    const int32_t txd = game::ModelTxdIndex(modelInfo);
-    const std::vector<int32_t> remaps =
-        game::IsVehicleModel(modelInfo) ? RemapTxdSlots(modelId) : std::vector<int32_t>();
-    game::RemoveModel(modelId);
-    for (const int32_t slot : remaps) {
-        if (game::TxdDictionary(slot) && game::TxdRefCount(slot) == 0) {
-            game::RemoveModel(game::kTxdStreamingBase + slot);
-        }
-    }
-    if (game::TxdDictionary(txd) && game::TxdRefCount(txd) == 0) {
-        game::RemoveModel(game::kTxdStreamingBase + txd);
-    }
-}
-
 namespace {
 
 constexpr wchar_t kVariable[] = L"RESOURCESYSTEM_AUTOTEST";
@@ -67,25 +39,24 @@ constexpr wchar_t kAllPeds[] = L"all-peds";
 constexpr wchar_t kAnimations[] = L"anims";
 // The performance test of perf_test.h.
 constexpr wchar_t kPerf[] = L"perf";
-// The vehicle IDs of vehicles.ide.
-constexpr int32_t kFirstVehicleId = 400;
-constexpr int32_t kLastVehicleId = 611;
-// The peds.ide IDs with a DFF: 0 is the player, built from clothes, and
-// 290-299 are the special slots scripts fill by name.
-constexpr int32_t kFirstPedId = 1;
-constexpr int32_t kLastPedId = 289;
+// "all-vehicles" and "all-peds" take every model ID of that kind, those the
+// content adds included, except the player (0, built from clothes) and the
+// special character slots 290-299, which scripts fill by name.
+constexpr int32_t kPlayerModel = 0;
+constexpr int32_t kFirstSpecialSlot = 290;
+constexpr int32_t kLastSpecialSlot = 299;
 // A list line "stay <seconds>" keeps the new game running after the dumps.
 constexpr char kStayDirective[] = "stay ";
 // How often the game time left is logged while staying.
 constexpr DWORD kStayReportMs = 30000;
 
 using GameFunction = void(__cdecl*)();
-using RequestNamedFunction = void(__cdecl*)(int32_t, const char*, int32_t);
 
 GameFunction g_updatePads = nullptr;
 GameFunction g_gameProcess = nullptr;
 std::wstring g_listSource;
 bool g_done = false;
+bool g_reloading = false;
 bool g_cutsceneTest = false;
 DWORD g_staySeconds = 0;
 DWORD g_stayEnd = 0;
@@ -99,11 +70,12 @@ std::wstring ReadVariable() {
     return length > 0 && length < MAX_PATH ? std::wstring(value, length) : std::wstring();
 }
 
-std::vector<int32_t> ModelsInRange(int32_t first, int32_t last, bool (*isKind)(void*)) {
+std::vector<int32_t> ModelsOfKind(bool (*isKind)(void*)) {
     std::vector<int32_t> models;
-    for (int32_t id = first; id <= last; ++id) {
+    for (int32_t id = 0; id < game::kTxdStreamingBase; ++id) {
         void* modelInfo = game::ModelInfo(id);
-        if (modelInfo && isKind(modelInfo)) {
+        const bool special = id >= kFirstSpecialSlot && id <= kLastSpecialSlot;
+        if (modelInfo && isKind(modelInfo) && id != kPlayerModel && !special) {
             models.push_back(id);
         }
     }
@@ -112,10 +84,10 @@ std::vector<int32_t> ModelsInRange(int32_t first, int32_t last, bool (*isKind)(v
 
 std::vector<int32_t> ReadModelList(const std::wstring& source) {
     if (source == kAllVehicles) {
-        return ModelsInRange(kFirstVehicleId, kLastVehicleId, game::IsVehicleModel);
+        return ModelsOfKind(game::IsVehicleModel);
     }
     if (source == kAllPeds) {
-        return ModelsInRange(kFirstPedId, kLastPedId, game::IsPedModel);
+        return ModelsOfKind(game::IsPedModel);
     }
     std::vector<uint8_t> bytes;
     if (!core::ReadWholeFile(source, bytes)) {
@@ -151,72 +123,6 @@ std::vector<int32_t> ReadModelList(const std::wstring& source) {
     return models;
 }
 
-// World objects and weapons: load, dump and release the model and its TXD.
-void TestObject(int32_t modelId) {
-    const DWORD start = GetTickCount();
-    game::RequestModel(modelId, game::kStreamingGameRequired);
-    game::LoadAllRequestedModels(false);
-    DumpObjectModel(modelId, object::LoadedFromAsset(modelId) ? "glb" : "dff");
-    void* modelInfo = game::ModelInfo(modelId);
-    game::SetModelIsDeletable(modelId);
-    if (game::ModelRefCount(modelInfo) == 0) {
-        const int32_t txd = game::ModelTxdIndex(modelInfo);
-        game::RemoveModel(modelId);
-        if (game::TxdDictionary(txd) && game::TxdRefCount(txd) == 0) {
-            game::RemoveModel(game::kTxdStreamingBase + txd);
-        }
-    }
-    core::Log("autotest: model %d done in %lu ms", modelId, GetTickCount() - start);
-}
-
-bool IsObjectModel(void* modelInfo) {
-    const uint8_t type = game::ModelType(modelInfo);
-    return type == game::kModelInfoTypeAtomic || type == game::kModelInfoTypeTime ||
-           type == game::kModelInfoTypeWeapon || type == game::kModelInfoTypeClump;
-}
-
-void TestPed(int32_t modelId) {
-    const DWORD start = GetTickCount();
-    const auto named = g_slotNames.find(modelId);
-    if (named == g_slotNames.end()) {
-        game::RequestModel(modelId, game::kStreamingGameRequired);
-    } else if (core::VerifyPattern(game::kRequestNamedModel)) {
-        reinterpret_cast<RequestNamedFunction>(game::kRequestNamedModel.address)(
-            modelId, named->second.c_str(), game::kStreamingGameRequired);
-    }
-    game::LoadAllRequestedModels(false);
-    DumpPedModel(modelId, ped::LoadedFromAsset(modelId) ? "glb" : "dff");
-    ReleaseModel(modelId);
-    core::Log("autotest: model %d done in %lu ms", modelId, GetTickCount() - start);
-}
-
-void TestModel(int32_t modelId) {
-    void* modelInfo = game::ModelInfo(modelId);
-    if (modelInfo && game::IsPedModel(modelInfo)) {
-        TestPed(modelId);
-        return;
-    }
-    if (!modelInfo || !game::IsVehicleModel(modelInfo)) {
-        static const bool objectSites = game::VerifyObjectSites();
-        if (modelInfo && objectSites && IsObjectModel(modelInfo)) {
-            TestObject(modelId);
-            return;
-        }
-        core::Log("autotest: model %d is no vehicle, ped, object or weapon; skipped", modelId);
-        return;
-    }
-    const DWORD start = GetTickCount();
-    game::RequestModel(modelId, game::kStreamingGameRequired);
-    game::LoadAllRequestedModels(false);
-    for (const int32_t slot : RemapTxdSlots(modelId)) {
-        game::RequestModel(game::kTxdStreamingBase + slot, game::kStreamingGameRequired);
-    }
-    game::LoadAllRequestedModels(false);
-    DumpVehicleModel(modelId, vehicle::LoadedFromAsset(modelId) ? "glb" : "dff");
-    ReleaseModel(modelId);
-    core::Log("autotest: model %d done in %lu ms", modelId, GetTickCount() - start);
-}
-
 // The world objects of the list the new game has already streamed in stay
 // loaded until their turn. The world renders night colours into their
 // prelight (CCustomBuildingDNPipeline::PreRenderUpdate); a copy the streaming
@@ -235,8 +141,20 @@ void KeepResidentObjects(const std::vector<int32_t>& models) {
               static_cast<unsigned>(kept));
 }
 
+// Quits, or keeps the game running for the list's stay directive.
+void Finish() {
+    if (g_staySeconds > 0) {
+        core::Log("autotest: staying in the game for %lu s", g_staySeconds);
+        g_stayEnd = GetTickCount() + g_staySeconds * 1000;
+        return;
+    }
+    core::Log("autotest: finished");
+    game::RequestQuit();
+}
+
 // Runs at the start of the first frame of the new game, before anything in
-// it spawns vehicles, so every model is dumped as it loaded.
+// it spawns vehicles, so every model is dumped as it loaded; the reload pass
+// of a model list follows (reload_pass.h).
 void RunAll() {
     g_done = true;
     StopWatchdog();
@@ -254,16 +172,14 @@ void RunAll() {
         core::Log("autotest: %u models", static_cast<unsigned>(models.size()));
         KeepResidentObjects(models);
         for (const int32_t modelId : models) {
-            TestModel(modelId);
+            const auto slot = g_slotNames.find(modelId);
+            TestModel(modelId, slot == g_slotNames.end() ? std::string() : slot->second);
         }
-    }
-    if (g_staySeconds > 0) {
-        core::Log("autotest: staying in the game for %lu s", g_staySeconds);
-        g_stayEnd = GetTickCount() + g_staySeconds * 1000;
+        StartReloadPass(models, g_slotNames);
+        g_reloading = true;
         return;
     }
-    core::Log("autotest: finished");
-    game::RequestQuit();
+    Finish();
 }
 
 // The game plays on with the world streaming around the player; the loader
@@ -333,6 +249,11 @@ void __cdecl GameProcessHook() {
         }
     } else if (!g_done && g_listSource != kAnimations && g_listSource != kPerf) {
         RunAll();
+    } else if (g_reloading) {
+        if (RunReloadPassFrame()) {
+            g_reloading = false;
+            Finish();
+        }
     } else if (!g_done && (g_listSource == kPerf ? RunPerfTestFrame() : RunAnimationTestFrame())) {
         g_done = true;
         core::Log("autotest: finished");
@@ -365,6 +286,8 @@ bool CreateAutotestHooks() {
     if (g_listSource != kPerf) {
         streaming::DisableBackgroundCooking();
     }
+    core::Log("autotest: background cooking %s",
+              g_listSource == kPerf ? "enabled" : "disabled");
     if (g_listSource == kPerf && !StartPerfTest()) {
         core::Log("autotest: the performance test cannot start");
         return false;

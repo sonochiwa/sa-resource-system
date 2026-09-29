@@ -129,6 +129,7 @@
     <ClCompile Include="autotest\file_audit.cpp" />
     <ClCompile Include="autotest\geometry_sets.cpp" />
     <ClCompile Include="autotest\legacy_files.cpp" />
+    <ClCompile Include="autotest\model_test.cpp" />
     <ClCompile Include="autotest\new_object_test.cpp" />
     <ClCompile Include="autotest\new_upgrade_test.cpp" />
     <ClCompile Include="autotest\new_vehicle_test.cpp" />
@@ -136,6 +137,7 @@
     <ClCompile Include="autotest\ped_dump.cpp" />
     <ClCompile Include="autotest\perf_stats.cpp" />
     <ClCompile Include="autotest\perf_test.cpp" />
+    <ClCompile Include="autotest\reload_pass.cpp" />
     <ClCompile Include="autotest\render_test.cpp" />
     <ClCompile Include="autotest\screenshot.cpp" />
     <ClCompile Include="autotest\txd_dump.cpp" />
@@ -318,11 +320,13 @@
     <ClInclude Include="autotest\cutscene_dump.h" />
     <ClInclude Include="autotest\cutscene_test.h" />
     <ClInclude Include="autotest\geometry_sets.h" />
+    <ClInclude Include="autotest\model_test.h" />
     <ClInclude Include="autotest\new_vehicle_test.h" />
     <ClInclude Include="autotest\object_dump.h" />
     <ClInclude Include="autotest\ped_dump.h" />
     <ClInclude Include="autotest\perf_stats.h" />
     <ClInclude Include="autotest\perf_test.h" />
+    <ClInclude Include="autotest\reload_pass.h" />
     <ClInclude Include="autotest\render_test.h" />
     <ClInclude Include="autotest\screenshot.h" />
     <ClInclude Include="collision\col_entry.h" />

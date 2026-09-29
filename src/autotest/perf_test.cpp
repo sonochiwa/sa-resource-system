@@ -1,6 +1,6 @@
 #include "autotest/perf_test.h"
 
-#include "autotest/autotest.h"
+#include "autotest/model_test.h"
 #include "autotest/perf_stats.h"
 #include "autotest/vehicle_dump.h"
 #include "autotest/watchdog.h"
