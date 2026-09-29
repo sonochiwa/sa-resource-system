@@ -1,5 +1,7 @@
 #include "autotest/content_test.h"
 
+#include "autotest/new_object_test.h"
+#include "autotest/new_upgrade_test.h"
 #include "autotest/new_vehicle_test.h"
 #include "core/hook.h"
 #include "core/log.h"
@@ -31,6 +33,7 @@ constexpr int32_t kSaveSlot = 7;
 constexpr int32_t kGameStateFrontendIdle = 7;
 constexpr int32_t kGameStatePlaying = 9;
 // Frames of play before each step, so the world around the player streams in.
+constexpr int32_t kModTestFrame = 80;
 constexpr int32_t kSpawnFrame = 90;
 constexpr int32_t kSaveFrame = 150;
 constexpr uint16_t kAlwaysGenerate = 0xFFFF;
@@ -57,6 +60,9 @@ GameFunction g_updatePads = nullptr;
 GameFunction g_gameProcess = nullptr;
 bool g_loadRequested = false;
 bool g_newVehicleTest = false;
+bool g_newObjectTest = false;
+bool g_newUpgradeTest = false;
+bool g_modTestsDone = false;
 bool g_finished = false;
 int32_t g_frame = 0;
 
@@ -144,8 +150,26 @@ void Finish() {
     game::RequestQuit();
 }
 
+// The new object and upgrade tests. The save pass runs them in one frame
+// before the new vehicle test, which keeps the save at the moment of the
+// intro mission it always had (a save made later in the mission crashes
+// the mission script when it is loaded). The load pass runs them first, on
+// the start spot the new vehicle test expects the player back on.
+bool RunModTests() {
+    const bool save = g_mode == Mode::kSave;
+    return (!g_newObjectTest || RunNewObjectTest(save)) &&
+           (!g_newUpgradeTest || RunNewUpgradeTest(save));
+}
+
 void Step() {
+    if (g_mode == Mode::kLoad && !g_modTestsDone) {
+        g_modTestsDone = RunModTests();
+        return;
+    }
     ++g_frame;
+    if (g_mode == Mode::kSave && g_frame == kModTestFrame) {
+        RunModTests();
+    }
     if (g_frame == 1) {
         core::Log("content test: in game, mode %s", g_mode == Mode::kSave ? "save" : "load");
         for (const char* path : kTestVehicles) {
@@ -261,6 +285,8 @@ bool CreateContentTestHooks() {
         return false;
     }
     g_newVehicleTest = PrepareNewVehicleTest();
+    g_newObjectTest = PrepareNewObjectTest();
+    g_newUpgradeTest = PrepareNewUpgradeTest();
     AddVectoredExceptionHandler(0, LogAccessViolation);
     core::Log("content test: mode %ls", value);
     return true;

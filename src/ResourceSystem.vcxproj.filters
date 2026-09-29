@@ -142,6 +142,12 @@
     <ClCompile Include="autotest\legacy_files.cpp">
       <Filter>autotest</Filter>
     </ClCompile>
+    <ClCompile Include="autotest\new_object_test.cpp">
+      <Filter>autotest</Filter>
+    </ClCompile>
+    <ClCompile Include="autotest\new_upgrade_test.cpp">
+      <Filter>autotest</Filter>
+    </ClCompile>
     <ClCompile Include="autotest\new_vehicle_test.cpp">
       <Filter>autotest</Filter>
     </ClCompile>
@@ -170,6 +176,9 @@
       <Filter>autotest</Filter>
     </ClCompile>
     <ClCompile Include="autotest\txd_dump.cpp">
+      <Filter>autotest</Filter>
+    </ClCompile>
+    <ClCompile Include="autotest\upgrade_test.cpp">
       <Filter>autotest</Filter>
     </ClCompile>
     <ClCompile Include="autotest\vehicle_dump.cpp">
@@ -752,6 +761,12 @@
     <ClInclude Include="autotest\legacy_files.h">
       <Filter>autotest</Filter>
     </ClInclude>
+    <ClInclude Include="autotest\new_object_test.h">
+      <Filter>autotest</Filter>
+    </ClInclude>
+    <ClInclude Include="autotest\new_upgrade_test.h">
+      <Filter>autotest</Filter>
+    </ClInclude>
     <ClInclude Include="autotest\texture_set_dump.h">
       <Filter>autotest</Filter>
     </ClInclude>
@@ -759,6 +774,9 @@
       <Filter>autotest</Filter>
     </ClInclude>
     <ClInclude Include="autotest\txd_dump.h">
+      <Filter>autotest</Filter>
+    </ClInclude>
+    <ClInclude Include="autotest\upgrade_test.h">
       <Filter>autotest</Filter>
     </ClInclude>
     <ClInclude Include="autotest\vehicle_dump.h">
@@ -870,6 +888,9 @@
       <Filter>game</Filter>
     </ClInclude>
     <ClInclude Include="game\upgrade_addresses.h">
+      <Filter>game</Filter>
+    </ClInclude>
+    <ClInclude Include="game\upgrade_test_addresses.h">
       <Filter>game</Filter>
     </ClInclude>
     <ClInclude Include="game\plant_addresses.h">

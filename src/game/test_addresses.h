@@ -95,6 +95,9 @@ constexpr uint16_t kFadeIn = 0;
 // CWorld::FindGroundZForCoord(float x, float y): sub esp,38h.
 inline constexpr core::PatternSite kFindGroundZ = {"CWorld::FindGroundZForCoord", 0x569660,
                                                    "83 EC 38 8B 44 24 3C|E9 ?? ?? ?? ??"};
+// CColModel::m_nColSlot (uint8): the COL slot whose archive gave the model its
+// collision.
+constexpr size_t kColModelSlot = 0x28;
 // CPopulation::PedDensityMultiplier and CCarCtrl::CarDensityMultiplier.
 constexpr uintptr_t kPedDensityMultiplier = 0x8D2530;
 constexpr uintptr_t kCarDensityMultiplier = 0x8A5B20;

@@ -8,7 +8,8 @@
 // game skips the movies and the main menu, starts a new game, and in its
 // first frame loads, dumps and releases every listed vehicle and ped, then
 // quits. "texture-sets" dumps the model-less texture dictionaries instead
-// (texture_set_dump.h), "anims" runs the animation test (anim_test.h),
+// (texture_set_dump.h), "upgrades" runs the upgrade table test
+// (upgrade_test.h), "anims" the animation test (anim_test.h),
 // "cutscenes:<plan>" the cutscene test (cutscene_test.h) and "perf" the
 // performance test (perf_test.h). World objects and weapons in the list are
 // dumped too. A line "stay <seconds>" keeps the game running that long after

@@ -128,6 +128,8 @@
     <ClCompile Include="autotest\dump_text.cpp" />
     <ClCompile Include="autotest\file_audit.cpp" />
     <ClCompile Include="autotest\legacy_files.cpp" />
+    <ClCompile Include="autotest\new_object_test.cpp" />
+    <ClCompile Include="autotest\new_upgrade_test.cpp" />
     <ClCompile Include="autotest\new_vehicle_test.cpp" />
     <ClCompile Include="autotest\object_dump.cpp" />
     <ClCompile Include="autotest\ped_dump.cpp" />
@@ -136,6 +138,7 @@
     <ClCompile Include="autotest\render_test.cpp" />
     <ClCompile Include="autotest\screenshot.cpp" />
     <ClCompile Include="autotest\txd_dump.cpp" />
+    <ClCompile Include="autotest\upgrade_test.cpp" />
     <ClCompile Include="autotest\texture_set_dump.cpp" />
     <ClCompile Include="autotest\test_object.cpp" />
     <ClCompile Include="autotest\vehicle_dump.cpp" />
@@ -364,7 +367,10 @@
     <ClInclude Include="autotest\dump_text.h" />
     <ClInclude Include="autotest\file_audit.h" />
     <ClInclude Include="autotest\legacy_files.h" />
+    <ClInclude Include="autotest\new_object_test.h" />
+    <ClInclude Include="autotest\new_upgrade_test.h" />
     <ClInclude Include="autotest\txd_dump.h" />
+    <ClInclude Include="autotest\upgrade_test.h" />
     <ClInclude Include="autotest\texture_set_dump.h" />
     <ClInclude Include="autotest\test_object.h" />
     <ClInclude Include="autotest\vehicle_dump.h" />
@@ -404,6 +410,7 @@
     <ClInclude Include="game\render_types.h" />
     <ClInclude Include="game\parent_addresses.h" />
     <ClInclude Include="game\upgrade_addresses.h" />
+    <ClInclude Include="game\upgrade_test_addresses.h" />
     <ClInclude Include="game\plant_addresses.h" />
     <ClInclude Include="game\rw_api.h" />
     <ClInclude Include="game\rw_types.h" />

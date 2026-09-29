@@ -7,6 +7,7 @@
 #include "autotest/ped_dump.h"
 #include "autotest/perf_test.h"
 #include "autotest/texture_set_dump.h"
+#include "autotest/upgrade_test.h"
 #include "autotest/vehicle_dump.h"
 #include "autotest/watchdog.h"
 #include "core/file.h"
@@ -245,6 +246,9 @@ void RunAll() {
     } else if (g_listSource == kClothesTest) {
         core::Log("autotest: clothes");
         RunClothesTest();
+    } else if (g_listSource == kUpgradeTest) {
+        core::Log("autotest: upgrades");
+        RunUpgradeTest();
     } else {
         const std::vector<int32_t> models = ReadModelList(g_listSource);
         core::Log("autotest: %u models", static_cast<unsigned>(models.size()));
