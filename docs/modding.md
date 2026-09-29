@@ -148,6 +148,60 @@ Vehicle glb rules the validator checks:
 - at most 6 extras and 4 paintjobs (material variants);
 - collision spheres, boxes or a collision mesh.
 
+## Add a tuning part
+
+A tuning part is an `upgrade` asset. Start from a vanilla part of the same
+kind, for example `content/base/vehicles/upgrades/spl_a_l_b/` (the Elegy's
+spoiler):
+
+1. Create `mods/my-parts/vehicles/upgrades/my_spoiler/` with
+   `my_spoiler.glb` and `asset.json`. Leave out `legacyId`; the part gets a
+   free ID like any new model.
+2. Model the part around its origin, which the game puts on the vehicle's
+   mount for the slot (`ug_spoiler` for a spoiler). Meshes with
+   `state: damaged` are its damaged look, with the `damageable` flag.
+   Shared vehicle textures are named by `uri` as on a car; `plate: true`
+   marks a number plate surface.
+3. Say where it goes, which vehicles take it and what the garages ask:
+
+   ```json
+   {
+     "formatVersion": 1,
+     "type": "upgrade",
+     "textureDictionary": "vehicle",
+     "drawDistance": 100,
+     "slot": "spoiler",
+     "vehicles": ["vehicles/elegy", "vehicles/sultan"],
+     "shop": {
+       "price": 1500,
+       "garages": ["wheelArchAngels"],
+       "name": "Carbon Wing"
+     }
+   }
+   ```
+
+4. Run validate and start the game. Wheel Arch Angels now offers the
+   spoiler for the Elegy and the Sultan in its spoiler menu.
+
+- Mounted parts need the vehicle's mount: a spoiler fits only a car whose
+  glb has an `upgradeMount` node with `upgradeSlot: spoiler`.
+- Wheels use `"slot": "wheel"` and `"wheelSets": [{"set": 1}]` instead of
+  `vehicles`: every vehicle whose `wheels.upgradeClass` is 1 is offered
+  them. Set 3 is empty in the vanilla game; a mod can fill it and give its
+  cars `upgradeClass` 3.
+- A pair fitted together, such as left and right side skirts, names its
+  partner in `linkedUpgrade`.
+- `garages` takes `transfender`, `locoLowCo` and `wheelArchAngels`. Without
+  `shop` the part is not sold; scripts and plugins can still fit it.
+- A new car lists the parts it takes in its own `upgrades`, vanilla or new.
+  To give an existing part to another existing car, replace the part's
+  asset (copy its folder) and add the car to `vehicles`.
+- A car takes 16 parts besides hydraulics and stereo, and a wheel set holds
+  15 wheels; validate reports parts past these limits.
+- Garage cars keep their parts through saves. Keep `mods/ids.json`: it keeps
+  the part's ID. When a part's mod is removed, cars come out of the garage
+  without it.
+
 ## Retexture the UI
 
 The HUD, fonts, menus, radar tiles, particles and loading screens are

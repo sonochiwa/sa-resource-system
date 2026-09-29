@@ -25,7 +25,8 @@ void RunAuditTests() {
           "models\\txd\\LD_BEAT.txd", "MODELS\\GENERIC\\VEHICLE.TXD", "models\\generic\\wheels.DFF",
           "models\\grass\\grass0_1.dff", "models\\grass\\plant1.txd", "models\\coll\\peds.col",
           "MODELS\\COLL\\WEAPONS.COL", "DATA\\MAPS\\LA\\LAe.IDE", "data\\maps\\LA\\LAe.ipl",
-          "data\\maps\\cull.ipl", "DATA\\DEFAULT.IDE", "data\\peds.ide", "data\\txdcut.ide"}) {
+          "data\\maps\\cull.ipl", "DATA\\DEFAULT.IDE", "data\\peds.ide", "data\\txdcut.ide",
+          "DATA\\CARMODS.DAT"}) {
         CheckLegacy(path, true);
     }
     for (const char* path :

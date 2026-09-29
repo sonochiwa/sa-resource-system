@@ -66,9 +66,8 @@ bool NamedClump(const GlbCheck& glb) {
 // (cutscene cars take the vehicle conventions) and the paint and plate
 // surfaces of vehicle upgrades.
 void CheckVehicleMaterials(const GlbCheck& glb) {
-    const core::JsonValue* manifest = glb.Subject().manifest;
     const std::string& type = glb.Subject().type;
-    if (type == "vehicle" || type == "clump" || (manifest && manifest->Find("upgrade"))) {
+    if (type == "vehicle" || type == "clump" || type == "upgrade") {
         return;
     }
     const cgltf_data& data = glb.Data();
@@ -100,7 +99,7 @@ size_t MeshVertices(const cgltf_mesh* mesh) {
 // Objects merge all render meshes into one atomic and the damaged meshes
 // into another (format.md 6.4); the loader's own walk decides which mesh
 // goes where.
-void CheckObject(const GlbCheck& glb) {
+void CheckObject(const GlbCheck& glb, bool worldObject) {
     CheckRoles(glb, {"breakable"});
     const cgltf_data& data = glb.Data();
     object::ObjectTree tree;
@@ -145,7 +144,7 @@ void CheckObject(const GlbCheck& glb) {
         glb.Out().Warning(glb.File(), "flag tag without a material with tagLayer",
                           "set tagLayer on the graffiti layer material");
     }
-    if (CountCollisionNodes(glb) == 0) {
+    if (worldObject && CountCollisionNodes(glb) == 0) {
         glb.Out().Warning(glb.File(), "no collision; the object gets an empty collision model",
                           "add collision spheres, boxes or a collision mesh");
     }
@@ -208,8 +207,9 @@ void CheckAnimationLibrary(const GlbCheck& glb) {
 void CheckModelRules(const GlbCheck& glb) {
     const std::string& type = glb.Subject().type;
     CheckVehicleMaterials(glb);
-    if (type == "object" || type == "timedObject") {
-        CheckObject(glb);
+    if (type == "object" || type == "timedObject" || type == "upgrade") {
+        // Upgrade parts use the vehicle's collision.
+        CheckObject(glb, type != "upgrade");
     } else if (type == "weapon") {
         CheckRoles(glb, {"muzzleFlash", "spinningBarrel", "jetpackNozzle"});
     } else if (type == "ped") {

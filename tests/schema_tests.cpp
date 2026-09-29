@@ -211,6 +211,20 @@ void TestEmbeddedSchemas() {
               "collision", "missing required key \"radius\""),
           "a sphere needs a radius");
     TestHandlingGroups(schemas);
+    const auto part = Issues(schemas.asset, "#", R"({"formatVersion":1,"type":"upgrade",
+        "legacyId":1025,"textureDictionary":"vehicle","drawDistance":100,"slot":"wheel",
+        "wheelSets":[{"set":0,"position":9},{"set":1}],
+        "shop":{"price":1000,"garages":["transfender"],"nameTag":"GENWH6"}})");
+    Check(part.empty(), "an upgrade part manifest passes" + Dump(part));
+    const auto spoiler = Issues(schemas.asset, "#", R"({"formatVersion":1,"type":"upgrade",
+        "drawDistance":100,"slot":"spoiler","vehicles":["vehicles/elegy"],
+        "wheelSets":[{"set":0}],"shop":{"price":10,"garages":["garage"],"name":"Wing"}})");
+    Check(Has(spoiler, "", "must not have \"wheelSets\"") &&
+              Has(spoiler, "shop.garages[0]", "not an allowed value"),
+          "wheel sets only on wheels, garages by name" + Dump(spoiler));
+    Check(Has(Issues(schemas.asset, "#", R"({"formatVersion":1,"type":"upgrade",
+        "drawDistance":100})"), "", "missing required key \"slot\""),
+          "an upgrade part needs a slot");
     Check(Issues(schemas.extras, "#/$defs/animation", R"({"compressed":false})").empty() &&
               Issues(schemas.extras, "#/$defs/animationSampler", R"({"start":0.5})").empty(),
           "animation extras");

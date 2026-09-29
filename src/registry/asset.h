@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 // One asset of the registry: an asset.json directory of the virtual file
@@ -20,6 +21,7 @@ enum class AssetType : uint8_t {
     kClothing,
     kAnimationLibrary,
     kTextureSet,
+    kUpgrade,
     kCount,
 };
 
@@ -43,6 +45,22 @@ struct LowerSource {
     std::wstring glbPath;
     uint64_t glbSize = 0;
     uint64_t glbWriteTime = 0;
+};
+
+// The manifest data of a vehicle upgrade part (format.md 7.4).
+struct UpgradePart {
+    std::string slot;
+    // Asset paths of the vehicles that take the part besides those whose
+    // upgrades list names it.
+    std::vector<std::string> vehicles;
+    std::string linked;
+    // Wheel set and position in it; -1 without a position.
+    std::vector<std::pair<int, int>> wheelSets;
+    bool sold = false;
+    int32_t price = 0;
+    std::string nameTag;
+    std::string name;
+    std::vector<std::string> garages;
 };
 
 struct Asset {
@@ -87,6 +105,9 @@ struct Asset {
     std::vector<std::vector<int>> colors;
     std::vector<std::string> upgrades;
     int paintjobs = 0;
+
+    // Vehicle upgrade parts.
+    UpgradePart upgrade;
 
     // Animation libraries.
     bool preload = false;

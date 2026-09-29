@@ -60,7 +60,7 @@ bool IsLegacyFile(std::string_view relativePath) {
            Below(key, "models/txd/") || Below(key, "models/generic/") ||
            Below(key, "models/grass/") || DirectChild(key, "models/coll/", ".col") ||
            (Below(key, "data/maps/") && (EndsWith(key, ".ide") || EndsWith(key, ".ipl"))) ||
-           DirectChild(key, "data/", ".ide");
+           DirectChild(key, "data/", ".ide") || key == "data/carmods.dat";
 }
 
 }  // namespace autotest

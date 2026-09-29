@@ -65,6 +65,48 @@ void WriteFlags(JsonWriter& json, const std::vector<std::string>& names) {
     json.EndArray();
 }
 
+// The upgrade keys (format.md 7.4): slot, the linked part, wheel sets and
+// the shop entry.
+void WriteUpgrade(JsonWriter& json, const UpgradeInfo& upgrade) {
+    json.StringField("slot", upgrade.slot);
+    if (!upgrade.linked.empty()) {
+        json.StringField("linkedUpgrade", "vehicles/upgrades/" + AssetSegment(upgrade.linked));
+    }
+    if (!upgrade.wheelSets.empty()) {
+        json.BeginArrayField("wheelSets");
+        for (const auto& [set, position] : upgrade.wheelSets) {
+            json.BeginObject();
+            json.IntField("set", set);
+            json.IntField("position", position);
+            json.EndObject();
+        }
+        json.EndArray();
+    }
+    if (!upgrade.priced) {
+        return;
+    }
+    json.BeginObjectField("shop");
+    json.IntField("price", upgrade.price);
+    if (!upgrade.garages.empty()) {
+        json.BeginArrayField("garages");
+        for (const std::string& garage : upgrade.garages) {
+            json.String(garage);
+        }
+        json.EndArray();
+    }
+    json.StringField("nameTag", upgrade.nameTag);
+    json.EndObject();
+}
+
+}
+
+bool IsUpgradePart(const ModelDefinition& definition) {
+    return definition.area == kUpgradeArea && definition.kind == ObjectKind::Object &&
+           !UpgradeSlotOf(definition.lower).empty();
+}
+
+const char* ObjectManifestType(const ModelDefinition& definition) {
+    return IsUpgradePart(definition) ? "upgrade" : ObjectKindName(definition.kind);
 }
 
 std::string AssetSegment(const std::string& modelName) {
@@ -109,11 +151,11 @@ std::vector<std::string> ObjectFlagNames(const ModelDefinition& definition, uint
 std::string BuildObjectManifest(const ModelDefinition& definition, uint32_t flags,
                                 const std::string& timePair, const std::string& lod,
                                 const std::vector<const TextureImage*>& looseTextures,
-                                std::vector<std::string>& notes) {
+                                const UpgradeInfo* upgrade, std::vector<std::string>& notes) {
     JsonWriter json;
     json.BeginObject();
     json.IntField("formatVersion", kFormatVersion);
-    json.StringField("type", ObjectKindName(definition.kind));
+    json.StringField("type", upgrade ? "upgrade" : ObjectKindName(definition.kind));
     json.IntField("legacyId", definition.id);
     json.StringField("textureDictionary", definition.txd);
     if (AssetSegment(definition.name) != definition.name) {
@@ -156,6 +198,9 @@ std::string BuildObjectManifest(const ModelDefinition& definition, uint32_t flag
     }
     if (!lod.empty()) {
         json.StringField("lod", lod);
+    }
+    if (upgrade) {
+        WriteUpgrade(json, *upgrade);
     }
     if (!looseTextures.empty()) {
         WriteLooseTextureSettings(json, looseTextures);

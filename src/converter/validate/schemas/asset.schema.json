@@ -8,13 +8,14 @@
   "properties": {
     "type": {
       "description": "Asset type. Selects the $defs entry that applies.",
-      "enum": ["object", "timedObject", "animatedObject", "vehicle", "ped", "weapon", "clump", "clothing", "animationLibrary", "textureSet"]
+      "enum": ["object", "timedObject", "animatedObject", "upgrade", "vehicle", "ped", "weapon", "clump", "clothing", "animationLibrary", "textureSet"]
     }
   },
   "allOf": [
     { "if": { "properties": { "type": { "const": "object" } } }, "then": { "$ref": "#/$defs/object" } },
     { "if": { "properties": { "type": { "const": "timedObject" } } }, "then": { "$ref": "#/$defs/timedObject" } },
     { "if": { "properties": { "type": { "const": "animatedObject" } } }, "then": { "$ref": "#/$defs/animatedObject" } },
+    { "if": { "properties": { "type": { "const": "upgrade" } } }, "then": { "$ref": "#/$defs/upgrade" } },
     { "if": { "properties": { "type": { "const": "vehicle" } } }, "then": { "$ref": "#/$defs/vehicle" } },
     { "if": { "properties": { "type": { "const": "ped" } } }, "then": { "$ref": "#/$defs/ped" } },
     { "if": { "properties": { "type": { "const": "weapon" } } }, "then": { "$ref": "#/$defs/weapon" } },
@@ -86,53 +87,66 @@
         }
       }
     },
+    "upgradeSlot": {
+      "description": "Where a vehicle upgrade part goes (the engine's CarMod). Mounted parts sit on the vehicle's upgrade mount of that name (format.md 7.4): bonnet (ug_bonnet), bonnetLeft, bonnetRight, spoiler, wingLeft, wingRight, frontBullbar, backBullbar, lights, roof, nitro; hydraulics and stereo have no mount and are offered on every vehicle that takes upgrades. Replacement parts take the place of a vehicle part: chassis, wheel (all wheels, from a wheel set), exhaust, frontBumper, rearBumper, miscA, miscB, miscC.",
+      "enum": ["bonnet", "bonnetLeft", "bonnetRight", "spoiler", "wingLeft", "wingRight", "frontBullbar", "backBullbar", "lights", "roof", "nitro", "hydraulics", "stereo", "chassis", "wheel", "exhaust", "frontBumper", "rearBumper", "miscA", "miscB", "miscC"]
+    },
+    "upgradeGarage": {
+      "description": "A mod garage whose menu offers the part: transfender (TransFender), locoLowCo (Loco Low Co.), wheelArchAngels (Wheel Arch Angels); the shopping.dat shops carmod1, carmod2 and carmod3.",
+      "enum": ["transfender", "locoLowCo", "wheelArchAngels"]
+    },
     "upgrade": {
-      "description": "Vehicle upgrade data (veh_mods.ide objects and carmods.dat). Replaces the model-name prefix rules of SetupVehicleUpgradeFlags and the link/wheel sections of carmods.dat.",
+      "description": "Vehicle upgrade part (veh_mods.ide, with its carmods.dat link and wheel lines and its shopping.dat price). The glb holds the part's meshes as an object's, with the damaged meshes of parts that have the damageable flag; plate: true marks the number plate surface. Which vehicles take the part is the vehicles' upgrades list plus this part's vehicles.",
       "type": "object",
-      "required": ["kind"],
+      "allOf": [
+        { "$ref": "#/$defs/common" },
+        { "$ref": "#/$defs/objectProperties" },
+        { "if": { "properties": { "slot": { "not": { "const": "wheel" } } } }, "then": { "not": { "required": ["wheelSets"] } } }
+      ],
+      "required": ["drawDistance", "slot"],
       "properties": {
-        "kind": {
-          "description": "attach: the part is mounted on an ug_* mount of the vehicle (vanilla prefixes bnt_, bntl_, bntr_, spl_, wg_l_, wg_r, fbb_, bbb_, lgt_, rf_, nto_, hydralics, stereo). replace: the part replaces a vehicle component (prefixes chss_, wheel_, exh_, fbmp_, rbmp_, misc_a_, misc_b_, misc_c_).",
-          "enum": ["attach", "replace"]
-        },
-        "slot": {
-          "description": "For kind attach: the upgrade mount (CarMod 0-17). hydraulics and stereo have no mount frame.",
-          "enum": ["bonnet", "bonnetLeft", "bonnetRight", "spoiler", "wingLeft", "wingRight", "frontBullbar", "backBullbar", "lights", "roof", "nitro", "hydraulics", "stereo"]
-        },
-        "replaces": {
-          "description": "For kind replace: the vehicle component that the part replaces (CarMod = component ID 1, 2, 19, 12, 13, 20, 21, 22).",
-          "enum": ["chassis", "wheel", "exhaust", "frontBumper", "rearBumper", "miscA", "miscB", "miscC"]
+        "type": { "const": "upgrade" },
+        "flags": { "description": "IDE flags as names. Absent means none.", "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/objectFlag" } },
+        "slot": { "$ref": "#/$defs/upgradeSlot" },
+        "vehicles": {
+          "description": "Asset paths of vehicles that take this part in addition to those whose upgrades list names it. A vehicle takes at most 16 parts besides hydraulics and stereo; the loader drops the rest. Wheels come from wheel sets instead.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/assetPath" }
         },
         "linkedUpgrade": {
-          "description": "Asset path of the paired part that is always fitted together with this one (carmods.dat link section, e.g. left and right wing). Written on both parts.",
+          "description": "Asset path of the part that is always fitted and removed together with this one (carmods.dat link section, e.g. the left and right side skirt). Naming the pair on one of its parts is enough; the converter writes it on both. At most 30 pairs.",
           "$ref": "#/$defs/assetPath"
         },
-        "nitroShots": {
-          "description": "Number of nitro boosts for a nitro part. The stock engine derives it from the names nto_b_s (2), nto_b_l (5), nto_b_tw (10); the loader uses this value for new names.",
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 255
-        },
         "wheelSets": {
-          "description": "Wheel upgrade lists this wheel belongs to (carmods.dat wheel section). A vehicle offers the list selected by its wheels.upgradeClass.",
+          "description": "slot wheel only: the wheel sets (carmods.dat wheel lines) that list this wheel. A vehicle offers the wheels of the set its wheels.upgradeClass names. At most 15 wheels per set.",
           "type": "array",
+          "minItems": 1,
           "maxItems": 4,
           "items": {
             "type": "object",
-            "required": ["set", "position"],
+            "required": ["set"],
             "additionalProperties": false,
             "properties": {
-              "set": { "description": "Wheel upgrade class 0-3 (carmods.dat wheel line number).", "type": "integer", "minimum": 0, "maximum": 3 },
-              "position": { "description": "Zero-based position in that list; shops list wheels in this order. At most 15 entries per list.", "type": "integer", "minimum": 0, "maximum": 14 }
+              "set": { "description": "Wheel set 0-3; vanilla uses 0 (generic), 1 (street racer) and 2 (lowrider).", "type": "integer", "minimum": 0, "maximum": 3 },
+              "position": { "description": "Zero-based position in the set; wheels without a position follow those with one, in asset order.", "type": "integer", "minimum": 0, "maximum": 14 }
             }
+          }
+        },
+        "shop": {
+          "description": "The part's mod garage entry (shopping.dat price and shops). Without it the part is fitted only by scripts and plugins.",
+          "type": "object",
+          "required": ["price"],
+          "additionalProperties": false,
+          "properties": {
+            "price": { "description": "Price in dollars before the garage's area multiplier.", "type": "integer", "minimum": 0, "maximum": 1000000 },
+            "garages": { "description": "Mod garages whose menu lists the part, when the vehicle takes it.", "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/upgradeGarage" } },
+            "nameTag": { "description": "GXT key of the name the garage menu shows (vanilla parts).", "type": "string", "minLength": 1, "maxLength": 7, "pattern": "^[A-Za-z0-9_]+$" },
+            "name": { "description": "The name the garage menu shows when there is no nameTag. Default: the model name.", "type": "string", "minLength": 1, "maxLength": 40, "pattern": "^[ -~]+$" }
           }
         }
       },
-      "allOf": [
-        { "if": { "properties": { "kind": { "const": "attach" } } }, "then": { "required": ["slot"], "not": { "required": ["replaces"] } } },
-        { "if": { "properties": { "kind": { "const": "replace" } } }, "then": { "required": ["replaces"], "not": { "required": ["slot"] } } }
-      ],
-      "additionalProperties": false
+      "unevaluatedProperties": false
     },
     "object": {
       "description": "Static atomic model (IDE objs). The glb holds one render mesh set (merged into one atomic) and, with the damageable flag, a damaged mesh set.",
@@ -141,8 +155,7 @@
       "required": ["drawDistance"],
       "properties": {
         "type": { "const": "object" },
-        "flags": { "description": "IDE flags as names. Absent means none.", "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/objectFlag" } },
-        "upgrade": { "$ref": "#/$defs/upgrade" }
+        "flags": { "description": "IDE flags as names. Absent means none.", "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/objectFlag" } }
       },
       "unevaluatedProperties": false
     },
@@ -399,7 +412,7 @@
           }
         },
         "upgrades": {
-          "description": "carmods.dat mods line: asset paths of upgrades this vehicle accepts, each once (the converter removes duplicate vanilla entries). Hydraulics and stereo are added by the engine for every vehicle with a mods line and are not listed.",
+          "description": "carmods.dat mods line: asset paths of upgrade parts this vehicle takes, each once (the converter removes duplicate vanilla entries), besides the parts whose vehicles list names it. At most 16 parts besides hydraulics and stereo, which every vehicle that takes a part is offered and which are not listed; the loader drops the rest.",
           "type": "array",
           "uniqueItems": true,
           "items": { "$ref": "#/$defs/assetPath" }

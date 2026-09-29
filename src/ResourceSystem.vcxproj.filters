@@ -391,6 +391,9 @@
     <ClCompile Include="registry\vehicle_ide_line.cpp">
       <Filter>registry</Filter>
     </ClCompile>
+    <ClCompile Include="registry\upgrade_tables.cpp">
+      <Filter>registry</Filter>
+    </ClCompile>
     <ClCompile Include="render\geometry_table.cpp">
       <Filter>render</Filter>
     </ClCompile>
@@ -464,6 +467,12 @@
       <Filter>vehicle</Filter>
     </ClCompile>
     <ClCompile Include="vehicle\parent_behaviour.cpp">
+      <Filter>vehicle</Filter>
+    </ClCompile>
+    <ClCompile Include="vehicle\upgrade_hooks.cpp">
+      <Filter>vehicle</Filter>
+    </ClCompile>
+    <ClCompile Include="vehicle\upgrade_shop.cpp">
       <Filter>vehicle</Filter>
     </ClCompile>
     <ClCompile Include="vehicle\parent_switches.cpp">
@@ -854,6 +863,9 @@
     <ClInclude Include="game\parent_addresses.h">
       <Filter>game</Filter>
     </ClInclude>
+    <ClInclude Include="game\upgrade_addresses.h">
+      <Filter>game</Filter>
+    </ClInclude>
     <ClInclude Include="game\plant_addresses.h">
       <Filter>game</Filter>
     </ClInclude>
@@ -959,6 +971,9 @@
     <ClInclude Include="registry\vehicle_ide_line.h">
       <Filter>registry</Filter>
     </ClInclude>
+    <ClInclude Include="registry\upgrade_tables.h">
+      <Filter>registry</Filter>
+    </ClInclude>
     <ClInclude Include="render\geometry_table.h">
       <Filter>render</Filter>
     </ClInclude>
@@ -1020,6 +1035,12 @@
       <Filter>vehicle</Filter>
     </ClInclude>
     <ClInclude Include="vehicle\parent_behaviour.h">
+      <Filter>vehicle</Filter>
+    </ClInclude>
+    <ClInclude Include="vehicle\upgrade_hooks.h">
+      <Filter>vehicle</Filter>
+    </ClInclude>
+    <ClInclude Include="vehicle\upgrade_shop.h">
       <Filter>vehicle</Filter>
     </ClInclude>
     <ClInclude Include="vehicle\parent_switches.h">

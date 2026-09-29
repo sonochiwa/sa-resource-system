@@ -177,6 +177,9 @@
     <ClCompile Include="convert\object_textures.cpp">
       <Filter>convert</Filter>
     </ClCompile>
+    <ClCompile Include="convert\upgrade_catalog.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
     <ClCompile Include="convert\paintjob_builder.cpp">
       <Filter>convert</Filter>
     </ClCompile>
@@ -766,6 +769,9 @@
     <ClCompile Include="..\registry\vehicle_ide_line.cpp">
       <Filter>registry</Filter>
     </ClCompile>
+    <ClCompile Include="..\registry\upgrade_tables.cpp">
+      <Filter>registry</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\vendor\miniz\src\miniz.c">
       <Filter>vendor\miniz\src</Filter>
     </ClCompile>
@@ -921,6 +927,9 @@
       <Filter>convert</Filter>
     </ClInclude>
     <ClInclude Include="convert\object_textures.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\upgrade_catalog.h">
       <Filter>convert</Filter>
     </ClInclude>
     <ClInclude Include="convert\paintjob_builder.h">
@@ -1417,6 +1426,9 @@
       <Filter>registry</Filter>
     </ClInclude>
     <ClInclude Include="..\registry\vehicle_ide_line.h">
+      <Filter>registry</Filter>
+    </ClInclude>
+    <ClInclude Include="..\registry\upgrade_tables.h">
       <Filter>registry</Filter>
     </ClInclude>
     <ClInclude Include="..\game\addresses.h">

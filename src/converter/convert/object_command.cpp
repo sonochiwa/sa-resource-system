@@ -22,11 +22,16 @@ int Fail(const std::string& message) {
 
 // True when the options name single models rather than whole categories.
 bool NamesModels(const AssetOptions& options) {
-    return !options.objects.empty() || !options.weapons.empty();
+    return !options.objects.empty() || !options.weapons.empty() || !options.upgrades.empty();
 }
 
 bool IsSelected(const AssetOptions& options, const ModelDefinition& definition) {
     if (!options.assetsGiven) {
+        return true;
+    }
+    if (IsUpgradePart(definition) &&
+        (options.allUpgrades || std::find(options.upgrades.begin(), options.upgrades.end(),
+                                          definition.lower) != options.upgrades.end())) {
         return true;
     }
     const bool weapon = definition.kind == ObjectKind::Weapon;

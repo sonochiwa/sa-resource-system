@@ -2,6 +2,7 @@
 
 #include "registry/asset.h"
 #include "registry/id_table.h"
+#include "registry/upgrade_tables.h"
 #include "vfs/file_index.h"
 #include "vfs/index_cache.h"
 
@@ -24,6 +25,8 @@ public:
                std::vector<std::string>& notes);
 
     const std::vector<Asset>& Assets() const { return assets_; }
+    // The vehicle upgrade tables built from the assets (registry/upgrade_tables.h).
+    const UpgradeTables& Upgrades() const { return upgrades_; }
     const Asset* FindById(int32_t id) const;
     const Asset* FindByPath(std::string_view path) const;
     const Asset* FindByModelName(std::string_view name) const;
@@ -52,6 +55,7 @@ private:
     std::map<int32_t, size_t> byId_;
     std::map<std::string, size_t> byPath_;
     std::map<std::string, size_t> byName_;
+    UpgradeTables upgrades_;
 };
 
 }  // namespace registry

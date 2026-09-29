@@ -107,7 +107,8 @@ void PrintUsage() {
                  "| game or mods folder> [--game <gameDir>] [--base <contentBaseDir>] "
                  "[--verbose]\n"
                  "  <selection>: vehicles | anims | peds | texturesets | clothes | objects | "
-                 "weapons | collision | cutscenes | plants, or <category>/<name>\n");
+                 "weapons | upgrades | collision | cutscenes | plants, or "
+                 "<category>/<name>\n");
 }
 
 }

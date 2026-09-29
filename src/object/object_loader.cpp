@@ -129,6 +129,13 @@ bool PlanClumpParts(const model::GltfDocument& document, const ObjectTree& tree,
     return true;
 }
 
+// objs and tobj models, upgrade parts included, are single atomics.
+bool IsAtomicAsset(const registry::Asset& asset) {
+    return asset.type == registry::AssetType::kObject ||
+           asset.type == registry::AssetType::kTimedObject ||
+           asset.type == registry::AssetType::kUpgrade;
+}
+
 // The layout the asset calls for, when the model info is of the matching
 // type: objs and tobj models are atomics, anim and hier models clumps.
 bool KindOf(const registry::Asset& asset, void* modelInfo, ModelKind& kind) {
@@ -136,6 +143,7 @@ bool KindOf(const registry::Asset& asset, void* modelInfo, ModelKind& kind) {
     switch (asset.type) {
     case registry::AssetType::kObject:
     case registry::AssetType::kTimedObject:
+    case registry::AssetType::kUpgrade:
         kind = ModelKind::kAtomic;
         return type == game::kModelInfoTypeAtomic || type == game::kModelInfoTypeTime;
     case registry::AssetType::kAnimatedObject:
@@ -241,6 +249,7 @@ const registry::Asset* ServedObject(int32_t modelId) {
     switch (asset->type) {
     case registry::AssetType::kObject:
     case registry::AssetType::kTimedObject:
+    case registry::AssetType::kUpgrade:
     case registry::AssetType::kAnimatedObject:
     case registry::AssetType::kClump:
     case registry::AssetType::kWeapon:
@@ -254,8 +263,7 @@ bool LoadAtomicModel(int32_t modelId, game::RwStream* stream) {
     g_loadedFromAsset.erase(modelId);
     const registry::Asset* asset = ServedObject(modelId);
     void* modelInfo = game::ModelInfo(modelId);
-    if (!asset || !modelInfo || (asset->type != registry::AssetType::kObject &&
-                                     asset->type != registry::AssetType::kTimedObject)) {
+    if (!asset || !modelInfo || !IsAtomicAsset(*asset)) {
         return false;
     }
     ModelKind kind = ModelKind::kAtomic;
@@ -290,8 +298,7 @@ bool LoadClumpModel(int32_t modelId, game::RwStream* stream) {
     g_loadedFromAsset.erase(modelId);
     const registry::Asset* asset = ServedObject(modelId);
     void* modelInfo = game::ModelInfo(modelId);
-    if (!asset || !modelInfo || asset->type == registry::AssetType::kObject ||
-        asset->type == registry::AssetType::kTimedObject) {
+    if (!asset || !modelInfo || IsAtomicAsset(*asset)) {
         return false;
     }
     ModelKind kind = ModelKind::kClump;

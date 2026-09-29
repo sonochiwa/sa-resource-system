@@ -98,6 +98,8 @@ void AssetRegistry::Build(vfs::FileIndex& index, vfs::IndexCache& cache, IdTable
     Finish(candidates, cache, notes);
     Index();
     ResolveHandlingNames(notes);
+    BuildUpgradeTables(
+        assets_, [this](std::string_view path) { return FindByPath(path); }, upgrades_, notes);
 }
 
 void AssetRegistry::SelectSources(vfs::FileIndex& index, vfs::IndexCache& cache,

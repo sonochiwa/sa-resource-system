@@ -2,6 +2,7 @@
 
 #include "converter/convert/object_catalog.h"
 #include "converter/convert/texture_library.h"
+#include "converter/convert/upgrade_catalog.h"
 
 #include <cstdint>
 #include <string>
@@ -26,12 +27,20 @@ std::string ObjectAssetPath(const ModelDefinition& definition);
 std::vector<std::string> ObjectFlagNames(const ModelDefinition& definition, uint32_t flags,
                                          uint32_t& dropped);
 
+// True for the vehicle upgrade parts of veh_mods.ide, which are upgrade
+// assets rather than objects.
+bool IsUpgradePart(const ModelDefinition& definition);
+
+// The asset.json type of a converted model.
+const char* ObjectManifestType(const ModelDefinition& definition);
+
 // asset.json of an objs, tobj, anim, hier or weap model. timePair and lod
 // are asset paths or empty; flags are the flags the glb agrees with;
-// looseTextures are the PNG files beside the glb (weapon HUD textures).
+// looseTextures are the PNG files beside the glb (weapon HUD textures);
+// upgrade is the data of an upgrade part, else nullptr.
 std::string BuildObjectManifest(const ModelDefinition& definition, uint32_t flags,
                                 const std::string& timePair, const std::string& lod,
                                 const std::vector<const TextureImage*>& looseTextures,
-                                std::vector<std::string>& notes);
+                                const UpgradeInfo* upgrade, std::vector<std::string>& notes);
 
 }

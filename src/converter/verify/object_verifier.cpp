@@ -77,8 +77,12 @@ void CheckManifest(const convert::ObjectContext& context,
     const auto differ = [&](const std::string& what) {
         report.differences.push_back("asset.json " + what);
     };
-    if (manifest.StringOr("type", "") != convert::ObjectKindName(definition.kind)) {
+    if (manifest.StringOr("type", "") != convert::ObjectManifestType(definition)) {
         differ("type " + manifest.StringOr("type", ""));
+    }
+    if (convert::IsUpgradePart(definition) &&
+        manifest.StringOr("slot", "") != convert::UpgradeSlotOf(definition.lower)) {
+        differ("slot differs from the one the engine derives from the name");
     }
     if (manifest.NumberOr("legacyId", -1) != definition.id) {
         differ("legacyId differs from the IDE ID " + std::to_string(definition.id));

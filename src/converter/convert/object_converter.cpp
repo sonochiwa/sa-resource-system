@@ -214,6 +214,7 @@ bool OpenObjectContext(const std::filesystem::path& gameDir, const std::filesyst
         !context.collisions.Load(gameDir, context.archives, context.catalog, error) ||
         !context.lods.Load(gameDir, context.archives, error) ||
         !context.textures.ScanDictionaries(context.archives, error) ||
+        !context.upgrades.Load(gameDir, error) ||
         !ReadFileBytes(gameDir / std::filesystem::u8path(kVehicleTxdFile), vehicleTxd, error) ||
         !context.session.Start(error)) {
         return false;
@@ -306,10 +307,12 @@ bool ConvertObject(ObjectContext& context, const ModelDefinition& definition,
         return false;
     }
     result.looseTextures = hud.size();
+    const UpgradeInfo upgrade = context.upgrades.Info(definition.lower);
     const std::string manifest = BuildObjectManifest(
         definition, flags,
         IsConverted(context, partner) ? ObjectAssetPath(*partner) : std::string(),
-        IsConverted(context, lod) ? ObjectAssetPath(*lod) : std::string(), hud, result.notes);
+        IsConverted(context, lod) ? ObjectAssetPath(*lod) : std::string(), hud,
+        IsUpgradePart(definition) ? &upgrade : nullptr, result.notes);
     const std::filesystem::path directory = ObjectAssetDirectory(context.outDir, definition);
     result.glb = directory / std::filesystem::u8path(AssetSegment(definition.name) + ".glb");
     return MakeDirectories(directory, error) && gltf::WriteGlb(document, result.glb, error) &&

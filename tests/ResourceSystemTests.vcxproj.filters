@@ -274,6 +274,9 @@
     <ClCompile Include="..\src\registry\vehicle_ide_line.cpp">
       <Filter>src\registry</Filter>
     </ClCompile>
+    <ClCompile Include="..\src\registry\upgrade_tables.cpp">
+      <Filter>src\registry</Filter>
+    </ClCompile>
     <ClCompile Include="..\src\texture\image.cpp">
       <Filter>src\texture</Filter>
     </ClCompile>

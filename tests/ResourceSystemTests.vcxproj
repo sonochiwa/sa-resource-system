@@ -171,6 +171,7 @@
     <ClCompile Include="..\src\registry\manifest_reader.cpp" />
     <ClCompile Include="..\src\registry\ped_ide_line.cpp" />
     <ClCompile Include="..\src\registry\vehicle_ide_line.cpp" />
+    <ClCompile Include="..\src\registry\upgrade_tables.cpp" />
     <ClCompile Include="..\src\texture\image.cpp" />
     <ClCompile Include="..\src\texture\stb_image_impl.cpp">
       <WarningLevel>Level3</WarningLevel>

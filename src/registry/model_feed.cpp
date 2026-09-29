@@ -43,6 +43,8 @@ std::set<int32_t> g_fed;
 size_t g_replaced = 0;
 
 LineLoader LoaderFor(AssetType type) {
+    // Upgrade parts are objs models.
+    type = type == AssetType::kUpgrade ? AssetType::kObject : type;
     for (const LoaderHook& loader : g_loaders) {
         if (loader.type == type) {
             return loader.original;

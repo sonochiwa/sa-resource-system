@@ -108,6 +108,7 @@ bool BuildIdeTail(const core::JsonValue& manifest, AssetType type, const IdLooku
     tail.clear();
     switch (type) {
     case AssetType::kObject:
+    case AssetType::kUpgrade:
         return ObjectTail(manifest, false, tail, error);
     case AssetType::kTimedObject:
         return ObjectTail(manifest, true, tail, error);

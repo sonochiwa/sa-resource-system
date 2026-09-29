@@ -37,6 +37,15 @@
 // through the plugins' stream readers. Weapons and hier clumps keep the
 // engine's shared collision models.
 //
+// Vehicle upgrade parts are upgrade assets, loaded as world objects are.
+// Where CVehicleModelInfo::LoadVehicleUpgrades would read carmods.dat, the
+// tables it fills (each part's slot, the parts each vehicle takes, the wheel
+// sets, the linked pairs) are written from the registry, which built them
+// from the parts and the vehicles' upgrades lists. The mod garages still
+// read shopping.dat; once CShopping has loaded the car mod prices or a
+// garage's items, the parts' prices, names and garages come from their
+// assets, and a new part's name comes from a text key of its own.
+//
 // Peds load the same way. Their joints carry the stock bone IDs; the loader
 // sorts them into the HAnim order of male01, which the engine's static
 // animation groups are bound to, creates the frames in the vanilla frame
@@ -115,6 +124,7 @@
 #include "ui/dictionary_hooks.h"
 #include "ui/texture_sets.h"
 #include "vehicle/parent_behaviour.h"
+#include "vehicle/upgrade_hooks.h"
 #include "vfs/stream_probe.h"
 #include "vfs/streaming_binding.h"
 #include "vfs/version_stamp.h"
@@ -156,7 +166,7 @@ void PrepareNewModels(const registry::Content& content) {
 constexpr registry::AssetType kObjectTypes[] = {
     registry::AssetType::kObject, registry::AssetType::kTimedObject,
     registry::AssetType::kAnimatedObject, registry::AssetType::kClump,
-    registry::AssetType::kWeapon};
+    registry::AssetType::kWeapon, registry::AssetType::kUpgrade};
 
 // The level hooks must be live before CGame::Initialise (game state 8) runs
 // LoadLevel; the hooks are installed before the content scan starts, so
@@ -222,6 +232,7 @@ DWORD WINAPI Initialize(LPVOID) {
                 for (const registry::AssetType type : kObjectTypes) {
                     registry::SetServed(type);
                 }
+                vehicle::CreateUpgradeHooks();
             }
         }
         queued = render::CreateRenderHooks() || queued;

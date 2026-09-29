@@ -25,6 +25,8 @@ animation, collision and map files; only its data files, such as
   same path, or adds a new one under a new path. An optional load order
   decides which mod wins.
 - New models get a free model ID automatically, kept in `mods\ids.json`.
+- New tuning parts fit the vehicles or wheel sets they name and are sold in
+  the mod garages.
 - New vehicles take their handling from their manifest and can behave as a
   stock vehicle for sounds, sirens, weapons and other special features.
 - An asset a mod breaks falls back to the next lower mod, then to the
@@ -65,11 +67,11 @@ the game loads its own files.
 The conversion writes `content\base` and `cache` into the game directory
 from the game's own files, so no Rockstar file is ever distributed. The game
 then no longer reads the original IMG archives, `anim\ped.ifp`, the TXD and
-DFF files under `models`, the COL files of `models\coll` and the IDE and IPL
-files of `data`; keep them, in place or in a folder of their own, to convert
-again with a newer version. The converter takes such a folder as its game
-directory when it also holds `data\gta.dat`, `data\default.dat` and the
-other data files it reads:
+DFF files under `models`, the COL files of `models\coll`, the IDE and IPL
+files of `data` and `data\carmods.dat`; keep them, in place or in a folder of
+their own, to convert again with a newer version. The converter takes such a
+folder as its game directory when it also holds `data\gta.dat`,
+`data\default.dat` and the other data files it reads:
 
 ```powershell
 .\ResourceConverter.exe convert <folder> .

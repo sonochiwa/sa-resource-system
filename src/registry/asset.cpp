@@ -22,6 +22,7 @@ constexpr TypeInfo kTypes[] = {
     {AssetType::kClothing, "clothing", nullptr},
     {AssetType::kAnimationLibrary, "animationLibrary", nullptr},
     {AssetType::kTextureSet, "textureSet", nullptr},
+    {AssetType::kUpgrade, "upgrade", "objs"},
 };
 static_assert(sizeof(kTypes) / sizeof(kTypes[0]) == static_cast<size_t>(AssetType::kCount));
 

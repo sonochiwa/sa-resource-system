@@ -1,6 +1,6 @@
 # GTA SA Resource Format
 
-Format version 1, specification 0.4.
+Format version 1, specification 0.5.
 
 The Resource System replaces the game's DFF, TXD, IFP, COL and IMG files with
 glTF 2.0 binary files (`.glb`), one JSON manifest per asset (`asset.json`)
@@ -29,10 +29,12 @@ below (section 16).
 ```
 
 The game's own `data/` text files that are not listed in section 3
-(handling.cfg, carcols.dat, carmods.dat, weapon.dat, clothes.dat,
-shopping.dat, main.scm, ...) are still read from the game's `data/` folder.
-The game opens none of its IMG archives, DFF, TXD, IFP, COL, IDE or IPL
-files: `ResourceConverter` needs them only to convert.
+(handling.cfg, carcols.dat, weapon.dat, clothes.dat, shopping.dat, main.scm,
+...) are still read from the game's `data/` folder. carmods.dat is not: the
+upgrade assets and the vehicles' `upgrades` lists replace it, and the mod
+garages take their parts and prices from the assets (7.4). The game opens
+none of its IMG archives, DFF, TXD, IFP, COL, IDE or IPL files:
+`ResourceConverter` needs them only to convert.
 
 ## 2. Mods
 
@@ -85,8 +87,8 @@ files: `ResourceConverter` needs them only to convert.
 - A new path gets a free model ID automatically, from the gaps between the
   vanilla IDs first; 18631-19999, where SA-MP places its objects, is used
   last. The ID is stored in `mods/ids.json` and kept while the path exists,
-  also while the mod is disabled. To request a specific free ID, set `legacyId` (warning; an ID that
-  is reserved or in use is an error).
+  also while the mod is disabled. To request a specific free ID, set
+  `legacyId` (warning; an ID that is reserved or in use is an error).
 - Scripts and plugins find new assets by logical path.
 
 ## 3. Asset types
@@ -99,7 +101,8 @@ files: `ResourceConverter` needs them only to convert.
 | `animationLibrary` | IFP files | `anims/<name>/` | A skeleton and one animation per clip (12) |
 | `textureSet` | model-less TXDs | `ui/...`, `textures/...` | no glb: a folder of PNG files (13.4) |
 | `weapon` | default.ide `weap` | `weapons/<model>/` | Weapon mesh and weapon roles (9.1) |
-| `object`, `timedObject` | IDE `objs`, `tobj` | `objects/<ide file>/<model>/`, `vehicles/upgrades/<model>/` | Render meshes, damaged meshes, collision, effects (9.2, 7.4) |
+| `object`, `timedObject` | IDE `objs`, `tobj` | `objects/<ide file>/<model>/` | Render meshes, damaged meshes, collision, effects (9.2) |
+| `upgrade` | veh_mods.ide, carmods.dat | `vehicles/upgrades/<model>/` | A vehicle upgrade part: meshes and damaged meshes as an object's (7.4) |
 | `animatedObject` | IDE `anim` | `objects/<ide file>/<model>/` | A frame hierarchy the animation targets by name, optionally skinned (9.2) |
 | `clump` | IDE `hier`, models loaded by name | `objects/...`, `objects/named/<name>/`, `cutscene/models/<name>/` | A frame hierarchy, optionally skinned (9.3) |
 
@@ -145,10 +148,11 @@ key, its range and the vanilla values; this section gives the overview.
 
 | Type | Keys |
 | --- | --- |
-| `vehicle` | `vehicleType`, `gameName`, `vehicleClass`, `frequency`, `animationBlock`, `legacyFlags`, `extraRules`, `wheels`, `colors`, `handling` (7.7) |
+| `vehicle` | `vehicleType`, `gameName`, `vehicleClass`, `frequency`, `animationBlock`, `legacyFlags`, `extraRules`, `wheels`, `colors`, `upgrades` (7.4), `handling` (7.7) |
 | `ped` | `pedType`, `statType`, `animGroup`, `carsCanDrive`, `flags`, `animationBlock`, `radio`, `voice`; `loadedByName` for special characters (9.3) |
 | `weapon` | `drawDistance`, `animationBlock` |
 | `object` | `drawDistance`, `flags` |
+| `upgrade` | `drawDistance`, `flags`, `slot`, `vehicles`, `linkedUpgrade`, `wheelSets`, `shop` (7.4) |
 | `timedObject` | `drawDistance`, `flags`, `timeOn`, `timeOff` |
 | `animatedObject` | `drawDistance`, `flags`, `animationBlock` |
 | `clump` | `loadedByName` for cutscene models (9.3) |
@@ -157,8 +161,7 @@ key, its range and the vanilla values; this section gives the overview.
 | `textureSet` | `legacyTxd`, `defaults`, `textures` |
 
 Informative keys the game does not use: `lod`, `timePair`, `animation`,
-`race`, `upgrades`, `clothes`, and the `handling` values of a vehicle that
-keeps a vanilla ID (7.7).
+`race`, `clothes`.
 
 Example (`vehicles/infernus/asset.json`, shortened):
 
@@ -606,7 +609,9 @@ IDs 1-19 as automobile (doors not swinging), then `misc` 1-3 = `misc_a` ..
 The common block applies to automobile, monster truck, quad, heli, plane
 (slots 0-8 and 13-14), bike and bmx (0-9, 11-12), trailer.
 
-### 7.4 Upgrade mounts (automobile only)
+### 7.4 Upgrade mounts and parts
+
+Upgrade mounts (automobile only):
 
 | `upgradeSlot` | `state` | Frame |
 | --- | --- | --- |
@@ -618,16 +623,43 @@ The common block applies to automobile, monster truck, quad, heli, plane
 A mount belongs to its nearest ancestor part with a component ID, else to the
 chassis; the upgrade moves with that part. The nitro bottle is drawn only
 when a `nitro` mount exists. Meshes on a mount are ignored with a warning.
-Upgrade parts themselves (veh_mods.ide) are `object` assets under
-`vehicles/upgrades/<model>/`. A part whose name has one of the engine's
-upgrade prefixes (`bnt_`, `spl_`, `wheel_`, `exh_`, ...) looks its textures
-up in the shared vehicle textures first, as the game does, so its glb names
-them by `uri` from `textures/shared/vehicle/`; carmods.dat still says which
-vehicle takes which part.
-A part whose `textureDictionary` names its vehicle (`uranus`) shares the
-vehicle's own dictionary: it holds the vehicle's textures first, then the
-parts' images that neither the vehicle nor the shared vehicle textures
-provide.
+
+Upgrade parts (veh_mods.ide) are `upgrade` assets under
+`vehicles/upgrades/<model>/`. Their glb is built as an object's (9.2): the
+meshes merge into the part, the `state: damaged` ones into its damaged
+version (with the `damageable` flag); `plate: true` marks a plate surface.
+The manifest replaces carmods.dat and the car mod lines of shopping.dat:
+
+| Key | Meaning |
+| --- | --- |
+| `slot` | Where the part goes. A mount: `bonnet`, `bonnetLeft`, `bonnetRight`, `spoiler`, `wingLeft`, `wingRight`, `frontBullbar`, `backBullbar`, `lights`, `roof`, `nitro`; `hydraulics` and `stereo` (no mount). Or the vehicle part it replaces: `chassis`, `wheel`, `exhaust`, `frontBumper`, `rearBumper`, `miscA`, `miscB`, `miscC`. |
+| `vehicles` | Asset paths of vehicles that take the part, besides those whose `upgrades` list names it. |
+| `linkedUpgrade` | The part always fitted and removed with this one (left and right side skirts). Naming the pair on one part is enough. |
+| `wheelSets` | `slot: wheel` only: `[{set, position}]`, the wheel sets 0-3 that list the wheel. A vehicle offers the set its `wheels.upgradeClass` names (vanilla: 0 generic, 1 street racer, 2 lowrider); wheels without `position` follow those with one. |
+| `shop` | The mod garage entry: `price` (dollars before the garage's area multiplier), `garages` (`transfender`, `locoLowCo`, `wheelArchAngels`), and the name the menu shows: `nameTag` (a GXT key) or `name` (plain text; default the model name). |
+
+A vehicle takes the parts its `upgrades` list names, in that order, then
+the parts whose `vehicles` names it, and every vehicle that takes a part is
+offered the `hydraulics` and `stereo` parts too. A garage lists a part for
+the player's vehicle when the vehicle takes it (wheels: when they are in
+the vehicle's wheel set) and the part's `shop.garages` names that garage.
+Upgrade parts use the vehicle's collision; collision nodes in their glb are
+ignored.
+
+- The engine's limits: a vehicle takes 16 parts besides hydraulics and
+  stereo, a wheel set holds 15 wheels, 30 linked pairs exist. Entries past
+  a limit are left out and validate reports them.
+- A new part gets a new ID like any new model; garage cars store the IDs
+  of their parts, and `mods/ids.json` keeps them valid. A stored part whose
+  mod is gone is left off when the car comes out of the garage.
+- The nitro part gives 2 boosts; the vanilla `nto_b_l` and `nto_b_tw` give 5
+  and 10, as the game decides by their IDs.
+- A part looks its textures up in the shared vehicle textures first, as the
+  game does, so its glb names them by `uri` from
+  `textures/shared/vehicle/`. A part whose `textureDictionary` names its
+  vehicle (`uranus`) shares the vehicle's own dictionary: it holds the
+  vehicle's textures first, then the parts' images that neither the vehicle
+  nor the shared vehicle textures provide.
 
 ### 7.5 Paint, lamps, plates, paintjobs
 
@@ -901,9 +933,9 @@ offsets are relative to the effect position.
   everything else day 15, night 0.
 - `piece`: the vehicle part a sphere or box belongs to (damage), else stored
   as is. `light`: an extra byte kept from vanilla files, no known effect.
-- Vehicles need collision. World objects get their collision
-  compiled into the collision file that names them; peds, clothes and weapons
-  use the game's collision.
+- Vehicles need collision. World objects get their collision compiled into
+  the collision file that names them; peds, clothes, weapons and upgrade
+  parts use the game's or the vehicle's collision.
 
 ## 12. Animation libraries
 

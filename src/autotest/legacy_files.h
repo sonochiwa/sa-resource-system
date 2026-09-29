@@ -5,8 +5,8 @@
 
 // The game's own model, texture, animation, collision and map files that
 // the content replaces: the IMG archives, ped.ifp, the loose TXDs and DFFs
-// under models, the COL files of models\coll and the IDE and IPL files of
-// data. With the content complete the game opens none of them.
+// under models, the COL files of models\coll, the IDE and IPL files of data
+// and carmods.dat. With the content complete the game opens none of them.
 namespace autotest {
 
 // A path relative to the game directory as a comparison key: lower case,

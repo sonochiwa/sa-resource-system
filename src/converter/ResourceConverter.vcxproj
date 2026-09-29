@@ -138,6 +138,7 @@
     <ClCompile Include="convert\object_manifest.cpp" />
     <ClCompile Include="convert\object_scene.cpp" />
     <ClCompile Include="convert\object_textures.cpp" />
+    <ClCompile Include="convert\upgrade_catalog.cpp" />
     <ClCompile Include="convert\paintjob_builder.cpp" />
     <ClCompile Include="convert\ped_bones.cpp" />
     <ClCompile Include="convert\ped_catalog.cpp" />
@@ -648,6 +649,9 @@
     <ClCompile Include="..\registry\vehicle_ide_line.cpp">
       <ObjectFileName>$(IntDir)registry_%(Filename).obj</ObjectFileName>
     </ClCompile>
+    <ClCompile Include="..\registry\upgrade_tables.cpp">
+      <ObjectFileName>$(IntDir)registry_%(Filename).obj</ObjectFileName>
+    </ClCompile>
     <ClCompile Include="..\..\vendor\miniz\src\miniz.c">
       <WarningLevel>Level3</WarningLevel>
       <ObjectFileName>$(IntDir)miniz_%(Filename).obj</ObjectFileName>
@@ -710,6 +714,7 @@
     <ClInclude Include="convert\object_manifest.h" />
     <ClInclude Include="convert\object_scene.h" />
     <ClInclude Include="convert\object_textures.h" />
+    <ClInclude Include="convert\upgrade_catalog.h" />
     <ClInclude Include="convert\paintjob_builder.h" />
     <ClInclude Include="convert\ped_bones.h" />
     <ClInclude Include="convert\ped_catalog.h" />
@@ -892,6 +897,7 @@
     <ClInclude Include="..\registry\manifest_reader.h" />
     <ClInclude Include="..\registry\ped_ide_line.h" />
     <ClInclude Include="..\registry\vehicle_ide_line.h" />
+    <ClInclude Include="..\registry\upgrade_tables.h" />
     <ClInclude Include="..\game\addresses.h" />
     <ClInclude Include="..\..\vendor\miniz\include\miniz.h" />
     <ClInclude Include="..\texture\cache_key.h" />

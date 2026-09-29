@@ -25,6 +25,7 @@ const Category kCategories[] = {
     {"clothes", &AssetOptions::allClothes, &AssetOptions::clothes},
     {"objects", &AssetOptions::allObjects, &AssetOptions::objects},
     {"weapons", &AssetOptions::allWeapons, &AssetOptions::weapons},
+    {"upgrades", &AssetOptions::allUpgrades, &AssetOptions::upgrades},
     {"collision", &AssetOptions::allCollision, &AssetOptions::collisionArchives},
     {"plants", &AssetOptions::allPlants, &AssetOptions::plants},
     {"cutscenes", &AssetOptions::allCutscenes, &AssetOptions::cutscenes},
@@ -127,7 +128,8 @@ bool SelectsClothes(const AssetOptions& options) {
 
 bool SelectsObjects(const AssetOptions& options) {
     return !options.assetsGiven || options.allObjects || options.allWeapons ||
-           !options.objects.empty() || !options.weapons.empty();
+           options.allUpgrades || !options.objects.empty() || !options.weapons.empty() ||
+           !options.upgrades.empty();
 }
 
 bool SelectsCollision(const AssetOptions& options) {

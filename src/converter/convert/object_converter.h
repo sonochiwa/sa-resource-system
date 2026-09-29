@@ -6,6 +6,7 @@
 #include "converter/convert/object_archives.h"
 #include "converter/convert/object_catalog.h"
 #include "converter/convert/object_textures.h"
+#include "converter/convert/upgrade_catalog.h"
 #include "converter/librw_session.h"
 
 #include <cstdint>
@@ -29,6 +30,7 @@ struct ObjectContext {
     CollisionLibrary collisions;
     IplLods lods;
     ObjectTextures textures;
+    UpgradeCatalog upgrades;
     LibrwSession session;
     // Every model in scope, in catalog order.
     std::vector<const ModelDefinition*> models;

@@ -2,8 +2,14 @@
 
 ## 0.2.0
 
+- Added new tuning parts in mods: a part names the vehicles or wheel set
+  that take it, and the mod garages sell it at its own price and name.
+- Changed vehicle upgrade parts into `upgrade` assets that replace
+  `carmods.dat`; run `convert` again to update `content\base`.
 - Fixed `state: ok` below a damaged node, which now keeps a mesh on the
   intact object.
+- Fixed garage cars whose stored part came from a removed mod; they come
+  out without it.
 
 ## 0.1.0
 

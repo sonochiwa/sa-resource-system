@@ -2,6 +2,7 @@
 
 #include "core/file.h"
 #include "registry/ide_lines.h"
+#include "registry/upgrade_tables.h"
 #include "vfs/logical_path.h"
 
 #include <algorithm>
@@ -96,6 +97,46 @@ void ReadVehicleFields(const core::JsonValue& manifest, Asset& asset) {
             asset.upgrades.push_back(upgrade.AsString(""));
         }
     }
+}
+
+std::vector<std::string> Strings(const core::JsonValue* array) {
+    std::vector<std::string> values;
+    for (const core::JsonValue& item : array ? array->Items() : std::vector<core::JsonValue>()) {
+        values.push_back(item.AsString(""));
+    }
+    return values;
+}
+
+bool ReadUpgradeFields(const core::JsonValue& manifest, Asset& asset, std::string& error) {
+    UpgradePart& part = asset.upgrade;
+    part.slot = manifest.StringOr("slot", "");
+    uint8_t carMod = 0;
+    bool replacesPart = false;
+    if (!UpgradeSlotMod(part.slot, carMod, replacesPart)) {
+        error = "slot '" + part.slot + "' is no upgrade slot";
+        return false;
+    }
+    part.vehicles = Strings(manifest.Find("vehicles"));
+    part.linked = manifest.StringOr("linkedUpgrade", "");
+    if (const core::JsonValue* sets = manifest.Find("wheelSets")) {
+        for (const core::JsonValue& entry : sets->Items()) {
+            const double set = entry.NumberOr("set", -1.0);
+            if (set < 0.0 || set >= static_cast<double>(kWheelSetCount)) {
+                error = "wheelSets needs a set of 0-3";
+                return false;
+            }
+            part.wheelSets.emplace_back(static_cast<int>(set),
+                                        static_cast<int>(entry.NumberOr("position", -1.0)));
+        }
+    }
+    if (const core::JsonValue* shop = manifest.Find("shop")) {
+        part.sold = true;
+        part.price = static_cast<int32_t>(shop->NumberOr("price", 0.0));
+        part.nameTag = shop->StringOr("nameTag", "");
+        part.name = shop->StringOr("name", "");
+        part.garages = Strings(shop->Find("garages"));
+    }
+    return true;
 }
 
 bool CheckName(const Asset& asset, std::string& error) {
@@ -219,6 +260,9 @@ bool ReadAssetSource(const vfs::AssetEntry& entry, size_t sourceIndex,
     asset.cutscene = manifest.BoolOr("cutscene", false);
     if (asset.type == AssetType::kVehicle) {
         ReadVehicleFields(manifest, asset);
+    }
+    if (asset.type == AssetType::kUpgrade && !ReadUpgradeFields(manifest, asset, error)) {
+        return false;
     }
     if (!CheckName(asset, error) || !ReadLegacyIds(manifest, asset.slot, read.legacyIds, error) ||
         !LocateGlb(source, key, asset, manifest.StringOr("model", ""), error)) {
