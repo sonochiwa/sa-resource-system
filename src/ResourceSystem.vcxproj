@@ -190,6 +190,7 @@
     <ClCompile Include="model\clump_builder.cpp" />
     <ClCompile Include="model\clump_record.cpp" />
     <ClCompile Include="model\colour_space.cpp" />
+    <ClCompile Include="model\effect_values.cpp" />
     <ClCompile Include="model\extras.cpp" />
     <ClCompile Include="model\geometry_builder.cpp" />
     <ClCompile Include="model\gltf_document.cpp" />
@@ -437,6 +438,7 @@
     <ClInclude Include="limits\vehicle_tables.h" />
     <ClInclude Include="model\clump_builder.h" />
     <ClInclude Include="model\colour_space.h" />
+    <ClInclude Include="model\effect_values.h" />
     <ClInclude Include="model\extras.h" />
     <ClInclude Include="model\geometry_builder.h" />
     <ClInclude Include="model\gltf_document.h" />

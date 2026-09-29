@@ -5,6 +5,8 @@
 namespace validate {
 namespace {
 
+constexpr size_t kRoadsignSlots = 4;
+
 // Blender writes its own keys (gltf2_*); the format ignores them anywhere.
 bool IsBlenderKey(const std::string& location) {
     const size_t dot = location.find_last_of('.');
@@ -52,6 +54,24 @@ void CheckObject(const GlbCheck& glb, const core::JsonValue* gtasa, const char* 
                        false, glb.Out());
 }
 
+// A road sign stores four line slots: the shown lines, then hiddenLines.
+void CheckRoadsign(const GlbCheck& glb, const core::JsonValue* gtasa, const std::string& subject) {
+    const core::JsonValue* effect = gtasa && gtasa->IsObject() ? gtasa->Find("effect") : nullptr;
+    if (!effect || effect->StringOr("type", "") != "roadsign") {
+        return;
+    }
+    const core::JsonValue* lines = effect->Find("lines");
+    const core::JsonValue* hidden = effect->Find("hiddenLines");
+    const size_t count =
+        (lines ? lines->Items().size() : 0) + (hidden ? hidden->Items().size() : 0);
+    if (count > kRoadsignSlots) {
+        glb.Out().Warning(subject,
+                          "the road sign has " + std::to_string(count) +
+                              " lines and hidden lines; its four slots keep the first four",
+                          "remove hiddenLines past the fourth slot");
+    }
+}
+
 // Extras on these objects never reach the loader: Blender drops them.
 void WarnUnread(const GlbCheck& glb, const char* extras, const std::string& subject) {
     const core::JsonValue value = Parse(extras);
@@ -88,6 +108,7 @@ void CheckExtras(const GlbCheck& glb) {
     const cgltf_data& data = glb.Data();
     for (cgltf_size i = 0; i < data.nodes_count; ++i) {
         CheckObject(glb, glb.NodeGtasa(&data.nodes[i]), "#/$defs/node", glb.Node(&data.nodes[i]));
+        CheckRoadsign(glb, glb.NodeGtasa(&data.nodes[i]), glb.Node(&data.nodes[i]));
     }
     for (cgltf_size i = 0; i < data.meshes_count; ++i) {
         const core::JsonValue extras = Parse(data.meshes[i].extras.data);

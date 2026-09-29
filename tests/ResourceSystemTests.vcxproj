@@ -93,6 +93,7 @@
     <ClCompile Include="audit_tests.cpp" />
     <ClCompile Include="collision_tests.cpp" />
     <ClCompile Include="data_tests.cpp" />
+    <ClCompile Include="effect_tests.cpp" />
     <ClCompile Include="clothes_tests.cpp" />
     <ClCompile Include="model_tests.cpp" />
     <ClCompile Include="ResourceSystemTests.cpp" />
@@ -146,6 +147,7 @@
     <ClCompile Include="..\src\converter\validate\vehicle_checks.cpp" />
     <ClCompile Include="..\src\converter\validate\vehicle_pipeline.cpp" />
     <ClCompile Include="..\src\model\colour_space.cpp" />
+    <ClCompile Include="..\src\model\effect_values.cpp" />
     <ClCompile Include="..\src\model\extras.cpp" />
     <ClCompile Include="..\src\model\gltf_document.cpp" />
     <ClCompile Include="..\src\ped\ped_bones.cpp" />
@@ -213,6 +215,18 @@
     <ClCompile Include="..\src\converter\gltf\gltf_document.cpp">
       <ObjectFileName>$(IntDir)gltf_%(Filename).obj</ObjectFileName>
     </ClCompile>
+    <ClCompile Include="..\src\object\object_effects.cpp">
+      <ObjectFileName>$(IntDir)object_%(Filename).obj</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\src\converter\convert\object_effects.cpp">
+      <ObjectFileName>$(IntDir)convert_%(Filename).obj</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\src\converter\convert\effect_builder.cpp" />
+    <ClCompile Include="..\src\converter\convert\colour_space.cpp">
+      <ObjectFileName>$(IntDir)convert_%(Filename).obj</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\src\converter\formats\byte_reader.cpp" />
+    <ClCompile Include="..\src\converter\formats\effect2d.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\src\autotest\legacy_files.h" />
@@ -223,6 +237,7 @@
     <ClInclude Include="audit_tests.h" />
     <ClInclude Include="collision_tests.h" />
     <ClInclude Include="data_tests.h" />
+    <ClInclude Include="effect_tests.h" />
     <ClInclude Include="clothes_tests.h" />
     <ClInclude Include="frame_tests.h" />
     <ClInclude Include="ped_tests.h" />

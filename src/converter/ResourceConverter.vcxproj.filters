@@ -424,6 +424,9 @@
     <ClCompile Include="verify\glb_textures.cpp">
       <Filter>verify</Filter>
     </ClCompile>
+    <ClCompile Include="verify\loader_effects.cpp">
+      <Filter>verify</Filter>
+    </ClCompile>
     <ClCompile Include="verify\loader_frames.cpp">
       <Filter>verify</Filter>
     </ClCompile>
@@ -688,6 +691,9 @@
     <ClCompile Include="..\model\colour_space.cpp">
       <Filter>model</Filter>
     </ClCompile>
+    <ClCompile Include="..\model\effect_values.cpp">
+      <Filter>model</Filter>
+    </ClCompile>
     <ClCompile Include="..\model\extras.cpp">
       <Filter>model</Filter>
     </ClCompile>
@@ -734,6 +740,9 @@
       <Filter>vehicle</Filter>
     </ClCompile>
     <ClCompile Include="..\vehicle\vehicle_collision.cpp">
+      <Filter>vehicle</Filter>
+    </ClCompile>
+    <ClCompile Include="..\vehicle\vehicle_effects.cpp">
       <Filter>vehicle</Filter>
     </ClCompile>
     <ClCompile Include="..\vehicle\vehicle_tree.cpp">
@@ -806,6 +815,9 @@
       <Filter>cutscene</Filter>
     </ClCompile>
     <ClCompile Include="..\object\object_tree.cpp">
+      <Filter>object</Filter>
+    </ClCompile>
+    <ClCompile Include="..\object\object_effects.cpp">
       <Filter>object</Filter>
     </ClCompile>
   </ItemGroup>
@@ -1184,6 +1196,9 @@
     <ClInclude Include="verify\loader_frames.h">
       <Filter>verify</Filter>
     </ClInclude>
+    <ClInclude Include="verify\loader_effects.h">
+      <Filter>verify</Filter>
+    </ClInclude>
     <ClInclude Include="verify\model_state.h">
       <Filter>verify</Filter>
     </ClInclude>
@@ -1371,6 +1386,9 @@
     <ClInclude Include="..\model\colour_space.h">
       <Filter>model</Filter>
     </ClInclude>
+    <ClInclude Include="..\model\effect_values.h">
+      <Filter>model</Filter>
+    </ClInclude>
     <ClInclude Include="..\model\extras.h">
       <Filter>model</Filter>
     </ClInclude>
@@ -1417,6 +1435,9 @@
       <Filter>vehicle</Filter>
     </ClInclude>
     <ClInclude Include="..\vehicle\vehicle_tree.h">
+      <Filter>vehicle</Filter>
+    </ClInclude>
+    <ClInclude Include="..\vehicle\vehicle_effects.h">
       <Filter>vehicle</Filter>
     </ClInclude>
     <ClInclude Include="..\vfs\file_index.h">
@@ -1486,6 +1507,9 @@
       <Filter>cutscene</Filter>
     </ClInclude>
     <ClInclude Include="..\object\object_tree.h">
+      <Filter>object</Filter>
+    </ClInclude>
+    <ClInclude Include="..\object\object_effects.h">
       <Filter>object</Filter>
     </ClInclude>
   </ItemGroup>

@@ -80,21 +80,7 @@ void DescribeLights(const convert::SourceModel& model, std::vector<LightState>& 
             if (light == nullptr) {
                 continue;
             }
-            LightState state;
-            state.position = ToArray(effect.position);
-            state.colour = {light->colour.r, light->colour.g, light->colour.b, light->colour.a};
-            state.coronaTexture = light->coronaTexture;
-            state.shadowTexture = light->shadowTexture;
-            state.distances = {light->coronaFarClip, light->pointLightRange, light->coronaSize,
-                               light->shadowSize};
-            state.shadowIntensity = light->shadowColourMultiplier;
-            state.shadowZDistance = light->shadowZDistance;
-            state.flash = light->flashType;
-            state.reflection = light->coronaReflection != 0;
-            state.flare = light->flareType;
-            state.flags = light->flags;
-            state.direction = {light->direction[0], light->direction[1], light->direction[2]};
-            lights.push_back(state);
+            lights.push_back(DescribeLight(effect.position, *light));
         }
         return;
     }
@@ -193,6 +179,25 @@ void BuildReferenceState(const convert::SourceModel& model,
     DescribeLooseTextures(state.textures, modelTextures, state.looseTextures);
     DescribeCollision(model, state.collision);
     DescribeLights(model, state.lights);
+}
+
+LightState DescribeLight(const formats::Vec3& position, const formats::LightEffect& light) {
+    LightState state;
+    state.position = ToArray(position);
+    state.colour = {light.colour.r, light.colour.g, light.colour.b, light.colour.a};
+    state.coronaTexture = light.coronaTexture;
+    state.shadowTexture = light.shadowTexture;
+    state.distances = {light.coronaFarClip, light.pointLightRange, light.coronaSize,
+                       light.shadowSize};
+    state.shadowIntensity = light.shadowColourMultiplier;
+    state.shadowZDistance = light.shadowZDistance;
+    state.flash = light.flashType;
+    state.reflection = light.coronaReflection != 0;
+    state.flare = light.flareType;
+    state.flags = light.flags;
+    state.hasDirection = light.hasDirection;
+    state.direction = {light.direction[0], light.direction[1], light.direction[2]};
+    return state;
 }
 
 }

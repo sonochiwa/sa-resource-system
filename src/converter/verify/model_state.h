@@ -137,6 +137,9 @@ struct LightState {
     int flare = 0;
     // The 16-bit flag word, fog type bits included.
     int flags = 0;
+    // The 76-byte light form stores no direction; the engine then uses the
+    // default one.
+    bool hasDirection = false;
     std::array<int, 3> direction{0, 0, 100};
 };
 

@@ -424,6 +424,32 @@ void TestDdsFiles() {
           "a DDS without its PNG is reported" + result.Dump());
 }
 
+// format.md 9.2 and 10: data the converter keeps from vanilla files loads.
+// A damageable object without damaged meshes is a warning, a draw distance
+// below 4 and unnamed flag bits are accepted, and road sign text past the
+// four slots is reported.
+void TestObjectData() {
+    const char kManifest[] = R"({"formatVersion":1,"type":"object","drawDistance":2.5,
+        "flags":["damageable"],"legacyFlags":16})";
+    const std::wstring mod = TemporaryDirectory(L"validate_object_data");
+    WriteAsset(mod, "objects/sign", kManifest,
+               Glb(kRoot, {R"({"name":"board","mesh":0})",
+                           R"({"name":"sign","extras":{"gtasa":{"effect":{"type":"roadsign",)"
+                           R"("size":[1,1],"rotation":[0,0,0],"lines":["A","B","C"],)"
+                           R"("hiddenLines":["D","E"],"legacyFlags":64}}}})"}));
+    Result result;
+    Run(mod, result);
+    size_t errors = 0;
+    for (const validate::Diagnostic& d : result.report.Diagnostics()) {
+        errors += d.severity == Severity::kError ? 1 : 0;
+    }
+    Check(errors == 0, "kept vanilla object data loads" + result.Dump());
+    Check(result.Has(Severity::kWarning, "no damaged version"),
+          "damageable without a damaged mesh is a warning" + result.Dump());
+    Check(result.Has(Severity::kWarning, "four slots keep the first four"),
+          "road sign text past the fourth slot is reported" + result.Dump());
+}
+
 }  // namespace
 
 void RunValidateTests() {
@@ -438,6 +464,7 @@ void RunValidateTests() {
     TestDamagedState();
     TestFrameScale();
     TestDdsFiles();
+    TestObjectData();
 }
 
 }  // namespace tests

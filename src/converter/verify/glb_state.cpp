@@ -73,8 +73,8 @@ private:
             ReadCollisionNode(node, *collision, nodeToRoot, state.collision, problems);
             return true;
         }
-        if (const JsonValue* corona = gtasa.Find("corona")) {
-            ReadLightNode(node, *corona, nodeToRoot, state.lights, problems);
+        if (gtasa.Find("corona") != nullptr) {
+            ReadLightNode(node, nodeToRoot, state.lights, problems);
             return true;
         }
         if (gtasa.Find("effect") != nullptr) {

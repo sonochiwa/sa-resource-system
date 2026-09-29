@@ -6,6 +6,7 @@
 #include "converter/convert/transform.h"
 #include "converter/file_io.h"
 #include "converter/verify/glb_parts.h"
+#include "converter/verify/loader_effects.h"
 #include "converter/verify/object_effect_keys.h"
 #include "converter/verify/object_reference.h"
 
@@ -138,12 +139,17 @@ private:
             ReadCollisionNode(node, *collision, toRoot, state.model.collision, problems);
             return true;
         }
-        if (const JsonValue* corona = gtasa.Find("corona")) {
-            state.effects.push_back(LightNodeKey(Origin(toRoot), node->light, *corona, problems));
-            return true;
-        }
-        if (const JsonValue* effect = gtasa.Find("effect")) {
-            state.effects.push_back(EffectNodeKey(Origin(toRoot), *effect, problems));
+        if (gtasa.Find("corona") != nullptr || gtasa.Find("effect") != nullptr) {
+            if (gtasa.Find("corona") != nullptr && node->light == nullptr) {
+                problems.push_back("corona node without a KHR_lights_punctual light");
+            }
+            formats::Effect2d effect;
+            std::string error;
+            if (ObjectLoaderEffect(node, Origin(toRoot), effect, error)) {
+                state.effects.push_back(EffectKey(effect));
+            } else {
+                problems.push_back(error);
+            }
             return true;
         }
         if (gtasa.StringOr("role", "") == "breakable") {

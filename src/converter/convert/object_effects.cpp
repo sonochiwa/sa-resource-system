@@ -3,38 +3,22 @@
 #include "converter/convert/effect_builder.h"
 #include "converter/convert/transform.h"
 #include "converter/json_writer.h"
+#include "model/effect_values.h"
 
-#include <iterator>
 #include <variant>
 
 namespace convert {
 
 namespace {
 
-constexpr const char* kAttractorNames[] = {"atm",     "seat",          "stop",   "pizza",
-                                           "shelter", "triggerScript", "lookAt", "scripted",
-                                           "park",    "step"};
-constexpr const char* kInteriorNames[] = {"shop",       "office",   "lounge",
-                                          "bedroom",    "kitchen",  "bathroom",
-                                          "offLicence", "hotelRoom", "misc"};
-constexpr uint8_t kInteriorTest = 99;
-constexpr const char* kCoverUsages[] = {"lowCover", "wallToLeft", "wallToRight"};
-constexpr const char* kEscalatorDirections[] = {"down", "up"};
-constexpr const char* kPaletteNames[] = {"white", "black", "grey", "red"};
+// A road sign line slot past the line count holds 16 underscores in the
+// vanilla files; the loader writes them when hiddenLines is absent.
+constexpr size_t kRoadsignLineSize = 16;
+constexpr char kRoadsignFiller = '_';
 
-struct NamedBit {
-    uint16_t bit;
-    const char* name;
-};
-
-constexpr NamedBit kEntryExitFlags[] = {
-    {0x0001, "unknownInterior"},   {0x0002, "unknownPairing"},      {0x0004, "createLinkedPair"},
-    {0x0008, "rewardInterior"},    {0x0010, "usedRewardEntrance"}, {0x0020, "carsAndAircraft"},
-    {0x0040, "bikesAndMotorcycles"}, {0x0080, "disableOnFoot"},    {0x0100, "acceptNpcGroup"},
-    {0x0200, "foodDateFlag"},      {0x0400, "timedEffect"},         {0x0800, "disableExit"},
-    {0x1000, "burglaryAccess"},    {0x2000, "enteredWithoutExit"},  {0x4000, "enableAccess"},
-    {0x8000, "deleteEnex"},
-};
+bool IsFiller(const std::string& line) {
+    return line == std::string(kRoadsignLineSize, kRoadsignFiller);
+}
 
 void WriteVec2(JsonWriter& json, const char* key, const formats::Vec2& value) {
     json.BeginArrayField(key);
@@ -74,12 +58,7 @@ void WriteSigned(JsonWriter& json, const char* key, const int8_t* values) {
 
 bool WriteAttractor(JsonWriter& json, const formats::PedAttractorEffect& effect,
                     const std::string& label, std::vector<std::string>& notes) {
-    if (effect.type < 0 || static_cast<size_t>(effect.type) >= std::size(kAttractorNames)) {
-        notes.push_back(label + ": attractor type " + std::to_string(effect.type) +
-                        " has no name; dropped");
-        return false;
-    }
-    json.StringField("attractor", kAttractorNames[effect.type]);
+    WriteEnumValue(json, "attractor", effect.type, model::kAttractorNames);
     WriteVec3(json, "queueDir", effect.queueDirection);
     WriteVec3(json, "useDir", effect.useDirection);
     WriteVec3(json, "forwardDir", effect.forwardDirection);
@@ -96,17 +75,12 @@ bool WriteAttractor(JsonWriter& json, const formats::PedAttractorEffect& effect,
     return true;
 }
 
-bool WriteInterior(JsonWriter& json, const formats::InteriorEffect& effect,
-                   const std::string& label, std::vector<std::string>& notes) {
-    const char* type = effect.type < std::size(kInteriorNames) ? kInteriorNames[effect.type]
-                       : effect.type == kInteriorTest            ? "test"
-                                                                 : nullptr;
-    if (type == nullptr) {
-        notes.push_back(label + ": interior type " + std::to_string(effect.type) +
-                        " has no name; dropped");
-        return false;
+bool WriteInterior(JsonWriter& json, const formats::InteriorEffect& effect) {
+    if (effect.type == model::kInteriorTest) {
+        json.StringField("interior", "test");
+    } else {
+        WriteEnumValue(json, "interior", effect.type, model::kInteriorNames);
     }
-    json.StringField("interior", type);
     json.IntField("group", effect.group);
     json.UIntField("width", effect.width);
     json.UIntField("depth", effect.depth);
@@ -128,8 +102,9 @@ bool WriteInterior(JsonWriter& json, const formats::InteriorEffect& effect,
     return true;
 }
 
-bool WriteEntryExit(JsonWriter& json, const formats::EntryExitEffect& effect,
-                    const std::string& label, std::vector<std::string>& notes) {
+// The 40-byte form has no times; the effect then has none either, and the
+// loader writes that form again.
+bool WriteEntryExit(JsonWriter& json, const formats::EntryExitEffect& effect) {
     json.StringField("name", effect.name);
     json.IntField("interior", effect.interior);
     json.FloatField("enterAngle", effect.enterAngle);
@@ -140,11 +115,9 @@ bool WriteEntryExit(JsonWriter& json, const formats::EntryExitEffect& effect,
     if (effect.hasTimes) {
         json.UIntField("timeOn", effect.timeOn);
         json.UIntField("timeOff", effect.timeOff);
-    } else {
-        notes.push_back(label + ": entry/exit without times; written as 0-24");
     }
     json.BeginArrayField("flags");
-    for (const NamedBit& flag : kEntryExitFlags) {
+    for (const model::EffectBit& flag : model::kEntryExitFlagBits) {
         if ((effect.flags & flag.bit) != 0) {
             json.String(flag.name);
         }
@@ -153,8 +126,9 @@ bool WriteEntryExit(JsonWriter& json, const formats::EntryExitEffect& effect,
     return true;
 }
 
-bool WriteRoadsign(JsonWriter& json, const formats::RoadsignEffect& effect,
-                   const std::string& label, std::vector<std::string>& notes) {
+// The shown lines, then the text stored in the slots after them unless it is
+// the vanilla filler, and the flag bits above the layout as stored.
+bool WriteRoadsign(JsonWriter& json, const formats::RoadsignEffect& effect) {
     WriteVec2(json, "size", effect.size);
     WriteVec3(json, "rotation", effect.rotation);
     json.BeginArrayField("lines");
@@ -162,31 +136,31 @@ bool WriteRoadsign(JsonWriter& json, const formats::RoadsignEffect& effect,
         json.String(effect.lines[i]);
     }
     json.EndArray();
+    bool filler = true;
     for (size_t i = effect.lineCount; i < effect.lines.size(); ++i) {
-        if (!effect.lines[i].empty()) {
-            notes.push_back(label + ": road sign text beyond the line count dropped");
-            break;
+        filler = filler && IsFiller(effect.lines[i]);
+    }
+    if (!filler) {
+        json.BeginArrayField("hiddenLines");
+        for (size_t i = effect.lineCount; i < effect.lines.size(); ++i) {
+            json.String(effect.lines[i]);
         }
+        json.EndArray();
     }
     json.UIntField("charsPerLine", effect.charsPerLine);
-    json.StringField("palette", kPaletteNames[effect.palette & 3]);
-    if ((effect.flags >> 6) != 0) {
-        notes.push_back(label + ": road sign flag bits above 5 dropped");
+    json.StringField("palette", model::kPaletteNames[effect.palette & 3]);
+    if ((effect.flags & ~model::kRoadsignLayoutBits) != 0) {
+        json.UIntField("legacyFlags", effect.flags & ~model::kRoadsignLayoutBits);
     }
     return true;
 }
 
 bool WriteEscalator(JsonWriter& json, const formats::EscalatorEffect& effect,
-                    const formats::Vec3& position, const std::string& label,
-                    std::vector<std::string>& notes) {
+                    const formats::Vec3& position) {
     WriteOffset(json, "bottom", position, effect.bottom);
     WriteOffset(json, "top", position, effect.top);
     WriteOffset(json, "end", position, effect.end);
-    if (effect.direction >= std::size(kEscalatorDirections)) {
-        notes.push_back(label + ": escalator direction " + std::to_string(effect.direction) +
-                        " written as up");
-    }
-    json.StringField("direction", kEscalatorDirections[effect.direction != 0 ? 1 : 0]);
+    WriteEnumValue(json, "direction", effect.direction, model::kEscalatorDirectionNames);
     return true;
 }
 
@@ -207,13 +181,13 @@ bool WriteFields(JsonWriter& json, const formats::Effect2d& effect, const std::s
         return true;
     }
     if (const auto* interior = std::get_if<formats::InteriorEffect>(&effect.data)) {
-        return WriteInterior(json, *interior, label, notes);
+        return WriteInterior(json, *interior);
     }
     if (const auto* entry = std::get_if<formats::EntryExitEffect>(&effect.data)) {
-        return WriteEntryExit(json, *entry, label, notes);
+        return WriteEntryExit(json, *entry);
     }
     if (const auto* sign = std::get_if<formats::RoadsignEffect>(&effect.data)) {
-        return WriteRoadsign(json, *sign, label, notes);
+        return WriteRoadsign(json, *sign);
     }
     if (const auto* trigger = std::get_if<formats::TriggerPointEffect>(&effect.data)) {
         json.IntField("id", trigger->id);
@@ -221,16 +195,11 @@ bool WriteFields(JsonWriter& json, const formats::Effect2d& effect, const std::s
     }
     if (const auto* cover = std::get_if<formats::CoverPointEffect>(&effect.data)) {
         WriteVec2(json, "direction", cover->direction);
-        if (cover->usage >= std::size(kCoverUsages)) {
-            notes.push_back(label + ": cover usage " + std::to_string(cover->usage) +
-                            " has no name; dropped");
-            return false;
-        }
-        json.StringField("usage", kCoverUsages[cover->usage]);
+        WriteEnumValue(json, "usage", cover->usage, model::kCoverUsageNames);
         return true;
     }
     if (const auto* escalator = std::get_if<formats::EscalatorEffect>(&effect.data)) {
-        return WriteEscalator(json, *escalator, effect.position, label, notes);
+        return WriteEscalator(json, *escalator, effect.position);
     }
     notes.push_back(label + ": 2dfx type " + std::to_string(effect.type) + " dropped");
     return false;

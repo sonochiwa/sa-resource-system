@@ -313,6 +313,9 @@
     <ClCompile Include="model\colour_space.cpp">
       <Filter>model</Filter>
     </ClCompile>
+    <ClCompile Include="model\effect_values.cpp">
+      <Filter>model</Filter>
+    </ClCompile>
     <ClCompile Include="model\extras.cpp">
       <Filter>model</Filter>
     </ClCompile>
@@ -969,6 +972,9 @@
       <Filter>model</Filter>
     </ClInclude>
     <ClInclude Include="model\colour_space.h">
+      <Filter>model</Filter>
+    </ClInclude>
+    <ClInclude Include="model\effect_values.h">
       <Filter>model</Filter>
     </ClInclude>
     <ClInclude Include="model\extras.h">

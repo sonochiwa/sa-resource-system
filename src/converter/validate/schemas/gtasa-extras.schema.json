@@ -132,11 +132,17 @@
         "shadowIntensity": { "description": "Shadow colour multiplier 0-255 (shadowColorMult). Default 0.", "$ref": "#/$defs/u8" },
         "shadowZDistance": { "description": "Maximum height in metres above the ground for the shadow (0-127; 0 means the engine default 15). Default 0.", "type": "integer", "minimum": 0, "maximum": 127 },
         "flash": {
-          "description": "Flash pattern (e2dCoronaFlashType 0-13): constant 0, random 1, randomWhenWet 2, anim4x 3, anim2x 4, anim1x 5, unknown6 6, trafficLight 7, trainCrossing 8, bridge 9, onlyRain 10, on5Off5 11, on6Off4 12, on4Off6 13. Default constant.",
-          "enum": ["constant", "random", "randomWhenWet", "anim4x", "anim2x", "anim1x", "unknown6", "trafficLight", "trainCrossing", "bridge", "onlyRain", "on5Off5", "on6Off4", "on4Off6"]
+          "description": "Flash pattern (e2dCoronaFlashType 0-13): constant 0, random 1, randomWhenWet 2, anim4x 3, anim2x 4, anim1x 5, unknown6 6, trafficLight 7, trainCrossing 8, bridge 9, onlyRain 10, on5Off5 11, on6Off4 12, on4Off6 13; another stored byte as its integer. Default constant.",
+          "anyOf": [
+            { "enum": ["constant", "random", "randomWhenWet", "anim4x", "anim2x", "anim1x", "unknown6", "trafficLight", "trainCrossing", "bridge", "onlyRain", "on5Off5", "on6Off4", "on4Off6"] },
+            { "$ref": "#/$defs/u8" }
+          ]
         },
         "reflection": { "description": "Draw the corona's wet-road reflection. Default false.", "type": "boolean" },
-        "flare": { "description": "Lens flare: none 0, sun 1, headlights 2. Default none.", "enum": ["none", "sun", "headlights"] },
+        "flare": {
+          "description": "Lens flare: none 0, sun 1, headlights 2; another stored byte as its integer. Default none.",
+          "anyOf": [{ "enum": ["none", "sun", "headlights"] }, { "$ref": "#/$defs/u8" }]
+        },
         "fogType": { "description": "Light flag bits 1-2 (fog type, 0-3) as stored. Default 0.", "type": "integer", "minimum": 0, "maximum": 3 },
         "flags": {
           "description": "Light flag bits as names: checkObstacles 0x1, noCorona 0x8, onlyLongDistance 0x10, atDay 0x20, atNight 0x40, blink1 0x80, onlyFromBelow 0x100, blink2 0x200, updateHeightAboveGround 0x400, checkDirection 0x800, blink3 0x1000.",
@@ -144,7 +150,8 @@
           "uniqueItems": true,
           "items": { "enum": ["checkObstacles", "noCorona", "onlyLongDistance", "atDay", "atNight", "blink1", "onlyFromBelow", "blink2", "updateHeightAboveGround", "checkDirection", "blink3"] }
         },
-        "direction": { "description": "Light direction used with checkDirection, GTA axes. Stored as int8 = round(value x 100); the converter writes the vanilla bytes / 100. Default [0, 0, 1].", "$ref": "#/$defs/vec3" },
+        "legacyFlags": { "description": "The light flag bits no name covers (0x2000, 0x4000, 0x8000) as stored; other bits are ignored. Default 0.", "type": "integer", "minimum": 0, "maximum": 65535 },
+        "direction": { "description": "Light direction used with checkDirection, GTA axes. Stored as int8 = round(value x 100); the converter writes the vanilla bytes / 100. Absent: the loader writes the 76-byte light form without a direction, for which the game uses [0, 0, 1], as vanilla files without one do.", "$ref": "#/$defs/vec3" },
         "alpha": { "description": "Alpha byte of the stored colour; no engine reader found. Default 255.", "$ref": "#/$defs/u8" }
       }
     },
@@ -184,7 +191,13 @@
       "additionalProperties": false,
       "properties": {
         "type": { "const": "attractor" },
-        "attractor": { "description": "ePedAttractorType: atm 0, seat 1, stop 2, pizza 3, shelter 4, triggerScript 5, lookAt 6, scripted 7, park 8, step 9. atm, seat and stop are used 09:00-20:00 only.", "enum": ["atm", "seat", "stop", "pizza", "shelter", "triggerScript", "lookAt", "scripted", "park", "step"] },
+        "attractor": {
+          "description": "ePedAttractorType: atm 0, seat 1, stop 2, pizza 3, shelter 4, triggerScript 5, lookAt 6, scripted 7, park 8, step 9; another stored value as its integer. atm, seat and stop are used 09:00-20:00 only.",
+          "anyOf": [
+            { "enum": ["atm", "seat", "stop", "pizza", "shelter", "triggerScript", "lookAt", "scripted", "park", "step"] },
+            { "type": "integer", "minimum": -2147483648, "maximum": 2147483647 }
+          ]
+        },
         "queueDir": { "description": "Queue direction, GTA axes.", "$ref": "#/$defs/vec3" },
         "useDir": { "description": "Direction the ped faces while using the attractor, GTA axes.", "$ref": "#/$defs/vec3" },
         "forwardDir": { "description": "Attractor forward direction, GTA axes.", "$ref": "#/$defs/vec3" },
@@ -208,7 +221,10 @@
       "additionalProperties": false,
       "properties": {
         "type": { "const": "interior" },
-        "interior": { "description": "Room type: shop 0, office 1, lounge 2, bedroom 3, kitchen 4, bathroom 5, offLicence 6, hotelRoom 7, misc 8, test 99.", "enum": ["shop", "office", "lounge", "bedroom", "kitchen", "bathroom", "offLicence", "hotelRoom", "misc", "test"] },
+        "interior": {
+          "description": "Room type: shop 0, office 1, lounge 2, bedroom 3, kitchen 4, bathroom 5, offLicence 6, hotelRoom 7, misc 8, test 99; another stored byte as its integer.",
+          "anyOf": [{ "enum": ["shop", "office", "lounge", "bedroom", "kitchen", "bathroom", "offLicence", "hotelRoom", "misc", "test"] }, { "$ref": "#/$defs/u8" }]
+        },
         "group": { "description": "Group ID linking volumes of one interior (int8). Default 0.", "$ref": "#/$defs/i8" },
         "width": { "description": "Width (uint8).", "$ref": "#/$defs/u8" },
         "depth": { "description": "Depth (uint8).", "$ref": "#/$defs/u8" },
@@ -243,8 +259,8 @@
         "exitPosition": { "description": "Exit point as an offset from the effect position, metres, GTA axes.", "$ref": "#/$defs/vec3" },
         "exitAngle": { "description": "Exit heading in degrees, added to the entity heading.", "type": "number" },
         "skyColor": { "description": "Sky colour index byte. Default 0.", "$ref": "#/$defs/u8" },
-        "timeOn": { "description": "Hour from which the entrance is open. Default 0.", "$ref": "#/$defs/hour" },
-        "timeOff": { "description": "Hour at which the entrance closes. Default 24.", "$ref": "#/$defs/hour" },
+        "timeOn": { "description": "Hour from which the entrance is open. Without timeOn and timeOff the loader writes the 40-byte entry form that has no times (vanilla files hold such entries), which the game opens from 0 to 24; one of them alone takes the other's default, 0 or 24.", "$ref": "#/$defs/hour" },
+        "timeOff": { "description": "Hour at which the entrance closes. See timeOn; default 24.", "$ref": "#/$defs/hour" },
         "flags": {
           "description": "CEntryExit flags (flags1 = bits 0-7, flags2 = bits 8-15): unknownInterior 0x1, unknownPairing 0x2, createLinkedPair 0x4, rewardInterior 0x8, usedRewardEntrance 0x10, carsAndAircraft 0x20, bikesAndMotorcycles 0x40, disableOnFoot 0x80, acceptNpcGroup 0x100, foodDateFlag 0x200, timedEffect 0x400 (CreateEffects seeds the time window from it), disableExit 0x800, burglaryAccess 0x1000, enteredWithoutExit 0x2000, enableAccess 0x4000, deleteEnex 0x8000.",
           "type": "array",
@@ -262,9 +278,11 @@
         "type": { "const": "roadsign" },
         "size": { "description": "Sign width and height in metres.", "$ref": "#/$defs/vec2" },
         "rotation": { "description": "Sign rotation in degrees about GTA Z, then X, then Y (the engine's order).", "$ref": "#/$defs/vec3" },
-        "lines": { "description": "Text lines, 1 to 4 strings of at most 16 characters each (glyph set of roadsignfont).", "type": "array", "minItems": 1, "maxItems": 4, "items": { "type": "string", "maxLength": 16 } },
+        "lines": { "description": "Text lines the sign shows, 1 to 4 strings of at most 16 characters each (glyph set of roadsignfont).", "type": "array", "minItems": 1, "maxItems": 4, "items": { "type": "string", "maxLength": 16 } },
+        "hiddenLines": { "description": "Text stored in the line slots after lines, which the sign never shows, kept as stored; lines and hiddenLines hold at most 4 together. Absent: each such slot holds 16 underscores, as in the vanilla files.", "type": "array", "maxItems": 3, "items": { "type": "string", "maxLength": 16 } },
         "charsPerLine": { "description": "Characters per line: 2, 4, 8 or 16. Default 16.", "enum": [2, 4, 8, 16] },
-        "palette": { "description": "Text colour: white 0, black 1, grey 2, red 3. Default white.", "enum": ["white", "black", "grey", "red"] }
+        "palette": { "description": "Text colour: white 0, black 1, grey 2, red 3. Default white.", "enum": ["white", "black", "grey", "red"] },
+        "legacyFlags": { "description": "Flag bits 6-15 as stored (bits 0-5 are the line count, charsPerLine and palette); no reader is known. Default 0.", "type": "integer", "minimum": 0, "maximum": 65535 }
       }
     },
     "effectTriggerPoint": {
@@ -285,7 +303,7 @@
       "properties": {
         "type": { "const": "cover" },
         "direction": { "description": "Direction of cover [x, y], GTA axes.", "$ref": "#/$defs/vec2" },
-        "usage": { "description": "lowCover 0, wallToLeft 1, wallToRight 2.", "enum": ["lowCover", "wallToLeft", "wallToRight"] }
+        "usage": { "description": "lowCover 0, wallToLeft 1, wallToRight 2; another stored byte as its integer.", "anyOf": [{ "enum": ["lowCover", "wallToLeft", "wallToRight"] }, { "$ref": "#/$defs/u8" }] }
       }
     },
     "effectEscalator": {
@@ -298,7 +316,7 @@
         "bottom": { "description": "Bottom point, offset from the effect position, metres, GTA axes.", "$ref": "#/$defs/vec3" },
         "top": { "description": "Top point, offset from the effect position.", "$ref": "#/$defs/vec3" },
         "end": { "description": "End point, offset from the effect position.", "$ref": "#/$defs/vec3" },
-        "direction": { "description": "down 0, up 1.", "enum": ["down", "up"] }
+        "direction": { "description": "down 0, up 1; another stored byte as its integer.", "anyOf": [{ "enum": ["down", "up"] }, { "$ref": "#/$defs/u8" }] }
       }
     },
     "collision": {

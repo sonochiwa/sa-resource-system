@@ -246,6 +246,7 @@
     <ClCompile Include="verify\glb_geometry.cpp" />
     <ClCompile Include="verify\glb_state.cpp" />
     <ClCompile Include="verify\glb_textures.cpp" />
+    <ClCompile Include="verify\loader_effects.cpp" />
     <ClCompile Include="verify\loader_frames.cpp" />
     <ClCompile Include="verify\model_state.cpp" />
     <ClCompile Include="verify\object_effect_keys.cpp" />
@@ -564,6 +565,9 @@
     <ClCompile Include="..\model\colour_space.cpp">
       <ObjectFileName>$(IntDir)model_%(Filename).obj</ObjectFileName>
     </ClCompile>
+    <ClCompile Include="..\model\effect_values.cpp">
+      <ObjectFileName>$(IntDir)model_%(Filename).obj</ObjectFileName>
+    </ClCompile>
     <ClCompile Include="..\model\extras.cpp">
       <ObjectFileName>$(IntDir)model_%(Filename).obj</ObjectFileName>
     </ClCompile>
@@ -610,6 +614,9 @@
       <ObjectFileName>$(IntDir)vehicle_%(Filename).obj</ObjectFileName>
     </ClCompile>
     <ClCompile Include="..\vehicle\vehicle_collision.cpp">
+      <ObjectFileName>$(IntDir)vehicle_%(Filename).obj</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\vehicle\vehicle_effects.cpp">
       <ObjectFileName>$(IntDir)vehicle_%(Filename).obj</ObjectFileName>
     </ClCompile>
     <ClCompile Include="..\vehicle\vehicle_tree.cpp">
@@ -678,6 +685,9 @@
       <ObjectFileName>$(IntDir)cutscene_%(Filename).obj</ObjectFileName>
     </ClCompile>
     <ClCompile Include="..\object\object_tree.cpp" />
+    <ClCompile Include="..\object\object_effects.cpp">
+      <ObjectFileName>$(IntDir)object_%(Filename).obj</ObjectFileName>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="ascii_text.h" />
@@ -824,6 +834,7 @@
     <ClInclude Include="verify\glb_parts.h" />
     <ClInclude Include="verify\glb_state.h" />
     <ClInclude Include="verify\loader_frames.h" />
+    <ClInclude Include="verify\loader_effects.h" />
     <ClInclude Include="verify\model_state.h" />
     <ClInclude Include="verify\object_effect_keys.h" />
     <ClInclude Include="verify\object_glb.h" />
@@ -887,6 +898,7 @@
     <ClInclude Include="..\core\module.h" />
     <ClInclude Include="..\core\patch.h" />
     <ClInclude Include="..\model\colour_space.h" />
+    <ClInclude Include="..\model\effect_values.h" />
     <ClInclude Include="..\model\extras.h" />
     <ClInclude Include="..\model\gltf_document.h" />
     <ClInclude Include="..\ped\ped_bones.h" />
@@ -903,6 +915,7 @@
     <ClInclude Include="..\vehicle\vehicle_classes.h" />
     <ClInclude Include="..\vehicle\vehicle_collision.h" />
     <ClInclude Include="..\vehicle\vehicle_tree.h" />
+    <ClInclude Include="..\vehicle\vehicle_effects.h" />
     <ClInclude Include="..\vfs\file_index.h" />
     <ClInclude Include="..\vfs\index_cache.h" />
     <ClInclude Include="..\vfs\layers.h" />
@@ -926,6 +939,7 @@
     <ClInclude Include="..\texture\image_uses.h" />
     <ClInclude Include="..\cutscene\clump_plan.h" />
     <ClInclude Include="..\object\object_tree.h" />
+    <ClInclude Include="..\object\object_effects.h" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="ResourceConverter.rc" />

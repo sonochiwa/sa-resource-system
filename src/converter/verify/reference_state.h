@@ -22,4 +22,7 @@ void BuildReferenceState(const convert::SourceModel& model,
                          const convert::TextureDictionary& modelTextures, ModelState& state,
                          std::vector<std::string>& explanations);
 
+// The state of a light 2dfx entry, from a DFF or from the loader's stream.
+LightState DescribeLight(const formats::Vec3& position, const formats::LightEffect& light);
+
 }

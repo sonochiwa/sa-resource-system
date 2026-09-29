@@ -945,13 +945,13 @@ position, and the node's own rotation and scale do not turn or scale them
 
 | Type | Node | Fields |
 | --- | --- | --- |
-| light | a node with a `KHR_lights_punctual` point or spot light and `corona` | colour = the light colour (linear); `coronaTexture`, `shadowTexture`, `coronaFarClip`, `pointLightRange`, `coronaSize`, `shadowSize`, `shadowIntensity`, `shadowZDistance`, `flash`, `reflection`, `flare`, `fogType`, `flags`, `direction`, `alpha` |
+| light | a node with a `KHR_lights_punctual` point or spot light and `corona` | colour = the light colour (linear); `coronaTexture`, `shadowTexture`, `coronaFarClip`, `pointLightRange`, `coronaSize`, `shadowSize`, `shadowIntensity`, `shadowZDistance`, `flash`, `reflection`, `flare`, `fogType`, `flags`, `legacyFlags`, `direction`, `alpha` |
 | particle | `effect.type: particle` | `fx`: effect system name from effects.fxp |
 | attractor | `effect.type: attractor` | ped attractor: `attractor`, `queueDir`, `useDir`, `forwardDir`, `script`, `probability`, `flags` |
 | sunGlare | `effect.type: sunGlare` | sun glint point |
 | interior | `effect.type: interior` | procedural interior: `interior`, sizes, doors, windows, no-go areas, `seed`, `status`, `rotation` |
 | enex | `effect.type: enex` | entrance or exit: `name`, `interior`, `enterAngle`, `radius`, `exitPosition`, `exitAngle`, `skyColor`, `timeOn`, `timeOff`, `flags` |
-| roadsign | `effect.type: roadsign` | `size`, `rotation`, `lines` (up to 4), `charsPerLine`, `palette` |
+| roadsign | `effect.type: roadsign` | `size`, `rotation`, `lines` (up to 4), `hiddenLines`, `charsPerLine`, `palette`, `legacyFlags` |
 | triggerPoint | `effect.type: triggerPoint` | `id` (slot machines) |
 | cover | `effect.type: cover` | AI cover point: `direction`, `usage` |
 | escalator | `effect.type: escalator` | `bottom`, `top`, `end`, `direction` |
@@ -964,6 +964,17 @@ position, and the node's own rotation and scale do not turn or scale them
   names come from effects.fxp.
 - A light without `corona` is ignored; a `corona` without a light is an
   error.
+- A value the game stores without a name in the schema (a flash or flare
+  pattern, cover usage, escalator direction, attractor or interior type) is
+  written as its integer; flag bits without a name are `legacyFlags`. Both
+  reach the game unchanged.
+- Optional parts of the game's own entries stay optional: a light without
+  `direction` and an `enex` without `timeOn` and `timeOff` are written in
+  the shorter forms vanilla files use, which the game reads as direction
+  [0, 0, 1] and hours 0-24.
+- `lines` are the lines a road sign shows. Its four line slots store text
+  past them too, which the game never draws: `hiddenLines` keeps it, and
+  without it those slots hold underscores, as in the vanilla files.
 
 ## 11. Collision
 

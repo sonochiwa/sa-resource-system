@@ -47,12 +47,18 @@ def properties(node):
 
 
 def enum_values(node):
-    """The allowed values of an enum or const property, or None."""
+    """The allowed values of an enum or const property, or None. A property
+    that also takes a stored integer without a name (anyOf) offers its names;
+    such an integer shows as not set until a name replaces it."""
     node = resolve(node)
     if "enum" in node:
         return list(node["enum"])
     if "const" in node:
         return [node["const"]]
+    for option in node.get("anyOf", []):
+        option = resolve(option)
+        if "enum" in option:
+            return list(option["enum"])
     return None
 
 

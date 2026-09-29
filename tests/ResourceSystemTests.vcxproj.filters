@@ -43,9 +43,6 @@
     <Filter Include="src\converter\validate">
       <UniqueIdentifier>{8E1D4B72-9C35-4A6F-B2E0-1D7F3A9C5B48}</UniqueIdentifier>
     </Filter>
-    <Filter Include="src\converter\gltf">
-      <UniqueIdentifier>{7B3E9A52-1C84-4D6F-A2B9-5E0C8D4F1A63}</UniqueIdentifier>
-    </Filter>
     <Filter Include="src\vehicle">
       <UniqueIdentifier>{5C9E3A18-7D24-4B6F-8E1A-2F4D6B8C0A97}</UniqueIdentifier>
     </Filter>
@@ -73,12 +70,16 @@
     <Filter Include="src\object">
       <UniqueIdentifier>{C4A71E38-9B25-4F63-8D0A-3E6B2C9F7D15}</UniqueIdentifier>
     </Filter>
+    <Filter Include="src\converter\formats">
+      <UniqueIdentifier>{D77D7EE1-5F2B-42BD-875F-C4B12F3D81D7}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="anim_tests.cpp" />
     <ClCompile Include="audit_tests.cpp" />
     <ClCompile Include="collision_tests.cpp" />
     <ClCompile Include="data_tests.cpp" />
+    <ClCompile Include="effect_tests.cpp" />
     <ClCompile Include="clothes_tests.cpp" />
     <ClCompile Include="model_tests.cpp" />
     <ClCompile Include="ResourceSystemTests.cpp" />
@@ -150,6 +151,9 @@
       <Filter>src\converter\validate</Filter>
     </ClCompile>
     <ClCompile Include="..\src\model\colour_space.cpp">
+      <Filter>src\model</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\model\effect_values.cpp">
       <Filter>src\model</Filter>
     </ClCompile>
     <ClCompile Include="..\src\model\extras.cpp">
@@ -350,12 +354,27 @@
     </ClCompile>
     <ClCompile Include="..\src\model\rigid_frames.cpp">
       <Filter>src\model</Filter>
+    <ClCompile Include="..\src\converter\convert\object_effects.cpp">
+      <Filter>src\converter\convert</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\converter\convert\effect_builder.cpp">
+      <Filter>src\converter\convert</Filter>
+    </ClCompile>
     </ClCompile>
     <ClCompile Include="..\src\converter\convert\transform.cpp">
       <Filter>src\converter\convert</Filter>
     </ClCompile>
     <ClCompile Include="..\src\converter\gltf\gltf_document.cpp">
       <Filter>src\converter\gltf</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\converter\formats\byte_reader.cpp">
+      <Filter>src\converter\formats</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\converter\formats\effect2d.cpp">
+      <Filter>src\converter\formats</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\object\object_effects.cpp">
+      <Filter>src\object</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -375,6 +394,7 @@
     <ClInclude Include="audit_tests.h" />
     <ClInclude Include="collision_tests.h" />
     <ClInclude Include="data_tests.h" />
+    <ClInclude Include="effect_tests.h" />
     <ClInclude Include="clothes_tests.h" />
     <ClInclude Include="frame_tests.h" />
     <ClInclude Include="ped_tests.h" />

@@ -262,7 +262,8 @@ std::vector<std::string> LightKeys(const std::vector<LightState>& lights) {
         }
         for (int value : {light.shadowIntensity, light.shadowZDistance, light.flash,
                           static_cast<int>(light.reflection), light.flare, light.flags,
-                          light.direction[0], light.direction[1], light.direction[2]}) {
+                          static_cast<int>(light.hasDirection), light.direction[0],
+                          light.direction[1], light.direction[2]}) {
             key += " " + std::to_string(value);
         }
         keys.push_back(key);

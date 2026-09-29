@@ -4,44 +4,19 @@
 #include "converter/convert/colour_space.h"
 #include "converter/convert/surface_names.h"
 #include "converter/gltf/glb_reader.h"
+#include "converter/verify/loader_effects.h"
+#include "converter/verify/reference_state.h"
 
 #pragma warning(push, 3)
 #include <cgltf.h>
 #pragma warning(pop)
 
 #include <cmath>
+#include <variant>
 
 namespace verify {
 
 namespace {
-
-constexpr const char* kFlashNames[] = {
-    "constant", "random",   "randomWhenWet", "anim4x",  "anim2x",  "anim1x",  "unknown6",
-    "trafficLight", "trainCrossing", "bridge", "onlyRain", "on5Off5", "on6Off4", "on4Off6",
-};
-constexpr const char* kFlareNames[] = {"none", "sun", "headlights"};
-
-struct NamedBit {
-    int bit;
-    const char* name;
-};
-
-constexpr NamedBit kLightFlags[] = {
-    {0x0001, "checkObstacles"}, {0x0008, "noCorona"},  {0x0010, "onlyLongDistance"},
-    {0x0020, "atDay"},          {0x0040, "atNight"},   {0x0080, "blink1"},
-    {0x0100, "onlyFromBelow"},  {0x0200, "blink2"},    {0x0400, "updateHeightAboveGround"},
-    {0x0800, "checkDirection"}, {0x1000, "blink3"},
-};
-
-template <size_t Count>
-int IndexOf(const char* const (&names)[Count], const std::string& value) {
-    for (size_t i = 0; i < Count; ++i) {
-        if (value == names[i]) {
-            return static_cast<int>(i);
-        }
-    }
-    return 0;
-}
 
 std::array<float, 3> Origin(const convert::Matrix4& toRoot) {
     const convert::Vec3d point = convert::TransformPoint(toRoot, {});
@@ -188,45 +163,19 @@ void ReadCollisionBounds(const JsonValue& root, CollisionState& state) {
     state.sphereRadius = static_cast<float>(bounds->NumberOr("radius", 0.0));
 }
 
-void ReadLightNode(const cgltf_node* node, const JsonValue& corona,
-                   const convert::Matrix4& toRoot, std::vector<LightState>& lights,
-                   std::vector<std::string>& problems) {
+void ReadLightNode(const cgltf_node* node, const convert::Matrix4& toRoot,
+                   std::vector<LightState>& lights, std::vector<std::string>& problems) {
     if (node->light == nullptr) {
         problems.push_back("corona node without a KHR_lights_punctual light");
         return;
     }
-    LightState light;
-    light.position = Origin(toRoot);
-    for (size_t c = 0; c < 3; ++c) {
-        light.colour[c] = convert::ToSrgb8(node->light->color[c]);
+    formats::Effect2d effect;
+    std::string error;
+    if (!VehicleLoaderLight(node, Origin(toRoot), effect, error)) {
+        problems.push_back(error);
+        return;
     }
-    light.colour[3] = static_cast<uint8_t>(corona.NumberOr("alpha", 255));
-    light.coronaTexture = corona.StringOr("coronaTexture", "");
-    light.shadowTexture = corona.StringOr("shadowTexture", "");
-    light.distances = {static_cast<float>(corona.NumberOr("coronaFarClip", 0)),
-                       static_cast<float>(corona.NumberOr("pointLightRange", 0)),
-                       static_cast<float>(corona.NumberOr("coronaSize", 0)),
-                       static_cast<float>(corona.NumberOr("shadowSize", 0))};
-    light.shadowIntensity = static_cast<int>(corona.NumberOr("shadowIntensity", 0));
-    light.shadowZDistance = static_cast<int>(corona.NumberOr("shadowZDistance", 0));
-    light.flash = IndexOf(kFlashNames, corona.StringOr("flash", "constant"));
-    light.reflection = corona.BoolOr("reflection", false);
-    light.flare = IndexOf(kFlareNames, corona.StringOr("flare", "none"));
-    light.flags = static_cast<int>(corona.NumberOr("fogType", 0)) << 1;
-    if (const JsonValue* flags = corona.Find("flags")) {
-        for (const JsonValue& flag : flags->items) {
-            for (const NamedBit& bit : kLightFlags) {
-                light.flags |= flag.text == bit.name ? bit.bit : 0;
-            }
-        }
-    }
-    const std::array<float, 3> direction = ReadVec3(corona.Find("direction"));
-    const bool hasDirection = corona.Find("direction") != nullptr;
-    for (size_t c = 0; c < 3; ++c) {
-        light.direction[c] = hasDirection ? static_cast<int>(std::lround(direction[c] * 100.0f))
-                                          : (c == 2 ? 100 : 0);
-    }
-    lights.push_back(light);
+    lights.push_back(DescribeLight(effect.position, std::get<formats::LightEffect>(effect.data)));
 }
 
 }
