@@ -277,6 +277,7 @@ void DumpObjectModel(int32_t modelId, const char* source) {
     core::Log("model type=%u txd=%d", type, game::ModelTxdIndex(modelInfo));
     if (type == game::kModelInfoTypeClump || type == game::kModelInfoTypeWeapon) {
         Emit(FrameBlock(static_cast<game::RwFrame*>(object->object.parent)));
+        Emit(ClumpAtomicOrder(object));
         Emit(ClumpAtomicLines(object));
     } else {
         auto* atomic = reinterpret_cast<game::RpAtomic*>(object);

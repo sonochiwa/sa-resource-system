@@ -17,4 +17,8 @@ Lines FrameBlock(game::RwFrame* root);
 // outside the frame tree (vehicle extras).
 Lines DetachedAtomicBlock(const game::RpAtomic* atomic);
 
+// "clump atomics <frame>,...": the frame of each atomic in the order of the
+// clump's atomic list, which RpClumpRender and RpClumpForAllAtomics follow.
+Lines ClumpAtomicOrder(const game::RpClump* clump);
+
 }  // namespace autotest

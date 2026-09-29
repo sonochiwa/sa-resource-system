@@ -128,6 +128,7 @@ void DumpVehicleModel(int32_t modelId, const char* source) {
     }
     core::Log("source %s", source);
     Emit(FrameBlock(static_cast<game::RwFrame*>(clump->object.parent)));
+    Emit(ClumpAtomicOrder(clump));
     Emit(StructureLines(modelInfo));
     Emit(ColourLines(modelInfo));
     Emit(EffectLines(modelInfo));

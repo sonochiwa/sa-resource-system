@@ -183,6 +183,7 @@ void DumpPedModel(int32_t modelId, const char* source) {
     core::Log("source %s", source);
     auto* root = static_cast<game::RwFrame*>(clump->object.parent);
     Emit(FrameBlock(root));
+    Emit(ClumpAtomicOrder(clump));
     Lines bones;
     CollectBones(root, bones);
     std::sort(bones.begin(), bones.end());

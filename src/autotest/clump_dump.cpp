@@ -279,4 +279,22 @@ Lines DetachedAtomicBlock(const game::RpAtomic* atomic) {
     return lines;
 }
 
+Lines ClumpAtomicOrder(const game::RpClump* clump) {
+    constexpr size_t kPerLine = 40;
+    Lines lines;
+    size_t onLine = 0;
+    const game::RwLLLink* end = &clump->atomicList.link;
+    for (const game::RwLLLink* link = end->next; link != end; link = link->next) {
+        const auto* atomic = reinterpret_cast<const game::RpAtomic*>(
+            reinterpret_cast<const uint8_t*>(link) - offsetof(game::RpAtomic, inClumpLink));
+        const auto* frame = static_cast<const game::RwFrame*>(atomic->object.parent);
+        if (lines.empty() || onLine == kPerLine) {
+            lines.push_back("clump atomics ");
+            onLine = 0;
+        }
+        lines.back() += std::string(onLine++ ? "," : "") + (frame ? game::FrameName(frame) : "-");
+    }
+    return lines.empty() ? Lines{"clump atomics none"} : lines;
+}
+
 }  // namespace autotest
