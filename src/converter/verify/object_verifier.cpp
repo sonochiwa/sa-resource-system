@@ -72,8 +72,8 @@ void CheckPath(const convert::ObjectContext& context, const char* key, const std
 }
 
 void CheckManifest(const convert::ObjectContext& context,
-                   const convert::ModelDefinition& definition, const convert::SourceModel& model,
-                   const JsonValue& manifest, CompareReport& report) {
+                   const convert::ModelDefinition& definition, const JsonValue& manifest,
+                   CompareReport& report) {
     const auto differ = [&](const std::string& what) {
         report.differences.push_back("asset.json " + what);
     };
@@ -92,24 +92,18 @@ void CheckManifest(const convert::ObjectContext& context,
                       definition.drawDistance) {
         differ("drawDistance differs from the IDE value");
     }
-    uint32_t flags = definition.flags;
     const bool atomic = definition.kind == convert::ObjectKind::Object ||
                         definition.kind == convert::ObjectKind::TimedObject;
-    if (atomic && (flags & convert::kIdeFlagDamageable) != 0 &&
-        convert::SelectAtomics(model).damaged < 0) {
-        flags &= ~convert::kIdeFlagDamageable;
-        report.explained.push_back("IDE damageable flag without a _dam atomic: not in the "
-                                   "manifest (format.md 12.1)");
-    }
-    uint32_t dropped = 0;
-    const std::vector<std::string> expected = convert::ObjectFlagNames(definition, flags, dropped);
+    uint32_t unnamed = 0;
+    const std::vector<std::string> expected =
+        convert::ObjectFlagNames(definition, definition.flags, unnamed);
     const std::set<std::string> expectedSet(expected.begin(), expected.end());
     if (NameSet(manifest.Find("flags")) != expectedSet) {
         differ("flags differ from the IDE flags");
     }
-    if (dropped != 0) {
-        report.explained.push_back("IDE flag bits " + FormatHex(dropped, 8) +
-                                   " have no reader for this model type");
+    if (static_cast<uint32_t>(manifest.NumberOr("legacyFlags", 0)) != unnamed) {
+        differ("legacyFlags differ from the IDE flag bits without a name " +
+               FormatHex(unnamed, 8));
     }
     if (definition.kind == convert::ObjectKind::TimedObject &&
         (manifest.NumberOr("timeOn", -1) != definition.timeOn ||
@@ -205,7 +199,7 @@ bool VerifyObject(convert::ObjectContext& context, const convert::ModelDefinitio
         return false;
     }
     if (skinned) {
-        CheckManifest(context, definition, model, manifest, report);
+        CheckManifest(context, definition, manifest, report);
         Print(report, problems, detailed);
         result.differences += report.differences.size();
         result.explained += report.explained.size();
@@ -221,7 +215,7 @@ bool VerifyObject(convert::ObjectContext& context, const convert::ModelDefinitio
     CompareLines("breakable", reference.breakables, converted.breakables, false, report);
     CompareLines("UV animation", reference.uvAnimations, converted.uvAnimations, false, report);
     CompareLines("tag layer", reference.tagLayers, converted.tagLayers, false, report);
-    CheckManifest(context, definition, model, manifest, report);
+    CheckManifest(context, definition, manifest, report);
     Print(report, problems, detailed);
     result.differences += report.differences.size();
     result.explained += report.explained.size();

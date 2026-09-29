@@ -121,8 +121,10 @@ void CheckObject(const GlbCheck& glb, bool worldObject) {
     }
     const bool damageable = HasFlag(glb, "damageable");
     if (damageable && damaged == 0) {
-        glb.Out().Error(glb.File(), "flag damageable without a mesh with state damaged",
-                        "add the damaged mesh (state damaged) or remove the flag");
+        glb.Out().Warning(glb.File(),
+                          "flag damageable without a mesh with state damaged: the model has no "
+                          "damaged version, so the game draws nothing once it is damaged",
+                          "add the damaged mesh (state damaged) or remove the flag");
     }
     if (!damageable && damaged > 0) {
         glb.Out().Warning(glb.File(), "damaged meshes without the damageable flag are ignored",

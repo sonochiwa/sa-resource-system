@@ -153,10 +153,10 @@ key, its range and the vanilla values; this section gives the overview.
 | `vehicle` | `vehicleType`, `gameName`, `vehicleClass`, `frequency`, `animationBlock`, `legacyFlags`, `extraRules`, `wheels`, `colors`, `upgrades` (7.4), `handling` (7.7) |
 | `ped` | `pedType`, `statType`, `animGroup`, `carsCanDrive`, `flags`, `animationBlock`, `radio`, `voice`; `loadedByName` for special characters (9.3) |
 | `weapon` | `drawDistance`, `animationBlock` |
-| `object` | `drawDistance`, `flags` |
-| `upgrade` | `drawDistance`, `flags`, `slot`, `vehicles`, `linkedUpgrade`, `wheelSets`, `shop` (7.4) |
-| `timedObject` | `drawDistance`, `flags`, `timeOn`, `timeOff` |
-| `animatedObject` | `drawDistance`, `flags`, `animationBlock` |
+| `object` | `drawDistance`, `flags`, `legacyFlags` |
+| `upgrade` | `drawDistance`, `flags`, `legacyFlags`, `slot`, `vehicles`, `linkedUpgrade`, `wheelSets`, `shop` (7.4) |
+| `timedObject` | `drawDistance`, `flags`, `legacyFlags`, `timeOn`, `timeOff` |
+| `animatedObject` | `drawDistance`, `flags`, `legacyFlags`, `animationBlock` |
 | `clump` | `loadedByName` for cutscene models (9.3) |
 | `clothing` | `clothes` (informative) |
 | `animationLibrary` | `preload`, `cutscene` |
@@ -164,6 +164,12 @@ key, its range and the vanilla values; this section gives the overview.
 
 Informative keys the game does not use: `lod`, `timePair`, `animation`,
 `race`, `clothes`.
+
+`flags` names the IDE flag bits the model type reads; `legacyFlags` holds
+the other bits of the IDE flags column as one integer (a bit the type reads
+without a known meaning, such as 0x20 of animated objects, or one no loader
+reads), so the game gets the IDE value unchanged. `drawDistance` takes any
+value the IDE holds.
 
 Example (`vehicles/infernus/asset.json`, shortened):
 
@@ -708,13 +714,17 @@ ignored.
 | `envMap.mode` | `wave` or `camera` reflection shine. |
 
 - Paintjobs are `KHR_materials_variants`: every variant of a vehicle glb is a
-  paintjob, in variant order, at most 4. Each variant maps the `remap: true`
-  material to a copy whose base colour texture is the paintjob texture. The
-  default (no variant) is the unpainted look. In Blender, enable the add-on
-  preference "KHR_materials_variants" UI (the Resource System add-on does it).
+  paintjob, in variant order, at most 4 (the game holds four). Each variant
+  maps the `remap: true` material to a copy whose base colour texture is the
+  paintjob texture. The default (no variant) is the unpainted look. In
+  Blender, enable the add-on preference "KHR_materials_variants" UI (the
+  Resource System add-on does it). A vanilla paintjob TXD gives its variant
+  the one texture the game applies, the last of the file; the converter
+  drops the others and paintjob TXDs past the fourth (note).
 - Colour combinations are `asset.json` `colors`: each entry 2 or 4 palette
   indices (0-255) into the `col` table of `data/carcols.dat`; the game uses
-  the first 8.
+  the first 8. carcols.dat stores each index as a byte, so the converter
+  writes an index outside 0-255 as its low byte (note).
 
 ### 7.6 Vehicle rules the validator checks
 
@@ -886,7 +896,8 @@ body per vertex, so an item is three meshes with the same vertices.
   node at or above it that sets `state` says `damaged` (5.3), so `state: ok`
   below a damaged node puts a mesh back into the model. The model needs at
   least one mesh that is not damaged. The damaged model needs the IDE flag
-  `damageable` in `flags`, and that flag needs a damaged mesh.
+  `damageable` in `flags`; without damaged meshes that flag makes a damage
+  model with nothing to draw once damaged, as in the game (warning).
 - `role: breakable` meshes are the fragments of breakable objects (glass,
   fences); they are not drawn as part of the model.
 - A `tagLayer` material is the spray tag layer of tag objects.
@@ -900,7 +911,6 @@ body per vertex, so an item is three meshes with the same vertices.
   `textureDictionary` share one dictionary built from all of them. When the
   name is a vehicle's or ped's model, the dictionary is that model's own,
   with the objects' textures added after its own (7.4).
-- `drawDistance` is at least 4.
 
 ### 9.3 Named models and cutscene models
 

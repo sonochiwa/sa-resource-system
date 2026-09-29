@@ -11,7 +11,6 @@ namespace convert {
 namespace {
 
 constexpr int kFormatVersion = 1;
-constexpr float kMinDrawDistance = 4.0f;
 // veh_mods.ide: the vehicle upgrade parts (format.md 2.2).
 constexpr const char* kUpgradeArea = "veh_mods";
 
@@ -130,7 +129,7 @@ std::string ObjectAssetPath(const ModelDefinition& definition) {
 }
 
 std::vector<std::string> ObjectFlagNames(const ModelDefinition& definition, uint32_t flags,
-                                         uint32_t& dropped) {
+                                         uint32_t& unnamed) {
     const bool atomic = definition.kind == ObjectKind::Object ||
                         definition.kind == ObjectKind::TimedObject;
     std::vector<std::string> names;
@@ -144,7 +143,7 @@ std::vector<std::string> ObjectFlagNames(const ModelDefinition& definition, uint
             names.push_back(flag.name);
         }
     }
-    dropped = flags & ~known;
+    unnamed = flags & ~known;
     return names;
 }
 
@@ -162,28 +161,21 @@ std::string BuildObjectManifest(const ModelDefinition& definition, uint32_t flag
         json.StringField("modelName", definition.name);
     }
     if (definition.kind != ObjectKind::Clump) {
-        // The IDE loaders read a draw distance below 4 as the mesh count of the
-        // legacy form, so the registry rejects such values.
-        float drawDistance = definition.drawDistance;
-        if (drawDistance < kMinDrawDistance) {
-            notes.push_back("draw distance " + std::to_string(drawDistance) +
-                            " is below 4; written as 4");
-            drawDistance = kMinDrawDistance;
-        }
-        json.FloatField("drawDistance", drawDistance);
+        json.FloatField("drawDistance", definition.drawDistance);
     }
     if (definition.legacyForm) {
-        notes.push_back("IDE line in the legacy mesh-count form; later draw distances dropped");
+        notes.push_back("IDE line in the mesh-count form; its second and third draw distances "
+                        "are dropped: CFileLoader::LoadObject (0x5B3C60) and LoadTimeObject "
+                        "(0x5B3DE0) read them into unused locals");
     }
     const bool hasFlags = definition.kind == ObjectKind::Object ||
                           definition.kind == ObjectKind::TimedObject ||
                           definition.kind == ObjectKind::AnimatedObject;
     if (hasFlags) {
-        uint32_t dropped = 0;
-        WriteFlags(json, ObjectFlagNames(definition, flags, dropped));
-        if (dropped != 0) {
-            notes.push_back("IDE flag bits " + FormatHex(dropped, 8) +
-                            " have no reader for this model type or no name; dropped");
+        uint32_t unnamed = 0;
+        WriteFlags(json, ObjectFlagNames(definition, flags, unnamed));
+        if (unnamed != 0) {
+            json.UIntField("legacyFlags", unnamed);
         }
     }
     if (definition.kind == ObjectKind::TimedObject) {

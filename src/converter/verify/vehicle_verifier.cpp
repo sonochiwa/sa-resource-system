@@ -21,7 +21,7 @@ namespace verify {
 
 namespace {
 
-// CVehicleModelInfo::m_anRemapTxds holds four paintjobs.
+// CVehicleModelInfo::m_anRemapTxds holds four paintjobs (AddRemap, 0x4C86D0).
 constexpr size_t kMaxPaintjobs = 4;
 
 // The class the loader reads: asset.json vehicleType.
@@ -74,8 +74,10 @@ bool BuildReference(convert::GameFiles& files, LibrwSession& session,
             !convert::LoadTextureDictionary(session, bytes, txdName, paintjob, error)) {
             return false;
         }
+        // CVehicle::SetRemap applies GetFirstTexture (0x734940): the last
+        // texture of the file.
         if (!paintjob.textures.empty() && state.paintjobs.size() < kMaxPaintjobs) {
-            const convert::TextureImage& image = paintjob.textures.front();
+            const convert::TextureImage& image = paintjob.textures.back();
             state.paintjobs.push_back(DescribeTexture(image));
         }
     }

@@ -189,6 +189,10 @@ void TestEmbeddedSchemas() {
     Check(Issues(schemas.asset, "#", R"j({"formatVersion":1,"type":"object","drawDistance":50,
         "textures":{"icon":{"compression":"none"}},"modelName":"CJ_BIN_(L0)"})j").empty(),
           "loose texture settings and modelName on an object");
+    Check(Issues(schemas.asset, "#", R"({"formatVersion":1,"type":"animatedObject",
+        "drawDistance":2.5,"animationBlock":null,"flags":["drawLast"],"legacyFlags":32})")
+              .empty(),
+          "a draw distance below 4 and legacyFlags on an animated object");
     const auto dummy = Issues(schemas.extras, "#/$defs/node", R"({"role":"dummy"})");
     Check(Has(dummy, "", "missing required key \"dummy\""), "dummy role needs dummy" +
                                                                 Dump(dummy));

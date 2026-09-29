@@ -282,13 +282,6 @@ bool ConvertObject(ObjectContext& context, const ModelDefinition& definition,
     if (!built) {
         return false;
     }
-    uint32_t flags = definition.flags;
-    if (IsAtomicKind(definition.kind) && (flags & kIdeFlagDamageable) != 0 &&
-        SelectAtomics(source).damaged < 0) {
-        flags &= ~kIdeFlagDamageable;
-        result.notes.push_back("damageable flag dropped: the glb has no damaged mesh "
-                               "(format.md 12.1)");
-    }
     const ModelDefinition* partner = definition.otherTimeModel >= 0
                                          ? context.catalog.ById(definition.otherTimeModel)
                                          : nullptr;
@@ -308,7 +301,7 @@ bool ConvertObject(ObjectContext& context, const ModelDefinition& definition,
     result.looseTextures = hud.size();
     const UpgradeInfo upgrade = context.upgrades.Info(definition.lower);
     const std::string manifest = BuildObjectManifest(
-        definition, flags,
+        definition, definition.flags,
         IsConverted(context, partner) ? ObjectAssetPath(*partner) : std::string(),
         IsConverted(context, lod) ? ObjectAssetPath(*lod) : std::string(), hud,
         IsUpgradePart(definition) ? &upgrade : nullptr, result.notes);

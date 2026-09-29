@@ -52,9 +52,15 @@
       "maximum": 19999
     },
     "drawDistance": {
-      "description": "Distance in metres from the camera beyond which the model is not drawn (IDE draw distance). The engine loads models with a value below 4 through the legacy multi-mesh IDE form; the converter never writes such values.",
+      "description": "Distance in metres from the camera beyond which the model is not drawn (IDE draw distance), any value the IDE holds. For objects and timed objects the loader writes a value below 4 in the IDE mesh-count form, the one CFileLoader::LoadObject reads such values from.",
       "type": "number",
-      "exclusiveMinimum": 0
+      "minimum": 0
+    },
+    "legacyFlags": {
+      "description": "IDE flag bits that no name of flags covers for the model type, as the raw integer; the loader ORs them into the flags column unchanged. Vanilla: 0x20 on animated objects (read by SetClumpModelInfoFlags, effect unknown) and bits without a reader. Default 0.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4294967295
     },
     "assetPath": {
       "description": "Logical asset path: lowercase or mixed-case ASCII segments of A-Z a-z 0-9 _ - . separated by '/', no leading or trailing '/', no empty, '.' or '..' segments. Compared case-insensitively. Example: vehicles/infernus.",
@@ -68,11 +74,11 @@
       "pattern": "^[A-Za-z0-9_]+$"
     },
     "baseFlag": {
-      "description": "Render flags every model type reads (SetBaseModelInfoFlags). drawLast = IDE 0x4 (drawn after opaque geometry), additive = 0x8 (additive blending), noZBufferWrite = 0x40, dontReceiveShadows = 0x80 (no static shadows cast onto it), disableBackfaceCulling = 0x200000.",
+      "description": "Render flags every model type reads (SetBaseModelInfoFlags). drawLast = IDE 0x4 (drawn after opaque geometry), additive = 0x8 (additive blending), noZBufferWrite = 0x40, dontReceiveShadows = 0x80 (no static shadows cast onto it), disableBackfaceCulling = 0x200000. Clump models also read 0x20 (SetClumpModelInfoFlags, effect unknown), which legacyFlags keeps.",
       "enum": ["drawLast", "additive", "noZBufferWrite", "dontReceiveShadows", "disableBackfaceCulling"]
     },
     "objectFlag": {
-      "description": "IDE flags read for atomic models (SetAtomicModelInfoFlags). road = 0x1, drawLast = 0x4, additive = 0x8, noZBufferWrite = 0x40, dontReceiveShadows = 0x80, glassType1 = 0x200 and glassType2 = 0x400 (breakable glass), garageDoor = 0x800, damageable = 0x1000 (swaps to the damaged mesh; the glb must contain a mesh with state 'damaged'), tree = 0x2000 and palm = 0x4000 (sway in wind), doesNotCollideWithFlyer = 0x8000, specialUnknown = 0x80000 (special type UNKNOWN), tag = 0x100000 (graffiti tag; one material must set tagLayer), disableBackfaceCulling = 0x200000, breakableStatue = 0x400000. Bits 0x2, 0x10, 0x20, 0x100, 0x10000, 0x20000, 0x40000 have no reader for atomic models and are not represented.",
+      "description": "IDE flags read for atomic models (SetAtomicModelInfoFlags). road = 0x1, drawLast = 0x4, additive = 0x8, noZBufferWrite = 0x40, dontReceiveShadows = 0x80, glassType1 = 0x200 and glassType2 = 0x400 (breakable glass), garageDoor = 0x800, damageable = 0x1000 (a damage model: it swaps to the meshes with state 'damaged' once damaged, and draws nothing then when the glb has none), tree = 0x2000 and palm = 0x4000 (sway in wind), doesNotCollideWithFlyer = 0x8000, specialUnknown = 0x80000 (special type UNKNOWN), tag = 0x100000 (graffiti tag; one material must set tagLayer), disableBackfaceCulling = 0x200000, breakableStatue = 0x400000. Bits 0x2, 0x10, 0x20, 0x100, 0x10000, 0x20000, 0x40000 have no reader for atomic models; legacyFlags keeps them.",
       "enum": ["road", "drawLast", "additive", "noZBufferWrite", "dontReceiveShadows", "glassType1", "glassType2", "garageDoor", "damageable", "tree", "palm", "doesNotCollideWithFlyer", "specialUnknown", "tag", "disableBackfaceCulling", "breakableStatue"]
     },
     "objectProperties": {
@@ -81,6 +87,7 @@
       "properties": {
         "legacyId": { "$ref": "#/$defs/legacyId" },
         "drawDistance": { "$ref": "#/$defs/drawDistance" },
+        "legacyFlags": { "$ref": "#/$defs/legacyFlags" },
         "lod": {
           "description": "Asset path of the low-detail model that IPL instances of this model link to. Written by the converter when every vanilla instance links to the same LOD model. Informational and used for validation and map tools; the IPL lod index stays authoritative at runtime.",
           "$ref": "#/$defs/assetPath"
@@ -402,7 +409,7 @@
         },
         "wheels": { "$ref": "#/$defs/vehicleWheels" },
         "colors": {
-          "description": "carcols.dat car (2 colours) or car4 (4 colours) line: colour combinations, each 2 or 4 palette indices (0-255, a byte as the engine stores it) into the col table of data/carcols.dat, in the order primary, secondary, tertiary, quaternary. All entries have the same length. Any number is kept; the loader uses the first 8 (engine limit) and warns about the rest.",
+          "description": "carcols.dat car (2 colours) or car4 (4 colours) line: colour combinations, each 2 or 4 palette indices (0-255, a byte as the engine stores it; the converter writes an index outside 0-255 as the low byte CVehicleModelInfo::LoadVehicleColours keeps of it) into the col table of data/carcols.dat, in the order primary, secondary, tertiary, quaternary. All entries have the same length. Any number is kept; the loader uses the first 8 (engine limit) and warns about the rest.",
           "type": "array",
           "items": {
             "type": "array",

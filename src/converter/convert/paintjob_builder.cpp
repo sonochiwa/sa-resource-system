@@ -6,10 +6,14 @@ namespace convert {
 
 namespace {
 
-// CVehicleModelInfo::m_anRemapTxds holds four paintjobs.
+// CVehicleModelInfo::m_anRemapTxds holds four paintjobs; AddRemap (0x4C86D0)
+// writes a fifth past the array.
 constexpr size_t kMaxPaintjobs = 4;
 
-bool LoadFirstTexture(GameFiles& files, LibrwSession& session, const std::string& txd,
+// The texture CVehicle::SetRemap takes with GetFirstTexture (0x734940): the
+// head of the dictionary's texture list, where RwTexDictionaryAddTexture
+// puts each texture the stream reads, so the last one in the file.
+bool LoadRemapTexture(GameFiles& files, LibrwSession& session, const std::string& txd,
                       TextureImage& texture, std::vector<std::string>& notes,
                       std::string& error) {
     std::vector<uint8_t> bytes;
@@ -23,9 +27,11 @@ bool LoadFirstTexture(GameFiles& files, LibrwSession& session, const std::string
         return false;
     }
     if (dictionary.textures.size() > 1) {
-        notes.push_back(txd + ".txd: textures after the first are unused by the engine; dropped");
+        notes.push_back(txd + ".txd: " + std::to_string(dictionary.textures.size() - 1) +
+                        " textures dropped; the engine applies only the last one of the file "
+                        "(GetFirstTexture, 0x734940)");
     }
-    texture = dictionary.textures.front();
+    texture = dictionary.textures.back();
     return true;
 }
 
@@ -57,11 +63,13 @@ bool BuildPaintjobs(GameFiles& files, LibrwSession& session, const std::string& 
     }
     for (size_t k = 0; k < txds.size(); ++k) {
         if (k == kMaxPaintjobs) {
-            notes.push_back("paintjob TXDs after the fourth are unused by the engine; dropped");
+            notes.push_back(std::to_string(txds.size() - k) +
+                            " paintjob TXDs after the fourth dropped; the engine holds four "
+                            "(CVehicleModelInfo::AddRemap, 0x4C86D0)");
             break;
         }
         TextureImage paintjob;
-        if (!LoadFirstTexture(files, session, txds[k], paintjob, notes, error)) {
+        if (!LoadRemapTexture(files, session, txds[k], paintjob, notes, error)) {
             return false;
         }
         const int variant = static_cast<int>(document.variants.size());

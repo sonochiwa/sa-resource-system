@@ -5,8 +5,8 @@
 #include "converter/convert/loose_textures.h"
 #include "converter/json_writer.h"
 
-#include <algorithm>
 #include <set>
+#include <utility>
 
 namespace convert {
 
@@ -16,7 +16,7 @@ constexpr uint32_t kNoExtra = 0xF;
 constexpr const char* kUpgradePathPrefix = "vehicles/upgrades/";
 // carcols.dat colour indices are bytes; the palette holds 128 of them and
 // the engine reads eight combinations, but the format keeps them all.
-constexpr int kMaxColourIndex = 255;
+constexpr int kMaxColourIndex = 0xFF;
 
 struct ClassMapping {
     const char* ide;
@@ -107,19 +107,23 @@ bool WriteWheels(JsonWriter& json, const VehicleDefinition& vehicle, VehicleClas
     return true;
 }
 
-// Every combination with byte indices is kept; the loader uses the first eight.
+// Every combination is kept; the loader uses the first eight. An index
+// outside 0-255 is written as the byte the engine keeps of it:
+// CVehicleModelInfo::LoadVehicleColours (0x5B6890) reads it with %d and
+// stores it in a uint8 array.
 std::vector<std::vector<int>> UsableColors(const VehicleDefinition& vehicle,
                                            std::vector<std::string>& notes) {
     std::vector<std::vector<int>> colors;
-    for (const std::vector<int>& combination : vehicle.colors) {
-        const bool bytes = std::all_of(combination.begin(), combination.end(), [](int colour) {
-            return colour >= 0 && colour <= kMaxColourIndex;
-        });
-        if (bytes) {
-            colors.push_back(combination);
-        } else {
-            notes.push_back("carcols.dat colour combination outside 0-255 dropped");
+    for (std::vector<int> combination : vehicle.colors) {
+        for (int& colour : combination) {
+            if (colour < 0 || colour > kMaxColourIndex) {
+                notes.push_back("carcols.dat colour index " + std::to_string(colour) +
+                                " written as the byte the engine stores, " +
+                                std::to_string(colour & kMaxColourIndex));
+                colour &= kMaxColourIndex;
+            }
         }
+        colors.push_back(std::move(combination));
     }
     return colors;
 }

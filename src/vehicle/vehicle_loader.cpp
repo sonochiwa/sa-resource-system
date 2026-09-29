@@ -26,8 +26,9 @@
 namespace vehicle {
 namespace {
 
-// Palette indices are bytes; the engine keeps eight combinations.
-constexpr int kMaxPaletteIndex = 255;
+// Palette indices are bytes, stored as LoadVehicleColours (0x5B6890) stores
+// the carcols.dat value; the engine keeps eight combinations.
+constexpr int kMaxPaletteIndex = 0xFF;
 
 std::set<int32_t> g_loadedFromAsset;
 
@@ -60,8 +61,7 @@ void ApplyColours(const vfs::VehicleAsset& asset, void* modelInfo) {
     for (size_t i = 0; i < count; ++i) {
         const std::vector<int>& colours = asset.colors[i];
         for (size_t slot = 0; slot < colours.size() && slot < 4; ++slot) {
-            combinations[i][slot] =
-                static_cast<uint8_t>(std::clamp(colours[slot], 0, kMaxPaletteIndex));
+            combinations[i][slot] = static_cast<uint8_t>(colours[slot] & kMaxPaletteIndex);
         }
     }
     game::SetVehicleColours(modelInfo, combinations, count);

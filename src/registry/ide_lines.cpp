@@ -39,32 +39,40 @@ constexpr NamedBit kBaseFlags[] = {
     {"disableBackfaceCulling", 0x200000},
 };
 
-// IDE loaders take a draw distance below 4 for the legacy multi-mesh form.
-constexpr double kMinDrawDistance = 4.0;
+// CFileLoader::LoadObject (0x5B3C60) and LoadTimeObject (0x5B3DE0) read a
+// draw distance below 4 in the short form as the mesh count of the
+// mesh-count form, so such a distance goes into that form with one mesh.
+constexpr double kShortFormMinimum = 4.0;
 
-bool DrawDistance(const core::JsonValue& manifest, std::string& column, std::string& error) {
-    double distance = 0.0;
+bool DrawDistance(const core::JsonValue& manifest, double& distance, std::string& column,
+                  std::string& error) {
     if (!RequireNumber(manifest, "drawDistance", distance, error)) {
-        return false;
-    }
-    if (distance < kMinDrawDistance) {
-        error = "drawDistance below 4";
         return false;
     }
     column = FormatNumber(distance);
     return true;
 }
 
-bool ObjectTail(const core::JsonValue& manifest, bool timed, std::string& tail,
-                std::string& error) {
-    std::string distance;
-    uint32_t flags = 0;
-    if (!DrawDistance(manifest, distance, error) ||
-        !NamesToBits(manifest.Find("flags"), kObjectFlags, std::size(kObjectFlags), flags,
-                     error)) {
+// The named bits plus legacyFlags, the bits no name covers, as stored.
+bool FlagColumn(const core::JsonValue& manifest, const NamedBit* table, size_t count,
+                uint32_t& flags, std::string& error) {
+    if (!NamesToBits(manifest.Find("flags"), table, count, flags, error)) {
         return false;
     }
-    tail = distance + " " + std::to_string(flags);
+    flags |= static_cast<uint32_t>(manifest.NumberOr("legacyFlags", 0.0));
+    return true;
+}
+
+bool ObjectTail(const core::JsonValue& manifest, bool timed, std::string& tail,
+                std::string& error) {
+    double distance = 0.0;
+    std::string column;
+    uint32_t flags = 0;
+    if (!DrawDistance(manifest, distance, column, error) ||
+        !FlagColumn(manifest, kObjectFlags, std::size(kObjectFlags), flags, error)) {
+        return false;
+    }
+    tail = (distance < kShortFormMinimum ? "1 " : "") + column + " " + std::to_string(flags);
     if (timed) {
         double on = 0.0;
         double off = 0.0;
@@ -79,13 +87,14 @@ bool ObjectTail(const core::JsonValue& manifest, bool timed, std::string& tail,
 }
 
 bool AnimatedTail(const core::JsonValue& manifest, std::string& tail, std::string& error) {
-    std::string distance;
+    double distance = 0.0;
+    std::string column;
     uint32_t flags = 0;
-    if (!DrawDistance(manifest, distance, error) ||
-        !NamesToBits(manifest.Find("flags"), kBaseFlags, std::size(kBaseFlags), flags, error)) {
+    if (!DrawDistance(manifest, distance, column, error) ||
+        !FlagColumn(manifest, kBaseFlags, std::size(kBaseFlags), flags, error)) {
         return false;
     }
-    tail = AnimationBlockColumn(manifest, "animationBlock") + " " + distance + " " +
+    tail = AnimationBlockColumn(manifest, "animationBlock") + " " + column + " " +
            std::to_string(flags);
     return true;
 }
@@ -93,11 +102,12 @@ bool AnimatedTail(const core::JsonValue& manifest, std::string& tail, std::strin
 // weap: animation block, the unread mesh count 1, draw distance and the
 // unread flags column.
 bool WeaponTail(const core::JsonValue& manifest, std::string& tail, std::string& error) {
-    std::string distance;
-    if (!DrawDistance(manifest, distance, error)) {
+    double distance = 0.0;
+    std::string column;
+    if (!DrawDistance(manifest, distance, column, error)) {
         return false;
     }
-    tail = AnimationBlockColumn(manifest, "animationBlock") + " 1 " + distance + " 0";
+    tail = AnimationBlockColumn(manifest, "animationBlock") + " 1 " + column + " 0";
     return true;
 }
 

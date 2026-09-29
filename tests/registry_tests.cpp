@@ -59,6 +59,24 @@ std::string Tail(const char* manifest, registry::AssetType type) {
     return tail;
 }
 
+// The columns CFileLoader::LoadObject (0x5B3C60) takes from an objs line:
+// the short form unless it reads fewer columns or a distance below 4, then
+// the mesh-count form.
+bool EngineObjectColumns(const std::string& line, float& distance, uint32_t& flags) {
+    int id = 0;
+    char model[24] = {};
+    char txd[24] = {};
+    int read =
+        std::sscanf(line.c_str(), "%d %23s %23s %f %u", &id, model, txd, &distance, &flags);
+    if (read == 5 && distance >= 4.0f) {
+        return true;
+    }
+    int meshes = 0;
+    read = std::sscanf(line.c_str(), "%d %23s %23s %d %f %u", &id, model, txd, &meshes, &distance,
+                       &flags);
+    return read == 6 && meshes == 1;
+}
+
 void TestIdeLines() {
     using registry::AssetType;
     Check(Tail(kInfernus, AssetType::kVehicle) ==
@@ -87,6 +105,30 @@ void TestIdeLines() {
     Check(Tail(R"({"drawDistance":70,"flags":["unknownFlag"]})", AssetType::kObject)
                   .rfind("error:", 0) == 0,
           "an unknown flag is an error");
+    Check(Tail(R"({"drawDistance":70,"flags":["road"],"legacyFlags":65538})",
+               AssetType::kObject) == "70 65539",
+          "legacyFlags join the named bits unchanged");
+    Check(Tail(R"({"drawDistance":90,"flags":["drawLast"],"legacyFlags":32,
+                  "animationBlock":"door"})",
+               AssetType::kAnimatedObject) == "door 90 36",
+          "animated object line keeps bit 0x20 through legacyFlags");
+    const std::string small = Tail(R"({"drawDistance":2.5,"flags":["tree"]})", AssetType::kObject);
+    Check(small == "1 2.5 8192", "a draw distance below 4 uses the mesh-count form: " + small);
+    float distance = 0.0f;
+    uint32_t flags = 0;
+    Check(EngineObjectColumns("1 m t " + small, distance, flags) && distance == 2.5f &&
+              flags == 0x2000,
+          "LoadObject reads the draw distance and flags of the mesh-count form");
+    Check(EngineObjectColumns("1 m t " + Tail(R"({"drawDistance":300})", AssetType::kObject),
+                              distance, flags) &&
+              distance == 300.0f && flags == 0,
+          "LoadObject reads the short form");
+    Check(Tail(R"({"drawDistance":1,"flags":[],"timeOn":20,"timeOff":6})",
+               AssetType::kTimedObject) == "1 1 0 20 6",
+          "timed object below 4 uses the mesh-count form");
+    Check(Tail(R"({"drawDistance":2,"animationBlock":null})", AssetType::kWeapon) ==
+              "null 1 2 0",
+          "weapon lines take any draw distance");
     Check(registry::ComposeIdeLine(411, "infernus", "infernus", "car X") ==
               "411 infernus infernus car X",
           "line composition");
