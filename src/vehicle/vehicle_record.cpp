@@ -34,7 +34,7 @@ bool PlanAtomic(const model::GltfDocument& document, const AtomicPlan& plan,
         if (material) {
             ApplyVehicleConventions(document.Material(material), spec);
         }
-        atomic.matFx = atomic.matFx || spec.envMap.present;
+        atomic.matFx = atomic.matFx || model::NeedsMatFx(spec);
         atomic.geometry.materials.push_back(std::move(spec));
     }
     model::StripGltfLinks(mesh);

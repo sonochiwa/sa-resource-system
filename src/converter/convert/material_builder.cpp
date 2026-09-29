@@ -12,8 +12,10 @@ namespace convert {
 
 namespace {
 
-constexpr uint32_t kSlotEnvMap = 2;
 constexpr uint32_t kSlotNone = 0;
+constexpr uint32_t kSlotBumpMap = 1;
+constexpr uint32_t kSlotEnvMap = 2;
+constexpr uint32_t kSlotDual = 4;
 constexpr uint32_t kSlotUvTransform = 5;
 
 struct Semantics {
@@ -31,12 +33,12 @@ Semantics MaterialSemantics(const SourceMaterial& material) {
     return semantics;
 }
 
-const formats::MaterialEffectSlot* EnvSlot(const SourceMaterial& material) {
+const formats::MaterialEffectSlot* EffectSlot(const SourceMaterial& material, uint32_t type) {
     if (!material.hasEffects) {
         return nullptr;
     }
     for (const formats::MaterialEffectSlot& slot : material.effects.slots) {
-        if (slot.type == kSlotEnvMap) {
+        if (slot.type == type) {
             return &slot;
         }
     }
@@ -77,6 +79,13 @@ void WriteTextureFlags(JsonWriter& json, const SourceMaterial& material) {
     }
 }
 
+// A texture name a textureRef can hold as a name rather than a uri.
+bool IsPlainTextureName(const std::string& name) {
+    const std::string lower = ToLowerAscii(name);
+    const bool png = lower.size() >= 4 && lower.compare(lower.size() - 4, 4, ".png") == 0;
+    return !name.empty() && name.find_first_of("/\\") == std::string::npos && !png;
+}
+
 void WriteVec2(JsonWriter& json, const char* key, float x, float y) {
     json.BeginArrayField(key);
     json.Float(x);
@@ -101,9 +110,28 @@ std::string MaterialBuilder::UniqueName(const std::string& base) {
     return uses == 1 ? base : base + " " + std::to_string(uses);
 }
 
+// A texture reference for an effect texture: the glb image or shared uri, or,
+// for a name no dictionary of the model holds, the name as stored, which the
+// game resolves to no texture as it does for the DFF.
+bool MaterialBuilder::EffectTexture(const std::string& name, const std::string& what,
+                                    const std::string& where, std::string& reference,
+                                    std::string& error) {
+    if (textures.ReferenceFor(name, reference, error)) {
+        return true;
+    }
+    if (!IsPlainTextureName(name)) {
+        error = where + ": " + what + ": " + error;
+        return false;
+    }
+    notes.push_back(where + ": " + what + ": " + error + "; kept by name, the game finds none");
+    error.clear();
+    reference = name;
+    return true;
+}
+
 bool MaterialBuilder::WriteEnvMap(JsonWriter& json, const SourceMaterial& material,
                                   const std::string& where, std::string& error) {
-    const formats::MaterialEffectSlot* env = EnvSlot(material);
+    const formats::MaterialEffectSlot* env = EffectSlot(material, kSlotEnvMap);
     if (env == nullptr) {
         // The Reflection Material plugin without an environment map: the
         // engine reads nothing of it, but the vanilla values are kept.
@@ -117,18 +145,11 @@ bool MaterialBuilder::WriteEnvMap(JsonWriter& json, const SourceMaterial& materi
     json.BeginObjectField("envMap");
     if (env->hasTexture[0]) {
         std::string reference;
-        if (!textures.ReferenceFor(env->textures[0], reference, error)) {
-            if (!dropUnresolved) {
-                error = where + ": environment map: " + error;
-                return false;
-            }
-            notes.push_back(where + ": environment map: " + error + "; dropped");
-            error.clear();
+        if (!EffectTexture(env->textures[0], "environment map", where, reference, error)) {
+            return false;
         }
         json.StringField("mode", EnvMapModeForTexture(env->textures[0]));
-        if (!reference.empty()) {
-            json.StringField("texture", reference);
-        }
+        json.StringField("texture", reference);
     } else {
         json.StringField("mode", "camera");
     }
@@ -141,29 +162,58 @@ bool MaterialBuilder::WriteEnvMap(JsonWriter& json, const SourceMaterial& materi
     return true;
 }
 
+// The Specular Material plugin as stored, an empty texture name included.
 bool MaterialBuilder::WriteSpecular(JsonWriter& json, const SourceMaterial& material,
                                     const std::string& where, std::string& error) {
     if (!material.hasSpecularMaterial) {
         return true;
     }
-    if (material.specularMaterial.texture.empty()) {
-        notes.push_back(where + ": specular material without a texture dropped");
-        return true;
-    }
     std::string reference;
-    if (!textures.ReferenceFor(material.specularMaterial.texture, reference, error)) {
-        if (!dropUnresolved) {
-            error = where + ": specular: " + error;
-            return false;
-        }
-        notes.push_back(where + ": specular material dropped: " + error);
-        error.clear();
-        return true;
+    if (!material.specularMaterial.texture.empty() &&
+        !EffectTexture(material.specularMaterial.texture, "specular", where, reference, error)) {
+        return false;
     }
     json.BeginObjectField("specular");
     json.FloatField("factor", material.specularMaterial.level);
-    json.StringField("texture", reference);
+    if (!reference.empty()) {
+        json.StringField("texture", reference);
+    }
     json.EndObject();
+    return true;
+}
+
+// MatFX dual texture and bump map, as the material's MatFX plugin stores
+// them.
+bool MaterialBuilder::WriteMatFx(JsonWriter& json, const SourceMaterial& material,
+                                 const std::string& where, std::string& error) {
+    std::string reference;
+    if (const formats::MaterialEffectSlot* dual = EffectSlot(material, kSlotDual)) {
+        json.BeginObjectField("dualTexture");
+        if (dual->hasTexture[0]) {
+            if (!EffectTexture(dual->textures[0], "dual texture", where, reference, error)) {
+                return false;
+            }
+            json.StringField("texture", reference);
+        }
+        json.UIntField("sourceBlend", dual->sourceBlend);
+        json.UIntField("destinationBlend", dual->destinationBlend);
+        json.EndObject();
+    }
+    if (const formats::MaterialEffectSlot* bump = EffectSlot(material, kSlotBumpMap)) {
+        json.BeginObjectField("bumpMap");
+        json.FloatField("coefficient", bump->coefficient);
+        const char* keys[] = {"bumpedTexture", "texture"};
+        for (size_t i = 0; i < 2; ++i) {
+            if (!bump->hasTexture[i]) {
+                continue;
+            }
+            if (!EffectTexture(bump->textures[i], "bump map", where, reference, error)) {
+                return false;
+            }
+            json.StringField(keys[i], reference);
+        }
+        json.EndObject();
+    }
     return true;
 }
 
@@ -171,25 +221,43 @@ bool MaterialBuilder::WriteSpecular(JsonWriter& json, const SourceMaterial& mate
 // paintjob copy takes the base colour hint of its paintjob texture.
 void MaterialBuilder::WriteTextureHints(JsonWriter& json, const SourceMaterial& material,
                                         const TextureImage* paintjob) {
-    const formats::MaterialEffectSlot* env = EnvSlot(material);
+    const auto effectTexture = [&](uint32_t type, size_t index) -> const TextureImage* {
+        const formats::MaterialEffectSlot* slot = EffectSlot(material, type);
+        return slot != nullptr && slot->hasTexture[index] ? textures.Resolve(slot->textures[index])
+                                                          : nullptr;
+    };
     const TextureImage* baseColor = paintjob != nullptr ? paintjob
                                     : material.textured ? textures.Resolve(material.texture)
                                                         : nullptr;
-    const TextureImage* envMap =
-        env != nullptr && env->hasTexture[0] ? textures.Resolve(env->textures[0]) : nullptr;
     const TextureImage* specular =
         material.hasSpecularMaterial && !material.specularMaterial.texture.empty()
             ? textures.Resolve(material.specularMaterial.texture)
             : nullptr;
-    if (baseColor == nullptr && envMap == nullptr && specular == nullptr) {
+    // Only the base colour texture has a glTF sampler; the others carry
+    // their sampling in the hint.
+    const struct {
+        const char* slot;
+        const TextureImage* texture;
+        bool extrasOnly;
+    } slots[] = {
+        {"baseColor", baseColor, false},
+        {"envMap", effectTexture(kSlotEnvMap, 0), true},
+        {"specular", specular, true},
+        {"dualTexture", effectTexture(kSlotDual, 0), true},
+        {"bumpMap", effectTexture(kSlotBumpMap, 1), true},
+        {"bumpedTexture", effectTexture(kSlotBumpMap, 0), true},
+    };
+    bool any = false;
+    for (const auto& slot : slots) {
+        any = any || slot.texture != nullptr;
+    }
+    if (!any) {
         return;
     }
     json.BeginObjectField("textureHints");
-    const std::pair<const char*, const TextureImage*> slots[] = {
-        {"baseColor", baseColor}, {"envMap", envMap}, {"specular", specular}};
-    for (const auto& [slot, texture] : slots) {
-        if (texture != nullptr) {
-            WriteTextureHint(json, slot, *texture);
+    for (const auto& slot : slots) {
+        if (slot.texture != nullptr) {
+            WriteTextureHint(json, slot.slot, *slot.texture, slot.extrasOnly);
         }
     }
     json.EndObject();
@@ -203,12 +271,9 @@ void MaterialBuilder::WriteUvAnimations(JsonWriter& json, const SourceMaterial& 
         return;
     }
     json.BeginArrayField("uvAnimations");
+    size_t written = 0;
     for (size_t i = 0; i < material.uvAnimations.size(); ++i) {
         const formats::UvAnimSlot& slot = material.uvAnimations[i];
-        if (slot.slot != i) {
-            notes.push_back(where + ": UV animation " + slot.name + " plays in slot " +
-                            std::to_string(slot.slot) + "; written as slot " + std::to_string(i));
-        }
         const formats::UvAnimation* animation = nullptr;
         for (size_t a = 0; uvAnimations != nullptr && a < uvAnimations->size(); ++a) {
             if (ToLowerAscii((*uvAnimations)[a].name) == ToLowerAscii(slot.name)) {
@@ -223,6 +288,9 @@ void MaterialBuilder::WriteUvAnimations(JsonWriter& json, const SourceMaterial& 
         }
         json.BeginObject();
         json.StringField("name", animation->name);
+        if (slot.slot != written++) {
+            json.UIntField("slot", slot.slot);
+        }
         json.FloatField("duration", animation->duration);
         json.BeginArrayField("keys");
         for (const formats::UvAnimKeyFrame& frame : animation->frames) {
@@ -249,7 +317,9 @@ void MaterialBuilder::NoteOtherEffects(const SourceMaterial& material, const std
         // The UV transform effect plays the material's UV animations; the
         // loader enables it for materials with uvAnimations.
         const bool derived = slot.type == kSlotUvTransform && !material.uvAnimations.empty();
-        if (slot.type != kSlotNone && slot.type != kSlotEnvMap && !derived) {
+        const bool written =
+            slot.type == kSlotEnvMap || slot.type == kSlotDual || slot.type == kSlotBumpMap;
+        if (slot.type != kSlotNone && !written && !derived) {
             notes.push_back(where + ": MatFX " + formats::MaterialEffectName(slot.type) +
                             " is not converted");
         }
@@ -268,6 +338,13 @@ bool MaterialBuilder::BuildExtras(const SourceMaterial& material, const std::str
     } else if (semantics.light != nullptr) {
         json.StringField("light", semantics.light);
     }
+    if (semantics.paint != nullptr || semantics.light != nullptr) {
+        json.BeginArrayField("legacyColor");
+        json.UInt(material.colour.r);
+        json.UInt(material.colour.g);
+        json.UInt(material.colour.b);
+        json.EndArray();
+    }
     if (vehicleConventions) {
         WriteTextureFlags(json, material);
     }
@@ -280,8 +357,15 @@ bool MaterialBuilder::BuildExtras(const SourceMaterial& material, const std::str
     json.FloatField("specular", material.specular);
     json.EndObject();
     if (!WriteEnvMap(json, material, where, error) ||
-        !WriteSpecular(json, material, where, error)) {
+        !WriteSpecular(json, material, where, error) || !WriteMatFx(json, material, where, error)) {
         return false;
+    }
+    if (material.hasBreakableColour) {
+        json.BeginArrayField("breakableColor");
+        for (float channel : material.breakableColour) {
+            json.Float(channel);
+        }
+        json.EndArray();
     }
     WriteUvAnimations(json, material, where);
     WriteTextureHints(json, material, paintjob);

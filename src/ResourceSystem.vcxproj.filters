@@ -481,6 +481,9 @@
     <ClCompile Include="texture\texture_cache.cpp">
       <Filter>texture</Filter>
     </ClCompile>
+    <ClCompile Include="texture\texture_settings.cpp">
+      <Filter>texture</Filter>
+    </ClCompile>
     <ClCompile Include="texture\txd_builder.cpp">
       <Filter>texture</Filter>
     </ClCompile>
@@ -1086,6 +1089,9 @@
       <Filter>texture</Filter>
     </ClInclude>
     <ClInclude Include="texture\texture_cache.h">
+      <Filter>texture</Filter>
+    </ClInclude>
+    <ClInclude Include="texture\texture_settings.h">
       <Filter>texture</Filter>
     </ClInclude>
     <ClInclude Include="texture\txd_builder.h">

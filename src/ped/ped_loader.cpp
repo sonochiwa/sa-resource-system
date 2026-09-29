@@ -48,7 +48,7 @@ bool PlanPedRecord(const model::GltfDocument& document, const std::string& model
     }
     for (const cgltf_material* material : mesh.materials) {
         atomic.geometry.materials.push_back(model::DescribeMaterial(document, material));
-        atomic.matFx = atomic.matFx || atomic.geometry.materials.back().envMap.present;
+        atomic.matFx = atomic.matFx || model::NeedsMatFx(atomic.geometry.materials.back());
     }
     model::StripGltfLinks(mesh);
     atomic.frame = plan.atomicFrame;

@@ -31,4 +31,7 @@ void DescribeLooseTextures(const std::vector<TextureState>& used,
 // addressing, raster format and mip levels, alpha and pixels.
 TextureState DescribeTexture(const convert::TextureImage& image);
 
+// The MatFX dual texture and bump map of a DFF material (MatFxKey).
+std::string DffMatFxKey(const convert::SourceMaterial& source);
+
 }

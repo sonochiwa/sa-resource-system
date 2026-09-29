@@ -12,8 +12,9 @@
 namespace convert {
 
 // Turns RenderWare materials into glTF materials with extras.gtasa: magic
-// colours become paint and light keys, texture-name conventions become
-// flags, and the MatFX, reflection and specular plugins become envMap and
+// colours become paint and light keys with the stored colour kept as
+// legacyColor, texture-name conventions become flags, and the MatFX,
+// reflection and specular plugins become envMap, dualTexture, bumpMap and
 // specular, and records texture hints. Colours are written linear.
 // Identical results share one glTF material.
 class MaterialBuilder {
@@ -23,11 +24,6 @@ public:
 
     bool MaterialFor(const SourceMaterial& material, const std::string& where, int& index,
                      std::string& error);
-    // An environment map or specular texture no dictionary of the model has
-    // is dropped with a note instead of failing the material: the game finds
-    // no texture for it either (models loaded by name have no vehicle.txd
-    // parent).
-    void DropUnresolvedEffectTextures() { dropUnresolved = true; }
     // glTF materials whose texture is a paintjob placeholder (remap), with the
     // DFF material they came from.
     const std::map<int, SourceMaterial>& RemapMaterials() const { return remapMaterials; }
@@ -50,6 +46,12 @@ private:
                      std::string& error);
     bool WriteSpecular(JsonWriter& json, const SourceMaterial& material, const std::string& where,
                        std::string& error);
+    bool WriteMatFx(JsonWriter& json, const SourceMaterial& material, const std::string& where,
+                    std::string& error);
+    // An effect texture no dictionary of the model has keeps its name, with
+    // a note: the game finds no texture for it either.
+    bool EffectTexture(const std::string& name, const std::string& what,
+                       const std::string& where, std::string& reference, std::string& error);
     void WriteTextureHints(JsonWriter& json, const SourceMaterial& material,
                            const TextureImage* paintjob);
     void NoteOtherEffects(const SourceMaterial& material, const std::string& where);
@@ -65,7 +67,6 @@ private:
     std::map<int, SourceMaterial> remapMaterials;
     bool vehicleConventions = true;
     const std::vector<formats::UvAnimation>* uvAnimations = nullptr;
-    bool dropUnresolved = false;
 };
 
 }

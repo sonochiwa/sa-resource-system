@@ -31,9 +31,8 @@ Settings SettingsOf(const TextureImage& texture) {
     const uint32_t filterAddressing = texture.filterAddressing;
     const bool mipmaps = texture.hasNative && texture.native.levels.size() > 1;
     return {HintCompression(texture.rasterFormat), HintRasterFormat(texture.rasterFormat),
-            mipmaps ? "true" : "false", FilterSettingName(filterAddressing & 0xFF),
-            WrapSettingName(filterAddressing >> 8 & 0xF),
-            WrapSettingName(filterAddressing >> 12 & 0xF)};
+            mipmaps ? "true" : "false", FilterSetting(filterAddressing & 0xFF, mipmaps),
+            WrapSetting(filterAddressing >> 8 & 0xF), WrapSetting(filterAddressing >> 12 & 0xF)};
 }
 
 // Per key the value most textures share; ties go to the value met first.
@@ -57,7 +56,7 @@ void WriteSetting(JsonWriter& json, size_t key, const std::string& value) {
     if (key == kMipmapsSetting) {
         json.BoolField(kSettingKeys[key], value == "true");
     } else {
-        json.StringField(kSettingKeys[key], value);
+        WriteSettingValue(json, kSettingKeys[key], value);
     }
 }
 

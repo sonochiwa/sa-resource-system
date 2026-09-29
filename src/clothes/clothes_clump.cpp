@@ -61,7 +61,7 @@ game::RpGeometry* BuildGeometry(const ClothesPlan& plan, const model::MeshData& 
 void DescribeMaterials(const model::GltfDocument& document, ClothesPlan& plan) {
     for (const cgltf_material* material : plan.meshes[kShapeNormal].materials) {
         plan.materials.push_back(model::DescribeMaterial(document, material));
-        plan.matFx = plan.matFx || plan.materials.back().envMap.present;
+        plan.matFx = plan.matFx || model::NeedsMatFx(plan.materials.back());
     }
 }
 

@@ -20,6 +20,12 @@ struct MaterialSpec {
     // RW name of the environment texture; empty: the engine's default.
     std::string envTexture;
     SpecularExtras specular;
+    // MatFX dual texture and bump map, texture references as RW names.
+    DualTextureExtras dualTexture;
+    BumpMapExtras bumpMap;
+    // The material plays UV animations, which the dual texture effect
+    // applies too (rpMATFXEFFECTDUALUVTRANSFORM).
+    bool uvAnimations = false;
     // Drawn by the PBR path when present (render/material_table.h).
     PbrSpec pbr;
 };
@@ -28,6 +34,10 @@ struct MaterialSpec {
 // material gives the default white material. The texture's filter and
 // addressing belong to the dictionary that owns it.
 MaterialSpec DescribeMaterial(const GltfDocument& document, const cgltf_material* material);
+
+// The material has a MatFX effect (environment map, dual texture or bump
+// map), so its atomic needs MatFX enabled.
+bool NeedsMatFx(const MaterialSpec& spec);
 
 // Creates the RpMaterial. Texture lookups go through RwTextureRead, so the
 // caller decides which dictionaries are searched.

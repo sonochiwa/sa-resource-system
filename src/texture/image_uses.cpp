@@ -44,7 +44,7 @@ void NoteUse(std::vector<ImageUse>& uses, size_t image, const cgltf_sampler* sam
              const model::TextureHint& hint) {
     ImageUse& use = uses[image];
     if (!use.used) {
-        use = {true, FromSampler(sampler), hint};
+        use = {true, HintedSampling(sampler, hint), hint};
         return;
     }
     if (hint.normalMap != use.hint.normalMap) {
@@ -62,6 +62,27 @@ void NoteUse(std::vector<ImageUse>& uses, size_t image, const cgltf_sampler* sam
 }
 
 }  // namespace
+
+std::vector<ExtrasTexture> ExtrasTextures(const model::MaterialExtras& extras) {
+    return {{&extras.envMap.texture, &extras.hints.envMap},
+            {&extras.specularMap.texture, &extras.hints.specular},
+            {&extras.dualTexture.texture, &extras.hints.dualTexture},
+            {&extras.bumpMap.texture, &extras.hints.bumpMap},
+            {&extras.bumpMap.bumpedTexture, &extras.hints.bumpedTexture}};
+}
+
+Sampling HintedSampling(const cgltf_sampler* sampler, const model::TextureHint& hint) {
+    Sampling sampling = FromSampler(sampler);
+    if (hint.filterMode >= 0) {
+        sampling.filter = static_cast<uint32_t>(hint.filterMode);
+        sampling.exact = true;
+    }
+    sampling.addressU = hint.addressU >= 0 ? static_cast<uint32_t>(hint.addressU)
+                                           : sampling.addressU;
+    sampling.addressV = hint.addressV >= 0 ? static_cast<uint32_t>(hint.addressV)
+                                           : sampling.addressV;
+    return sampling;
+}
 
 int ImageByName(const model::GltfDocument& document, const std::string& reference) {
     const cgltf_data& data = document.data();
@@ -96,13 +117,11 @@ std::vector<ImageUse> CollectUses(const model::GltfDocument& document) {
                 NoteUse(uses, cgltf_image_index(&data, texture->image), texture->sampler, *hint);
             }
         }
-        const int env = ImageByName(document, extras.envMap.texture);
-        if (env >= 0) {
-            NoteUse(uses, static_cast<size_t>(env), nullptr, extras.hints.envMap);
-        }
-        const int specular = ImageByName(document, extras.specularMap.texture);
-        if (specular >= 0) {
-            NoteUse(uses, static_cast<size_t>(specular), nullptr, extras.hints.specular);
+        for (const auto& [reference, hint] : ExtrasTextures(extras)) {
+            const int image = ImageByName(document, *reference);
+            if (image >= 0) {
+                NoteUse(uses, static_cast<size_t>(image), nullptr, *hint);
+            }
         }
     }
     return uses;

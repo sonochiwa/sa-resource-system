@@ -188,7 +188,6 @@ bool ConvertNamedClump(GameFiles& archive, GameFiles& parents, LibrwSession& ses
     document.generator = kGenerator;
     TextureBinder binder(document, vehicleTextures, modelTextures, SharedVehicleUri(source));
     MaterialBuilder materials(document, binder, result.notes);
-    materials.DropUnresolvedEffectTextures();
     if (!BuildClumpScene(model, source.model, materials, document, result.notes, error)) {
         return false;
     }

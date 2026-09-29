@@ -8,6 +8,7 @@
 #include "model/gltf_document.h"
 #include "texture/cache_key.h"
 #include "texture/dds_file.h"
+#include "texture/texture_settings.h"
 
 #pragma warning(push, 3)
 #include <cgltf.h>
@@ -37,11 +38,15 @@ uint32_t Addressing(cgltf_wrap_mode wrap) {
     }
 }
 
-// Texture hints of one slot (format.md 10.2).
+// Texture hints of one slot (format.md 13.2); -1 for the RW values a slot
+// does not carry.
 struct Hint {
     std::string compression = "auto";
     bool explicitCompression = false;
     bool mipmaps = true;
+    int filterMode = -1;
+    int addressU = -1;
+    int addressV = -1;
 };
 
 struct ImageSource {
@@ -73,7 +78,23 @@ Hint ReadHint(const JsonValue* gtasa, const char* slot) {
     hint.compression = value->StringOr("compression", "auto");
     hint.explicitCompression = hint.compression != "auto";
     hint.mipmaps = value->BoolOr("mipmaps", true);
+    hint.filterMode = static_cast<int>(value->NumberOr("filterMode", -1));
+    hint.addressU = static_cast<int>(value->NumberOr("addressU", -1));
+    hint.addressV = static_cast<int>(value->NumberOr("addressV", -1));
     return hint;
+}
+
+// The loader's filter and addressing of a texture: the sampler's, with the
+// RW values the hint carries in their place.
+uint32_t HintedFilter(const cgltf_sampler* sampler, const Hint& hint) {
+    const uint32_t word = LoaderFilter(sampler, hint.mipmaps);
+    const uint32_t filter = hint.filterMode >= 0 ? static_cast<uint32_t>(hint.filterMode) & 0xFF
+                                                 : word & 0xFF;
+    const uint32_t u = hint.addressU >= 0 ? static_cast<uint32_t>(hint.addressU) & 0xF
+                                          : word >> 8 & 0xF;
+    const uint32_t v = hint.addressV >= 0 ? static_cast<uint32_t>(hint.addressV) & 0xF
+                                          : word >> 12 & 0xF;
+    return filter | u << 8 | v << 12;
 }
 
 // The first material sets sampler and mipmaps; an explicit compression beats
@@ -109,12 +130,20 @@ std::map<std::string, ImageSource> CollectSources(const cgltf_data* data) {
             NoteUse(sources[ToLowerAscii(ImageTextureName(texture->image))], texture->sampler,
                     ReadHint(gtasa, "baseColor"));
         }
-        const JsonValue* env = gtasa != nullptr ? gtasa->Find("envMap") : nullptr;
-        const JsonValue* specular = gtasa != nullptr ? gtasa->Find("specular") : nullptr;
-        const std::pair<const JsonValue*, const char*> slots[] = {{env, "envMap"},
-                                                                  {specular, "specular"}};
-        for (const auto& [slot, name] : slots) {
-            const std::string reference = slot != nullptr ? slot->StringOr("texture", "") : "";
+        const auto find = [&](const char* key) {
+            return gtasa != nullptr ? gtasa->Find(key) : nullptr;
+        };
+        const struct {
+            const JsonValue* slot;
+            const char* key;
+            const char* hint;
+        } slots[] = {{find("envMap"), "texture", "envMap"},
+                     {find("specular"), "texture", "specular"},
+                     {find("dualTexture"), "texture", "dualTexture"},
+                     {find("bumpMap"), "texture", "bumpMap"},
+                     {find("bumpMap"), "bumpedTexture", "bumpedTexture"}};
+        for (const auto& [slot, key, name] : slots) {
+            const std::string reference = slot != nullptr ? slot->StringOr(key, "") : "";
             if (!reference.empty()) {
                 ImageSource& source = sources[ToLowerAscii(TextureRefName(reference))];
                 if (reference.find('/') != std::string::npos) {
@@ -215,32 +244,26 @@ bool LoadTexture(const gltf::LoadedGlb& glb, const std::filesystem::path& glbPat
                             texture.alpha, error)) {
         return false;
     }
-    texture.filterAddressing = LoaderFilter(source.sampler, source.hint.mipmaps);
+    texture.filterAddressing = HintedFilter(source.sampler, source.hint);
     LoaderRaster(files, source.hint, texture);
     return true;
 }
 
-// The filter and addressing of asset.json textureSettings (format.md 3.8):
-// nearest and linear take the mip mode the raster allows.
+// A textureSettings filter or wrap value as the loader reads it (a name or
+// a number, texture::SettingText).
+std::string Setting(const JsonValue* settings, const char* key, const char* fallback) {
+    const JsonValue* value = settings != nullptr ? settings->Find(key) : nullptr;
+    if (value != nullptr && value->IsNumber()) {
+        return std::to_string(static_cast<uint32_t>(value->number));
+    }
+    return value != nullptr && value->IsString() ? value->text : fallback;
+}
+
+// The filter and addressing of asset.json textureSettings (format.md 13.3).
 uint32_t SettingsFilter(const JsonValue* settings, bool mipmaps) {
-    static const char* const kFilters[] = {"nearest",   "linear",           "mipNearest",
-                                           "mipLinear", "linearMipNearest", "linearMipLinear"};
-    static const char* const kWraps[] = {"repeat", "mirror", "clamp"};
-    const std::string filter = settings != nullptr ? settings->StringOr("filter", "linear") : "";
-    uint32_t mode = filter == "nearest" ? (mipmaps ? 3 : 1) : (mipmaps ? 6 : 2);
-    for (uint32_t i = 3; i <= 6; ++i) {
-        mode = filter == kFilters[i - 1] ? i : mode;
-    }
-    uint32_t result = mode;
-    for (const auto& [key, shift] : {std::pair<const char*, int>{"wrapU", 8}, {"wrapV", 12}}) {
-        const std::string wrap = settings != nullptr ? settings->StringOr(key, "repeat") : "";
-        uint32_t address = 1;
-        for (uint32_t i = 1; i <= 3; ++i) {
-            address = wrap == kWraps[i - 1] ? i : address;
-        }
-        result |= address << shift;
-    }
-    return result;
+    return texture::SettingsFilterAddressing(Setting(settings, "filter", "linear"),
+                                             Setting(settings, "wrapU", "repeat"),
+                                             Setting(settings, "wrapV", "repeat"), mipmaps);
 }
 
 }

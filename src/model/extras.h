@@ -64,27 +64,53 @@ struct ReflectionExtras {
     float shininess = 1.0f;
 };
 
+// The Specular Material plugin as stored: present whenever the material has
+// the key, a factor of 0 or an empty texture name included.
 struct SpecularExtras {
     bool present = false;
     float factor = 0.0f;
     std::string texture;
 };
 
-// Texture hints of one texture slot (format.md 10.2).
+// MatFX dual texture: the second texture and the RW blend functions.
+struct DualTextureExtras {
+    bool present = false;
+    std::string texture;
+    int32_t sourceBlend = 0;
+    int32_t destinationBlend = 0;
+};
+
+// MatFX bump map: the strength, the bump texture and the bumped texture.
+struct BumpMapExtras {
+    bool present = false;
+    float coefficient = 0.0f;
+    std::string texture;
+    std::string bumpedTexture;
+};
+
+// Texture hints of one texture slot (format.md 13.2).
 struct TextureHint {
     // auto, none, bc1, bc2 or bc3.
     std::string compression = "auto";
     // The material states compression other than auto.
     bool explicitCompression = false;
     bool mipmaps = true;
-    // The normal slot: the raster holds X in alpha and Y in green (10.2).
+    // The normal slot: the raster holds X in alpha and Y in green (13.2).
     bool normalMap = false;
+    // The RW filter mode and addressing as stored, which replace the glTF
+    // sampler's; -1 when absent.
+    int filterMode = -1;
+    int addressU = -1;
+    int addressV = -1;
 };
 
 struct TextureHints {
     TextureHint baseColor;
     TextureHint envMap;
     TextureHint specular;
+    TextureHint dualTexture;
+    TextureHint bumpMap;
+    TextureHint bumpedTexture;
     TextureHint metallicRoughness;
     TextureHint normal;
     TextureHint occlusion;
@@ -105,7 +131,13 @@ struct MaterialExtras {
     EnvMapExtras envMap;
     ReflectionExtras reflection;
     SpecularExtras specularMap;
+    DualTextureExtras dualTexture;
+    BumpMapExtras bumpMap;
     TextureHints hints;
+    // Breakable fragment materials: the stored colour floats, when the
+    // material has them.
+    bool hasBreakableColor = false;
+    float breakableColor[3] = {};
 };
 
 // Each parser takes the raw extras JSON of the object (may be null) and

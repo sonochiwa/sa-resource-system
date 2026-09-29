@@ -124,6 +124,23 @@ float RpMatFXMaterialGetEnvMapCoefficient(const RpMaterial* material) {
     return At<float(const RpMaterial*)>(kRpMatFXMaterialGetEnvMapCoefficient)(material);
 }
 
+RpMaterial* RpMatFXMaterialSetupBumpMap(RpMaterial* material, RwTexture* texture, RwFrame* frame,
+                                        float coefficient) {
+    return At<RpMaterial*(RpMaterial*, RwTexture*, RwFrame*, float)>(
+        kRpMatFXMaterialSetupBumpMap)(material, texture, frame, coefficient);
+}
+
+RpMaterial* RpMatFXMaterialSetBumpMapCoefficient(RpMaterial* material, float coefficient) {
+    return At<RpMaterial*(RpMaterial*, float)>(kRpMatFXMaterialSetBumpMapCoefficient)(
+        material, coefficient);
+}
+
+RpMaterial* RpMatFXMaterialSetupDualTexture(RpMaterial* material, RwTexture* texture,
+                                            int32_t sourceBlend, int32_t destinationBlend) {
+    return At<RpMaterial*(RpMaterial*, RwTexture*, int32_t, int32_t)>(
+        kRpMatFXMaterialSetupDualTexture)(material, texture, sourceBlend, destinationBlend);
+}
+
 RwTexture* RwTextureRead(const char* name, const char* maskName) {
     return At<RwTexture*(const char*, const char*)>(kRwTextureRead)(name, maskName);
 }

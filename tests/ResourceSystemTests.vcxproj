@@ -183,6 +183,7 @@
     <ClCompile Include="..\src\texture\dds_file.cpp" />
     <ClCompile Include="..\src\texture\image.cpp" />
     <ClCompile Include="..\src\texture\image_uses.cpp" />
+    <ClCompile Include="..\src\texture\texture_settings.cpp" />
     <ClCompile Include="..\src\texture\stb_image_impl.cpp">
       <WarningLevel>Level3</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>

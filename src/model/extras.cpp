@@ -77,10 +77,34 @@ SpecularExtras ParseSpecular(const core::JsonValue* value) {
     if (!value || !value->IsObject()) {
         return specular;
     }
+    specular.present = true;
     specular.factor = static_cast<float>(value->NumberOr("factor", 0.0));
     specular.texture = value->StringOr("texture", "");
-    specular.present = specular.factor != 0.0f && !specular.texture.empty();
     return specular;
+}
+
+DualTextureExtras ParseDualTexture(const core::JsonValue* value) {
+    DualTextureExtras dual;
+    if (!value || !value->IsObject()) {
+        return dual;
+    }
+    dual.present = true;
+    dual.texture = value->StringOr("texture", "");
+    dual.sourceBlend = static_cast<int32_t>(value->NumberOr("sourceBlend", 0.0));
+    dual.destinationBlend = static_cast<int32_t>(value->NumberOr("destinationBlend", 0.0));
+    return dual;
+}
+
+BumpMapExtras ParseBumpMap(const core::JsonValue* value) {
+    BumpMapExtras bump;
+    if (!value || !value->IsObject()) {
+        return bump;
+    }
+    bump.present = true;
+    bump.coefficient = static_cast<float>(value->NumberOr("coefficient", 0.0));
+    bump.texture = value->StringOr("texture", "");
+    bump.bumpedTexture = value->StringOr("bumpedTexture", "");
+    return bump;
 }
 
 TextureHint ParseHint(const core::JsonValue* hints, const char* slot) {
@@ -98,6 +122,9 @@ TextureHint ParseHint(const core::JsonValue* hints, const char* slot) {
         core::Log("textureHints %s: unknown compression %s; auto used", slot, compression.c_str());
     }
     hint.mipmaps = value->BoolOr("mipmaps", true);
+    hint.filterMode = static_cast<int>(value->NumberOr("filterMode", -1.0));
+    hint.addressU = static_cast<int>(value->NumberOr("addressU", -1.0));
+    hint.addressV = static_cast<int>(value->NumberOr("addressV", -1.0));
     return hint;
 }
 
@@ -105,9 +132,10 @@ TextureHints ParseHints(const core::JsonValue* hints) {
     TextureHint normal = ParseHint(hints, "normal");
     normal.normalMap = true;
     return {ParseHint(hints, "baseColor"),         ParseHint(hints, "envMap"),
-            ParseHint(hints, "specular"),          ParseHint(hints, "metallicRoughness"),
-            normal,                                ParseHint(hints, "occlusion"),
-            ParseHint(hints, "emissive")};
+            ParseHint(hints, "specular"),          ParseHint(hints, "dualTexture"),
+            ParseHint(hints, "bumpMap"),           ParseHint(hints, "bumpedTexture"),
+            ParseHint(hints, "metallicRoughness"), normal,
+            ParseHint(hints, "occlusion"),         ParseHint(hints, "emissive")};
 }
 
 }  // namespace
@@ -173,6 +201,15 @@ MaterialExtras ParseMaterialExtras(const char* json) {
     extras.envMap = ParseEnvMap(gtasa->Find("envMap"));
     extras.reflection = ParseReflection(gtasa->Find("reflection"));
     extras.specularMap = ParseSpecular(gtasa->Find("specular"));
+    extras.dualTexture = ParseDualTexture(gtasa->Find("dualTexture"));
+    extras.bumpMap = ParseBumpMap(gtasa->Find("bumpMap"));
+    const core::JsonValue* breakable = gtasa->Find("breakableColor");
+    if (breakable && breakable->IsArray() && breakable->Items().size() == 3) {
+        extras.hasBreakableColor = true;
+        for (size_t c = 0; c < 3; ++c) {
+            extras.breakableColor[c] = static_cast<float>(breakable->Items()[c].AsNumber(0.0));
+        }
+    }
     return extras;
 }
 

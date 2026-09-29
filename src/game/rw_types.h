@@ -282,8 +282,12 @@ constexpr uint32_t kGeometryModulateMaterialColor = 0x40;
 constexpr uint32_t kGeometryTextured2 = 0x80;
 // rpGEOMETRYLOCKALL.
 constexpr int32_t kGeometryLockAll = 0xFFF;
-// rpMATFXEFFECTENVMAP.
+// rpMATFXEFFECTBUMPMAP, ENVMAP, BUMPENVMAP, DUAL and DUALUVTRANSFORM.
+constexpr int32_t kMatFxBumpMap = 1;
 constexpr int32_t kMatFxEnvMap = 2;
+constexpr int32_t kMatFxBumpEnvMap = 3;
+constexpr int32_t kMatFxDual = 4;
+constexpr int32_t kMatFxDualUvTransform = 6;
 // RpSkinType rpSKINTYPEGENERIC and rpSKINTYPEMATFX.
 constexpr int32_t kSkinTypeGeneric = 1;
 constexpr int32_t kSkinTypeMatFx = 2;

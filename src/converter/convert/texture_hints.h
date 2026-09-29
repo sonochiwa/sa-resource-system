@@ -16,7 +16,12 @@ std::string HintRasterFormat(const std::string& direct3dFormat);
 const char* HintCompression(const std::string& direct3dFormat);
 
 // Writes {"compression": ..., "rasterFormat": ..., "mipmaps": ...} as the field
-// `slot`, so the loader builds the raster the vanilla TXD has.
-void WriteTextureHint(JsonWriter& json, const char* slot, const TextureImage& texture);
+// `slot`, so the loader builds the raster the vanilla TXD has, with
+// filterMode, addressU and addressV when the loader would sample the raster
+// otherwise: a slot with a glTF sampler (extrasOnly false) needs them for
+// values glTF cannot name, an extras-only slot (envMap, specular, MatFX)
+// for anything but linear sampling with wrap.
+void WriteTextureHint(JsonWriter& json, const char* slot, const TextureImage& texture,
+                      bool extrasOnly);
 
 }

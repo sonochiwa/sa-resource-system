@@ -9,6 +9,7 @@
 #include "texture/image_uses.h"
 #include "texture/native_txd.h"
 #include "texture/texture_cache.h"
+#include "texture/texture_settings.h"
 
 #include <windows.h>
 
@@ -26,25 +27,22 @@ constexpr int kWhiteSize = 4;
 constexpr uint8_t kWhite = 255;
 
 // Point or linear with the mip mode the raster allows, unless the filter
-// mode is explicit (format.md 3.8).
+// mode is explicit (format.md 5.8).
 uint32_t FilterAddressing(const ImageUse& use) {
     const Sampling& s = use.sampling;
     const bool mipmaps = use.hint.mipmaps;
     uint32_t filter = s.filter;
-    if (filter == 0 && s.point) {
+    if (!s.exact && filter == 0 && s.point) {
         filter = mipmaps ? game::kFilterMipNearest : game::kFilterNearest;
-    } else if (filter == 0) {
+    } else if (!s.exact && filter == 0) {
         filter = mipmaps ? game::kFilterLinearMipLinear : game::kFilterLinear;
     }
-    return filter | s.addressU << 8 | s.addressV << 12;
+    return (filter & 0xFF) | (s.addressU & 0xF) << 8 | (s.addressV & 0xF) << 12;
 }
 
 // The settings of a loose PNG in asset.json "textures" (asset.schema.json
 // textureSettings); defaults without an entry.
 ImageUse LooseUse(const core::JsonValue* settings) {
-    static const char* const kFilters[] = {"nearest",   "linear",           "mipNearest",
-                                           "mipLinear", "linearMipNearest", "linearMipLinear"};
-    static const char* const kWraps[] = {"repeat", "mirror", "clamp"};
     ImageUse use;
     if (!settings || !settings->IsObject()) {
         return use;
@@ -54,18 +52,14 @@ ImageUse LooseUse(const core::JsonValue* settings) {
                                    compression == "bc2" || compression == "bc3";
     use.hint.compression = use.hint.explicitCompression ? compression : "auto";
     use.hint.mipmaps = settings->BoolOr("mipmaps", true);
-    const std::string filter = settings->StringOr("filter", "linear");
-    use.sampling.point = filter == kFilters[0];
-    for (uint32_t mode = game::kFilterMipNearest; mode <= game::kFilterLinearMipLinear; ++mode) {
-        use.sampling.filter = filter == kFilters[mode - 1] ? mode : use.sampling.filter;
-    }
-    const std::string wrapU = settings->StringOr("wrapU", "repeat");
-    const std::string wrapV = settings->StringOr("wrapV", "repeat");
-    for (uint32_t address = game::kAddressWrap; address <= game::kAddressClamp; ++address) {
-        const char* wrap = kWraps[address - 1];
-        use.sampling.addressU = wrapU == wrap ? address : use.sampling.addressU;
-        use.sampling.addressV = wrapV == wrap ? address : use.sampling.addressV;
-    }
+    const uint32_t word = SettingsFilterAddressing(
+        SettingText(settings->Find("filter"), "linear"),
+        SettingText(settings->Find("wrapU"), "repeat"),
+        SettingText(settings->Find("wrapV"), "repeat"), use.hint.mipmaps);
+    use.sampling.filter = word & 0xFF;
+    use.sampling.exact = true;
+    use.sampling.addressU = word >> 8 & 0xF;
+    use.sampling.addressV = word >> 12 & 0xF;
     return use;
 }
 
@@ -173,22 +167,19 @@ public:
         shared_ = true;
     }
 
-    // Environment and specular textures the materials name by uri without an
-    // image of the glb: object textures shared from a dictionary's folder.
+    // Extras textures the materials name by uri without an image of the glb:
+    // object textures shared from a dictionary's folder.
     void AddExtrasUris() {
         const cgltf_data& data = document_->data();
         for (cgltf_size i = 0; i < data.materials_count; ++i) {
             const model::MaterialExtras& extras = document_->Material(&data.materials[i]);
-            const std::pair<const std::string*, const model::TextureHint*> slots[] = {
-                {&extras.envMap.texture, &extras.hints.envMap},
-                {&extras.specularMap.texture, &extras.hints.specular}};
-            for (const auto& [reference, hint] : slots) {
+            for (const auto& [reference, hint] : ExtrasTextures(extras)) {
                 const std::string name = model::TextureRefName(*reference);
                 ImageFile file;
                 if (reference->find('/') != std::string::npos && !Known(name) &&
                     !source_->providedElsewhere(name) && ImageByName(*document_, *reference) < 0 &&
                     ReadUriImage(*reference, *source_, file)) {
-                    Add(name, file, ImageUse{true, Sampling{}, *hint});
+                    Add(name, file, ImageUse{true, HintedSampling(nullptr, *hint), *hint});
                 }
             }
         }

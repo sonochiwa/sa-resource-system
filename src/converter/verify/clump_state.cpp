@@ -17,9 +17,9 @@ namespace verify {
 
 namespace {
 
-// A texture the TXD lacks is found nowhere when the game loads the model (it
-// has no parent dictionary), so the material ends up without it, as the
-// converter writes it; a specular material without its texture is dropped.
+// A base colour texture the TXD lacks is found nowhere when the game loads
+// the model (it has no parent dictionary), so the material ends up without
+// it, as the converter writes it. Effect textures keep their names.
 void DropMissingTextures(const convert::TextureDictionary& modelTextures,
                          const convert::TextureDictionary& vehicleTextures, GeometryState& geometry,
                          std::vector<std::string>& explanations) {
@@ -32,18 +32,6 @@ void DropMissingTextures(const convert::TextureDictionary& modelTextures,
             explanations.push_back("material texture " + material.texture +
                                    " is not in the TXD; the game loads the material without it");
             material.texture.clear();
-        }
-        if (missing(material.envTexture)) {
-            explanations.push_back("environment map texture " + material.envTexture +
-                                   " is not in the TXD; the game finds none");
-            material.envTexture.clear();
-        }
-        if (material.specularMaterial && missing(material.specularTexture)) {
-            explanations.push_back("specular texture " + material.specularTexture +
-                                   " is not in the TXD; the specular material is dropped");
-            material.specularMaterial = false;
-            material.specularLevel = 0.0f;
-            material.specularTexture.clear();
         }
     }
 }

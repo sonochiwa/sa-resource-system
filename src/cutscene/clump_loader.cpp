@@ -38,7 +38,7 @@ bool PlanAtomic(const model::GltfDocument& document, const ClumpPlan& plan,
         if (spec.envMap.texture.empty()) {
             spec.envTexture.clear();
         }
-        atomic.matFx = atomic.matFx || spec.envMap.present;
+        atomic.matFx = atomic.matFx || model::NeedsMatFx(spec);
         atomic.geometry.materials.push_back(std::move(spec));
     }
     if (source.skinned && !PlanSkin(mesh, plan, atomic.geometry.skin, error)) {

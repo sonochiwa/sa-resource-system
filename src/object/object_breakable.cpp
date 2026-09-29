@@ -108,11 +108,16 @@ std::vector<uint8_t> BuildBreakableStream(const model::GltfDocument& document,
     for (size_t i = 0; i < mesh.materials.size(); ++i) {
         AppendName(out, std::string());
     }
+    // The fragment colour floats as stored, else the base colour as sRGB
+    // bytes / 255 (format.md 9.2).
     for (const cgltf_material* material : mesh.materials) {
         const float* factor = material ? material->pbr_metallic_roughness.base_color_factor
                                        : nullptr;
+        const model::MaterialExtras* extras = material ? &document.Material(material) : nullptr;
         for (int c = 0; c < 3; ++c) {
-            const float value = factor ? model::ToSrgb8(factor[c]) / 255.0f : 1.0f;
+            const float value = extras && extras->hasBreakableColor ? extras->breakableColor[c]
+                                : factor ? model::ToSrgb8(factor[c]) / 255.0f
+                                         : 1.0f;
             Append(out, value);
         }
     }

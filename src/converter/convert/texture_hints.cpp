@@ -4,6 +4,14 @@ namespace convert {
 
 namespace {
 
+// rwTEXTUREFILTERNEAREST, LINEAR and LINEARMIPLINEAR; rwTEXTUREADDRESSWRAP
+// and CLAMP.
+constexpr uint32_t kFilterNearest = 1;
+constexpr uint32_t kFilterLinear = 2;
+constexpr uint32_t kFilterLinearMipLinear = 6;
+constexpr uint32_t kAddressWrap = 1;
+constexpr uint32_t kAddressClamp = 3;
+
 struct FormatHint {
     const char* direct3d;
     const char* rasterFormat;
@@ -43,12 +51,31 @@ const char* HintCompression(const std::string& direct3dFormat) {
     return hint != nullptr ? hint->compression : "none";
 }
 
-void WriteTextureHint(JsonWriter& json, const char* slot, const TextureImage& texture) {
+void WriteTextureHint(JsonWriter& json, const char* slot, const TextureImage& texture,
+                      bool extrasOnly) {
+    const bool mipmaps = !texture.hasNative || texture.native.levels.size() > 1;
+    const uint32_t filter = texture.filterAddressing & 0xFF;
+    const uint32_t addressU = texture.filterAddressing >> 8 & 0xF;
+    const uint32_t addressV = texture.filterAddressing >> 12 & 0xF;
+    // A glTF sampler names filter modes 1-6 and addressing 1-3 (wrap,
+    // mirror, clamp); the loader samples a texture without one linearly with
+    // wrap on both axes.
+    const bool sampled =
+        extrasOnly ? filter == (mipmaps ? kFilterLinearMipLinear : kFilterLinear) &&
+                         addressU == kAddressWrap && addressV == kAddressWrap
+                   : filter >= kFilterNearest && filter <= kFilterLinearMipLinear &&
+                         addressU >= kAddressWrap && addressU <= kAddressClamp &&
+                         addressV >= kAddressWrap && addressV <= kAddressClamp;
     json.BeginObjectField(slot);
     json.StringField("compression", HintCompression(texture.rasterFormat));
     json.StringField("rasterFormat", HintRasterFormat(texture.rasterFormat));
     // The mip levels of the vanilla raster.
-    json.BoolField("mipmaps", !texture.hasNative || texture.native.levels.size() > 1);
+    json.BoolField("mipmaps", mipmaps);
+    if (!sampled) {
+        json.UIntField("filterMode", filter);
+        json.UIntField("addressU", addressU);
+        json.UIntField("addressV", addressV);
+    }
     json.EndObject();
 }
 

@@ -9,23 +9,17 @@
 #include "converter/json_reader.h"
 #include "texture/cache_key.h"
 #include "texture/dds_file.h"
+#include "texture/texture_settings.h"
 
 #include <cstdio>
-#include <iterator>
 #include <map>
 #include <system_error>
+#include <utility>
 
 namespace verify {
 
 namespace {
 
-constexpr uint32_t kFilterNearest = 1;
-constexpr uint32_t kFilterLinear = 2;
-constexpr uint32_t kFilterMipNearest = 3;
-constexpr uint32_t kFilterLinearMipLinear = 6;
-constexpr uint32_t kAddressWrap = 1;
-constexpr uint32_t kAddressClamp = 3;
-constexpr uint32_t kAddressBorder = 4;
 constexpr uint32_t kPlatformDirect3D8 = 8;
 
 // textureSettings as the loader resolves them: built-in defaults, then the
@@ -44,28 +38,16 @@ void Apply(const JsonValue* entry, Settings& settings) {
     }
     settings.compression = entry->StringOr("compression", settings.compression);
     settings.mipmaps = entry->BoolOr("mipmaps", settings.mipmaps);
-    settings.filter = entry->StringOr("filter", settings.filter);
-    settings.wrapU = entry->StringOr("wrapU", settings.wrapU);
-    settings.wrapV = entry->StringOr("wrapV", settings.wrapV);
-}
-
-uint32_t Address(const std::string& wrap) {
-    return wrap == "mirror" ? 2 : wrap == "clamp" ? kAddressClamp : kAddressWrap;
-}
-
-// nearest and linear take the mip mode the raster allows; the other names
-// are the RW filter modes 3-6 (format.md 3.8).
-uint32_t LoaderFilterAddressing(const Settings& settings, bool mipLevels) {
-    static const char* const kExplicit[] = {"mipNearest", "mipLinear", "linearMipNearest",
-                                            "linearMipLinear"};
-    uint32_t filter = mipLevels ? kFilterLinearMipLinear : kFilterLinear;
-    if (settings.filter == "nearest") {
-        filter = mipLevels ? kFilterMipNearest : kFilterNearest;
+    for (auto [key, value] : {std::pair<const char*, std::string*>{"filter", &settings.filter},
+                              {"wrapU", &settings.wrapU},
+                              {"wrapV", &settings.wrapV}}) {
+        const JsonValue* member = entry->Find(key);
+        if (member != nullptr && member->IsNumber()) {
+            *value = std::to_string(static_cast<uint32_t>(member->number));
+        } else if (member != nullptr && member->IsString()) {
+            *value = member->text;
+        }
     }
-    for (uint32_t i = 0; i < std::size(kExplicit); ++i) {
-        filter = settings.filter == kExplicit[i] ? kFilterMipNearest + i : filter;
-    }
-    return filter | Address(settings.wrapU) << 8 | Address(settings.wrapV) << 12;
 }
 
 size_t FullChain(uint32_t width, uint32_t height) {
@@ -144,32 +126,13 @@ void CompareUncompressed(const convert::TextureImage& vanilla, const Settings& s
     }
 }
 
-// Filter and addressing values textureSettings cannot name: RW address 0
-// (none) and 4 (border) load as repeat and clamp, filter 0 as linear, and
-// point or linear filtering on a raster with mip levels as the mip mode.
-void CompareSampling(const convert::TextureImage& vanilla, uint32_t loader, bool mipLevels,
-                     Outcome& outcome) {
+// textureSettings name every RW filter and addressing value, or hold it as a
+// number, so the loader's word equals the vanilla one.
+void CompareSampling(const convert::TextureImage& vanilla, uint32_t loader, Outcome& outcome) {
     const uint32_t original = vanilla.filterAddressing & 0xFFFF;
-    if (original == loader) {
-        return;
-    }
-    const uint32_t filter = original & 0xFF;
-    const bool filterMapped =
-        filter == (loader & 0xFF) || filter == 0 ||
-        (mipLevels && (filter == kFilterNearest || filter == kFilterLinear));
-    bool addressMapped = true;
-    for (int shift : {8, 12}) {
-        const uint32_t address = original >> shift & 0xF;
-        const uint32_t loaded = loader >> shift & 0xF;
-        addressMapped = addressMapped &&
-                        (address == loaded || (address == 0 && loaded == kAddressWrap) ||
-                         (address == kAddressBorder && loaded == kAddressClamp));
-    }
-    const std::string values = FormatHex(original, 4) + " loads as " + FormatHex(loader, 4);
-    if (filterMapped && addressMapped) {
-        outcome.explained.push_back("filter/addressing " + values);
-    } else {
-        outcome.differences.push_back("filter/addressing " + values);
+    if (original != loader) {
+        outcome.differences.push_back("filter/addressing " + FormatHex(original, 4) +
+                                      " loads as " + FormatHex(loader, 4));
     }
 }
 
@@ -215,7 +178,9 @@ void CompareTexture(const convert::TextureImage& vanilla, const std::filesystem:
         }
         CompareUncompressed(vanilla, settings, outcome);
     }
-    CompareSampling(vanilla, LoaderFilterAddressing(settings, settings.mipmaps), settings.mipmaps,
+    CompareSampling(vanilla,
+                    texture::SettingsFilterAddressing(settings.filter, settings.wrapU,
+                                                      settings.wrapV, settings.mipmaps),
                     outcome);
 }
 

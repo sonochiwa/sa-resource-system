@@ -48,6 +48,10 @@ struct SourceMaterial {
     std::vector<formats::UvAnimSlot> uvAnimations;
     // Graffiti tag layer: the material of an IDE tag model at index 1.
     bool tagLayer = false;
+    // Breakable fragment materials: the stored colour floats, when they are
+    // not whole bytes / 255 (the colour then holds the nearest bytes).
+    bool hasBreakableColour = false;
+    std::array<float, 3> breakableColour{};
 };
 
 struct SourceTriangle {

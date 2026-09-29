@@ -266,7 +266,9 @@ private:
             for (size_t a = 0; animations != nullptr && a < animations->items.size(); ++a) {
                 const JsonValue& animation = animations->items[a];
                 const float duration = static_cast<float>(animation.NumberOr("duration", 0));
-                std::string line = owner + "/" + key + ": slot " + std::to_string(a) + " " +
+                const int slot =
+                    static_cast<int>(animation.NumberOr("slot", static_cast<double>(a)));
+                std::string line = owner + "/" + key + ": slot " + std::to_string(slot) + " " +
                                    animation.StringOr("name", "") + " " + ExactNumber(duration);
                 const JsonValue* keys = animation.Find("keys");
                 for (size_t k = 0; keys != nullptr && k < keys->items.size(); ++k) {

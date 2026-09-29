@@ -339,8 +339,12 @@ are rejected; in Blender use "Color" (float) attributes, not "Byte Color".
 - `wrapS`/`wrapT`: `REPEAT` (default), `MIRRORED_REPEAT`, `CLAMP_TO_EDGE`.
 - On a texture without mipmaps the mip modes sample like the plain ones, so
   Blender's Closest (`NEAREST_MIPMAP_NEAREST`) looks like point sampling.
-- An image takes the sampler of its first use. An image used only as an
-  environment map or specular texture (6.4) is linear with repeat.
+- An image takes the sampler of its first use. A texture hint's
+  `filterMode`, `addressU` and `addressV` (13.2) replace the sampler's
+  values: the converter writes them for the values glTF cannot name (filter
+  0 or past 6, addressing none and border) and for images used only as an
+  environment map, specular or MatFX texture (6.4), which have no sampler.
+  Without them such an image is linear with repeat.
 - Whether a texture has mipmaps comes from its texture hint (13.2), not from
   the sampler.
 
@@ -422,15 +426,24 @@ keys are ignored with a warning. Keys starting with `gltf2_` are Blender's.
 | `surfaceProperties` | `{ambient, diffuse, specular}` | Engine surface factors, default 1. |
 | `envMap` | `{mode, texture, coefficient, framebufferAlpha, scale, transScale, shininess}` | Environment reflection. `mode` is required: `wave` (scrolling shine) or `camera` (camera-relative shine). `texture` names an image of the glb; without it vehicles use a plain white texture. `scale`, `transScale` and `shininess` default to the game's values [1, 1], [1, 1] and 1. |
 | `reflection` | `{scale, transScale, shininess}` | Reflection values of a material without `envMap` (kept for vanilla data). |
-| `specular` | `{factor, texture}` | Vehicle specular highlight. |
-| `uvAnimations` | up to 8 `{name, duration, keys[{time, uv[6]}]}` | UV animations of the material. |
-| `textureHints` | per slot `{compression, rasterFormat, mipmaps}` | Runtime texture format (13.2); slots `baseColor`, `envMap`, `specular`, `metallicRoughness`, `normal`, `occlusion`, `emissive`. |
+| `specular` | `{factor, texture}` | Vehicle specular highlight, as stored: a factor of 0 or no texture included. |
+| `dualTexture` | `{texture, sourceBlend, destinationBlend}` | MatFX dual texture: a second texture drawn with UV set 1, RW blend functions as numbers. |
+| `bumpMap` | `{coefficient, texture, bumpedTexture}` | MatFX bump map; with `envMap` the MatFX bump environment map. |
+| `uvAnimations` | up to 8 `{name, slot, duration, keys[{time, uv[6]}]}` | UV animations of the material; `slot` (0-7) is the plugin slot, default the position. |
+| `textureHints` | per slot `{compression, rasterFormat, mipmaps, filterMode, addressU, addressV}` | Runtime texture format and sampling (13.2); slots `baseColor`, `envMap`, `specular`, `dualTexture`, `bumpMap`, `bumpedTexture`, `metallicRoughness`, `normal`, `occlusion`, `emissive`. |
+| `legacyColor` | `[r, g, b]` bytes | Informative: the colour a vanilla paint or lamp material stored. |
+| `breakableColor` | `[r, g, b]` floats | Breakable fragment colour as stored, when it is not a whole byte / 255. |
 | `surface` | surfinfo.dat name | Collision material (11). |
 | `lighting` | `{day, night}` 0-15 | Collision face brightness (11). |
 
 `paint` and `light` exclude each other. A material with `surface` is a
 collision material and has no render keys. The paint base colour in the file
-is a preview only.
+is a preview only; the game gets the slot's colour, and `legacyColor` keeps
+the vanilla bytes. `dualTexture` excludes `envMap` and `bumpMap`, as MatFX
+has no such combination. A texture name in `envMap`, `specular`,
+`dualTexture` or `bumpMap` that no image of the glb has is looked up in the
+model's dictionaries by name; vanilla names no dictionary holds are kept,
+and the game finds no texture for them, as for the DFF.
 
 ### 6.5 Animation keys
 
@@ -1147,6 +1160,7 @@ texture:
 | `compression` | `auto`, `none`, `bc1`, `bc2`, `bc3` | `auto` | `auto`: DXT1 without alpha, DXT5 with alpha. `none`: uncompressed 32-bit. `bc1`, `bc2`, `bc3`: DXT1, DXT3, DXT5. A compressed texture whose size is not a multiple of 4 stays uncompressed. |
 | `mipmaps` | bool | true | Generate mipmaps. |
 | `rasterFormat` | string | | The vanilla format, for information. |
+| `filterMode`, `addressU`, `addressV` | RW numbers | from the sampler | The raster's RW filter mode (0-6) and addressing (0 none, 1 wrap, 2 mirror, 3 clamp, 4 border) as stored, in place of the sampler's (5.8). |
 
 - Normal maps are stored as DXT5 with X in alpha and Y in green unless
   `compression` is `none`; author them as ordinary RGB normal maps.
@@ -1171,8 +1185,8 @@ under their file names, each with its DDS when a `<name>.dds` is next to it
 
 | Key | Values | Default |
 | --- | --- | --- |
-| `filter` | `nearest`, `linear` (with the mip mode the texture allows), `mipNearest`, `mipLinear`, `linearMipNearest`, `linearMipLinear` | `linear` |
-| `wrapU`, `wrapV` | `repeat`, `mirror`, `clamp` | `repeat` |
+| `filter` | `nearest`, `linear` (with the mip mode the texture allows), `none`, `mipNearest`, `mipLinear`, `linearMipNearest`, `linearMipLinear`, or the RW filter mode as a number | `linear` |
+| `wrapU`, `wrapV` | `repeat`, `mirror`, `clamp`, `none`, `border`, or the RW addressing as a number | `repeat` |
 | `mipmaps` | bool | true |
 | `compression` | as 13.2 | `auto` |
 | `rasterFormat` | as 13.2 | |

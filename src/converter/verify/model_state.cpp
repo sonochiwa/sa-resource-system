@@ -42,6 +42,29 @@ std::string MaterialKey(const MaterialState& material) {
         key += "|spec " + Number(material.specularLevel) + " " +
                ToLowerAscii(material.specularTexture);
     }
+    if (!material.matFx.empty()) {
+        key += "|" + material.matFx;
+    }
+    if (material.legacyColour[0] >= 0) {
+        key += "|legacy " + std::to_string(material.legacyColour[0]) + "," +
+               std::to_string(material.legacyColour[1]) + "," +
+               std::to_string(material.legacyColour[2]);
+    }
+    return key;
+}
+
+std::string MatFxKey(bool dual, const std::string& dualTexture, uint32_t sourceBlend,
+                     uint32_t destinationBlend, bool bump, float coefficient,
+                     const std::string& bumpTexture, const std::string& bumpedTexture) {
+    std::string key;
+    if (dual) {
+        key += "dual " + ToLowerAscii(dualTexture) + " " + std::to_string(sourceBlend) + " " +
+               std::to_string(destinationBlend);
+    }
+    if (bump) {
+        key += (key.empty() ? "" : " ") + std::string("bump ") + Number(coefficient) + " " +
+               ToLowerAscii(bumpTexture) + " " + ToLowerAscii(bumpedTexture);
+    }
     return key;
 }
 

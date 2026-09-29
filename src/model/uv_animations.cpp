@@ -5,6 +5,7 @@
 #include "game/object_api.h"
 #include "game/rw_api.h"
 
+#include <algorithm>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -77,9 +78,16 @@ UvAnimationSlots UvAnimationStreams(const cgltf_material* material) {
     const core::JsonValue* gtasa = root.Find("gtasa");
     const core::JsonValue* animations = gtasa ? gtasa->Find("uvAnimations") : nullptr;
     UvAnimationSlots slots;
-    for (size_t slot = 0;
-         animations && slot < animations->Items().size() && slot < kUvAnimationSlots; ++slot) {
-        slots.push_back(AnimationStream(animations->Items()[slot]));
+    for (size_t i = 0; animations && i < animations->Items().size(); ++i) {
+        const core::JsonValue& animation = animations->Items()[i];
+        const size_t slot = static_cast<size_t>(animation.NumberOr("slot", static_cast<double>(i)));
+        if (slot >= kUvAnimationSlots) {
+            core::Log("UV animation %s: slot %u is past the eight the plugin has",
+                      animation.StringOr("name", "").c_str(), static_cast<unsigned>(slot));
+            continue;
+        }
+        slots.resize(std::max(slots.size(), slot + 1));
+        slots[slot] = AnimationStream(animation);
     }
     return slots;
 }
@@ -88,10 +96,11 @@ bool AttachUvAnimations(const UvAnimationSlots& slots, game::RpMaterial* target)
     bool attached = false;
     for (size_t slot = 0; slot < slots.size() && slot < kUvAnimationSlots; ++slot) {
         const std::vector<uint8_t>& stream = slots[slot];
-        void* animation = stream.empty()
-                              ? nullptr
-                              : game::ReadUvAnimation(stream.data(),
-                                                      static_cast<uint32_t>(stream.size()));
+        if (stream.empty()) {
+            continue;
+        }
+        void* animation =
+            game::ReadUvAnimation(stream.data(), static_cast<uint32_t>(stream.size()));
         if (!animation) {
             core::Log("UV animation %u of a material cannot be read",
                       static_cast<unsigned>(slot));
@@ -101,7 +110,9 @@ bool AttachUvAnimations(const UvAnimationSlots& slots, game::RpMaterial* target)
         game::ReleaseUvAnimation(animation);
         attached = true;
     }
-    if (attached) {
+    // The dual texture effect with the UV transform was set up with the
+    // material (model/material_builder.cpp).
+    if (attached && game::RpMatFXMaterialGetEffects(target) != game::kMatFxDualUvTransform) {
         game::RpMatFXMaterialSetEffects(target, kMatFxUvTransform);
     }
     return attached;

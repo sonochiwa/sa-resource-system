@@ -1,6 +1,7 @@
 #include "converter/verify/dff_state.h"
 
 #include "converter/ascii_text.h"
+#include "converter/convert/material_semantics.h"
 #include "converter/convert/mesh_builder.h"
 #include "converter/convert/texture_dds.h"
 
@@ -10,7 +11,9 @@ namespace verify {
 
 namespace {
 
+constexpr uint32_t kSlotBumpMap = 1;
 constexpr uint32_t kSlotEnvMap = 2;
+constexpr uint32_t kSlotDual = 4;
 
 std::array<float, 3> ToArray(const formats::Vec3& vector) {
     return {vector.x, vector.y, vector.z};
@@ -36,15 +39,35 @@ MaterialState DescribeMaterial(const convert::SourceMaterial& source) {
         const formats::ReflectionMaterial& r = source.reflection;
         material.reflectionValues = {r.scaleX, r.scaleY, r.offsetX, r.offsetY, r.shininess};
     }
-    material.specularMaterial =
-        source.hasSpecularMaterial && !source.specularMaterial.texture.empty();
+    material.specularMaterial = source.hasSpecularMaterial;
     if (material.specularMaterial) {
         material.specularLevel = source.specularMaterial.level;
         material.specularTexture = source.specularMaterial.texture;
     }
+    material.matFx = DffMatFxKey(source);
+    const formats::Rgba& c = source.colour;
+    const bool lamp = source.textured &&
+                      convert::SameTextureName(source.texture, convert::kLightsTexture) &&
+                      convert::LightForColour(c.r, c.g, c.b) != nullptr;
+    if (convert::PaintSlotForColour(c.r, c.g, c.b) != nullptr || lamp) {
+        material.legacyColour = {c.r, c.g, c.b};
+    }
     return material;
 }
 
+}
+
+std::string DffMatFxKey(const convert::SourceMaterial& source) {
+    const formats::MaterialEffectSlot* dual = nullptr;
+    const formats::MaterialEffectSlot* bump = nullptr;
+    for (const formats::MaterialEffectSlot& slot : source.effects.slots) {
+        dual = source.hasEffects && slot.type == kSlotDual ? &slot : dual;
+        bump = source.hasEffects && slot.type == kSlotBumpMap ? &slot : bump;
+    }
+    return MatFxKey(dual != nullptr, dual ? dual->textures[0] : "", dual ? dual->sourceBlend : 0,
+                    dual ? dual->destinationBlend : 0, bump != nullptr,
+                    bump ? bump->coefficient : 0.0f, bump ? bump->textures[1] : "",
+                    bump ? bump->textures[0] : "");
 }
 
 GeometryState DescribeGeometry(const convert::SourceGeometry& source,

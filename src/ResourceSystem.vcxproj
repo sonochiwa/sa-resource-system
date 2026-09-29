@@ -251,6 +251,7 @@
       <ObjectFileName>$(IntDir)stb_%(Filename).obj</ObjectFileName>
     </ClCompile>
     <ClCompile Include="texture\texture_cache.cpp" />
+    <ClCompile Include="texture\texture_settings.cpp" />
     <ClCompile Include="texture\txd_builder.cpp" />
     <ClCompile Include="ui\dictionary_hooks.cpp" />
     <ClCompile Include="ui\set_dictionary.cpp" />
@@ -476,6 +477,7 @@
     <ClInclude Include="texture\image_uses.h" />
     <ClInclude Include="texture\native_txd.h" />
     <ClInclude Include="texture\texture_cache.h" />
+    <ClInclude Include="texture\texture_settings.h" />
     <ClInclude Include="texture\txd_builder.h" />
     <ClInclude Include="ui\dictionary_hooks.h" />
     <ClInclude Include="ui\set_dictionary.h" />

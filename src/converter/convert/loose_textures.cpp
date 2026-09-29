@@ -3,29 +3,41 @@
 #include "converter/convert/texture_dds.h"
 #include "converter/convert/texture_hints.h"
 
+#include <cctype>
 #include <iterator>
 
 namespace convert {
 
 namespace {
 
-constexpr const char* kFilterNames[] = {"linear",     "nearest",          "linear",
-                                        "mipNearest", "mipLinear",        "linearMipNearest",
+// rwTEXTUREFILTERMODE 0-6 and rwTEXTUREADDRESSMODE 0-4 as textureSettings
+// names; "nearest" and "linear" take the mip mode the raster allows.
+constexpr const char* kFilterNames[] = {"none",      "nearest",          "linear",
+                                        "mipNearest", "mipLinear",       "linearMipNearest",
                                         "linearMipLinear"};
+constexpr const char* kWrapNames[] = {"none", "repeat", "mirror", "clamp", "border"};
+constexpr uint32_t kFilterNearest = 1;
+constexpr uint32_t kFilterLinear = 2;
 
 }
 
-const char* WrapSettingName(uint32_t addressing) {
-    switch (addressing) {
-    case 2: return "mirror";
-    case 3:
-    case 4: return "clamp";
-    default: return "repeat";
+std::string WrapSetting(uint32_t addressing) {
+    return addressing < std::size(kWrapNames) ? kWrapNames[addressing]
+                                              : std::to_string(addressing);
+}
+
+std::string FilterSetting(uint32_t filter, bool mipmaps) {
+    const bool automatic = filter == kFilterNearest || filter == kFilterLinear;
+    return filter < std::size(kFilterNames) && !(automatic && mipmaps) ? kFilterNames[filter]
+                                                                         : std::to_string(filter);
+}
+
+void WriteSettingValue(JsonWriter& json, const char* key, const std::string& value) {
+    if (!value.empty() && std::isdigit(static_cast<unsigned char>(value.front()))) {
+        json.UIntField(key, std::stoul(value));
+    } else {
+        json.StringField(key, value);
     }
-}
-
-const char* FilterSettingName(uint32_t filter) {
-    return filter < std::size(kFilterNames) ? kFilterNames[filter] : "linear";
 }
 
 bool WriteLooseTextures(const std::vector<const TextureImage*>& textures,
@@ -46,13 +58,14 @@ void WriteLooseTextureSettings(JsonWriter& json,
     json.BeginObjectField("textures");
     for (const TextureImage* texture : textures) {
         const uint32_t filterAddressing = texture->filterAddressing;
+        const bool mipmaps = !texture->hasNative || texture->native.levels.size() > 1;
         json.BeginObjectField(texture->name);
         json.StringField("compression", HintCompression(texture->rasterFormat));
         json.StringField("rasterFormat", HintRasterFormat(texture->rasterFormat));
-        json.BoolField("mipmaps", !texture->hasNative || texture->native.levels.size() > 1);
-        json.StringField("filter", FilterSettingName(filterAddressing & 0xFF));
-        json.StringField("wrapU", WrapSettingName(filterAddressing >> 8 & 0xF));
-        json.StringField("wrapV", WrapSettingName(filterAddressing >> 12 & 0xF));
+        json.BoolField("mipmaps", mipmaps);
+        WriteSettingValue(json, "filter", FilterSetting(filterAddressing & 0xFF, mipmaps));
+        WriteSettingValue(json, "wrapU", WrapSetting(filterAddressing >> 8 & 0xF));
+        WriteSettingValue(json, "wrapV", WrapSetting(filterAddressing >> 12 & 0xF));
         json.EndObject();
     }
     json.EndObject();

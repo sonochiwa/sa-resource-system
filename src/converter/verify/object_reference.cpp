@@ -41,12 +41,12 @@ MaterialState DescribeMaterial(const convert::SourceMaterial& source) {
         const formats::ReflectionMaterial& r = source.reflection;
         material.reflectionValues = {r.scaleX, r.scaleY, r.offsetX, r.offsetY, r.shininess};
     }
-    material.specularMaterial =
-        source.hasSpecularMaterial && !source.specularMaterial.texture.empty();
+    material.specularMaterial = source.hasSpecularMaterial;
     if (material.specularMaterial) {
         material.specularLevel = source.specularMaterial.level;
         material.specularTexture = source.specularMaterial.texture;
     }
+    material.matFx = DffMatFxKey(source);
     return material;
 }
 
@@ -221,15 +221,14 @@ void DescribeUvAnimations(const std::string& owner, const convert::SourceGeometr
                           std::vector<std::string>& lines) {
     for (size_t m = 0; m < geometry.materials.size(); ++m) {
         const convert::SourceMaterial& material = geometry.materials[m];
-        size_t slot = 0;
         for (const formats::UvAnimSlot& reference : material.uvAnimations) {
             for (const formats::UvAnimation& animation : dictionary) {
                 if (ToLowerAscii(animation.name) != ToLowerAscii(reference.name)) {
                     continue;
                 }
                 std::string line = owner + "/" + MaterialKey(described.materials[m]) +
-                                   ": slot " + std::to_string(slot++) + " " + animation.name +
-                                   " " + ExactNumber(animation.duration);
+                                   ": slot " + std::to_string(reference.slot) + " " +
+                                   animation.name + " " + ExactNumber(animation.duration);
                 for (const formats::UvAnimKeyFrame& frame : animation.frames) {
                     line += " " + ExactNumber(frame.time);
                     for (float value : frame.uv) {

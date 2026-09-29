@@ -220,7 +220,8 @@ std::vector<bool> CheckImageDds(const GlbCheck& glb, const std::vector<ImageStat
     return carried;
 }
 
-// An env map or specular reference of a material, and the image it names.
+// A texture reference in a material's extras (env map, specular, MatFX),
+// and the image it names.
 int CheckReference(const GlbCheck& glb, const cgltf_material& material, const char* slot,
                    const std::string& reference, const model::TextureHint& hint) {
     if (reference.empty()) {
@@ -231,7 +232,8 @@ int CheckReference(const GlbCheck& glb, const cgltf_material& material, const ch
         if (image < 0) {
             glb.Out().Warning(glb.Material(&material),
                               std::string(slot) + " texture " + reference +
-                                  " is not an image of this glb; the engine uses none",
+                                  " is not an image of this glb; the game finds it only in a "
+                                  "parent dictionary, else uses none",
                               "name an image of the glb or give a uri such as "
                               "../../textures/shared/vehicle/xvehicleenv128.png");
         }
@@ -290,14 +292,22 @@ void CheckTextures(const GlbCheck& glb) {
         const cgltf_material& material = data.materials[i];
         const model::MaterialExtras& extras = glb.Document().Material(&material);
         const cgltf_texture* base = material.pbr_metallic_roughness.base_color_texture.texture;
-        const int slots[3] = {
+        constexpr int kSlots = 6;
+        const int slots[kSlots] = {
             base && base->image ? static_cast<int>(cgltf_image_index(&data, base->image)) : -1,
             CheckReference(glb, material, "envMap", extras.envMap.texture, extras.hints.envMap),
             CheckReference(glb, material, "specular", extras.specularMap.texture,
-                           extras.hints.specular)};
-        const model::TextureHint* hints[3] = {&extras.hints.baseColor, &extras.hints.envMap,
-                                              &extras.hints.specular};
-        for (int slot = 0; slot < 3; ++slot) {
+                           extras.hints.specular),
+            CheckReference(glb, material, "dualTexture", extras.dualTexture.texture,
+                           extras.hints.dualTexture),
+            CheckReference(glb, material, "bumpMap", extras.bumpMap.texture,
+                           extras.hints.bumpMap),
+            CheckReference(glb, material, "bumpMap bumped", extras.bumpMap.bumpedTexture,
+                           extras.hints.bumpedTexture)};
+        const model::TextureHint* hints[kSlots] = {
+            &extras.hints.baseColor,   &extras.hints.envMap,  &extras.hints.specular,
+            &extras.hints.dualTexture, &extras.hints.bumpMap, &extras.hints.bumpedTexture};
+        for (int slot = 0; slot < kSlots; ++slot) {
             const int image = slots[slot];
             const model::TextureHint& hint = *hints[slot];
             if (image < 0 || !hint.explicitCompression) {

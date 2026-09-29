@@ -4,14 +4,13 @@
 #include "cook/cooked_file.h"
 #include "core/file.h"
 #include "core/log.h"
-#include "game/rw_types.h"
 #include "texture/native_txd.h"
 #include "texture/texture_cache.h"
+#include "texture/texture_settings.h"
 #include "vfs/logical_path.h"
 
 #include <windows.h>
 
-#include <iterator>
 #include <string>
 
 namespace ui {
@@ -32,33 +31,9 @@ void Apply(const core::JsonValue* entry, Settings& settings) {
     }
     settings.compression = entry->StringOr("compression", settings.compression.c_str());
     settings.mipmaps = entry->BoolOr("mipmaps", settings.mipmaps);
-    settings.filter = entry->StringOr("filter", settings.filter.c_str());
-    settings.wrapU = entry->StringOr("wrapU", settings.wrapU.c_str());
-    settings.wrapV = entry->StringOr("wrapV", settings.wrapV.c_str());
-}
-
-uint32_t Address(const std::string& wrap) {
-    if (wrap == "mirror") {
-        return game::kAddressMirror;
-    }
-    return wrap == "clamp" ? game::kAddressClamp : game::kAddressWrap;
-}
-
-// nearest and linear take the mip mode the raster allows; the other names
-// are the RW filter modes 3-6 (format.md 3.8).
-uint32_t FilterAddressing(const Settings& settings) {
-    static const char* const kMipModes[] = {"mipNearest", "mipLinear", "linearMipNearest",
-                                            "linearMipLinear"};
-    uint32_t filter = 0;
-    if (settings.filter == "nearest") {
-        filter = settings.mipmaps ? game::kFilterMipNearest : game::kFilterNearest;
-    } else {
-        filter = settings.mipmaps ? game::kFilterLinearMipLinear : game::kFilterLinear;
-    }
-    for (uint32_t i = 0; i < std::size(kMipModes); ++i) {
-        filter = settings.filter == kMipModes[i] ? game::kFilterMipNearest + i : filter;
-    }
-    return filter | Address(settings.wrapU) << 8 | Address(settings.wrapV) << 12;
+    settings.filter = texture::SettingText(entry->Find("filter"), settings.filter);
+    settings.wrapU = texture::SettingText(entry->Find("wrapU"), settings.wrapU);
+    settings.wrapV = texture::SettingText(entry->Find("wrapV"), settings.wrapV);
 }
 
 }  // namespace
@@ -86,7 +61,8 @@ std::vector<uint8_t> BuildSetDictionary(const TextureSet& set) {
             continue;
         }
         native.name = file.name;
-        native.filterAddressing = FilterAddressing(settings);
+        native.filterAddressing = texture::SettingsFilterAddressing(
+            settings.filter, settings.wrapU, settings.wrapV, settings.mipmaps);
         textures.push_back(std::move(native));
     }
     if (textures.empty() && !set.files.empty()) {

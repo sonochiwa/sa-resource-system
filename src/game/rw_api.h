@@ -41,6 +41,11 @@ RpAtomic* RpMatFXAtomicEnableEffects(RpAtomic* atomic);
 int32_t RpMatFXMaterialGetEffects(const RpMaterial* material);
 RwTexture* RpMatFXMaterialGetEnvMapTexture(const RpMaterial* material);
 float RpMatFXMaterialGetEnvMapCoefficient(const RpMaterial* material);
+RpMaterial* RpMatFXMaterialSetupBumpMap(RpMaterial* material, RwTexture* texture, RwFrame* frame,
+                                        float coefficient);
+RpMaterial* RpMatFXMaterialSetBumpMapCoefficient(RpMaterial* material, float coefficient);
+RpMaterial* RpMatFXMaterialSetupDualTexture(RpMaterial* material, RwTexture* texture,
+                                            int32_t sourceBlend, int32_t destinationBlend);
 
 RwTexture* RwTextureRead(const char* name, const char* maskName);
 int32_t RwTextureDestroy(RwTexture* texture);

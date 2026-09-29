@@ -62,7 +62,7 @@ bool PlanObjectGeometry(const model::GltfDocument& document, const std::vector<M
     PlaceTagLayer(mesh);
     for (size_t i = 0; i < mesh.materials.size(); ++i) {
         geometry.materials.push_back(model::DescribeMaterial(document, mesh.materials[i]));
-        atomic.matFx = atomic.matFx || geometry.materials.back().envMap.present;
+        atomic.matFx = atomic.matFx || model::NeedsMatFx(geometry.materials.back());
         model::UvAnimationSlots slots = model::UvAnimationStreams(mesh.materials[i]);
         if (!slots.empty()) {
             geometry.uvAnimations.resize(i + 1);

@@ -9,11 +9,14 @@
 
 namespace convert {
 
-// textureSettings names (asset.schema.json) of a RenderWare filter mode (0 is
-// linear) and of an addressing mode (1 wrap, 2 mirror, 3 clamp; border
-// becomes clamp, 0 repeat).
-const char* FilterSettingName(uint32_t filter);
-const char* WrapSettingName(uint32_t addressing);
+// textureSettings values (asset.schema.json) the loaders read back as a
+// RenderWare filter mode of a raster with or without mip levels, and as an
+// addressing mode: the name, or the number where no name gives the value.
+std::string FilterSetting(uint32_t filter, bool mipmaps);
+std::string WrapSetting(uint32_t addressing);
+
+// A setting value: a number as an integer, a name as a string.
+void WriteSettingValue(JsonWriter& json, const char* key, const std::string& value);
 
 // Model TXD textures no material uses are kept as loose PNG files next to the
 // glb (format.md 13.3), each DXT raster as a DDS beside its PNG.

@@ -357,7 +357,7 @@
       "required": ["mode"],
       "properties": {
         "mode": { "description": "Authoritative shine type. wave: scrolling shine (MF_HAS_SHINE_WAVE). camera: camera-relative shine. The engine picks the type from the env texture name (first character x = wave); the loader names or copies the texture to match (format.md 5.5). The converter writes it from the vanilla texture name, camera when there is no texture.", "enum": ["wave", "camera"] },
-        "texture": { "description": "Environment texture. Optional: 1943 vanilla vehicle materials have an env effect without texture; the engine then uses its white texture.", "$ref": "#/$defs/textureRef" },
+        "texture": { "description": "Environment texture. Optional: 1943 vanilla vehicle materials have an env effect without texture; the engine then uses its white texture. A name no dictionary of the model holds is kept as stored: the game finds no texture for it, as for the vanilla DFF.", "$ref": "#/$defs/textureRef" },
         "coefficient": { "description": "MatFX env coefficient (reflection strength). Default 1.", "type": "number", "minimum": 0 },
         "framebufferAlpha": { "description": "MatFX frame-buffer alpha flag. Default false.", "type": "boolean" },
         "scale": { "description": "Env UV scale [x, y] (Reflection Material plugin 0x253F2FC). The plugin is attached when any of scale, transScale and shininess is present; the absent ones take the engine defaults. None present: no plugin data, the engine defaults apply (format.md 4.5). Default [1, 1].", "$ref": "#/$defs/vec2" },
@@ -372,6 +372,7 @@
       "required": ["name", "keys"],
       "properties": {
         "name": { "description": "Animation name, at most 31 characters.", "type": "string", "maxLength": 31 },
+        "slot": { "description": "The UV Animation PLG slot (0-7) the animation plays in, as stored; the slots of one material differ. Default: its position in uvAnimations.", "type": "integer", "minimum": 0, "maximum": 7 },
         "duration": { "description": "Loop length in seconds. Default: time of the last key.", "type": "number", "minimum": 0 },
         "keys": {
           "description": "Keyframes in time order; linear interpolation.",
@@ -396,7 +397,10 @@
       "properties": {
         "compression": { "description": "Runtime raster format. auto: BC1 without alpha, BC3 with alpha. none: uncompressed 32-bit. bc1, bc2, bc3: DXT1, DXT3, DXT5. The converter writes bc1/bc2/bc3 for vanilla DXT1/DXT3/DXT5 rasters and none for every other format. Default auto.", "enum": ["auto", "none", "bc1", "bc2", "bc3"] },
         "rasterFormat": { "description": "Informative: vanilla raster format (DXT1, DXT3, DXT5, 8888, 888, 565, 555, 1555, 4444, LUM8, LUM8A8, PAL8, or 'D3DFMT <code>'). Not read by the loader.", "type": "string", "minLength": 1, "maxLength": 23 },
-        "mipmaps": { "description": "false: the raster has one level. The converter writes the vanilla raster's level count (false for the vanilla vehicle TXDs). Part of the texture cache key (format.md 10.3). Default true.", "type": "boolean" }
+        "mipmaps": { "description": "false: the raster has one level. The converter writes the vanilla raster's level count (false for the vanilla vehicle TXDs). Part of the texture cache key (format.md 10.3). Default true.", "type": "boolean" },
+        "filterMode": { "description": "RenderWare filter mode of the raster as stored (rwTEXTUREFILTERMODE: 0 none, 1 nearest, 2 linear, 3 mipNearest, 4 mipLinear, 5 linearMipNearest, 6 linearMipLinear), used instead of the glTF sampler. Written where glTF cannot say it: 0 and values past 6, and for the envMap and specular slots, which have no glTF sampler. Default: from the sampler (format.md 5.8).", "type": "integer", "minimum": 0, "maximum": 255 },
+        "addressU": { "description": "RenderWare addressing of U as stored (rwTEXTUREADDRESSMODE: 0 none, 1 wrap, 2 mirror, 3 clamp, 4 border), used instead of the glTF wrapS; written as filterMode is. Default: from the sampler.", "type": "integer", "minimum": 0, "maximum": 15 },
+        "addressV": { "description": "RenderWare addressing of V as stored, used instead of the glTF wrapT; see addressU.", "type": "integer", "minimum": 0, "maximum": 15 }
       }
     },
     "material": {
@@ -405,6 +409,7 @@
       "additionalProperties": false,
       "properties": {
         "paint": { "description": "Vehicle paint slot. The base colour RGB is replaced at runtime by the palette colour of that slot (vanilla magic colours 60,255,0 / 255,0,175 / 0,255,255 / 255,0,255). Alpha and texture are kept.", "enum": ["primary", "secondary", "tertiary", "quaternary"] },
+        "legacyColor": { "description": "Informative: the colour bytes (sRGB) the vanilla material stored, kept for paint and lamp materials, whose base colour factor is a white preview. The loader writes the slot's colour and does not read this key.", "type": "array", "minItems": 3, "maxItems": 3, "items": { "$ref": "#/$defs/u8" } },
         "light": { "description": "Vehicle lamp lens. Lights up when that lamp is on (vanilla magic colours 255,175,0 / 0,255,200 / 185,255,0 / 255,60,0 with the vehiclelights128 texture). The loader writes the magic colour and replaces the base colour texture with the shared vehiclelights128; the engine swaps in vehiclelightson128 when lit. The converter writes emissiveTexture = vehiclelightson128 for editors; the loader does not read it.", "enum": ["headlightLeft", "headlightRight", "tailLightLeft", "tailLightRight"] },
         "plate": { "description": "true: number plate text surface; the loader names the material texture carplate and the engine draws the generated plate texture here.", "type": "boolean" },
         "plateBack": { "description": "true: plate background; the loader names the material texture carpback and the engine picks the regional plateback1-3 texture.", "type": "boolean" },
@@ -433,24 +438,50 @@
           }
         },
         "specular": {
-          "description": "Vehicle specular highlight (Specular Material plugin 0x253F2F6). Kept only when factor is not 0 and the texture resolves.",
+          "description": "Vehicle specular highlight (Specular Material plugin 0x253F2F6). The loader gives the material the plugin data as stored, a factor of 0 or no texture included.",
           "type": "object",
           "additionalProperties": false,
-          "required": ["factor", "texture"],
+          "required": ["factor"],
           "properties": {
             "factor": { "description": "Specularity (0-1).", "type": "number", "minimum": 0 },
-            "texture": { "description": "Specular texture (vanilla vehiclespecdot64).", "$ref": "#/$defs/textureRef" }
+            "texture": { "description": "Specular texture (vanilla vehiclespecdot64). Absent: the plugin's texture name is empty, as stored.", "$ref": "#/$defs/textureRef" }
           }
         },
+        "dualTexture": {
+          "description": "MatFX dual texture (the second texture pass, drawn with UV set 1): the material's MatFX effect is dual texture, with the UV transform too when uvAnimations are present.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["sourceBlend", "destinationBlend"],
+          "properties": {
+            "texture": { "description": "The second texture. Absent: none, as stored.", "$ref": "#/$defs/textureRef" },
+            "sourceBlend": { "description": "RenderWare source blend function as stored (rwBLEND: 1 zero, 2 one, 3 srcColor, 4 invSrcColor, 5 srcAlpha, 6 invSrcAlpha, 7 destAlpha, 8 invDestAlpha, 9 destColor, 10 invDestColor, 11 srcAlphaSat).", "type": "integer", "minimum": 0, "maximum": 2147483647 },
+            "destinationBlend": { "description": "RenderWare destination blend function as stored; see sourceBlend.", "type": "integer", "minimum": 0, "maximum": 2147483647 }
+          }
+        },
+        "bumpMap": {
+          "description": "MatFX bump map: the material's MatFX effect is bump map, with the environment map too when envMap is present.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["coefficient"],
+          "properties": {
+            "coefficient": { "description": "Bump strength as stored.", "type": "number" },
+            "texture": { "description": "The bump texture. Absent: none, as stored.", "$ref": "#/$defs/textureRef" },
+            "bumpedTexture": { "description": "The bumped texture the DFF stores beside it. Absent: none, as stored.", "$ref": "#/$defs/textureRef" }
+          }
+        },
+        "breakableColor": { "description": "Breakable fragment materials only: the fragment colour as the Breakable plugin stores it, three floats (sRGB, 0-1). Written when it is not a whole byte / 255. Default: the base colour as sRGB bytes / 255.", "type": "array", "minItems": 3, "maxItems": 3, "items": { "type": "number" } },
         "uvAnimations": { "description": "Up to 8 UV animations applied to this material in order.", "type": "array", "maxItems": 8, "items": { "$ref": "#/$defs/uvAnimation" } },
         "textureHints": {
-          "description": "Texture hints keyed by texture slot: baseColor (pbrMetallicRoughness.baseColorTexture), envMap (envMap.texture), specular (specular.texture), and the PBR slots metallicRoughness, normal, occlusion, emissive (format.md 3.9). Normal textures are stored swizzled, X in alpha and Y in green, as DXT5 unless compression is none (format.md 10.2).",
+          "description": "Texture hints keyed by texture slot: baseColor (pbrMetallicRoughness.baseColorTexture), envMap (envMap.texture), specular (specular.texture), dualTexture (dualTexture.texture), bumpMap (bumpMap.texture), bumpedTexture (bumpMap.bumpedTexture), and the PBR slots metallicRoughness, normal, occlusion, emissive (format.md 3.9). Normal textures are stored swizzled, X in alpha and Y in green, as DXT5 unless compression is none (format.md 10.2).",
           "type": "object",
           "additionalProperties": false,
           "properties": {
             "baseColor": { "$ref": "#/$defs/textureHint" },
             "envMap": { "$ref": "#/$defs/textureHint" },
             "specular": { "$ref": "#/$defs/textureHint" },
+            "dualTexture": { "$ref": "#/$defs/textureHint" },
+            "bumpMap": { "$ref": "#/$defs/textureHint" },
+            "bumpedTexture": { "$ref": "#/$defs/textureHint" },
             "metallicRoughness": { "$ref": "#/$defs/textureHint" },
             "normal": { "$ref": "#/$defs/textureHint" },
             "occlusion": { "$ref": "#/$defs/textureHint" },
@@ -461,7 +492,8 @@
         "lighting": { "description": "Collision material: brightness of its faces. Defaults: format.md 8.", "$ref": "#/$defs/lighting" }
       },
       "allOf": [
-        { "if": { "required": ["surface"] }, "then": { "not": { "anyOf": [{ "required": ["paint"] }, { "required": ["light"] }, { "required": ["plate"] }, { "required": ["plateBack"] }, { "required": ["remap"] }, { "required": ["envMap"] }, { "required": ["specular"] }, { "required": ["uvAnimations"] }, { "required": ["tagLayer"] }, { "required": ["textureHints"] }] } } },
+        { "if": { "required": ["surface"] }, "then": { "not": { "anyOf": [{ "required": ["paint"] }, { "required": ["light"] }, { "required": ["plate"] }, { "required": ["plateBack"] }, { "required": ["remap"] }, { "required": ["envMap"] }, { "required": ["specular"] }, { "required": ["dualTexture"] }, { "required": ["bumpMap"] }, { "required": ["uvAnimations"] }, { "required": ["tagLayer"] }, { "required": ["textureHints"] }] } } },
+        { "if": { "required": ["dualTexture"] }, "then": { "not": { "anyOf": [{ "required": ["envMap"] }, { "required": ["bumpMap"] }] } } },
         { "if": { "required": ["lighting"] }, "then": { "required": ["surface"] } },
         { "if": { "required": ["paint"] }, "then": { "not": { "required": ["light"] } } }
       ]

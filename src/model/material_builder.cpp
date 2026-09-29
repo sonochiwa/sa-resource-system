@@ -36,16 +36,54 @@ void AttachReflection(game::RpMaterial* material, const float (&scale)[2],
     game::ReadReflectionPlugin(material, &data, sizeof(data));
 }
 
-void AttachEnvMap(game::RpMaterial* material, const MaterialSpec& spec) {
-    game::RwTexture* texture = nullptr;
-    if (!spec.envTexture.empty()) {
-        texture = game::RwTextureRead(spec.envTexture.c_str(), nullptr);
-        if (!texture) {
-            core::Log("env map texture %s not found", spec.envTexture.c_str());
-        }
+// A texture the material names in its extras, or nullptr; a name no
+// dictionary holds finds none, as it did in the DFF.
+game::RwTexture* ReadEffectTexture(const std::string& name, const char* what) {
+    game::RwTexture* texture = name.empty() ? nullptr : game::RwTextureRead(name.c_str(), nullptr);
+    if (!name.empty() && !texture) {
+        core::Log("%s texture %s not found", what, name.c_str());
     }
+    return texture;
+}
+
+// The MatFX effect type the DFF would give the material: bump map, with the
+// environment map as bump env map, or dual texture, with UV animations as
+// the dual texture with UV transform.
+int32_t MatFxType(const MaterialSpec& spec) {
+    if (spec.dualTexture.present) {
+        return spec.uvAnimations ? game::kMatFxDualUvTransform : game::kMatFxDual;
+    }
+    if (spec.bumpMap.present) {
+        return spec.envMap.present ? game::kMatFxBumpEnvMap : game::kMatFxBumpMap;
+    }
+    return spec.envMap.present ? game::kMatFxEnvMap : 0;
+}
+
+void AttachDualTexture(game::RpMaterial* material, const DualTextureExtras& dual) {
+    game::RwTexture* texture = ReadEffectTexture(dual.texture, "dual");
+    game::RpMatFXMaterialSetupDualTexture(material, texture, dual.sourceBlend,
+                                          dual.destinationBlend);
+    if (texture) {
+        game::RwTextureDestroy(texture);
+    }
+}
+
+// The DFF stores the bumped texture beside the bump texture;
+// RpMatFXMaterialSetupBumpMap takes the bump texture only and sets the
+// bumped one up itself. Without a bump texture only the strength is set.
+void AttachBumpMap(game::RpMaterial* material, const BumpMapExtras& bump) {
+    game::RwTexture* texture = ReadEffectTexture(bump.texture, "bump map");
+    if (texture) {
+        game::RpMatFXMaterialSetupBumpMap(material, texture, nullptr, bump.coefficient);
+        game::RwTextureDestroy(texture);
+    } else {
+        game::RpMatFXMaterialSetBumpMapCoefficient(material, bump.coefficient);
+    }
+}
+
+void AttachEnvMap(game::RpMaterial* material, const MaterialSpec& spec) {
+    game::RwTexture* texture = ReadEffectTexture(spec.envTexture, "env map");
     const EnvMapExtras& env = spec.envMap;
-    game::RpMatFXMaterialSetEffects(material, game::kMatFxEnvMap);
     if (texture) {
         game::RpMatFXMaterialSetupEnvMap(material, texture, nullptr, env.frameBufferAlpha ? 1 : 0,
                                          env.coefficient);
@@ -93,12 +131,18 @@ MaterialSpec DescribeMaterial(const GltfDocument& document, const cgltf_material
     spec.reflection = extras.reflection;
     spec.envTexture = TextureRefName(extras.envMap.texture);
     spec.specular = extras.specularMap;
+    spec.dualTexture = extras.dualTexture;
+    spec.dualTexture.texture = TextureRefName(extras.dualTexture.texture);
+    spec.bumpMap = extras.bumpMap;
+    spec.bumpMap.texture = TextureRefName(extras.bumpMap.texture);
+    spec.bumpMap.bumpedTexture = TextureRefName(extras.bumpMap.bumpedTexture);
+    spec.uvAnimations = extras.uvAnimations;
     spec.pbr = DescribePbr(document, material);
-    if (extras.uvAnimations) {
-        core::Log("material %s: uvAnimations are not loaded yet",
-                  material->name ? material->name : "");
-    }
     return spec;
+}
+
+bool NeedsMatFx(const MaterialSpec& spec) {
+    return spec.envMap.present || spec.dualTexture.present || spec.bumpMap.present;
 }
 
 game::RpMaterial* CreateMaterial(const MaterialSpec& spec) {
@@ -117,6 +161,16 @@ game::RpMaterial* CreateMaterial(const MaterialSpec& spec) {
         } else {
             core::Log("texture %s not found", spec.texture.c_str());
         }
+    }
+    const int32_t matFx = MatFxType(spec);
+    if (matFx != 0) {
+        game::RpMatFXMaterialSetEffects(material, matFx);
+    }
+    if (spec.bumpMap.present) {
+        AttachBumpMap(material, spec.bumpMap);
+    }
+    if (spec.dualTexture.present) {
+        AttachDualTexture(material, spec.dualTexture);
     }
     if (spec.envMap.present) {
         AttachEnvMap(material, spec);

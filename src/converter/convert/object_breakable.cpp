@@ -52,10 +52,10 @@ bool FragmentMaterial(MaterialBuilder& materials, const TextureBinder& textures,
     uint8_t* bytes[3] = {&material.colour.r, &material.colour.g, &material.colour.b};
     for (int c = 0; c < 3; ++c) {
         if (!ColourByte(channels[c], *bytes[c])) {
-            notes.push_back(where + ": colour " + std::to_string(channels[c]) +
-                            " is not a multiple of 1/255; rounded");
+            material.hasBreakableColour = true;
         }
     }
+    material.breakableColour = {channels[0], channels[1], channels[2]};
     material.colour.a = 255;
     if (!source.texture.empty()) {
         material.textured = true;
@@ -63,8 +63,12 @@ bool FragmentMaterial(MaterialBuilder& materials, const TextureBinder& textures,
         const TextureImage* image = textures.Resolve(source.texture);
         material.filterAddressing = image != nullptr ? image->filterAddressing : 0;
     }
+    // BreakableStreamRead (0x59CEC0) passes the mask name only to
+    // RwTextureRead, which finds the texture by name in the model's
+    // dictionary; a mask is read only for a texture loaded from image files.
     if (!source.mask.empty()) {
-        notes.push_back(where + ": mask name " + source.mask + " dropped (format.md 10.1)");
+        notes.push_back(where + ": mask name " + source.mask +
+                        " dropped; the game finds the texture by name without it");
     }
     return materials.MaterialFor(material, where, index, error);
 }

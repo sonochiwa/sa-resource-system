@@ -681,6 +681,7 @@
       <PreprocessorDefinitions>STB_IMAGE_IMPLEMENTATION;STBI_ONLY_PNG;STBI_ONLY_JPEG;STBI_NO_STDIO;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ObjectFileName>$(IntDir)stb_%(Filename).obj</ObjectFileName>
     </ClCompile>
+    <ClCompile Include="..\texture\texture_settings.cpp" />
     <ClCompile Include="..\cutscene\clump_plan.cpp">
       <ObjectFileName>$(IntDir)cutscene_%(Filename).obj</ObjectFileName>
     </ClCompile>
@@ -937,6 +938,7 @@
     <ClInclude Include="..\texture\dds_file.h" />
     <ClInclude Include="..\texture\image.h" />
     <ClInclude Include="..\texture\image_uses.h" />
+    <ClInclude Include="..\texture\texture_settings.h" />
     <ClInclude Include="..\cutscene\clump_plan.h" />
     <ClInclude Include="..\object\object_tree.h" />
     <ClInclude Include="..\object\object_effects.h" />

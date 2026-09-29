@@ -247,6 +247,24 @@ void TestEmbeddedSchemas() {
                  R"({"textureHints":{"normal":{"compression":"bc3"},"emissive":{}}})")
               .empty(),
           "pbr texture hint slots");
+    const auto kept = Issues(schemas.extras, "#/$defs/material",
+                             R"({"paint":"primary","legacyColor":[60,255,0],)"
+                             R"("specular":{"factor":0},"bumpMap":{"coefficient":1},)"
+                             R"("envMap":{"mode":"camera","texture":"missingname"},)"
+                             R"("uvAnimations":[{"name":"a","slot":3,"keys":[)"
+                             R"({"time":0,"uv":[1,0,0,1,0,0]}]}],)"
+                             R"("textureHints":{"bumpMap":{"filterMode":0,"addressU":4}}})");
+    Check(kept.empty(), "kept vanilla material data passes" + Dump(kept));
+    Check(Has(Issues(schemas.extras, "#/$defs/material",
+                     R"({"dualTexture":{"sourceBlend":5,"destinationBlend":6},)"
+                     R"("envMap":{"mode":"wave"}})"),
+              "", "must not have"),
+          "the dual texture combines with no other MatFX effect");
+    Check(Issues(schemas.asset, "#", R"({"formatVersion":1,"type":"textureSet",)"
+                                     R"("legacyTxd":"models/hud.txd","defaults":{"filter":2,)"
+                                     R"("wrapU":"border","wrapV":"none"}})")
+              .empty(),
+          "texture settings take RW numbers, none and border");
 }
 
 std::string ResourceText(int id) {

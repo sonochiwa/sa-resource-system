@@ -150,12 +150,33 @@ void ReadEnvMap(const JsonValue& env, MaterialState& material) {
     }
 }
 
+void ReadMatFx(const JsonValue& gtasa, MaterialState& material) {
+    const JsonValue* dual = gtasa.Find("dualTexture");
+    const JsonValue* bump = gtasa.Find("bumpMap");
+    const auto name = [](const JsonValue* value, const char* key) {
+        return value != nullptr ? TextureRefName(value->StringOr(key, "")) : std::string();
+    };
+    material.matFx = MatFxKey(
+        dual != nullptr, name(dual, "texture"),
+        dual != nullptr ? static_cast<uint32_t>(dual->NumberOr("sourceBlend", 0)) : 0,
+        dual != nullptr ? static_cast<uint32_t>(dual->NumberOr("destinationBlend", 0)) : 0,
+        bump != nullptr, bump != nullptr ? static_cast<float>(bump->NumberOr("coefficient", 0)) : 0,
+        name(bump, "texture"), name(bump, "bumpedTexture"));
+}
+
 void ApplyGtasa(const JsonValue& gtasa, MaterialState& material) {
     uint8_t rgb[3];
     if (convert::ColourForPaintSlot(gtasa.StringOr("paint", ""), rgb) ||
         convert::ColourForLight(gtasa.StringOr("light", ""), rgb)) {
         material.colour = {rgb[0], rgb[1], rgb[2], material.colour[3]};
     }
+    const JsonValue* legacy = gtasa.Find("legacyColor");
+    if (legacy != nullptr && legacy->IsArray() && legacy->items.size() == 3) {
+        for (size_t c = 0; c < 3; ++c) {
+            material.legacyColour[c] = static_cast<int>(legacy->items[c].number);
+        }
+    }
+    ReadMatFx(gtasa, material);
     if (const JsonValue* surface = gtasa.Find("surfaceProperties")) {
         material.ambient = static_cast<float>(surface->NumberOr("ambient", 1.0));
         material.diffuse = static_cast<float>(surface->NumberOr("diffuse", 1.0));

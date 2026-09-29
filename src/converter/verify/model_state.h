@@ -56,6 +56,10 @@ struct MaterialState {
     bool specularMaterial = false;
     float specularLevel = 0.0f;
     std::string specularTexture;
+    // MatFX dual texture and bump map as text (MatFxKey), empty for none.
+    std::string matFx;
+    // Paint and lamp materials: the stored colour bytes, -1 for none.
+    std::array<int, 3> legacyColour{-1, -1, -1};
 };
 
 struct GeometryState {
@@ -157,6 +161,12 @@ struct ModelState {
 
 // Canonical text of a material, used to pair triangles across the two sides.
 std::string MaterialKey(const MaterialState& material);
+
+// The MatFX dual texture and bump map of a material as text, the same from a
+// DFF and from a glb; empty without either.
+std::string MatFxKey(bool dual, const std::string& dualTexture, uint32_t sourceBlend,
+                     uint32_t destinationBlend, bool bump, float coefficient,
+                     const std::string& bumpTexture, const std::string& bumpedTexture);
 
 // The derived modulate flag: some material colour is not opaque white.
 bool NeedsModulate(const std::vector<MaterialState>& materials);

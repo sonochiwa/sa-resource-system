@@ -5,6 +5,7 @@
 
 #include <cstdint>
 #include <string>
+#include <utility>
 #include <vector>
 
 // How the materials of a glb use its images (format.md 5.8, 13.2): the
@@ -13,10 +14,12 @@
 namespace texture {
 
 // How a texture samples: an explicit RW filter mode, or 0 to take point or
-// linear with the mip mode the raster allows (format.md 5.8).
+// linear with the mip mode the raster allows (format.md 5.8); exact means
+// the filter is the stored mode, 0 included.
 struct Sampling {
     uint32_t filter = 0;
     bool point = false;
+    bool exact = false;
     uint32_t addressU = game::kAddressWrap;
     uint32_t addressV = game::kAddressWrap;
 };
@@ -32,6 +35,17 @@ struct ImageUse {
 // mipmaps; an explicit compression beats auto, and among explicit ones the
 // first material wins. DDS images stay unused.
 std::vector<ImageUse> CollectUses(const model::GltfDocument& document);
+
+// A texture reference a material names in its extras, with its hint.
+using ExtrasTexture = std::pair<const std::string*, const model::TextureHint*>;
+
+// The textures a material names in its extras: the environment map, the
+// specular texture and the MatFX textures.
+std::vector<ExtrasTexture> ExtrasTextures(const model::MaterialExtras& extras);
+
+// The glTF sampler with the stored RW values a texture hint carries in its
+// place (format.md 13.2).
+Sampling HintedSampling(const cgltf_sampler* sampler, const model::TextureHint& hint);
 
 // The image an extras texture reference names, never a DDS image; -1 when
 // none does.
