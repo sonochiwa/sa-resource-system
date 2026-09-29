@@ -124,6 +124,27 @@ struct RpTriangle {
     uint16_t matIndex;
 };
 
+struct RpMaterial;
+
+// RpGeometry::mesh: the index lists the pipelines draw, one per material,
+// strips when flags has rpMESHHEADERTRISTRIP (0x01); the RpMesh array
+// follows the header at firstMeshOffset.
+struct RpMeshHeader {
+    uint32_t flags;
+    uint16_t numMeshes;
+    uint16_t serialNum;
+    uint32_t totalIndicesInMesh;
+    uint32_t firstMeshOffset;
+};
+static_assert(sizeof(RpMeshHeader) == 0x10);
+
+struct RpMesh {
+    uint16_t* indices;
+    uint32_t numIndices;
+    RpMaterial* material;
+};
+static_assert(sizeof(RpMesh) == 0x0C);
+
 struct RpGeometry;
 
 struct RpMorphTarget {

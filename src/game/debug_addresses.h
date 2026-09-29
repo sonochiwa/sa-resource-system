@@ -58,6 +58,21 @@ constexpr int32_t kRasterLockRead = 0x02;
 // CColModel: CBoundingBox (min, max), CSphere (centre, radius), then
 // CCollisionData* at 0x2C.
 constexpr size_t kColDataPointer = 0x2C;
+// CustomEnvMapPipeMaterialData (Reflection Material plugin data): int8 scale
+// and translation scale, uint8 shininess, uint16 frame counter, then the
+// RwTexture* at 0x08.
+constexpr size_t kReflectionTexture = 0x08;
+// CColModel flags byte. The constructor (0x40FB60) sets bit 0x04 and clears
+// 0x01 and 0x02 with `and 0FCh; or 4` and keeps bits 0xF8 of the pool memory;
+// no loader writes them.
+constexpr size_t kColModelFlags = 0x29;
+constexpr uint8_t kColModelDefinedFlags = 0x07;
+// CCollisionData flags byte (0x07): bUsesDisks 0x01, bHasFaceGroups 0x02,
+// bHasShadowInfo 0x04. Every write to it in the COL1-4 loaders (0x537580,
+// 0x537EE0, 0x537CE0, 0x537AE0), the constructor (0x40F030, `and dl,0F8h`)
+// and CCollisionData::Copy (0x40F120) touches bits 0x07 only; the other bits
+// hold whatever the allocation held.
+constexpr uint8_t kColDataDefinedFlags = 0x07;
 // RxPipeline::pluginId and pluginData: the plugin that made the pipeline and
 // its variant (the skin plugin 0x116 with the skin type).
 constexpr size_t kPipelinePluginId = 0x2C;

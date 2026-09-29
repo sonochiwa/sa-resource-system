@@ -61,8 +61,9 @@ Lines HierarchyBlock(const game::RpHAnimHierarchy* hierarchy) {
 }
 
 std::string MatrixLine(const game::RwMatrix& m) {
-    return "pos=" + Vector(m.pos) + " right=" + Vector(m.right) + " up=" + Vector(m.up) +
-           " at=" + Vector(m.at) + Format(" flags=0x%X", m.flags);
+    return "pos=" + ExactVector(m.pos) + " right=" + ExactVector(m.right) +
+           " up=" + ExactVector(m.up) + " at=" + ExactVector(m.at) +
+           Format(" flags=0x%X", m.flags);
 }
 
 // Every vertex as its position and its influences summed per bone, in a set,
@@ -95,6 +96,39 @@ std::string VertexHashLine(const game::RpSkin& skin, const game::RpGeometry& geo
                   static_cast<unsigned>(vertices.size()), hash);
 }
 
+// What the vertices actually use, to check the stored used-bone list and
+// influence count against: the bones with a non-zero weight, the most bones
+// one vertex weights, and the most non-zero weight slots one vertex fills (a
+// bone in two slots counts twice).
+std::string WeightedLine(const game::RpSkin& skin, const game::RpGeometry& geometry) {
+    std::set<int> weighted;
+    size_t maxBones = 0;
+    size_t maxSlots = 0;
+    for (int32_t v = 0; v < geometry.numVertices; ++v) {
+        const uint32_t packed = skin.vertexBoneIndices[v];
+        const game::RwMatrixWeights& w = skin.vertexBoneWeights[v];
+        const float weights[4] = {w.w0, w.w1, w.w2, w.w3};
+        std::set<int> bones;
+        size_t slots = 0;
+        for (int i = 0; i < 4; ++i) {
+            if (weights[i] != 0.0f) {
+                bones.insert(static_cast<int>((packed >> (8 * i)) & 0xFF));
+                ++slots;
+            }
+        }
+        weighted.insert(bones.begin(), bones.end());
+        maxBones = std::max(maxBones, bones.size());
+        maxSlots = std::max(maxSlots, slots);
+    }
+    std::string list;
+    for (const int bone : weighted) {
+        list += Format(list.empty() ? "%d" : ",%d", bone);
+    }
+    return Format("skin weighted=%u [", static_cast<unsigned>(weighted.size())) + list +
+           Format("] maxbones=%u maxslots=%u", static_cast<unsigned>(maxBones),
+                  static_cast<unsigned>(maxSlots));
+}
+
 Lines SkinBlock(const game::RpAtomic* atomic) {
     const game::RpGeometry* geometry = atomic->geometry;
     const game::RpSkin* skin = geometry ? game::RpSkinGeometryGetSkin(geometry) : nullptr;
@@ -106,7 +140,8 @@ Lines SkinBlock(const game::RpAtomic* atomic) {
         used += Format(i ? ",%u" : "%u", skin->usedBones[i]);
     }
     Lines lines = {Format("skin bones=%u used=%u [", skin->numBones, skin->numUsedBones) + used +
-                   Format("] maxweights=%u", skin->maxWeights)};
+                   Format("] maxweights=%u", skin->maxWeights),
+                   WeightedLine(*skin, *geometry)};
     for (uint32_t i = 0; i < skin->numBones; ++i) {
         lines.push_back(Format("  inverse %u ", i) + MatrixLine(skin->skinToBoneMatrices[i]));
     }
@@ -161,6 +196,7 @@ void DumpPedModel(int32_t modelId, const char* source) {
         Emit(SkinBlock(atomic));
     }
     Emit(DictionaryBlock("txd", game::ModelTxdIndex(modelInfo)));
+    Emit(TxdUsersLines(game::ModelTxdIndex(modelInfo)));
     core::Log("--- dump end ---");
 }
 

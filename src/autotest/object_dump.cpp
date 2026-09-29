@@ -33,11 +33,6 @@ int32_t Global(uintptr_t address) {
     return *reinterpret_cast<const int32_t*>(address);
 }
 
-// Floats as stored: nine digits read back as the same value.
-std::string Exact(float value) {
-    return Format("%.9g", static_cast<double>(value));
-}
-
 std::string Floats(const uint8_t* effect, size_t offset, size_t count) {
     std::string text = "(";
     for (size_t i = 0; i < count; ++i) {
@@ -295,6 +290,7 @@ void DumpObjectModel(int32_t modelId, const char* source) {
     Emit(EffectLines(modelInfo));
     Emit(CollisionBlock(game::ModelColModel(modelInfo)));
     Emit(DictionaryBlock("txd", game::ModelTxdIndex(modelInfo)));
+    Emit(TxdUsersLines(game::ModelTxdIndex(modelInfo)));
     core::Log("--- dump end ---");
 }
 

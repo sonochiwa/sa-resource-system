@@ -139,6 +139,9 @@
     <ClCompile Include="autotest\file_audit.cpp">
       <Filter>autotest</Filter>
     </ClCompile>
+    <ClCompile Include="autotest\geometry_sets.cpp">
+      <Filter>autotest</Filter>
+    </ClCompile>
     <ClCompile Include="autotest\legacy_files.cpp">
       <Filter>autotest</Filter>
     </ClCompile>
@@ -610,6 +613,9 @@
       <Filter>autotest</Filter>
     </ClInclude>
     <ClInclude Include="autotest\cutscene_test.h">
+      <Filter>autotest</Filter>
+    </ClInclude>
+    <ClInclude Include="autotest\geometry_sets.h">
       <Filter>autotest</Filter>
     </ClInclude>
     <ClInclude Include="autotest\new_vehicle_test.h">

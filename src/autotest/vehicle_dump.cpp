@@ -32,14 +32,14 @@ const char* TextureName(const uint8_t* effect, size_t offset) {
 std::string EffectLine(const uint8_t* effect) {
     const game::RwV3d position = Read<game::RwV3d>(effect, 0);
     const uint8_t type = effect[game::k2dEffectType];
-    std::string line = Format("2dfx type=%u pos=", type) + Vector(position);
+    std::string line = Format("2dfx type=%u pos=", type) + ExactVector(position);
     if (type != k2dEffectLight) {
         return line;
     }
     const uint8_t* c = effect + game::kLightColour;
     line += Format(" rgba=%u,%u,%u,%u dist=", c[0], c[1], c[2], c[3]);
     for (size_t i = 0; i < 4; ++i) {
-        line += (i ? "," : "") + Number(Read<float>(effect, game::kLightDistances + i * 4));
+        line += (i ? "," : "") + Exact(Read<float>(effect, game::kLightDistances + i * 4));
     }
     const uint8_t* b = effect + game::kLightBytes;
     line += Format(" flags=0x%04X flash=%u refl=%u flare=%u shadow=%u,%d dir=%d,%d,%d",
@@ -85,7 +85,7 @@ Lines StructureLines(void* modelInfo) {
                            Read<uint32_t>(structure, game::kStructDamageableMask)));
     for (size_t i = 0; i < game::kStructDummyCount; ++i) {
         lines.push_back(Format("dummy %u ", static_cast<unsigned>(i)) +
-                        Vector(Read<game::RwV3d>(structure, i * sizeof(game::RwV3d))));
+                        ExactVector(Read<game::RwV3d>(structure, i * sizeof(game::RwV3d))));
     }
     for (size_t i = 0; i < game::kStructUpgradeCount; ++i) {
         const uint8_t* upgrade = structure + game::kStructUpgrades + i * game::kUpgradeSize;
@@ -100,8 +100,8 @@ Lines StructureLines(void* modelInfo) {
         const game::RwV3d imaginary = Read<game::RwV3d>(upgrade, game::kUpgradeRotation);
         const float real = Read<float>(upgrade, game::kUpgradeRotation + sizeof(game::RwV3d));
         lines.push_back(Format("upgrade %u ", static_cast<unsigned>(i)) +
-                        Vector(Read<game::RwV3d>(upgrade, 0)) + " rot=" + Vector(imaginary) +
-                        "," + Number(real) +
+                        ExactVector(Read<game::RwV3d>(upgrade, 0)) +
+                        " rot=" + ExactVector(imaginary) + "," + Exact(real) +
                         Format(" parent=%d", parent));
     }
     for (uint8_t i = 0; i < structure[game::kStructNumExtras]; ++i) {
@@ -133,6 +133,7 @@ void DumpVehicleModel(int32_t modelId, const char* source) {
     Emit(EffectLines(modelInfo));
     Emit(CollisionBlock(game::ModelColModel(modelInfo)));
     Emit(DictionaryBlock("txd", game::ModelTxdIndex(modelInfo)));
+    Emit(TxdUsersLines(game::ModelTxdIndex(modelInfo)));
     for (const int32_t slot : RemapTxdSlots(modelId)) {
         Emit(DictionaryBlock("remap", slot));
     }

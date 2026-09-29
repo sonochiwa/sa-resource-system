@@ -1,10 +1,13 @@
 #include "autotest/txd_dump.h"
 
+#include "game/addresses.h"
 #include "game/game_api.h"
+#include "game/object_api.h"
 #include "game/rw_api.h"
 
 #include <algorithm>
 #include <cstddef>
+#include <string>
 
 namespace autotest {
 namespace {
@@ -15,6 +18,8 @@ constexpr uint32_t kFourCcDxt1 = 0x31545844;
 constexpr uint32_t kFourCcDxt3 = 0x33545844;
 constexpr uint32_t kFourCcDxt5 = 0x35545844;
 constexpr uint32_t kFormatX8R8G8B8 = 22;
+// Longer parent chains than this are taken as a loop.
+constexpr int32_t kMaxParentDepth = 16;
 
 // FNV-1a over the texel data of every level: whole rows of blocks for DXT
 // rasters, the colour bytes of each texel otherwise (X8R8G8B8 has no alpha
@@ -75,7 +80,6 @@ Lines TextureLines(const game::RwTexDictionary* dictionary) {
         }
         textures.push_back(line);
     }
-    std::sort(textures.begin(), textures.end());
     return textures;
 }
 
@@ -88,7 +92,41 @@ Lines DictionaryBlock(const char* label, int32_t txdIndex) {
     Lines lines = {Format("%s %d: %u textures", label, txdIndex,
                           static_cast<unsigned>(textures.size()))};
     lines.insert(lines.end(), textures.begin(), textures.end());
+    // The dictionaries the engine searches after this one (TxdStoreFindCB).
+    int32_t parent = game::TxdParentSlot(txdIndex);
+    for (int32_t depth = 0; parent >= 0 && depth < kMaxParentDepth; ++depth) {
+        game::RwTexDictionary* above = game::TxdDictionary(parent);
+        const Lines inherited = above ? TextureLines(above) : Lines();
+        lines.push_back(Format("parent %d: %u textures", parent,
+                               static_cast<unsigned>(inherited.size())));
+        lines.insert(lines.end(), inherited.begin(), inherited.end());
+        parent = game::TxdParentSlot(parent);
+    }
     return lines;
+}
+
+Lines TxdUsersLines(int32_t slot) {
+    constexpr size_t kIdsPerLine = 100;
+    Lines lines;
+    size_t onLine = 0;
+    for (int32_t id = 0; id < game::kTxdStreamingBase; ++id) {
+        void* modelInfo = game::ModelInfo(id);
+        if (!modelInfo) {
+            continue;
+        }
+        for (int32_t txd = game::ModelTxdIndex(modelInfo), depth = 0;
+             txd >= 0 && depth < kMaxParentDepth; txd = game::TxdParentSlot(txd), ++depth) {
+            if (txd == slot) {
+                if (lines.empty() || onLine == kIdsPerLine) {
+                    lines.push_back("txd users ");
+                    onLine = 0;
+                }
+                lines.back() += (onLine++ ? "," : "") + std::to_string(id);
+                break;
+            }
+        }
+    }
+    return lines.empty() ? Lines{"txd users none"} : lines;
 }
 
 }  // namespace autotest

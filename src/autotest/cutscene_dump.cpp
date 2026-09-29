@@ -35,7 +35,7 @@ std::string Text(uintptr_t address, size_t size) {
 
 std::string VectorAt(uintptr_t address) {
     const float* v = reinterpret_cast<const float*>(address);
-    return Number(v[0]) + " " + Number(v[1]) + " " + Number(v[2]);
+    return Exact(v[0]) + " " + Exact(v[1]) + " " + Exact(v[2]);
 }
 
 Lines ObjectLines() {
@@ -109,7 +109,7 @@ Lines CameraLines() {
         const size_t count = static_cast<size_t>(values[0]);
         uint32_t hash = kFnvOffset;
         for (size_t i = 1; i <= count * kPathStrides[path]; ++i) {
-            const std::string value = Number(values[i]);
+            const std::string value = Exact(values[i]);
             for (const char c : value) {
                 hash = (hash ^ static_cast<uint8_t>(c)) * kFnvPrime;
             }

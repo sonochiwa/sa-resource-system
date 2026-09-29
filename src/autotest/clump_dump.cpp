@@ -1,5 +1,8 @@
 #include "autotest/clump_dump.h"
 
+#include "autotest/geometry_sets.h"
+#include "game/addresses.h"
+#include "game/debug_addresses.h"
 #include "game/game_api.h"
 #include "game/rw_api.h"
 
@@ -7,6 +10,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -135,6 +139,20 @@ std::string CornerLine(const game::RpGeometry* geometry, const game::RwMatrix& w
            " col=" + Averages(sums.colour, 4, n) + " wind=" + Precise(winding);
 }
 
+// The texture of the Reflection Material plugin data, which the vehicle and
+// building pipelines read for any material in them; the stream reader
+// (0x5D9660) stores the chunk's sixth word there.
+std::string ReflectionTexture(const game::RpMaterial* material) {
+    const auto offset = *reinterpret_cast<const int32_t*>(game::kEnvMapPluginOffset);
+    const uint8_t* data = nullptr;
+    std::memcpy(&data, reinterpret_cast<const uint8_t*>(material) + offset, sizeof(data));
+    const game::RwTexture* texture = nullptr;
+    if (data) {
+        std::memcpy(&texture, data + game::kReflectionTexture, sizeof(texture));
+    }
+    return texture ? texture->name : "-";
+}
+
 std::string MaterialLine(const game::RpMaterial* material, int32_t triangles) {
     const game::RwRGBA& c = material->color;
     const game::RwTexture* texture = material->texture;
@@ -144,22 +162,23 @@ std::string MaterialLine(const game::RpMaterial* material, int32_t triangles) {
         line += Format("/0x%04X", texture->filterAddressing & 0xFFFF);
     }
     const game::RwSurfaceProperties& surface = material->surfaceProps;
-    line += " surface=" + Number(surface.ambient) + "," + Number(surface.diffuse) + "," +
-            Number(surface.specular) + Format(" tris=%d", triangles);
+    line += " surface=" + Exact(surface.ambient) + "," + Exact(surface.diffuse) + "," +
+            Exact(surface.specular) + Format(" tris=%d", triangles);
     if (game::RpMatFXMaterialGetEffects(material) == game::kMatFxEnvMap) {
         const game::RwTexture* env = game::RpMatFXMaterialGetEnvMapTexture(material);
         line += Format(" env=%s coef=", env ? env->name : "-") +
-                Number(game::RpMatFXMaterialGetEnvMapCoefficient(material));
+                Exact(game::RpMatFXMaterialGetEnvMapCoefficient(material));
     }
     game::ReflectionData reflection = {};
     if (game::MaterialReflection(material, reflection)) {
         line += Format(" refl=%d,%d,%d,%d,%u", reflection.scaleX, reflection.scaleY,
-                       reflection.transScaleX, reflection.transScaleY, reflection.shininess);
+                       reflection.transScaleX, reflection.transScaleY, reflection.shininess) +
+                "," + ReflectionTexture(material);
     }
     float specularity = 0.0f;
     const game::RwTexture* specular = nullptr;
     if (game::MaterialSpecular(material, specularity, specular)) {
-        line += " spec=" + Number(specularity) + Format(" %s", specular ? specular->name : "-");
+        line += " spec=" + Exact(specularity) + Format(" %s", specular ? specular->name : "-");
     }
     return line;
 }
@@ -169,10 +188,12 @@ Lines GeometryBlock(const game::RpGeometry* geometry, const game::RwMatrix& worl
     Lines lines = {Format("  geometry flags=0x%08X verts=%d tris=%d uvsets=%d materials=%d",
                           geometry->flags, geometry->numVertices, geometry->numTriangles,
                           geometry->numTexCoordSets, geometry->matList.numMaterials) +
-                   " sphere=" + Vector(sphere.center) + " r=" + Number(sphere.radius)};
+                   " sphere=" + ExactVector(sphere.center) + " r=" + Exact(sphere.radius)};
     if (const uint32_t effects = game::Geometry2dfxCount(geometry)) {
         lines.back() += Format(" 2dfx=%u", effects);
     }
+    const Lines sets = GeometrySetLines(geometry);
+    lines.insert(lines.end(), sets.begin(), sets.end());
     lines.push_back(CornerLine(geometry, world));
     std::vector<int32_t> perMaterial(static_cast<size_t>(geometry->matList.numMaterials), 0);
     for (int32_t i = 0; i < geometry->numTriangles; ++i) {
@@ -181,19 +202,16 @@ Lines GeometryBlock(const game::RpGeometry* geometry, const game::RwMatrix& worl
             ++perMaterial[slot];
         }
     }
-    Lines materials;
     for (int32_t i = 0; i < geometry->matList.numMaterials; ++i) {
-        materials.push_back("  " + MaterialLine(geometry->matList.materials[i],
-                                                perMaterial[static_cast<size_t>(i)]));
+        lines.push_back("  " + MaterialLine(geometry->matList.materials[i],
+                                            perMaterial[static_cast<size_t>(i)]));
     }
-    std::sort(materials.begin(), materials.end());
-    lines.insert(lines.end(), materials.begin(), materials.end());
     return lines;
 }
 
 std::string MatrixText(const game::RwMatrix& m) {
-    return " pos=" + Vector(m.pos) + " right=" + Vector(m.right) + " up=" + Vector(m.up) +
-           " at=" + Vector(m.at);
+    return " pos=" + ExactVector(m.pos) + " right=" + ExactVector(m.right) +
+           " up=" + ExactVector(m.up) + " at=" + ExactVector(m.at);
 }
 
 // A render callback of gta_sa.exe as its address; one of another module as
@@ -233,21 +251,16 @@ Lines FrameTree(game::RwFrame* frame, const game::RwMatrix& parentWorld) {
     Lines lines = {Format("frame %s id=%d", game::FrameName(frame),
                           game::FrameHierarchyId(frame)) +
                    MatrixText(frame->modelling)};
-    std::vector<Lines> children;
     const game::RwLLLink* end = &frame->objectList.link;
     for (const game::RwLLLink* link = end->next; link != end; link = link->next) {
         const auto* atomic = reinterpret_cast<const game::RpAtomic*>(
             reinterpret_cast<const uint8_t*>(link) - offsetof(game::RpAtomic, inFrameList));
         if (atomic->object.type == kObjectTypeAtomic) {
-            children.push_back(AtomicLines(atomic, world));
+            Indent(lines, AtomicLines(atomic, world), "  ");
         }
     }
     for (game::RwFrame* child = frame->child; child; child = child->next) {
-        children.push_back(FrameTree(child, world));
-    }
-    std::sort(children.begin(), children.end());
-    for (const Lines& child : children) {
-        Indent(lines, child, "  ");
+        Indent(lines, FrameTree(child, world), "  ");
     }
     return lines;
 }

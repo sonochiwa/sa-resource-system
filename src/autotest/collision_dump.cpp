@@ -2,12 +2,10 @@
 
 #include "game/debug_addresses.h"
 
-#include <algorithm>
 #include <cstring>
 
 namespace autotest {
 namespace {
-
 
 // CCollisionData, 0x30 bytes.
 struct CollisionData {
@@ -35,9 +33,6 @@ constexpr size_t kSphereSize = 20;
 constexpr size_t kBoxSize = 28;
 // CColTriangle: three uint16 corners, material, lighting.
 constexpr size_t kTriangleSize = 8;
-// CCollisionData flags every loader sets: bUsesDisks, bHasFaceGroups and
-// bHasShadowInfo.
-constexpr uint8_t kDefinedFlags = 0x07;
 constexpr uint8_t kFlagShadowInfo = 0x04;
 
 float FloatAt(const uint8_t* bytes, size_t offset) {
@@ -58,15 +53,14 @@ Lines ShapeLines(const CollisionData& data) {
     Lines lines;
     for (uint16_t i = 0; i < data.numSpheres; ++i) {
         const uint8_t* sphere = data.spheres + i * kSphereSize;
-        lines.push_back("col sphere " + Vector(VectorAt(sphere, 0)) + " r=" +
-                        Number(FloatAt(sphere, 12)) + " " + Surface(sphere + 16));
+        lines.push_back("col sphere " + ExactVector(VectorAt(sphere, 0)) + " r=" +
+                        Exact(FloatAt(sphere, 12)) + " " + Surface(sphere + 16));
     }
     for (uint16_t i = 0; i < data.numBoxes; ++i) {
         const uint8_t* box = data.boxes + i * kBoxSize;
-        lines.push_back("col box " + Vector(VectorAt(box, 0)) + " " + Vector(VectorAt(box, 12)) +
-                        " " + Surface(box + 24));
+        lines.push_back("col box " + ExactVector(VectorAt(box, 0)) + " " +
+                        ExactVector(VectorAt(box, 12)) + " " + Surface(box + 24));
     }
-    std::sort(lines.begin(), lines.end());
     return lines;
 }
 
@@ -85,14 +79,11 @@ Lines FaceLines(const char* label, const uint8_t* triangles, uint32_t count,
         const uint8_t* triangle = triangles + i * kTriangleSize;
         uint16_t indices[3];
         std::memcpy(indices, triangle, sizeof(indices));
-        std::string corners[3] = {Corner(vertices, indices[0]), Corner(vertices, indices[1]),
-                                  Corner(vertices, indices[2])};
-        std::rotate(corners, std::min_element(corners, corners + 3), corners + 3);
-        lines.push_back(Format("col %s %s %s %s m=%u l=%u", label, corners[0].c_str(),
-                               corners[1].c_str(), corners[2].c_str(), triangle[6],
-                               triangle[7]));
+        lines.push_back(Format("col %s %s %s %s m=%u l=%u", label,
+                               Corner(vertices, indices[0]).c_str(),
+                               Corner(vertices, indices[1]).c_str(),
+                               Corner(vertices, indices[2]).c_str(), triangle[6], triangle[7]));
     }
-    std::sort(lines.begin(), lines.end());
     return lines;
 }
 
@@ -102,19 +93,20 @@ Lines CollisionBlock(const uint8_t* colModel) {
     if (!colModel) {
         return {"col none"};
     }
-    Lines lines = {"col bounds " + Vector(VectorAt(colModel, 0)) + " " +
-                   Vector(VectorAt(colModel, 12)) + " sphere " + Vector(VectorAt(colModel, 24)) +
-                   " r=" + Number(FloatAt(colModel, 36))};
+    Lines lines = {"col bounds " + ExactVector(VectorAt(colModel, 0)) + " " +
+                   ExactVector(VectorAt(colModel, 12)) + " sphere " +
+                   ExactVector(VectorAt(colModel, 24)) + " r=" + Exact(FloatAt(colModel, 36)) +
+                   Format(" flags=0x%02X",
+                          colModel[game::kColModelFlags] & game::kColModelDefinedFlags)};
     const CollisionData* data = nullptr;
     std::memcpy(&data, colModel + game::kColDataPointer, sizeof(data));
     if (!data) {
         lines.push_back("col data none");
         return lines;
     }
-    // Loaders of COL1 and COL2 entries set only the first three flag bits and
-    // never write the shadow fields, which then hold whatever the allocation
-    // held; the shadow data counts only with bHasShadowInfo.
-    const uint8_t flags = data->flags & kDefinedFlags;
+    // The engine reads the shadow faces only with bHasShadowInfo; the COL2
+    // loader (0x537EE0) never writes their count and clears the flag.
+    const uint8_t flags = data->flags & game::kColDataDefinedFlags;
     const bool shadowInfo = (flags & kFlagShadowInfo) != 0;
     const uint32_t shadowFaces = shadowInfo ? data->numShadowTriangles : 0;
     lines.push_back(Format("col data flags=0x%02X spheres=%u boxes=%u faces=%u lines=%u "

@@ -5,12 +5,12 @@
 
 namespace autotest {
 
-// The frame tree below the clump root: names, hierarchy IDs and matrices,
-// then the atomics of each frame: flags, render callback and pipeline, the
-// geometry's flags and counts, averages over the triangle corners in model
-// space (independent of vertex sharing and of the frame the atomic sits on)
-// and the materials with their triangle counts. Children are sorted, so
-// creation order does not show.
+// The frame tree below the clump root: names, hierarchy IDs and exact
+// matrices, then the atomics of each frame: flags, render callback and
+// pipeline, the geometry's flags, counts and exact bounding sphere, its vertex
+// and triangle sets (geometry_sets.h), averages over the triangle corners in
+// model space and the materials in slot order with their triangle counts.
+// Atomics and child frames appear in the order of the engine's lists.
 Lines FrameBlock(game::RwFrame* root);
 
 // The frame matrix of an atomic followed by its block, for atomics kept

@@ -127,6 +127,7 @@
     <ClCompile Include="autotest\cutscene_test.cpp" />
     <ClCompile Include="autotest\dump_text.cpp" />
     <ClCompile Include="autotest\file_audit.cpp" />
+    <ClCompile Include="autotest\geometry_sets.cpp" />
     <ClCompile Include="autotest\legacy_files.cpp" />
     <ClCompile Include="autotest\new_object_test.cpp" />
     <ClCompile Include="autotest\new_upgrade_test.cpp" />
@@ -316,6 +317,7 @@
   <ItemGroup>
     <ClInclude Include="autotest\cutscene_dump.h" />
     <ClInclude Include="autotest\cutscene_test.h" />
+    <ClInclude Include="autotest\geometry_sets.h" />
     <ClInclude Include="autotest\new_vehicle_test.h" />
     <ClInclude Include="autotest\object_dump.h" />
     <ClInclude Include="autotest\ped_dump.h" />
