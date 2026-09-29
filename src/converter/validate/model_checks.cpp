@@ -8,6 +8,7 @@
 #include "converter/validate/schema_text.h"
 #include "core/file.h"
 #include "model/extras.h"
+#include "object/object_tree.h"
 #include "vfs/logical_path.h"
 
 #include <initializer_list>
@@ -97,19 +98,27 @@ size_t MeshVertices(const cgltf_mesh* mesh) {
 }
 
 // Objects merge all render meshes into one atomic and the damaged meshes
-// into another (format.md 6.4).
+// into another (format.md 6.4); the loader's own walk decides which mesh
+// goes where.
 void CheckObject(const GlbCheck& glb) {
     CheckRoles(glb, {"breakable"});
     const cgltf_data& data = glb.Data();
+    object::ObjectTree tree;
+    std::string error;
+    if (!object::BuildObjectTree(glb.Document(), object::ModelKind::kAtomic,
+                                 glb.Subject().modelName, tree, error)) {
+        return;
+    }
     size_t normal = 0;
     size_t damaged = 0;
-    for (cgltf_size i = 0; i < data.nodes_count; ++i) {
-        const cgltf_node* node = &data.nodes[i];
-        const model::NodeExtras& extras = glb.Document().Node(node);
-        if (!node->mesh || !glb.InModel(node) || extras.collision || extras.role == "breakable") {
-            continue;
-        }
-        (extras.state == "damaged" ? damaged : normal) += MeshVertices(node->mesh);
+    size_t normalMeshes = 0;
+    for (const object::MeshNode& mesh : tree.meshes) {
+        (mesh.owner == 1 ? damaged : normal) += MeshVertices(mesh.node->mesh);
+        normalMeshes += mesh.owner == 1 ? 0 : 1;
+    }
+    if (normalMeshes == 0) {
+        glb.Out().Error(glb.File(), "no mesh without state damaged; the loader rejects the model",
+                        "add the intact mesh, or set state ok on it below a damaged node");
     }
     const bool damageable = HasFlag(glb, "damageable");
     if (damageable && damaged == 0) {

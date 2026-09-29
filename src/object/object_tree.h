@@ -51,11 +51,11 @@ struct ObjectTree {
 };
 
 // Walks the subtree of the node with role "root" (format.md 3.3, 6.3, 6.4,
-// 7). Atomic models: meshes without state belong to the atomic, meshes with
-// state damaged (or below such a node) to the damaged atomic. Clump models:
-// every node of animated objects and clumps is a frame named after the node;
-// weapon nodes are frames when they have a role, gtasa extras or a mesh, and
-// the weapon's root frame is named after the model.
+// 7). Atomic models: a mesh belongs to the damaged atomic when the nearest
+// node at or above it that sets state says damaged, else to the atomic.
+// Clump models: every node of animated objects and clumps is a frame named
+// after the node; weapon nodes are frames when they have a role, gtasa
+// extras or a mesh, and the weapon's root frame is named after the model.
 bool BuildObjectTree(const model::GltfDocument& document, ModelKind kind,
                      const std::string& modelName, ObjectTree& tree, std::string& error);
 

@@ -5,10 +5,13 @@
 #include "converter/validate/schemas.h"
 #include "converter/validate/validate_input.h"
 #include "converter/validate/validation.h"
+#include "model/gltf_document.h"
+#include "object/object_tree.h"
 #include "test_support.h"
 
 #include <cstdint>
 #include <cstdio>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -300,6 +303,58 @@ void TestClothing() {
           "an unknown clothes part" + invalid.Dump());
 }
 
+// A root with one child "damaged" (state damaged, a mesh) whose child
+// "inner" has a mesh and the given extras.
+std::string DamagedTreeGlb(const std::string& innerExtras) {
+    const std::string json =
+        R"({"asset":{"version":"2.0"},"scenes":[{"nodes":[0]}],"nodes":[)"
+        R"({"name":"model","children":[1],"extras":{"gtasa":)" +
+        std::string(kRoot) +
+        R"(}},{"name":"damaged","mesh":0,"children":[2],"extras":{"gtasa":{"state":"damaged"}}},)"
+        R"({"name":"inner","mesh":0)" +
+        (innerExtras.empty() ? std::string() : R"(,"extras":{"gtasa":)" + innerExtras + "}") +
+        "}]," + kGlbTail + "}";
+    return MakeGlb(json, Binary());
+}
+
+// format.md 5.3: the nearest node that sets state decides, so state ok below
+// a damaged node puts the mesh back into the model's atomic.
+void TestDamagedState() {
+    const std::wstring root = TemporaryDirectory(L"validate_state");
+    const std::wstring path = root + L"\\tree.glb";
+    WriteFile(path, DamagedTreeGlb(R"({"state":"ok"})"));
+    model::GltfDocument document;
+    object::ObjectTree tree;
+    std::string error;
+    const bool built = document.Load(path, error) &&
+                       object::BuildObjectTree(document, object::ModelKind::kAtomic, "tree",
+                                               tree, error);
+    std::map<std::string, int> owners;
+    for (const object::MeshNode& mesh : tree.meshes) {
+        owners[mesh.node->name] = mesh.owner;
+    }
+    Check(built && owners["damaged"] == 1 && owners["inner"] == 0,
+          "an ok node below a damaged node belongs to the model's atomic: " + error);
+
+    const char kDamageable[] =
+        R"({"formatVersion":1,"type":"object","drawDistance":100,"flags":["damageable"]})";
+    const std::wstring mod = TemporaryDirectory(L"validate_state_mod");
+    WriteAsset(mod, "objects/okbelow", kDamageable, DamagedTreeGlb(R"({"state":"ok"})"));
+    WriteAsset(mod, "objects/allbelow", kDamageable, DamagedTreeGlb(""));
+    Result result;
+    Run(mod, result);
+    Check(!result.Has(Severity::kError, "okbelow") && !result.Has(Severity::kError, "damageable"),
+          "state ok below a damaged node gives the model its mesh" + result.Dump());
+    bool inherited = false;
+    for (const validate::Diagnostic& d : result.report.Diagnostics()) {
+        inherited = inherited || (d.severity == Severity::kError && d.asset == "objects/allbelow" &&
+                                  d.message.find("no mesh without state damaged") !=
+                                      std::string::npos);
+    }
+    Check(inherited, "a mesh below a damaged node without state of its own is damaged" +
+                         result.Dump());
+}
+
 }  // namespace
 
 void RunValidateTests() {
@@ -311,6 +366,7 @@ void RunValidateTests() {
     TestPedAndTextures();
     TestInputs();
     TestClothing();
+    TestDamagedState();
 }
 
 }  // namespace tests

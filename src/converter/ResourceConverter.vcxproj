@@ -657,6 +657,7 @@
     <ClCompile Include="..\cutscene\clump_plan.cpp">
       <ObjectFileName>$(IntDir)cutscene_%(Filename).obj</ObjectFileName>
     </ClCompile>
+    <ClCompile Include="..\object\object_tree.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="ascii_text.h" />
@@ -896,6 +897,7 @@
     <ClInclude Include="..\texture\cache_key.h" />
     <ClInclude Include="..\texture\dds_file.h" />
     <ClInclude Include="..\cutscene\clump_plan.h" />
+    <ClInclude Include="..\object\object_tree.h" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="ResourceConverter.rc" />

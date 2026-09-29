@@ -64,6 +64,9 @@
     <Filter Include="src\cutscene">
       <UniqueIdentifier>{2D04AF84-CC41-424D-B696-B63A50BC8264}</UniqueIdentifier>
     </Filter>
+    <Filter Include="src\object">
+      <UniqueIdentifier>{C4A71E38-9B25-4F63-8D0A-3E6B2C9F7D15}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="anim_tests.cpp" />
@@ -306,6 +309,9 @@
     </ClCompile>
     <ClCompile Include="..\src\cutscene\clump_plan.cpp">
       <Filter>src\cutscene</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\object\object_tree.cpp">
+      <Filter>src\object</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>

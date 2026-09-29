@@ -192,6 +192,7 @@
       <ObjectFileName>$(IntDir)miniz_%(Filename).obj</ObjectFileName>
     </ClCompile>
     <ClCompile Include="..\src\cutscene\clump_plan.cpp" />
+    <ClCompile Include="..\src\object\object_tree.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\src\autotest\legacy_files.h" />

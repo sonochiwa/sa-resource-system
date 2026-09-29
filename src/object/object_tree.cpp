@@ -82,7 +82,13 @@ private:
         }
         int frame = parentFrame;
         if (kind_ == ModelKind::kAtomic) {
-            owner = extras.state == "damaged" ? 1 : owner;
+            // The nearest node that sets state decides (format.md 5.3), so an
+            // ok node below a damaged one belongs to the model's atomic again.
+            if (extras.state == "damaged") {
+                owner = 1;
+            } else if (extras.state == "ok") {
+                owner = 0;
+            }
             if (node->mesh) {
                 tree_.meshes.push_back({node, World(node), owner});
             }

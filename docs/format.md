@@ -812,10 +812,12 @@ body per vertex, so an item is three meshes with the same vertices.
 ### 9.2 World objects
 
 - `object` and `timedObject`: every mesh of the model merges into one model,
-  except meshes marked `state: damaged` (and everything below such a node),
-  which form the damaged model shown after the object breaks. The damaged
-  model needs the IDE flag `damageable` in `flags`, and that flag needs a
-  damaged mesh.
+  except the damaged meshes, which form the damaged model shown after the
+  object breaks. A mesh is damaged when the nearest node at or above it that
+  sets `state` says `damaged` (5.3), so `state: ok` below a damaged node
+  puts a mesh back into the model. The model needs at least one mesh that is
+  not damaged. The damaged model needs the IDE flag `damageable` in `flags`,
+  and that flag needs a damaged mesh.
 - `role: breakable` meshes are the fragments of breakable objects (glass,
   fences); they are not drawn as part of the model.
 - A `tagLayer` material is the spray tag layer of tag objects.

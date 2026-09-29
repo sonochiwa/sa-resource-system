@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.0
+
+- Fixed `state: ok` below a damaged node, which now keeps a mesh on the
+  intact object.
+
 ## 0.1.0
 
 - Added loading of vehicles, peds, clothes, weapons, world objects,
