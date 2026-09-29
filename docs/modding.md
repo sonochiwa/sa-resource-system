@@ -106,6 +106,12 @@ resolves through all layers. The add-on keeps these references when you do
 not change the image; an image you paint over is embedded in the glb and
 belongs to your model only.
 
+Converted textures also carry the vanilla compressed texture as a DDS next
+to their PNG, inside the glb or as a `.dds` file. The game uses the DDS
+only while the PNG is the one it was made from, so the vanilla texels stay
+exact and an edited PNG always shows your edit. The add-on keeps the DDS of
+every image you do not change.
+
 ## Add a new car
 
 1. Create `mods/new-cars/vehicles/mycar/` with `mycar.glb` and
@@ -248,7 +254,9 @@ folders of PNG files:
 1. Copy the whole folder, for example `content/base/ui/hud/`, to
    `mods/my-hud/ui/hud/`, including its `asset.json`.
 2. Edit the PNG files. The file name without `.png` is the texture name, at
-   most 31 characters. Keep alpha channels where the original has them.
+   most 31 characters. Keep alpha channels where the original has them. A
+   `.dds` of the same name is the vanilla compressed texture; the game uses
+   it only while its PNG is unchanged, so delete the DDS of a PNG you edit.
 3. Keep `legacyTxd` in `asset.json`: it names the stock dictionary the
    folder replaces (`models/hud.txd`, `models/gta3.img/radar00.txd`).
 
@@ -291,8 +299,8 @@ glTF options that keep the format's data: custom properties, vertex colour
 and custom attributes, lights, tangents, skins, material variants and one
 animation per action. After export the add-on restores what Blender
 changes: textures that came from a shared file and were not edited are
-referenced by their `uri` again, and texture samplers get back their
-original filter.
+referenced by their `uri` again, texture samplers get back their original
+filter, and every texture whose image you did not change gets its DDS back.
 
 ## The GTA SA sidebar
 

@@ -43,22 +43,19 @@ GeometryState ReadGeometry(const cgltf_mesh* mesh, const JsonValue* gtasa,
                            const std::vector<int>& boneOfJoint = {});
 
 // Textures named by the materials of all geometries: filter, raster, alpha and
-// pixels, the raster looked up in the texture cache as the loader does.
+// pixels, the raster built as the loader does with an empty texture cache.
 void ReadTextures(const gltf::LoadedGlb& glb, const std::filesystem::path& glbPath,
-                  const std::filesystem::path& textureCache,
                   const std::vector<GeometryState>& geometries,
                   std::vector<TextureState>& textures, std::vector<std::string>& problems);
 
 // The loose PNG files next to the glb with their asset.json "textures"
 // settings, as the loader adds them to the model's dictionary.
 void ReadLooseTextures(const std::filesystem::path& directory,
-                       const std::filesystem::path& textureCache,
                        std::vector<TextureState>& textures, std::vector<std::string>& problems);
 
 // The paintjob texture of every KHR_materials_variants variant, in order.
 void ReadPaintjobs(const gltf::LoadedGlb& glb, const std::filesystem::path& glbPath,
-                   const std::filesystem::path& textureCache, std::vector<TextureState>& paintjobs,
-                   std::vector<std::string>& problems);
+                   std::vector<TextureState>& paintjobs, std::vector<std::string>& problems);
 
 // Collision shapes, collision meshes and lights, with their transforms
 // relative to the model root.

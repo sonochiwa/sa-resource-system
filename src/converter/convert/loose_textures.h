@@ -16,10 +16,9 @@ const char* FilterSettingName(uint32_t filter);
 const char* WrapSettingName(uint32_t addressing);
 
 // Model TXD textures no material uses are kept as loose PNG files next to the
-// glb (format.md 2.2), with their DXT rasters seeded into the texture cache.
+// glb (format.md 13.3), each DXT raster as a DDS beside its PNG.
 bool WriteLooseTextures(const std::vector<const TextureImage*>& textures,
-                        const std::filesystem::path& directory,
-                        const std::filesystem::path& cacheDirectory, std::string& error);
+                        const std::filesystem::path& directory, std::string& error);
 
 // The asset.json "textures" object: per loose texture the settings a PNG
 // cannot carry (asset.schema.json textureSettings), from its TXD entry.

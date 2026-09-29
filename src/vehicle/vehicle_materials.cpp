@@ -77,9 +77,11 @@ std::string EnvName(const model::EnvMapExtras& env, const std::string& texture) 
     return texture;
 }
 
-const cgltf_image* ImageNamed(const cgltf_data& data, const std::string& name) {
+const cgltf_image* ImageNamed(const model::GltfDocument& document, const std::string& name) {
+    const cgltf_data& data = document.data();
     for (cgltf_size i = 0; i < data.images_count; ++i) {
-        if (_stricmp(model::ImageTextureName(&data.images[i]).c_str(), name.c_str()) == 0) {
+        if (!document.IsDds(&data.images[i]) &&
+            _stricmp(model::ImageTextureName(&data.images[i]).c_str(), name.c_str()) == 0) {
             return &data.images[i];
         }
     }
@@ -151,7 +153,7 @@ std::vector<texture::TextureCopy> ConventionCopies(
         }
         if (extras.envMap.present) {
             const std::string name = model::TextureRefName(extras.envMap.texture);
-            add(ImageNamed(data, name), extras.envMap.texture, name,
+            add(ImageNamed(document, name), extras.envMap.texture, name,
                 EnvName(extras.envMap, name));
         }
     }

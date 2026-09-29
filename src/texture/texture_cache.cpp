@@ -16,19 +16,6 @@ constexpr wchar_t kCacheDirectory[] = L"\\cache\\textures\\";
 // of the same image.
 constexpr char kNormalMapSuffix[] = "n";
 
-bool FormatOf(const std::string& compression, BlockFormat& format) {
-    if (compression == "bc1") {
-        format = BlockFormat::kBc1;
-    } else if (compression == "bc2") {
-        format = BlockFormat::kBc2;
-    } else if (compression == "bc3") {
-        format = BlockFormat::kBc3;
-    } else {
-        return false;
-    }
-    return true;
-}
-
 std::wstring CachePath(const std::string& hash, const std::string& compression, bool mipmaps) {
     const std::string name = CacheFileName(hash, compression.c_str(), mipmaps);
     return core::GameDirectory() + kCacheDirectory + std::wstring(name.begin(), name.end());
@@ -64,9 +51,9 @@ BlockImage Compress(const RgbaImage& image, BlockFormat format, bool mipmaps) {
 
 }  // namespace
 
-bool BuildRaster(const std::vector<uint8_t>& file, const std::string& compression,
-                 bool mipmaps, NativeTexture& texture, CacheCounters& counters,
-                 bool normalMap) {
+bool BuildRaster(const std::vector<uint8_t>& file, const std::vector<uint8_t>* dds,
+                 const std::string& compression, bool mipmaps, NativeTexture& texture,
+                 CacheCounters& counters, bool normalMap) {
     std::string resolved = compression;
     RgbaImage image;
     bool decoded = false;
@@ -87,11 +74,20 @@ bool BuildRaster(const std::vector<uint8_t>& file, const std::string& compressio
         resolved = alpha ? "bc3" : "bc1";
     }
     BlockFormat format = BlockFormat::kBc1;
-    const bool compressed = FormatOf(resolved, format);
+    const bool compressed = BlockFormatOf(resolved, format);
     const std::string hash = compressed ? ContentHash(file.data(), file.size()) : std::string();
     const std::string token = normalMap ? resolved + kNormalMapSuffix : resolved;
     const std::wstring path = hash.empty() ? std::wstring() : CachePath(hash, token, mipmaps);
     BlockImage blocks;
+    if (compressed && !normalMap && dds) {
+        const DdsFit fit = FitDds(*dds, file, hash, format, mipmaps, blocks);
+        if (fit == DdsFit::kUsable) {
+            texture = CompressedTexture(blocks);
+            ++counters.carried;
+            return true;
+        }
+        core::Log("a DDS is not used: %s", DdsFitReason(fit));
+    }
     if (!path.empty() && ReadCached(path, format, blocks)) {
         texture = CompressedTexture(blocks);
         ++counters.hits;
@@ -114,6 +110,8 @@ bool BuildRaster(const std::vector<uint8_t>& file, const std::string& compressio
         return true;
     }
     blocks = Compress(image, format, mipmaps);
+    // A swizzled normal map does not stand for its image.
+    blocks.source = normalMap ? std::string() : hash;
     if (!path.empty()) {
         core::WriteWholeFile(path, WriteDds(blocks));
     }

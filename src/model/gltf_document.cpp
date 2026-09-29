@@ -1,12 +1,15 @@
 #include "model/gltf_document.h"
 
 #include "core/file.h"
+#include "core/json.h"
 #include "core/module.h"
 
 #include <cstring>
 
 namespace model {
 namespace {
+
+constexpr char kDdsExtension[] = "MSFT_texture_dds";
 
 // Extensions format.md section 3.1 allows in extensionsUsed and
 // extensionsRequired.
@@ -108,7 +111,48 @@ bool GltfDocument::Load(const std::wstring& path, std::string& error, const GlbV
     for (cgltf_size i = 0; i < data_->materials_count; ++i) {
         materials_.push_back(ParseMaterialExtras(data_->materials[i].extras.data));
     }
+    dds_ = DdsImages(*data_);
+    isDds_.assign(data_->images_count, false);
+    for (const int dds : dds_) {
+        if (dds >= 0) {
+            isDds_[static_cast<size_t>(dds)] = true;
+        }
+    }
     return true;
+}
+
+const cgltf_image* GltfDocument::Dds(const cgltf_image* image) const {
+    const int dds = dds_[cgltf_image_index(data_, image)];
+    return dds >= 0 ? &data_->images[dds] : nullptr;
+}
+
+bool GltfDocument::IsDds(const cgltf_image* image) const {
+    return isDds_[cgltf_image_index(data_, image)];
+}
+
+std::vector<int> DdsImages(const cgltf_data& data) {
+    std::vector<int> dds(data.images_count, -1);
+    for (cgltf_size i = 0; i < data.textures_count; ++i) {
+        const cgltf_texture& texture = data.textures[i];
+        for (cgltf_size e = 0; texture.image && e < texture.extensions_count; ++e) {
+            const cgltf_extension& extension = texture.extensions[e];
+            core::JsonValue value;
+            std::string error;
+            if (!extension.name || std::strcmp(extension.name, kDdsExtension) != 0 ||
+                !extension.data ||
+                !core::ParseJson(extension.data, std::strlen(extension.data), value, error)) {
+                continue;
+            }
+            const double source = value.NumberOr("source", -1.0);
+            const size_t image = cgltf_image_index(&data, texture.image);
+            if (source >= 0.0 && source < static_cast<double>(data.images_count) &&
+                source == static_cast<double>(static_cast<int>(source)) &&
+                static_cast<size_t>(source) != image && dds[image] < 0) {
+                dds[image] = static_cast<int>(source);
+            }
+        }
+    }
+    return dds;
 }
 
 const NodeExtras& GltfDocument::Node(const cgltf_node* node) const {

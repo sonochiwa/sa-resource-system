@@ -118,6 +118,14 @@ void CompareRaster(const std::string& what, const TextureState& texture,
                                      FormatHex(otherFormat, 2) + " with " +
                                      std::to_string(other.levels) + " from the glb");
     }
+    // The loader must take a vanilla DXT raster from the content's DDS as it
+    // is; compressing the PNG again would change the texels.
+    if (!texture.blocks.empty() && other.blocks.empty()) {
+        report.differences.push_back(what + ": no DDS stands for the PNG; the loader would "
+                                            "compress it again");
+    } else if (texture.blocks != other.blocks) {
+        report.differences.push_back(what + ": DXT blocks differ from the TXD");
+    }
 }
 
 void CompareTextures(const std::vector<TextureState>& reference,

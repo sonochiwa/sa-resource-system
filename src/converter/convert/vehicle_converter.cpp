@@ -7,7 +7,7 @@
 #include "converter/convert/material_builder.h"
 #include "converter/convert/paintjob_builder.h"
 #include "converter/convert/texture_binder.h"
-#include "converter/convert/texture_cache_seed.h"
+#include "converter/convert/texture_dds.h"
 #include "converter/convert/vehicle_definition.h"
 #include "converter/convert/vehicle_manifest.h"
 #include "converter/convert/vehicle_scene.h"
@@ -59,11 +59,7 @@ bool WriteSharedVehicleTextures(const TextureDictionary& shared,
         return false;
     }
     for (const TextureImage& texture : shared.textures) {
-        std::vector<uint8_t> png;
-        if (!EncodePng(texture, png, error) ||
-            !WriteFileBytes(directory / std::filesystem::u8path(texture.name + ".png"),
-                            png.data(), png.size(), error) ||
-            !SeedTextureCache(texture, png, outDir / kTextureCacheDir, error)) {
+        if (!WriteTextureFiles(texture, directory, texture.name, error)) {
             return false;
         }
     }
@@ -96,8 +92,7 @@ bool ConvertVehicle(GameFiles& files, LibrwSession& session, const TextureDictio
     NoteSource(source, result.notes);
     gltf::Document document;
     document.generator = kGenerator;
-    TextureBinder binder(document, shared, modelTextures, kSharedVehicleTextureUri,
-                         outDir / kTextureCacheDir);
+    TextureBinder binder(document, shared, modelTextures, kSharedVehicleTextureUri);
     MaterialBuilder materials(document, binder, result.notes);
     if (!BuildVehicleScene(source, vehicleClass, name, materials, document, result.notes, error) ||
         !BuildPaintjobs(files, session, name, materials, binder, document, result.notes, error)) {
@@ -115,7 +110,7 @@ bool ConvertVehicle(GameFiles& files, LibrwSession& session, const TextureDictio
     result.glb = directory / std::filesystem::u8path(name + ".glb");
     result.manifest = directory / "asset.json";
     return MakeDirectories(directory, error) && gltf::WriteGlb(document, result.glb, error) &&
-           WriteLooseTextures(loose, directory, outDir / kTextureCacheDir, error) &&
+           WriteLooseTextures(loose, directory, error) &&
            WriteFileText(result.manifest, manifest, error);
 }
 

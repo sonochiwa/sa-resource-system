@@ -8,9 +8,10 @@
 // tangents, the normal map swizzle), the COL entries of the collision cache,
 // the glb extras the model loaders read, the clump records of cooked models,
 // the frame matrices and collision shapes of every model type, the legacy
-// files the file audit looks for, the level files convert-data rewrites and
-// the folders that may hold texture sets. Each test works in its own
-// directory under %TEMP%; the exit code is the failure count.
+// files the file audit looks for, the level files convert-data rewrites,
+// the folders that may hold texture sets and the DDS a PNG carries. Each
+// test works in its own directory under %TEMP%; the exit code is the failure
+// count.
 
 #include "anim_tests.h"
 #include "audit_tests.h"
@@ -24,6 +25,7 @@
 #include "registry_tests.h"
 #include "render_tests.h"
 #include "test_support.h"
+#include "texture_tests.h"
 #include "ui_tests.h"
 #include "validate_tests.h"
 #include "vfs_tests.h"
@@ -46,6 +48,7 @@ int main() {
     tests::RunAuditTests();
     tests::RunDataTests();
     tests::RunTextureSetTests();
+    tests::RunTextureTests();
     tests::RemoveTemporaryDirectories();
     const int failures = tests::FailureCount();
     std::printf(failures == 0 ? "all tests passed\n" : "%d failure(s)\n", failures);

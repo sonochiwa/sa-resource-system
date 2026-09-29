@@ -60,6 +60,7 @@
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>
+      <AdditionalDependencies>bcrypt.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <GenerateDebugInformation>true</GenerateDebugInformation>
     </Link>
   </ItemDefinitionGroup>
@@ -80,6 +81,7 @@
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>
+      <AdditionalDependencies>bcrypt.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <EnableCOMDATFolding>true</EnableCOMDATFolding>
       <OptimizeReferences>true</OptimizeReferences>
       <GenerateDebugInformation>false</GenerateDebugInformation>
@@ -99,6 +101,7 @@
     <ClCompile Include="record_tests.cpp" />
     <ClCompile Include="render_tests.cpp" />
     <ClCompile Include="test_support.cpp" />
+    <ClCompile Include="texture_tests.cpp" />
     <ClCompile Include="ui_tests.cpp" />
     <ClCompile Include="vfs_tests.cpp" />
     <ClCompile Include="..\src\anim\anp3_writer.cpp" />
@@ -124,6 +127,7 @@
     <ClCompile Include="schema_tests.cpp" />
     <ClCompile Include="validate_tests.cpp" />
     <ClCompile Include="..\src\converter\validate\asset_checks.cpp" />
+    <ClCompile Include="..\src\converter\validate\dds_checks.cpp" />
     <ClCompile Include="..\src\converter\validate\collision_checks.cpp" />
     <ClCompile Include="..\src\converter\validate\cutscene_checks.cpp" />
     <ClCompile Include="..\src\converter\validate\extras_checks.cpp" />
@@ -173,7 +177,10 @@
     <ClCompile Include="..\src\registry\ped_ide_line.cpp" />
     <ClCompile Include="..\src\registry\vehicle_ide_line.cpp" />
     <ClCompile Include="..\src\registry\upgrade_tables.cpp" />
+    <ClCompile Include="..\src\texture\cache_key.cpp" />
+    <ClCompile Include="..\src\texture\dds_file.cpp" />
     <ClCompile Include="..\src\texture\image.cpp" />
+    <ClCompile Include="..\src\texture\image_uses.cpp" />
     <ClCompile Include="..\src\texture\stb_image_impl.cpp">
       <WarningLevel>Level3</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
@@ -183,6 +190,8 @@
     <ClCompile Include="..\src\core\patch.cpp" />
     <ClCompile Include="..\src\collision\col_entry.cpp" />
     <ClCompile Include="..\src\converter\ascii_text.cpp" />
+    <ClCompile Include="..\src\converter\gltf\texture_array.cpp" />
+    <ClCompile Include="..\src\converter\json_writer.cpp" />
     <ClCompile Include="..\src\converter\convert\level_file.cpp" />
     <ClCompile Include="..\src\core\file.cpp" />
     <ClCompile Include="..\src\core\json.cpp" />
@@ -222,6 +231,7 @@
     <ClInclude Include="record_tests.h" />
     <ClInclude Include="render_tests.h" />
     <ClInclude Include="test_support.h" />
+    <ClInclude Include="texture_tests.h" />
     <ClInclude Include="ui_tests.h" />
     <ClInclude Include="resource.h" />
     <ClInclude Include="validate_tests.h" />

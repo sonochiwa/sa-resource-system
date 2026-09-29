@@ -25,7 +25,9 @@
 // their vanilla index, and each clothes TXD a folder of PNG files.
 // Every model-less texture dictionary (HUD, fonts, menus, loading screens,
 // radar tiles, particles, effects, grass, script sprites) becomes a folder of
-// PNG files with a textureSet manifest. The world objects (objs, tobj, anim,
+// PNG files with a textureSet manifest. Every DXT texture keeps its vanilla
+// blocks as a DDS beside its PNG, embedded or as a file, so the content
+// loads bit-identical without any cache. The world objects (objs, tobj, anim,
 // hier) and weapons of every IDE file become a glb each with its atomic or
 // frame tree, 2dfx, breakable fragments, UV animations and the collision the
 // engine binds from the COL archives, an asset.json from the IDE line and the
@@ -43,8 +45,8 @@
 // compares them, the geometry and the collision with the original DFF. For
 // animation libraries it compares every clip, bone and key with the IFP; for
 // peds the skeleton, the skin weights and the inverse bind matrices. For
-// texture sets it compares the dictionary the loader builds from the PNG
-// files, the manifest and the texture cache with the TXD. For objects and
+// texture sets it compares the dictionary the loader builds from the PNG and
+// DDS files and the manifest with the TXD; DXT blocks must equal the TXD's. For objects and
 // weapons it also compares the 2dfx, breakable data and the IDE fields.
 //
 // convert-data copies the map, object type, path node, collision, car

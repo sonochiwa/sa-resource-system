@@ -16,6 +16,9 @@
   other than parts to keep the node's scale, shear and mirroring.
 - Changed collision spheres and boxes to take their node's scale; an uneven
   sphere or a box turned off the model axes is a validation error.
+- Fixed vanilla textures being compressed again after `cache` was deleted:
+  the converted content keeps them as DDS beside each PNG, and an edited PNG
+  still wins. Run `convert` again to update `content\base`.
 - Fixed `state: ok` below a damaged node, which now keeps a mesh on the
   intact object.
 - Fixed garage cars whose stored part came from a removed mod; they come

@@ -46,6 +46,20 @@ constexpr size_t kOffsetFourCc = 84;
 constexpr size_t kOffsetCaps = 108;
 constexpr size_t kOffsetCaps2 = 112;
 
+// dwReserved1 holds the tag "PNGH" and the SHA-256 of the image file the
+// blocks were made from (format.md 13.1).
+constexpr size_t kOffsetSourceTag = 32;
+constexpr size_t kOffsetSourceHash = 36;
+constexpr uint8_t kSourceTag[4] = {'P', 'N', 'G', 'H'};
+constexpr size_t kHashBytes = 32;
+constexpr char kHexDigits[] = "0123456789abcdef";
+
+// A PNG header: the signature, then the IHDR length and type, then width
+// and height big-endian.
+constexpr uint8_t kPngSignature[8] = {0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'};
+constexpr size_t kPngWidthOffset = 16;
+constexpr size_t kPngHeaderSize = 24;
+
 // D3D9 limits a texture to 4096 texels and 13 levels.
 constexpr int kMaxSize = 4096;
 constexpr uint32_t kMaxLevels = 13;
@@ -73,7 +87,60 @@ int LevelSize(int size, size_t level) {
     return shifted > 0 ? shifted : 1;
 }
 
+int HexValue(char c) {
+    const char* digit = std::strchr(kHexDigits, c);
+    return c != '\0' && digit ? static_cast<int>(digit - kHexDigits) : -1;
+}
+
+void PutSource(std::vector<uint8_t>& bytes, const std::string& source) {
+    uint8_t hash[kHashBytes] = {};
+    if (source.size() != kHashBytes * 2) {
+        return;
+    }
+    for (size_t i = 0; i < kHashBytes; ++i) {
+        const int high = HexValue(source[i * 2]);
+        const int low = HexValue(source[i * 2 + 1]);
+        if (high < 0 || low < 0) {
+            return;
+        }
+        hash[i] = static_cast<uint8_t>(high << 4 | low);
+    }
+    std::memcpy(bytes.data() + kOffsetSourceTag, kSourceTag, sizeof(kSourceTag));
+    std::memcpy(bytes.data() + kOffsetSourceHash, hash, kHashBytes);
+}
+
+std::string GetSource(const uint8_t* data) {
+    std::string source;
+    if (std::memcmp(data + kOffsetSourceTag, kSourceTag, sizeof(kSourceTag)) != 0) {
+        return source;
+    }
+    for (size_t i = 0; i < kHashBytes; ++i) {
+        const uint8_t byte = data[kOffsetSourceHash + i];
+        source.push_back(kHexDigits[byte >> 4]);
+        source.push_back(kHexDigits[byte & 0xF]);
+    }
+    return source;
+}
+
+uint32_t BigEndian(const uint8_t* bytes) {
+    return static_cast<uint32_t>(bytes[0]) << 24 | static_cast<uint32_t>(bytes[1]) << 16 |
+           static_cast<uint32_t>(bytes[2]) << 8 | bytes[3];
+}
+
 }  // namespace
+
+bool BlockFormatOf(const std::string& compression, BlockFormat& format) {
+    if (compression == "bc1") {
+        format = BlockFormat::kBc1;
+    } else if (compression == "bc2") {
+        format = BlockFormat::kBc2;
+    } else if (compression == "bc3") {
+        format = BlockFormat::kBc3;
+    } else {
+        return false;
+    }
+    return true;
+}
 
 size_t BlockLevelSize(BlockFormat format, int width, int height) {
     const size_t blocks =
@@ -105,6 +172,7 @@ std::vector<uint8_t> WriteDds(const BlockImage& image) {
     Put(bytes, kOffsetPixelFlags, kPixelFourCc | (alpha ? kPixelAlpha : 0));
     Put(bytes, kOffsetFourCc, FourCc(image.format));
     Put(bytes, kOffsetCaps, kCapsTexture | (mipmapped ? kCapsComplex | kCapsMipMap : 0));
+    PutSource(bytes, image.source);
     for (const std::vector<uint8_t>& level : image.levels) {
         bytes.insert(bytes.end(), level.begin(), level.end());
     }
@@ -144,7 +212,40 @@ bool ReadDds(const uint8_t* data, size_t size, BlockImage& image) {
         image.levels.emplace_back(data + offset, data + offset + bytes);
         offset += bytes;
     }
+    image.source = GetSource(data);
     return true;
+}
+
+DdsFit FitDds(const std::vector<uint8_t>& dds, const std::vector<uint8_t>& png,
+              const std::string& pngHash, BlockFormat format, bool mipmaps, BlockImage& image) {
+    if (!ReadDds(dds.data(), dds.size(), image)) {
+        return DdsFit::kUnreadable;
+    }
+    if (pngHash.empty() || image.source != pngHash) {
+        return DdsFit::kOtherSource;
+    }
+    if (png.size() < kPngHeaderSize ||
+        std::memcmp(png.data(), kPngSignature, sizeof(kPngSignature)) != 0 ||
+        BigEndian(png.data() + kPngWidthOffset) != static_cast<uint32_t>(image.width) ||
+        BigEndian(png.data() + kPngWidthOffset + 4) != static_cast<uint32_t>(image.height)) {
+        return DdsFit::kOtherSize;
+    }
+    if (image.format != format) {
+        return DdsFit::kOtherFormat;
+    }
+    return (image.levels.size() > 1) == mipmaps ? DdsFit::kUsable : DdsFit::kOtherLevels;
+}
+
+const char* DdsFitReason(DdsFit fit) {
+    switch (fit) {
+    case DdsFit::kUsable: return "it stands for the PNG";
+    case DdsFit::kUnreadable: return "it is not a 2D DXT1, DXT3 or DXT5 DDS";
+    case DdsFit::kOtherSource: return "it records no hash or the hash of another PNG";
+    case DdsFit::kOtherSize: return "its size is not the PNG's";
+    case DdsFit::kOtherFormat: return "its DXT format is not the one the texture hints ask for";
+    default: return "it has mip levels where the texture hints ask for none, or none where "
+                    "they ask for them";
+    }
 }
 
 }  // namespace texture

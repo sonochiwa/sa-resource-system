@@ -108,8 +108,7 @@ bool VerifyPed(convert::GameFiles& files, LibrwSession& session, const convert::
     std::string error;
     if (!BuildReference(files, session, source, textures, reference, explanations, error) ||
         !glb.Load(glbPath, error) ||
-        !BuildPedGlbState(glb, glbPath, outDir / convert::kTextureCacheDir, converted, problems,
-                          error)) {
+        !BuildPedGlbState(glb, glbPath, converted, problems, error)) {
         std::printf("  FAILED: %s\n", error.c_str());
         return false;
     }

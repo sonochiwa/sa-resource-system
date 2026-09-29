@@ -219,7 +219,7 @@
     <ClCompile Include="convert\texture_binder.cpp">
       <Filter>convert</Filter>
     </ClCompile>
-    <ClCompile Include="convert\texture_cache_seed.cpp">
+    <ClCompile Include="convert\texture_dds.cpp">
       <Filter>convert</Filter>
     </ClCompile>
     <ClCompile Include="convert\texture_hints.cpp">
@@ -320,6 +320,9 @@
       <Filter>gltf</Filter>
     </ClCompile>
     <ClCompile Include="gltf\gltf_document.cpp">
+      <Filter>gltf</Filter>
+    </ClCompile>
+    <ClCompile Include="gltf\texture_array.cpp">
       <Filter>gltf</Filter>
     </ClCompile>
     <ClCompile Include="ide_catalog.cpp" />
@@ -616,6 +619,9 @@
     <ClCompile Include="validate\asset_checks.cpp">
       <Filter>validate</Filter>
     </ClCompile>
+    <ClCompile Include="validate\dds_checks.cpp">
+      <Filter>validate</Filter>
+    </ClCompile>
     <ClCompile Include="validate\collision_checks.cpp">
       <Filter>validate</Filter>
     </ClCompile>
@@ -785,6 +791,15 @@
       <Filter>texture</Filter>
     </ClCompile>
     <ClCompile Include="..\texture\dds_file.cpp">
+      <Filter>texture</Filter>
+    </ClCompile>
+    <ClCompile Include="..\texture\image.cpp">
+      <Filter>texture</Filter>
+    </ClCompile>
+    <ClCompile Include="..\texture\image_uses.cpp">
+      <Filter>texture</Filter>
+    </ClCompile>
+    <ClCompile Include="..\texture\stb_image_impl.cpp">
       <Filter>texture</Filter>
     </ClCompile>
     <ClCompile Include="..\cutscene\clump_plan.cpp">
@@ -977,7 +992,7 @@
     <ClInclude Include="convert\texture_binder.h">
       <Filter>convert</Filter>
     </ClInclude>
-    <ClInclude Include="convert\texture_cache_seed.h">
+    <ClInclude Include="convert\texture_dds.h">
       <Filter>convert</Filter>
     </ClInclude>
     <ClInclude Include="convert\texture_hints.h">
@@ -1072,6 +1087,9 @@
       <Filter>gltf</Filter>
     </ClInclude>
     <ClInclude Include="gltf\gltf_document.h">
+      <Filter>gltf</Filter>
+    </ClInclude>
+    <ClInclude Include="gltf\texture_array.h">
       <Filter>gltf</Filter>
     </ClInclude>
     <ClInclude Include="ide_catalog.h" />
@@ -1287,6 +1305,9 @@
     <ClInclude Include="validate\asset_checks.h">
       <Filter>validate</Filter>
     </ClInclude>
+    <ClInclude Include="validate\dds_checks.h">
+      <Filter>validate</Filter>
+    </ClInclude>
     <ClInclude Include="validate\collision_checks.h">
       <Filter>validate</Filter>
     </ClInclude>
@@ -1453,6 +1474,12 @@
       <Filter>texture</Filter>
     </ClInclude>
     <ClInclude Include="..\texture\dds_file.h">
+      <Filter>texture</Filter>
+    </ClInclude>
+    <ClInclude Include="..\texture\image.h">
+      <Filter>texture</Filter>
+    </ClInclude>
+    <ClInclude Include="..\texture\image_uses.h">
       <Filter>texture</Filter>
     </ClInclude>
     <ClInclude Include="..\cutscene\clump_plan.h">

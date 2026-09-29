@@ -1,7 +1,7 @@
 #include "converter/verify/ui_verifier.h"
 
 #include "converter/ascii_text.h"
-#include "converter/convert/texture_cache_seed.h"
+#include "converter/convert/texture_dds.h"
 #include "converter/convert/ui_command.h"
 #include "converter/convert/ui_texture_set.h"
 #include "converter/convert/vehicle_converter.h"
@@ -94,31 +94,35 @@ bool SameTexels(const std::vector<uint8_t>& a, const std::vector<uint8_t>& b, bo
     return true;
 }
 
-// The loader's raster of a block-compressed hint: the cache entry the
-// converter seeded must hold the vanilla blocks and levels.
-void CompareBlocks(const convert::TextureImage& vanilla, const std::vector<uint8_t>& png,
-                   const std::string& compression, const Settings& settings,
-                   const std::filesystem::path& cache, Outcome& outcome) {
+// The loader's raster of a block-compressed hint with an empty texture cache:
+// the DDS next to the PNG must stand for it and hold the vanilla blocks and
+// levels (format.md 13.1).
+void CompareBlocks(const convert::TextureImage& vanilla, const std::filesystem::path& file,
+                   const std::vector<uint8_t>& png, const std::string& compression,
+                   const Settings& settings, Outcome& outcome) {
     texture::BlockImage original;
     if (!convert::NativeBlockImage(vanilla, original)) {
         outcome.differences.push_back("compression " + compression + " on a " +
                                       vanilla.rasterFormat + " raster");
         return;
     }
-    const std::string name = texture::CacheFileName(
-        texture::ContentHash(png.data(), png.size()), compression.c_str(), settings.mipmaps);
+    std::filesystem::path path = file;
+    path.replace_extension(".dds");
     std::vector<uint8_t> bytes;
     std::string error;
-    texture::BlockImage cached;
-    if (!ReadFileBytes(cache / std::filesystem::u8path(name), bytes, error) ||
-        !texture::ReadDds(bytes.data(), bytes.size(), cached)) {
-        outcome.differences.push_back("no texture cache entry " + name);
+    texture::BlockImage carried;
+    if (!ReadFileBytes(path, bytes, error)) {
+        outcome.differences.push_back("no DDS next to the PNG; the loader would compress it");
         return;
     }
-    if (cached.format != original.format || cached.alpha != original.alpha ||
-        cached.width != original.width || cached.height != original.height ||
-        cached.levels != original.levels) {
-        outcome.differences.push_back("cache entry " + name + " differs from the vanilla blocks");
+    const texture::DdsFit fit =
+        texture::FitDds(bytes, png, texture::ContentHash(png.data(), png.size()), original.format,
+                        settings.mipmaps, carried);
+    if (fit != texture::DdsFit::kUsable) {
+        outcome.differences.push_back(std::string("the DDS is not used: ") +
+                                      texture::DdsFitReason(fit));
+    } else if (carried.alpha != original.alpha || carried.levels != original.levels) {
+        outcome.differences.push_back("the DDS differs from the vanilla blocks");
     }
 }
 
@@ -170,8 +174,7 @@ void CompareSampling(const convert::TextureImage& vanilla, uint32_t loader, bool
 }
 
 void CompareTexture(const convert::TextureImage& vanilla, const std::filesystem::path& file,
-                    const Settings& settings, const std::filesystem::path& cache,
-                    Outcome& outcome) {
+                    const Settings& settings, Outcome& outcome) {
     std::vector<uint8_t> png;
     std::vector<uint8_t> rgba;
     uint32_t width = 0;
@@ -199,8 +202,11 @@ void CompareTexture(const convert::TextureImage& vanilla, const std::filesystem:
         compression = alpha ? "bc3" : "bc1";
     }
     const bool blocks = compression == "bc1" || compression == "bc2" || compression == "bc3";
-    if (blocks && width % 4 == 0 && height % 4 == 0) {
-        CompareBlocks(vanilla, png, compression, settings, cache, outcome);
+    // The loader takes a DDS before it checks for whole 4x4 blocks.
+    texture::BlockImage original;
+    const bool dxt = convert::NativeBlockImage(vanilla, original);
+    if (blocks && (dxt || (width % 4 == 0 && height % 4 == 0))) {
+        CompareBlocks(vanilla, file, png, compression, settings, outcome);
     } else {
         if (blocks) {
             outcome.explained.push_back(vanilla.rasterFormat + " " + std::to_string(width) + "x" +
@@ -294,8 +300,7 @@ bool VerifyTextureSet(convert::GameFiles& files, LibrwSession& session,
         Settings settings = defaults;
         Apply(entries != nullptr ? entries->Find(texture->name) : nullptr, settings);
         Outcome outcome;
-        CompareTexture(*texture, png->second, settings, outDir / convert::kTextureCacheDir,
-                       outcome);
+        CompareTexture(*texture, png->second, settings, outcome);
         pngs.erase(png);
         for (const std::string& difference : outcome.differences) {
             differences.push_back(texture->name + ": " + difference);

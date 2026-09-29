@@ -187,8 +187,8 @@ void BuildClumpReference(const convert::SourceModel& model,
 }
 
 bool BuildClumpGlbState(const gltf::LoadedGlb& glb, const std::filesystem::path& glbPath,
-                        const std::filesystem::path& textureCache, ClumpState& state,
-                        std::vector<std::string>& problems, std::string& error) {
+                        ClumpState& state, std::vector<std::string>& problems,
+                        std::string& error) {
     const cgltf_data* data = glb.Data();
     const cgltf_node* root = FindRoot(data, error);
     if (root == nullptr) {
@@ -258,8 +258,8 @@ bool BuildClumpGlbState(const gltf::LoadedGlb& glb, const std::filesystem::path&
         }
         ReadSkin(*skin, skinned, root, state);
     }
-    ReadTextures(glb, glbPath, textureCache, result.geometries, result.textures, problems);
-    ReadLooseTextures(glbPath.parent_path(), textureCache, result.looseTextures, problems);
+    ReadTextures(glb, glbPath, result.geometries, result.textures, problems);
+    ReadLooseTextures(glbPath.parent_path(), result.looseTextures, problems);
     return true;
 }
 

@@ -311,7 +311,6 @@ const cgltf_node* FindRoot(const cgltf_data* data, std::string& error) {
 }
 
 bool BuildObjectGlbState(const gltf::LoadedGlb& glb, const std::filesystem::path& glbPath,
-                         const std::filesystem::path& textureCache,
                          const convert::ModelDefinition& definition, ObjectState& state,
                          std::vector<std::string>& problems, std::string& error) {
     const cgltf_node* root = FindRoot(glb.Data(), error);
@@ -327,7 +326,7 @@ bool BuildObjectGlbState(const gltf::LoadedGlb& glb, const std::filesystem::path
     walker.Finish();
     std::vector<GeometryState> all = state.model.geometries;
     all.insert(all.end(), walker.fragments.begin(), walker.fragments.end());
-    ReadTextures(glb, glbPath, textureCache, all, state.model.textures, problems);
+    ReadTextures(glb, glbPath, all, state.model.textures, problems);
     return true;
 }
 

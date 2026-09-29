@@ -186,8 +186,7 @@ bool ConvertNamedClump(GameFiles& archive, GameFiles& parents, LibrwSession& ses
     }
     gltf::Document document;
     document.generator = kGenerator;
-    TextureBinder binder(document, vehicleTextures, modelTextures, SharedVehicleUri(source),
-                         outDir / kTextureCacheDir);
+    TextureBinder binder(document, vehicleTextures, modelTextures, SharedVehicleUri(source));
     MaterialBuilder materials(document, binder, result.notes);
     materials.DropUnresolvedEffectTextures();
     if (!BuildClumpScene(model, source.model, materials, document, result.notes, error)) {
@@ -205,7 +204,7 @@ bool ConvertNamedClump(GameFiles& archive, GameFiles& parents, LibrwSession& ses
     const std::filesystem::path directory = NamedClumpDirectory(outDir, source);
     result.glb = directory / std::filesystem::u8path(source.model + ".glb");
     return MakeDirectories(directory, error) && gltf::WriteGlb(document, result.glb, error) &&
-           WriteLooseTextures(loose, directory, outDir / kTextureCacheDir, error) &&
+           WriteLooseTextures(loose, directory, error) &&
            WriteFileText(directory / "asset.json", BuildNamedClumpManifest(loose), error);
 }
 

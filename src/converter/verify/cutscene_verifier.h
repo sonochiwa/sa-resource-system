@@ -32,8 +32,7 @@ bool VerifyNamedClump(convert::GameFiles& archive, convert::GameFiles& parents,
 // vehicle.txd. False with error when either side cannot be read.
 bool CompareClumpGlb(const convert::SourceModel& model, const convert::TextureDictionary& textures,
                      const convert::TextureDictionary& vehicleTextures,
-                     const std::filesystem::path& glbPath,
-                     const std::filesystem::path& textureCache, CompareReport& report,
+                     const std::filesystem::path& glbPath, CompareReport& report,
                      std::vector<std::string>& problems, std::string& error);
 
 // Compares a cutscene's copied .cut and .dat files with anim\cuts.img.

@@ -54,7 +54,7 @@
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp17</LanguageStandard>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
-      <AdditionalIncludeDirectories>$(SolutionDir)src;$(SolutionDir)vendor\librw;$(SolutionDir)vendor\cgltf\include;$(SolutionDir)vendor\miniz\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(SolutionDir)src;$(SolutionDir)vendor\librw;$(SolutionDir)vendor\cgltf\include;$(SolutionDir)vendor\miniz\include;$(SolutionDir)vendor\stb\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>WIN32;_DEBUG;_CONSOLE;_CRT_SECURE_NO_WARNINGS;WIN32_LEAN_AND_MEAN;NOMINMAX;RW_NULL;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
     </ClCompile>
@@ -73,7 +73,7 @@
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp17</LanguageStandard>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
-      <AdditionalIncludeDirectories>$(SolutionDir)src;$(SolutionDir)vendor\librw;$(SolutionDir)vendor\cgltf\include;$(SolutionDir)vendor\miniz\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(SolutionDir)src;$(SolutionDir)vendor\librw;$(SolutionDir)vendor\cgltf\include;$(SolutionDir)vendor\miniz\include;$(SolutionDir)vendor\stb\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <IntrinsicFunctions>true</IntrinsicFunctions>
       <PreprocessorDefinitions>WIN32;NDEBUG;_CONSOLE;_CRT_SECURE_NO_WARNINGS;WIN32_LEAN_AND_MEAN;NOMINMAX;RW_NULL;%(PreprocessorDefinitions)</PreprocessorDefinitions>
@@ -152,7 +152,7 @@
     <ClCompile Include="convert\skin_data.cpp" />
     <ClCompile Include="convert\surface_names.cpp" />
     <ClCompile Include="convert\texture_binder.cpp" />
-    <ClCompile Include="convert\texture_cache_seed.cpp" />
+    <ClCompile Include="convert\texture_dds.cpp" />
     <ClCompile Include="convert\texture_hints.cpp" />
     <ClCompile Include="convert\texture_library.cpp" />
     <ClCompile Include="convert\transform.cpp" />
@@ -207,6 +207,7 @@
     <ClCompile Include="gltf\glb_reader.cpp" />
     <ClCompile Include="gltf\glb_writer.cpp" />
     <ClCompile Include="gltf\gltf_document.cpp" />
+    <ClCompile Include="gltf\texture_array.cpp" />
     <ClCompile Include="ide_catalog.cpp" />
     <ClCompile Include="ifp_validation.cpp" />
     <ClCompile Include="img_archive.cpp" />
@@ -532,6 +533,7 @@
       <ObjectFileName>$(IntDir)librw_%(Filename).obj</ObjectFileName>
     </ClCompile>
     <ClCompile Include="validate\asset_checks.cpp" />
+    <ClCompile Include="validate\dds_checks.cpp" />
     <ClCompile Include="validate\collision_checks.cpp" />
     <ClCompile Include="validate\cutscene_checks.cpp" />
     <ClCompile Include="validate\extras_checks.cpp" />
@@ -664,6 +666,14 @@
     </ClCompile>
     <ClCompile Include="..\texture\cache_key.cpp" />
     <ClCompile Include="..\texture\dds_file.cpp" />
+    <ClCompile Include="..\texture\image.cpp" />
+    <ClCompile Include="..\texture\image_uses.cpp" />
+    <ClCompile Include="..\texture\stb_image_impl.cpp">
+      <WarningLevel>Level3</WarningLevel>
+      <TreatWarningAsError>false</TreatWarningAsError>
+      <PreprocessorDefinitions>STB_IMAGE_IMPLEMENTATION;STBI_ONLY_PNG;STBI_ONLY_JPEG;STBI_NO_STDIO;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <ObjectFileName>$(IntDir)stb_%(Filename).obj</ObjectFileName>
+    </ClCompile>
     <ClCompile Include="..\cutscene\clump_plan.cpp">
       <ObjectFileName>$(IntDir)cutscene_%(Filename).obj</ObjectFileName>
     </ClCompile>
@@ -734,7 +744,7 @@
     <ClInclude Include="convert\skin_data.h" />
     <ClInclude Include="convert\surface_names.h" />
     <ClInclude Include="convert\texture_binder.h" />
-    <ClInclude Include="convert\texture_cache_seed.h" />
+    <ClInclude Include="convert\texture_dds.h" />
     <ClInclude Include="convert\texture_hints.h" />
     <ClInclude Include="convert\texture_library.h" />
     <ClInclude Include="convert\transform.h" />
@@ -778,6 +788,7 @@
     <ClInclude Include="gltf\glb_reader.h" />
     <ClInclude Include="gltf\glb_writer.h" />
     <ClInclude Include="gltf\gltf_document.h" />
+    <ClInclude Include="gltf\texture_array.h" />
     <ClInclude Include="ide_catalog.h" />
     <ClInclude Include="ifp_validation.h" />
     <ClInclude Include="img_archive.h" />
@@ -854,6 +865,7 @@
     <ClInclude Include="..\..\vendor\librw\src\rwuserdata.h" />
     <ClInclude Include="resource.h" />
     <ClInclude Include="validate\asset_checks.h" />
+    <ClInclude Include="validate\dds_checks.h" />
     <ClInclude Include="validate\collision_checks.h" />
     <ClInclude Include="validate\cutscene_checks.h" />
     <ClInclude Include="validate\extras_checks.h" />
@@ -910,6 +922,8 @@
     <ClInclude Include="..\..\vendor\miniz\include\miniz.h" />
     <ClInclude Include="..\texture\cache_key.h" />
     <ClInclude Include="..\texture\dds_file.h" />
+    <ClInclude Include="..\texture\image.h" />
+    <ClInclude Include="..\texture\image_uses.h" />
     <ClInclude Include="..\cutscene\clump_plan.h" />
     <ClInclude Include="..\object\object_tree.h" />
   </ItemGroup>

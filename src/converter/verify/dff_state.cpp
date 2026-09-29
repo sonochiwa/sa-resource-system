@@ -2,6 +2,7 @@
 
 #include "converter/ascii_text.h"
 #include "converter/convert/mesh_builder.h"
+#include "converter/convert/texture_dds.h"
 
 #include <set>
 
@@ -149,6 +150,10 @@ TextureState DescribeTexture(const convert::TextureImage& image) {
     texture.width = image.width;
     texture.height = image.height;
     texture.rgba = image.rgba;
+    texture::BlockImage blocks;
+    if (convert::NativeBlockImage(image, blocks)) {
+        texture.blocks = std::move(blocks.levels);
+    }
     return texture;
 }
 

@@ -61,8 +61,7 @@ bool ConvertPlant(LibrwSession& session, const TextureDictionary& grass,
     gltf::Document document;
     document.generator = kGenerator;
     const TextureDictionary none;
-    TextureBinder binder(document, grass, none, kGrassTextureUri,
-                         options.outDir / kTextureCacheDir);
+    TextureBinder binder(document, grass, none, kGrassTextureUri);
     MaterialBuilder materials(document, binder, notes);
     materials.DisableVehicleConventions();
     materials.SetUvAnimations(&source.uvAnimationDictionary);

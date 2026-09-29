@@ -73,7 +73,7 @@ bool ConvertClothesItem(ClothesArchive& archive, LibrwSession& session, const st
     gltf::Document document;
     document.generator = kGenerator;
     const TextureDictionary noTextures;
-    TextureBinder binder(document, noTextures, noTextures, "", outDir / kTextureCacheDir);
+    TextureBinder binder(document, noTextures, noTextures, "");
     MaterialBuilder materials(document, binder, result.notes);
     if (!BuildClothesScene(model, item, materials, document, result.notes, error)) {
         return false;

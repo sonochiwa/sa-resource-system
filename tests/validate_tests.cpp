@@ -8,6 +8,8 @@
 #include "model/gltf_document.h"
 #include "object/object_tree.h"
 #include "test_support.h"
+#include "texture/cache_key.h"
+#include "texture_tests.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -396,6 +398,32 @@ void TestFrameScale() {
           "a scaled animated object frame is reported" + result.Dump());
 }
 
+// A uri PNG with the DDS made from it, a loose PNG whose DDS was made from
+// another PNG, and a DDS without a PNG.
+void TestDdsFiles() {
+    const std::wstring mod = TemporaryDirectory(L"validate_dds");
+    const std::string image = R"("images":[{"uri":"skin.png"}],"textures":[{"source":0}],)";
+    WriteAsset(mod, "objects/carried", kObjectManifest, Glb(kRoot, {}, image));
+    const std::wstring directory = mod + L"\\objects\\carried";
+    const std::string png = TestPng(8, 8);
+    const std::string hash = texture::ContentHash(
+        reinterpret_cast<const uint8_t*>(png.data()), png.size());
+    WriteFile(directory + L"\\skin.png", png);
+    WriteFile(directory + L"\\skin.dds", TestDds(8, 8, true, hash));
+    WriteFile(directory + L"\\icon.png", TestPng(16, 16));
+    WriteFile(directory + L"\\icon.dds", TestDds(16, 16, true, hash));
+    WriteFile(directory + L"\\orphan.dds", TestDds(8, 8, true, hash));
+    Result result;
+    Run(mod, result);
+    Check(result.Has(Severity::kInfo, "loads from its DDS") &&
+              !result.Has(Severity::kWarning, "skin"),
+          "a DDS made from its PNG is taken" + result.Dump());
+    Check(result.Has(Severity::kWarning, "the DDS was not made from this PNG"),
+          "a DDS of another PNG is reported" + result.Dump());
+    Check(result.Has(Severity::kWarning, "a DDS is used only with its PNG"),
+          "a DDS without its PNG is reported" + result.Dump());
+}
+
 }  // namespace
 
 void RunValidateTests() {
@@ -409,6 +437,7 @@ void RunValidateTests() {
     TestClothing();
     TestDamagedState();
     TestFrameScale();
+    TestDdsFiles();
 }
 
 }  // namespace tests

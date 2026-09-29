@@ -43,9 +43,13 @@ struct Accessor {
 
 struct Image {
     std::string name;
-    // Either a relative URI or an embedded PNG in bufferView.
+    // Either a relative URI or an embedded PNG (a DDS with isDds) in bufferView.
     std::string uri;
     int bufferView = -1;
+    bool isDds = false;
+    // The DDS image of this PNG, which MSFT_texture_dds names on every
+    // texture of the PNG; an image without a texture gets one for it.
+    int dds = -1;
 };
 
 // Filters and wrap modes use the glTF enum values (9728 NEAREST, 10497 REPEAT...).

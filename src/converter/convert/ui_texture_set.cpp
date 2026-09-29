@@ -2,7 +2,7 @@
 
 #include "converter/ascii_text.h"
 #include "converter/convert/loose_textures.h"
-#include "converter/convert/texture_cache_seed.h"
+#include "converter/convert/texture_dds.h"
 #include "converter/convert/texture_hints.h"
 #include "converter/convert/vehicle_converter.h"
 #include "converter/file_io.h"
@@ -116,7 +116,7 @@ bool ClearFolder(const std::filesystem::path& directory, std::string& error) {
     }
     for (const auto& entry : std::filesystem::directory_iterator(directory, code)) {
         const std::string extension = ToLowerAscii(PathToUtf8(entry.path().extension()));
-        if (entry.is_regular_file(code) && extension == ".png") {
+        if (entry.is_regular_file(code) && (extension == ".png" || extension == ".dds")) {
             std::filesystem::remove(entry.path(), code);
         }
     }
@@ -153,16 +153,11 @@ bool WriteTextureSet(const TextureSetSource& source, const TextureDictionary& di
     }
     result.directory = outDir / std::filesystem::u8path(kBaseContentDir) /
                        std::filesystem::u8path(source.folder);
-    const std::filesystem::path cache = outDir / kTextureCacheDir;
     if (!ClearFolder(result.directory, error)) {
         return false;
     }
     for (const TextureImage* texture : textures) {
-        std::vector<uint8_t> png;
-        if (!EncodePng(*texture, png, error) ||
-            !WriteFileBytes(result.directory / std::filesystem::u8path(texture->name + ".png"),
-                            png.data(), png.size(), error) ||
-            !SeedTextureCache(*texture, png, cache, error)) {
+        if (!WriteTextureFiles(*texture, result.directory, texture->name, error)) {
             return false;
         }
     }

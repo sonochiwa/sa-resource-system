@@ -2,6 +2,7 @@
 
 #include "converter/file_io.h"
 #include "converter/gltf/glb_container.h"
+#include "converter/gltf/texture_array.h"
 
 #pragma warning(push, 3)
 #include <cgltf_write.h>
@@ -161,7 +162,8 @@ private:
             images[i].name = Name(source.name);
             if (source.bufferView >= 0) {
                 images[i].buffer_view = &views[static_cast<size_t>(source.bufferView)];
-                images[i].mime_type = const_cast<char*>("image/png");
+                images[i].mime_type =
+                    const_cast<char*>(source.isDds ? "image/vnd-ms.dds" : "image/png");
             } else {
                 images[i].uri = Name(source.uri);
             }
@@ -174,19 +176,15 @@ private:
             samplers[i].wrap_s = static_cast<cgltf_wrap_mode>(source.wrapS);
             samplers[i].wrap_t = static_cast<cgltf_wrap_mode>(source.wrapT);
         }
+        // Materials name textures by their index in this array; the array
+        // itself is written by AddTextures, so cgltf is given no count.
         textures.resize(document.textures.size());
-        for (size_t i = 0; i < textures.size(); ++i) {
-            const Texture& source = document.textures[i];
-            textures[i].image = &images[static_cast<size_t>(source.image)];
-            textures[i].sampler =
-                source.sampler >= 0 ? &samplers[static_cast<size_t>(source.sampler)] : nullptr;
-        }
         data.images = images.data();
         data.images_count = images.size();
         data.samplers = samplers.data();
         data.samplers_count = samplers.size();
         data.textures = textures.data();
-        data.textures_count = textures.size();
+        data.textures_count = 0;
     }
 
     void FillMaterials() {
@@ -467,6 +465,9 @@ bool WriteGlb(const Document& document, const std::filesystem::path& path, std::
     }
     // cgltf counts the terminating NUL, which is not part of the JSON chunk.
     json.resize(size - 1);
+    if (!AddTextureArray(document, json, error)) {
+        return false;
+    }
     const std::vector<uint8_t> container = BuildGlbContainer(json, document.binary);
     return WriteFileBytes(path, container.data(), container.size(), error);
 }

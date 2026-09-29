@@ -104,6 +104,19 @@ std::unique_ptr<TextureSet> Select(const std::vector<Candidate>& candidates,
     return nullptr;
 }
 
+// Size and FILETIME of the last write; false when the file does not exist.
+bool FileFacts(const std::wstring& path, uint64_t& size, uint64_t& writeTime) {
+    WIN32_FILE_ATTRIBUTE_DATA data = {};
+    if (!GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &data) ||
+        (data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0) {
+        return false;
+    }
+    size = static_cast<uint64_t>(data.nFileSizeHigh) << 32 | data.nFileSizeLow;
+    writeTime = static_cast<uint64_t>(data.ftLastWriteTime.dwHighDateTime) << 32 |
+                data.ftLastWriteTime.dwLowDateTime;
+    return true;
+}
+
 const Index* WaitForIndex() {
     if (WaitForSingleObject(ReadyEvent(), kScanTimeoutMilliseconds) != WAIT_OBJECT_0) {
         static std::atomic<bool> logged = false;
@@ -169,11 +182,10 @@ bool ReadTextureSet(const std::wstring& directory, const std::string& path, Text
             continue;
         }
         TextureFile entry = {name, directory + L"\\" + file};
-        WIN32_FILE_ATTRIBUTE_DATA data = {};
-        if (GetFileAttributesExW(entry.path.c_str(), GetFileExInfoStandard, &data)) {
-            entry.size = static_cast<uint64_t>(data.nFileSizeHigh) << 32 | data.nFileSizeLow;
-            entry.writeTime = static_cast<uint64_t>(data.ftLastWriteTime.dwHighDateTime) << 32 |
-                              data.ftLastWriteTime.dwLowDateTime;
+        FileFacts(entry.path, entry.size, entry.writeTime);
+        const std::wstring dds = directory + L"\\" + file.substr(0, file.size() - 4) + L".dds";
+        if (FileFacts(dds, entry.ddsSize, entry.ddsWriteTime)) {
+            entry.ddsPath = dds;
         }
         set.files.push_back(std::move(entry));
     }

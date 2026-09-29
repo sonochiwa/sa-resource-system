@@ -18,7 +18,7 @@ std::vector<uint8_t> BuildTextureTxd(const std::vector<TextureFile>& files) {
     texture::CacheCounters counters;
     for (const TextureFile& file : files) {
         texture::NativeTexture raster;
-        if (!texture::BuildRaster(file.png, "none", false, raster, counters)) {
+        if (!texture::BuildRaster(file.png, nullptr, "none", false, raster, counters)) {
             return {};
         }
         raster.name = file.name.substr(0, kMaxTextureName);

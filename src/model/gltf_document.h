@@ -43,13 +43,25 @@ public:
     // The node's world transform in glTF axes.
     Mat4 World(const cgltf_node* node) const;
 
+    // The DDS image a texture names for the image (DdsImages), or nullptr.
+    const cgltf_image* Dds(const cgltf_image* image) const;
+    // The image is the DDS of another image: it is not a texture itself.
+    bool IsDds(const cgltf_image* image) const;
+
 private:
     std::vector<uint8_t> bytes_;
     cgltf_data* data_ = nullptr;
     std::vector<NodeExtras> nodes_;
     std::vector<MeshExtras> meshes_;
     std::vector<MaterialExtras> materials_;
+    std::vector<int> dds_;
+    std::vector<bool> isDds_;
 };
+
+// Per image, the index of the image that MSFT_texture_dds names on a
+// texture whose source it is (the first such texture), else -1
+// (format.md 13.1).
+std::vector<int> DdsImages(const cgltf_data& data);
 
 // An extension format.md 3.1 allows in extensionsUsed and extensionsRequired;
 // the loader rejects a file that requires any other.

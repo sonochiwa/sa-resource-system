@@ -241,6 +241,7 @@
     <ClCompile Include="texture\cache_key.cpp" />
     <ClCompile Include="texture\dds_file.cpp" />
     <ClCompile Include="texture\image.cpp" />
+    <ClCompile Include="texture\image_uses.cpp" />
     <ClCompile Include="texture\native_txd.cpp" />
     <ClCompile Include="texture\stb_image_impl.cpp">
       <WarningLevel>Level3</WarningLevel>
@@ -470,6 +471,7 @@
     <ClInclude Include="texture\cache_key.h" />
     <ClInclude Include="texture\dds_file.h" />
     <ClInclude Include="texture\image.h" />
+    <ClInclude Include="texture\image_uses.h" />
     <ClInclude Include="texture\native_txd.h" />
     <ClInclude Include="texture\texture_cache.h" />
     <ClInclude Include="texture\txd_builder.h" />

@@ -1,10 +1,7 @@
-#include "converter/convert/texture_cache_seed.h"
+#include "converter/convert/texture_dds.h"
 
-#include "converter/convert/texture_hints.h"
 #include "converter/file_io.h"
 #include "texture/cache_key.h"
-
-#include <system_error>
 
 namespace convert {
 
@@ -79,31 +76,33 @@ bool NativeBlockImage(const TextureImage& texture, texture::BlockImage& image) {
     return true;
 }
 
-bool SeedTextureCache(const TextureImage& texture, const std::vector<uint8_t>& png,
-                      const std::filesystem::path& cacheDirectory, std::string& error) {
+bool ContentDds(const TextureImage& texture, const std::vector<uint8_t>& png,
+                std::vector<uint8_t>& dds, std::string& error) {
+    dds.clear();
     texture::BlockImage image;
     if (!NativeBlockImage(texture, image)) {
         return true;
     }
-    const std::string hash = texture::ContentHash(png.data(), png.size());
-    if (hash.empty()) {
+    image.source = texture::ContentHash(png.data(), png.size());
+    if (image.source.empty()) {
         error = "cannot hash the PNG of " + texture.name;
         return false;
     }
-    const std::string name = texture::CacheFileName(
-        hash, HintCompression(texture.rasterFormat), image.levels.size() > 1);
-    const std::filesystem::path path = cacheDirectory / std::filesystem::u8path(name);
-    std::error_code code;
-    if (std::filesystem::exists(path, code)) {
-        return true;
-    }
-    std::filesystem::create_directories(cacheDirectory, code);
-    if (code) {
-        error = "cannot create " + PathToUtf8(cacheDirectory) + ": " + code.message();
+    dds = texture::WriteDds(image);
+    return true;
+}
+
+bool WriteTextureFiles(const TextureImage& texture, const std::filesystem::path& directory,
+                       const std::string& name, std::string& error) {
+    std::vector<uint8_t> png;
+    std::vector<uint8_t> dds;
+    if (!EncodePng(texture, png, error) || !ContentDds(texture, png, dds, error) ||
+        !WriteFileBytes(directory / std::filesystem::u8path(name + ".png"), png.data(),
+                        png.size(), error)) {
         return false;
     }
-    const std::vector<uint8_t> dds = texture::WriteDds(image);
-    return WriteFileBytes(path, dds.data(), dds.size(), error);
+    return dds.empty() || WriteFileBytes(directory / std::filesystem::u8path(name + ".dds"),
+                                         dds.data(), dds.size(), error);
 }
 
 }

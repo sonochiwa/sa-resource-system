@@ -75,10 +75,12 @@ std::vector<uint8_t> BuildSetDictionary(const TextureSet& set) {
         Settings settings = defaults;
         Apply(entries ? entries->Find(file.name.c_str()) : nullptr, settings);
         std::vector<uint8_t> bytes;
+        std::vector<uint8_t> dds;
+        const bool hasDds = !file.ddsPath.empty() && core::ReadWholeFile(file.ddsPath, dds);
         texture::NativeTexture native;
         if (!core::ReadWholeFile(file.path, bytes) ||
-            !texture::BuildRaster(bytes, settings.compression, settings.mipmaps, native,
-                                  counters)) {
+            !texture::BuildRaster(bytes, hasDds ? &dds : nullptr, settings.compression,
+                                  settings.mipmaps, native, counters)) {
             core::Log("ui: %s/%s.png cannot be read or decoded; skipped", set.path.c_str(),
                       file.name.c_str());
             continue;
@@ -94,10 +96,10 @@ std::vector<uint8_t> BuildSetDictionary(const TextureSet& set) {
     LARGE_INTEGER frequency = {};
     QueryPerformanceCounter(&end);
     QueryPerformanceFrequency(&frequency);
-    core::Log("ui: %s (%s): %u textures, %d from the cache, %d compressed, %d uncompressed, "
-              "%.1f ms",
+    core::Log("ui: %s (%s): %u textures, %d from their DDS, %d from the cache, %d compressed, "
+              "%d uncompressed, %.1f ms",
               set.path.c_str(), set.layerName.c_str(), static_cast<unsigned>(textures.size()),
-              counters.hits, counters.encoded, counters.uncompressed,
+              counters.carried, counters.hits, counters.encoded, counters.uncompressed,
               1000.0 * static_cast<double>(end.QuadPart - start.QuadPart) /
                   static_cast<double>(frequency.QuadPart));
     return texture::WriteTxd(textures);
@@ -111,7 +113,8 @@ uint64_t SetCookStamp(const TextureSet& set) {
     cook::Stamp stamp("texture set");
     stamp.Add(set.path).Add(set.layerName).Add(set.manifestText);
     for (const TextureFile& file : set.files) {
-        stamp.Add(file.name).Add(file.size).Add(file.writeTime);
+        stamp.Add(file.name).Add(file.size).Add(file.writeTime).Add(file.ddsSize).Add(
+            file.ddsWriteTime);
     }
     return stamp.Value();
 }

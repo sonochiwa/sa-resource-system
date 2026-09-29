@@ -24,13 +24,26 @@ def _has_materials(path):
     return bool(document.get("materials"))
 
 
+def _remove_dds_images(before):
+    """The importer loads the DDS images MSFT_texture_dds names as images of
+    their own, which would be exported as extra textures; they are removed,
+    and their bytes kept on the PNG image by _note_images."""
+    for image in [i for i in bpy.data.images if i.name not in before]:
+        packed = image.packed_file
+        if ((packed is not None and bytes(packed.data[:4]) == b"DDS ")
+                or image.filepath.lower().endswith(".dds")):
+            bpy.data.images.remove(image)
+
+
 def _note_images(path, before):
-    """Stores each new image's uri, file hash and base colour sampler on the
-    Blender image, for the export to restore."""
+    """Stores each new image's uri, file hash, base colour sampler and DDS on
+    the Blender image, for the export to restore. Returns the counts of
+    images noted with a uri and with a DDS."""
     noted = 0
+    carried = 0
     by_name = {glb_file.image_name({"name": i.name}): i for i in bpy.data.images
                if i.name not in before}
-    for name, uri, digest, sampler in glb_file.image_origins(path):
+    for name, uri, digest, sampler, dds, dds_uri in glb_file.image_origins(path):
         image = by_name.get(name)
         if image is None:
             continue
@@ -40,7 +53,12 @@ def _note_images(path, before):
             noted += 1
         if sampler:
             image[glb_file.SAMPLER] = sampler
-    return noted
+        if dds:
+            image[glb_file.DDS] = dds
+        if dds_uri:
+            image[glb_file.DDS_URI] = dds_uri
+        carried += 1 if dds or dds_uri else 0
+    return noted, carried
 
 
 def _dropped_faces(path, meshes_before):
@@ -72,13 +90,15 @@ class GTASA_OT_import_glb(bpy.types.Operator, ImportHelper):
         result = bpy.ops.import_scene.gltf(filepath=self.filepath, **options)
         if "FINISHED" not in result:
             return result
-        noted = _note_images(self.filepath, images_before)
+        _remove_dds_images(images_before)
+        noted, carried = _note_images(self.filepath, images_before)
         dropped = _dropped_faces(self.filepath, meshes_before)
         if dropped:
             self.report({"WARNING"}, "Blender dropped faces that reuse another face's "
                         "vertices: " + ", ".join(dropped))
-        self.report({"INFO"}, "imported; %d shared textures will be referenced by uri again"
-                    % noted)
+        self.report({"INFO"}, "imported; %d shared textures will be referenced by uri again, "
+                    "%d textures keep their DDS while their PNG is unchanged"
+                    % (noted, carried))
         return {"FINISHED"}
 
 
@@ -137,9 +157,10 @@ class GTASA_OT_export_glb(bpy.types.Operator, ExportHelper):
             return result
         noted = {glb_file.image_name({"name": i.name}): dict(i.items())
                  for i in bpy.data.images}
-        uris, samplers = glb_file.restore(self.filepath, noted)
-        self.report({"INFO"}, "exported %s; %d textures by uri, %d samplers restored"
-                    % (os.path.basename(self.filepath), len(uris), samplers))
+        uris, samplers, carried = glb_file.restore(self.filepath, noted)
+        self.report({"INFO"}, "exported %s; %d textures by uri, %d samplers restored, %d "
+                    "textures with their DDS" % (os.path.basename(self.filepath), len(uris),
+                                                 samplers, len(carried)))
         if self.validate:
             report_validate(self, context, self.filepath)
         return {"FINISHED"}

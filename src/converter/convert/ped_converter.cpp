@@ -60,7 +60,7 @@ bool ConvertPed(GameFiles& files, LibrwSession& session, const PedSource& source
     NoteSource(model, result.notes);
     gltf::Document document;
     document.generator = kGenerator;
-    TextureBinder binder(document, noSharedTextures, modelTextures, "", outDir / kTextureCacheDir);
+    TextureBinder binder(document, noSharedTextures, modelTextures, "");
     MaterialBuilder materials(document, binder, result.notes);
     if (!BuildPedScene(model, source.model, materials, document, result.notes, error)) {
         return false;
@@ -77,7 +77,7 @@ bool ConvertPed(GameFiles& files, LibrwSession& session, const PedSource& source
     result.glb = directory / std::filesystem::u8path(source.model + ".glb");
     result.manifest = directory / "asset.json";
     return MakeDirectories(directory, error) && gltf::WriteGlb(document, result.glb, error) &&
-           WriteLooseTextures(loose, directory, outDir / kTextureCacheDir, error) &&
+           WriteLooseTextures(loose, directory, error) &&
            WriteFileText(result.manifest, manifest, error);
 }
 

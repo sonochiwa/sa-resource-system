@@ -16,8 +16,6 @@ constexpr const char* kVehiclesDir = "vehicles";
 constexpr const char* kSharedVehicleTexturesDir = "textures/shared/vehicle";
 // Shared textures as seen from content/base/vehicles/<model>/<model>.glb.
 constexpr const char* kSharedVehicleTextureUri = "../../textures/shared/vehicle/";
-// The texture cache the converter seeds with vanilla rasters (format.md 10.3).
-constexpr const char* kTextureCacheDir = "cache/textures";
 
 struct VehicleConversion {
     std::filesystem::path glb;

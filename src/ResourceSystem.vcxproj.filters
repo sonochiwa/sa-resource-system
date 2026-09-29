@@ -466,6 +466,9 @@
     <ClCompile Include="texture\image.cpp">
       <Filter>texture</Filter>
     </ClCompile>
+    <ClCompile Include="texture\image_uses.cpp">
+      <Filter>texture</Filter>
+    </ClCompile>
     <ClCompile Include="texture\native_txd.cpp">
       <Filter>texture</Filter>
     </ClCompile>
@@ -1068,6 +1071,9 @@
       <Filter>texture</Filter>
     </ClInclude>
     <ClInclude Include="texture\image.h">
+      <Filter>texture</Filter>
+    </ClInclude>
+    <ClInclude Include="texture\image_uses.h">
       <Filter>texture</Filter>
     </ClInclude>
     <ClInclude Include="texture\native_txd.h">

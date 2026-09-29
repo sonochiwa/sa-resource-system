@@ -1,8 +1,7 @@
 #include "converter/convert/loose_textures.h"
 
-#include "converter/convert/texture_cache_seed.h"
+#include "converter/convert/texture_dds.h"
 #include "converter/convert/texture_hints.h"
-#include "converter/file_io.h"
 
 #include <iterator>
 
@@ -30,14 +29,9 @@ const char* FilterSettingName(uint32_t filter) {
 }
 
 bool WriteLooseTextures(const std::vector<const TextureImage*>& textures,
-                        const std::filesystem::path& directory,
-                        const std::filesystem::path& cacheDirectory, std::string& error) {
+                        const std::filesystem::path& directory, std::string& error) {
     for (const TextureImage* texture : textures) {
-        std::vector<uint8_t> png;
-        if (!EncodePng(*texture, png, error) ||
-            !WriteFileBytes(directory / std::filesystem::u8path(texture->name + ".png"),
-                            png.data(), png.size(), error) ||
-            !SeedTextureCache(*texture, png, cacheDirectory, error)) {
+        if (!WriteTextureFiles(*texture, directory, texture->name, error)) {
             return false;
         }
     }

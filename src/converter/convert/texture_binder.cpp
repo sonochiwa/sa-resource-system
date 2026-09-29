@@ -1,7 +1,7 @@
 #include "converter/convert/texture_binder.h"
 
 #include "converter/ascii_text.h"
-#include "converter/convert/texture_cache_seed.h"
+#include "converter/convert/texture_dds.h"
 
 #include <iterator>
 
@@ -56,10 +56,9 @@ gltf::Sampler SamplerFromRw(uint32_t filterAddressing) {
 }
 
 TextureBinder::TextureBinder(gltf::Document& target, const TextureDictionary& sharedTextures,
-                             const TextureDictionary& modelTextures, std::string sharedUri,
-                             std::filesystem::path textureCache)
+                             const TextureDictionary& modelTextures, std::string sharedUri)
     : document(target), shared(sharedTextures), model(modelTextures),
-      sharedUriPrefix(std::move(sharedUri)), cacheDirectory(std::move(textureCache)) {}
+      sharedUriPrefix(std::move(sharedUri)) {}
 
 const TextureImage* TextureBinder::Resolve(const std::string& name) const {
     const TextureImage* texture = shared.Find(name);
@@ -102,18 +101,34 @@ int TextureBinder::ImageFor(const TextureImage& texture, bool isShared, std::str
     }
     gltf::Image image;
     image.name = texture.name;
+    gltf::Image dds;
+    dds.name = texture.name + ".dds";
+    dds.isDds = true;
     if (isShared) {
         image.uri = SharedUri(texture);
+        // The file WriteTextureFiles writes next to the shared PNG.
+        texture::BlockImage blocks;
+        if (NativeBlockImage(texture, blocks) && image.uri.size() > 4) {
+            dds.uri = image.uri.substr(0, image.uri.size() - 4) + ".dds";
+        }
     } else {
         std::vector<uint8_t> png;
-        if (!EncodePng(texture, png, error) ||
-            !SeedTextureCache(texture, png, cacheDirectory, error)) {
+        std::vector<uint8_t> bytes;
+        if (!EncodePng(texture, png, error) || !ContentDds(texture, png, bytes, error)) {
             return -1;
         }
         image.bufferView = document.AddBufferView(png.data(), png.size());
+        if (!bytes.empty()) {
+            dds.bufferView = document.AddBufferView(bytes.data(), bytes.size());
+        }
     }
     document.images.push_back(image);
     const int index = static_cast<int>(document.images.size() - 1);
+    if (!dds.uri.empty() || dds.bufferView >= 0) {
+        document.images.push_back(dds);
+        document.images[static_cast<size_t>(index)].dds =
+            static_cast<int>(document.images.size() - 1);
+    }
     images.emplace(key, index);
     return index;
 }

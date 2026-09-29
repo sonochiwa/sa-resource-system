@@ -86,6 +86,10 @@ struct TextureState {
     uint32_t width = 0;
     uint32_t height = 0;
     std::vector<uint8_t> rgba;
+    // The DXT levels of the raster: the vanilla blocks, or those of the DDS
+    // the loader takes from the content; empty for other rasters and for a
+    // PNG the loader would compress itself.
+    std::vector<std::vector<uint8_t>> blocks;
 };
 
 struct ShapeState {

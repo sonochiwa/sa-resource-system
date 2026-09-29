@@ -124,8 +124,7 @@ bool VerifyNamedClump(convert::GameFiles& archive, convert::GameFiles& parents,
     if (!BuildReference(archive, parents, session, vehicleTextures, source, textures, reference,
                         explanations, error) ||
         !glb.Load(glbPath, error) ||
-        !BuildClumpGlbState(glb, glbPath, outDir / convert::kTextureCacheDir, converted,
-                            problems, error)) {
+        !BuildClumpGlbState(glb, glbPath, converted, problems, error)) {
         std::printf("  FAILED: %s\n", error.c_str());
         return false;
     }
@@ -143,8 +142,7 @@ bool VerifyNamedClump(convert::GameFiles& archive, convert::GameFiles& parents,
 
 bool CompareClumpGlb(const convert::SourceModel& model, const convert::TextureDictionary& textures,
                      const convert::TextureDictionary& vehicleTextures,
-                     const std::filesystem::path& glbPath,
-                     const std::filesystem::path& textureCache, CompareReport& report,
+                     const std::filesystem::path& glbPath, CompareReport& report,
                      std::vector<std::string>& problems, std::string& error) {
     convert::ClumpSkeleton skeleton;
     gltf::LoadedGlb glb;
@@ -152,7 +150,7 @@ bool CompareClumpGlb(const convert::SourceModel& model, const convert::TextureDi
     ClumpState converted;
     std::vector<std::string> explanations;
     if (!convert::ReadClumpSkeleton(model, skeleton, error) || !glb.Load(glbPath, error) ||
-        !BuildClumpGlbState(glb, glbPath, textureCache, converted, problems, error)) {
+        !BuildClumpGlbState(glb, glbPath, converted, problems, error)) {
         return false;
     }
     BuildClumpReference(model, skeleton, textures, textures.textures.size(), vehicleTextures,

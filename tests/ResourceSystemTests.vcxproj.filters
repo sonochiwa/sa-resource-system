@@ -37,6 +37,9 @@
     <Filter Include="src\converter\convert">
       <UniqueIdentifier>{9F2D6B41-7E3A-4C18-B5D0-2A8C4E6F1B73}</UniqueIdentifier>
     </Filter>
+    <Filter Include="src\converter\gltf">
+      <UniqueIdentifier>{4B8E2D17-6A93-4F05-9C2E-7D1A3B5F8E64}</UniqueIdentifier>
+    </Filter>
     <Filter Include="src\converter\validate">
       <UniqueIdentifier>{8E1D4B72-9C35-4A6F-B2E0-1D7F3A9C5B48}</UniqueIdentifier>
     </Filter>
@@ -84,11 +87,15 @@
     <ClCompile Include="record_tests.cpp" />
     <ClCompile Include="render_tests.cpp" />
     <ClCompile Include="test_support.cpp" />
+    <ClCompile Include="texture_tests.cpp" />
     <ClCompile Include="ui_tests.cpp" />
     <ClCompile Include="vfs_tests.cpp" />
     <ClCompile Include="schema_tests.cpp" />
     <ClCompile Include="validate_tests.cpp" />
     <ClCompile Include="..\src\converter\validate\asset_checks.cpp">
+      <Filter>src\converter\validate</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\converter\validate\dds_checks.cpp">
       <Filter>src\converter\validate</Filter>
     </ClCompile>
     <ClCompile Include="..\src\converter\validate\collision_checks.cpp">
@@ -283,7 +290,16 @@
     <ClCompile Include="..\src\registry\upgrade_tables.cpp">
       <Filter>src\registry</Filter>
     </ClCompile>
+    <ClCompile Include="..\src\texture\cache_key.cpp">
+      <Filter>src\texture</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\texture\dds_file.cpp">
+      <Filter>src\texture</Filter>
+    </ClCompile>
     <ClCompile Include="..\src\texture\image.cpp">
+      <Filter>src\texture</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\texture\image_uses.cpp">
       <Filter>src\texture</Filter>
     </ClCompile>
     <ClCompile Include="..\src\texture\stb_image_impl.cpp">
@@ -296,6 +312,12 @@
       <Filter>src\collision</Filter>
     </ClCompile>
     <ClCompile Include="..\src\converter\ascii_text.cpp">
+      <Filter>src\converter</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\converter\gltf\texture_array.cpp">
+      <Filter>src\converter\gltf</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\converter\json_writer.cpp">
       <Filter>src\converter</Filter>
     </ClCompile>
     <ClCompile Include="..\src\converter\convert\level_file.cpp">
@@ -361,6 +383,7 @@
     <ClInclude Include="record_tests.h" />
     <ClInclude Include="render_tests.h" />
     <ClInclude Include="test_support.h" />
+    <ClInclude Include="texture_tests.h" />
     <ClInclude Include="ui_tests.h" />
     <ClInclude Include="resource.h" />
     <ClInclude Include="validate_tests.h" />

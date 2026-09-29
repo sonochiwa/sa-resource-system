@@ -44,7 +44,7 @@ animation, collision and map files; only its data files, such as
 
 - GTA San Andreas 1.0 US (Hoodlum executable).
 - An ASI loader, such as Silent's ASI Loader or Ultimate ASI Loader.
-- About 4 GB of free disk space for the converted content and the cache.
+- About 4.5 GB of free disk space for the converted content and the cache.
 
 Other executables are not supported; on them the plugin stays inactive and
 the game loads its own files.

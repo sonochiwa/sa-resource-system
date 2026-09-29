@@ -8,7 +8,7 @@
 #include "converter/convert/object_manifest.h"
 #include "converter/convert/object_scene.h"
 #include "converter/convert/texture_binder.h"
-#include "converter/convert/texture_cache_seed.h"
+#include "converter/convert/texture_dds.h"
 #include "converter/convert/vehicle_converter.h"
 #include "converter/file_io.h"
 #include "converter/gltf/glb_writer.h"
@@ -258,8 +258,7 @@ bool ConvertObject(ObjectContext& context, const ModelDefinition& definition,
     gltf::Document document;
     document.generator = kGenerator;
     ModelTextures textures(context, definition);
-    const std::filesystem::path cache = context.outDir / kTextureCacheDir;
-    TextureBinder binder(document, textures.shared, textures.own, std::string(), cache);
+    TextureBinder binder(document, textures.shared, textures.own, std::string());
     if (!textures.Collect(binder, result, error)) {
         return false;
     }
@@ -317,7 +316,7 @@ bool ConvertObject(ObjectContext& context, const ModelDefinition& definition,
     result.glb = directory / std::filesystem::u8path(AssetSegment(definition.name) + ".glb");
     return MakeDirectories(directory, error) && gltf::WriteGlb(document, result.glb, error) &&
            WriteFileText(directory / "asset.json", manifest, error) &&
-           WriteLooseTextures(hud, directory, cache, error);
+           WriteLooseTextures(hud, directory, error);
 }
 
 bool WriteSharedTextures(ObjectContext& context, const std::string& txd, size_t& written,
@@ -335,11 +334,7 @@ bool WriteSharedTextures(ObjectContext& context, const std::string& txd, size_t&
     for (const std::string& name : names) {
         const TextureImage* image =
             context.textures.Image(context.archives, context.session, txd, name, error);
-        std::vector<uint8_t> png;
-        if (image == nullptr || !EncodePng(*image, png, error) ||
-            !WriteFileBytes(directory / std::filesystem::u8path(name + ".png"), png.data(),
-                            png.size(), error) ||
-            !SeedTextureCache(*image, png, context.outDir / kTextureCacheDir, error)) {
+        if (image == nullptr || !WriteTextureFiles(*image, directory, name, error)) {
             return false;
         }
         ++written;

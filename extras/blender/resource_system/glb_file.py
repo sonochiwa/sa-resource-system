@@ -1,10 +1,12 @@
 # Reads and rewrites glb files around Blender's glTF add-on. On import the
-# add-on notes where each image came from and which sampler it had; after
-# export it puts back what Blender changes on the way: images that came from
-# a shared file by uri and were not edited are referenced by that uri again
-# instead of being embedded, and samplers get their original filter mode
-# when the image's interpolation was not changed (Blender writes minFilter
-# LINEAR_MIPMAP_LINEAR or NEAREST_MIPMAP_NEAREST for every texture).
+# add-on notes where each image came from, which sampler it had and the DDS
+# it carried; after export it puts back what Blender changes on the way:
+# images that came from a shared file by uri and were not edited are
+# referenced by that uri again instead of being embedded, samplers get their
+# original filter mode when the image's interpolation was not changed
+# (Blender writes minFilter LINEAR_MIPMAP_LINEAR or NEAREST_MIPMAP_NEAREST
+# for every texture), and each image whose PNG is still the one its DDS was
+# made from gets that DDS back (Blender drops MSFT_texture_dds).
 
 import hashlib
 import json
@@ -20,6 +22,16 @@ REPEAT = 10497
 URI = "gtasa_uri"
 SHA256 = "gtasa_sha256"
 SAMPLER = "gtasa_sampler"
+# The embedded DDS as bytes, or the uri of the DDS next to a shared PNG.
+DDS = "gtasa_dds"
+DDS_URI = "gtasa_dds_uri"
+
+DDS_EXTENSION = "MSFT_texture_dds"
+DDS_MIME = "image/vnd-ms.dds"
+# A DDS records the SHA-256 of the PNG it was made from after this tag, in
+# the reserved words of its header (format.md 13.1).
+DDS_TAG = b"PNGH"
+DDS_TAG_OFFSET = 32
 
 
 def read(path):
@@ -88,14 +100,41 @@ def base_samplers(document):
     return found
 
 
+def dds_links(document):
+    """Per image index, the index of the DDS image that MSFT_texture_dds names
+    on a texture whose source it is (the first such texture)."""
+    links = {}
+    count = len(document.get("images", []))
+    for texture in document.get("textures", []):
+        source = texture.get("source")
+        dds = texture.get("extensions", {}).get(DDS_EXTENSION, {}).get("source")
+        if (isinstance(source, int) and isinstance(dds, int) and dds != source
+                and 0 <= dds < count and source not in links):
+            links[source] = dds
+    return links
+
+
+def dds_source(dds):
+    """The SHA-256 of the PNG a DDS was made from, or an empty string."""
+    start = DDS_TAG_OFFSET + len(DDS_TAG)
+    if len(dds) < start + 32 or dds[DDS_TAG_OFFSET:start] != DDS_TAG:
+        return ""
+    return dds[start:start + 32].hex()
+
+
 def image_origins(path):
-    """For every image of a glb: its name, its uri (empty when embedded), the
-    SHA-256 of the file the uri names (empty when not found) and the base
-    colour sampler (None when no material uses it)."""
-    document, _ = read(path)
+    """For every image of a glb that is not a DDS: its name, its uri (empty
+    when embedded), the SHA-256 of the file the uri names (empty when not
+    found), the base colour sampler (None when no material uses it), and its
+    DDS: the bytes of an embedded one, or the uri of one next to its file."""
+    document, binary = read(path)
     samplers = base_samplers(document)
+    links = dds_links(document)
+    images = document.get("images", [])
     origins = []
-    for index, image in enumerate(document.get("images", [])):
+    for index, image in enumerate(images):
+        if index in links.values():
+            continue
         uri = image.get("uri", "")
         digest = ""
         if uri and not uri.startswith("data:"):
@@ -103,7 +142,14 @@ def image_origins(path):
             if os.path.isfile(file):
                 with open(file, "rb") as f:
                     digest = hashlib.sha256(f.read()).hexdigest()
-        origins.append((image_name(image), uri, digest, samplers.get(index)))
+        dds, dds_uri = b"", ""
+        if index in links:
+            target = images[links[index]]
+            if "bufferView" in target:
+                dds = view_bytes(document, binary, target["bufferView"])
+            else:
+                dds_uri = target.get("uri", "")
+        origins.append((image_name(image), uri, digest, samplers.get(index), dds, dds_uri))
     return origins
 
 
@@ -196,15 +242,69 @@ def _restore_samplers(document, images):
     return restored
 
 
+def _link_dds(document, image, dds):
+    """Names the DDS image on every texture of the image, adding a texture
+    for an image no texture uses (an environment map named by extras)."""
+    textures = document.setdefault("textures", [])
+    linked = False
+    for texture in textures:
+        if texture.get("source") == image:
+            texture.setdefault("extensions", {})[DDS_EXTENSION] = {"source": dds}
+            linked = True
+    if not linked:
+        textures.append({"source": image, "extensions": {DDS_EXTENSION: {"source": dds}}})
+
+
+def _attach_dds(document, binary, images):
+    """Gives back its DDS to every image whose PNG is still the one the DDS
+    was made from: embedded beside an embedded PNG whose SHA-256 the DDS
+    records, by uri beside a PNG put back by uri. Returns the new BIN chunk
+    and the names of the images that got their DDS."""
+    packed = bytearray(binary)
+    attached = []
+    gltf_images = document.get("images", [])
+    for index in range(len(gltf_images)):
+        image = gltf_images[index]
+        noted = images.get(image_name(image), {})
+        dds_image = None
+        if "uri" in image and noted.get(DDS_URI):
+            dds_image = {"uri": noted[DDS_URI]}
+        elif "bufferView" in image and noted.get(DDS):
+            dds = bytes(noted[DDS])
+            png = view_bytes(document, bytes(packed), image["bufferView"])
+            if dds_source(dds) != hashlib.sha256(png).hexdigest():
+                continue
+            packed += b"\0" * (-len(packed) % 4)
+            views = document.setdefault("bufferViews", [])
+            views.append({"buffer": 0, "byteOffset": len(packed), "byteLength": len(dds)})
+            packed += dds
+            dds_image = {"mimeType": DDS_MIME, "bufferView": len(views) - 1}
+        if dds_image is None:
+            continue
+        dds_image["name"] = image_name(image) + ".dds"
+        gltf_images.append(dds_image)
+        _link_dds(document, index, len(gltf_images) - 1)
+        attached.append(image_name(image))
+    if attached:
+        used = document.setdefault("extensionsUsed", [])
+        if DDS_EXTENSION not in used:
+            used.append(DDS_EXTENSION)
+        buffers = document.setdefault("buffers", [{}])
+        buffers[0]["byteLength"] = len(packed)
+    return bytes(packed), attached
+
+
 def restore(path, images):
     """Rewrites an exported glb with the image origins noted at import.
     `images` maps a texture name to its noted properties. Returns the names
-    of the images put back as uris and the count of restored samplers."""
+    of the images put back as uris, the count of restored samplers and the
+    names of the images that got their DDS back."""
     document, binary = read(path)
     dropped, restored = _restore_uris(document, binary, images)
     samplers = _restore_samplers(document, images)
     if dropped:
         binary = _drop_views(document, binary, dropped)
-    if dropped or samplers:
+    binary, attached = _attach_dds(document, binary, images)
+    if dropped or samplers or attached:
         write(path, document, binary)
-    return restored, samplers
+    return restored, samplers, attached

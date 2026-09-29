@@ -40,7 +40,7 @@ void BuildClumpReference(const convert::SourceModel& model,
 // HAnim nodes are the joints of the skinned mesh's skin, else of the first
 // skin.
 bool BuildClumpGlbState(const gltf::LoadedGlb& glb, const std::filesystem::path& glbPath,
-                        const std::filesystem::path& textureCache, ClumpState& state,
-                        std::vector<std::string>& problems, std::string& error);
+                        ClumpState& state, std::vector<std::string>& problems,
+                        std::string& error);
 
 }

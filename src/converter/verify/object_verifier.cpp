@@ -186,7 +186,6 @@ bool VerifyObject(convert::ObjectContext& context, const convert::ModelDefinitio
     std::vector<std::string> problems;
     std::vector<std::string> notes;
     std::string error;
-    const std::filesystem::path textureCache = context.outDir / convert::kTextureCacheDir;
     // A skinned clump is written as a clump loaded by name is, and compared so.
     const bool skinned = std::find(context.skinned.begin(), context.skinned.end(),
                                    &definition) != context.skinned.end();
@@ -195,11 +194,11 @@ bool VerifyObject(convert::ObjectContext& context, const convert::ModelDefinitio
         convert::LoadSourceModel(context.session, dff, model, error) &&
         convert::ReferencedTextures(context, definition, textures, vehicleTextures, error) &&
         LoadManifest(directory / "asset.json", manifest, error) &&
-        (skinned ? CompareClumpGlb(model, textures, vehicleTextures, glbPath, textureCache,
-                                   report, problems, error)
+        (skinned ? CompareClumpGlb(model, textures, vehicleTextures, glbPath, report, problems,
+                                   error)
                  : glb.Load(glbPath, error) &&
-                       BuildObjectGlbState(glb, glbPath, textureCache, definition, converted,
-                                           problems, error));
+                       BuildObjectGlbState(glb, glbPath, definition, converted, problems,
+                                           error));
     if (!loaded) {
         std::printf("  FAILED: %s\n", error.c_str());
         ++result.differences;

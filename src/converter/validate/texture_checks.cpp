@@ -1,8 +1,10 @@
 #include "converter/validate/texture_checks.h"
 
+#include "converter/validate/dds_checks.h"
 #include "core/file.h"
 #include "core/module.h"
 #include "model/extras.h"
+#include "texture/image_uses.h"
 #include "vfs/logical_path.h"
 
 #include <cstdlib>
@@ -27,6 +29,7 @@ struct ImageState {
     bool readable = false;
     uint32_t width = 0;
     uint32_t height = 0;
+    std::vector<uint8_t> bytes;
 };
 
 uint32_t BigEndian(const uint8_t* bytes) {
@@ -109,7 +112,7 @@ void ReportUri(const GlbCheck& glb, UriState state, const std::string& subject,
 
 ImageState ReadImage(const GlbCheck& glb, const cgltf_image& image) {
     ImageState state;
-    std::vector<uint8_t> bytes;
+    std::vector<uint8_t>& bytes = state.bytes;
     const std::string subject = glb.Image(&image);
     if (image.buffer_view) {
         const uint8_t* data = cgltf_buffer_view_data(image.buffer_view);
@@ -139,6 +142,9 @@ void CheckNames(const GlbCheck& glb) {
     const cgltf_data& data = glb.Data();
     std::map<std::string, size_t> seen;
     for (cgltf_size i = 0; i < data.images_count; ++i) {
+        if (glb.Document().IsDds(&data.images[i])) {
+            continue;
+        }
         const std::string name = model::ImageTextureName(&data.images[i]);
         const std::string subject = glb.Image(&data.images[i]);
         if (name.empty()) {
@@ -156,23 +162,71 @@ void CheckNames(const GlbCheck& glb) {
     }
 }
 
-int ImageByName(const cgltf_data& data, const std::string& reference) {
-    const std::string name = model::TextureRefName(reference);
-    for (cgltf_size i = 0; i < data.images_count && !name.empty(); ++i) {
-        if (vfs::EqualsIgnoreCase(model::ImageTextureName(&data.images[i]), name)) {
-            return static_cast<int>(i);
+// The DDS next to a PNG file named by uri: the same path ending in .dds.
+bool ReadSiblingDds(const GlbCheck& glb, const std::string& uri, std::vector<uint8_t>& dds) {
+    constexpr size_t kExtension = 4;
+    std::wstring physical;
+    return uri.size() > kExtension &&
+           vfs::EqualsIgnoreCase(uri.substr(uri.size() - kExtension), ".png") &&
+           ResolveUri(glb, uri.substr(0, uri.size() - kExtension) + ".dds", physical) ==
+               UriState::kFound &&
+           core::ReadWholeFile(physical, dds);
+}
+
+// The DDS image MSFT_texture_dds names, embedded or by uri.
+bool ReadDdsImage(const GlbCheck& glb, const cgltf_image& image, const std::string& subject,
+                  std::vector<uint8_t>& dds) {
+    if (image.buffer_view) {
+        const uint8_t* data = cgltf_buffer_view_data(image.buffer_view);
+        if (data) {
+            dds.assign(data, data + image.buffer_view->size);
         }
+        return data != nullptr;
     }
-    return -1;
+    const std::string uri = image.uri ? image.uri : "";
+    std::wstring physical;
+    if (ResolveUri(glb, uri, physical) != UriState::kFound ||
+        !core::ReadWholeFile(physical, dds)) {
+        glb.Out().Warning(subject, "the DDS " + uri + " does not resolve; the loader compresses "
+                                                      "the PNG instead",
+                          "fix the DDS uri or remove MSFT_texture_dds");
+        return false;
+    }
+    return true;
+}
+
+// Each image's DDS as the loader reads it (format.md 13.1): the image a
+// texture names with MSFT_texture_dds, else the file next to a uri PNG,
+// judged with the hints the image loads with. True per image that loads
+// from its DDS.
+std::vector<bool> CheckImageDds(const GlbCheck& glb, const std::vector<ImageState>& images) {
+    const cgltf_data& data = glb.Data();
+    const std::vector<texture::ImageUse> uses = texture::CollectUses(glb.Document());
+    std::vector<bool> carried(data.images_count, false);
+    for (cgltf_size i = 0; i < data.images_count; ++i) {
+        const cgltf_image& image = data.images[i];
+        if (!images[i].readable) {
+            continue;
+        }
+        const cgltf_image* link = glb.Document().Dds(&image);
+        const std::string subject = glb.Image(&image);
+        std::vector<uint8_t> dds;
+        const bool found = link ? ReadDdsImage(glb, *link, subject, dds)
+                                : image.uri && ReadSiblingDds(glb, image.uri, dds);
+        const model::TextureHint& hint = uses[i].hint;
+        carried[i] = found && CheckDds(glb.Out(), subject, images[i].bytes, dds, hint.compression,
+                                       hint.mipmaps, hint.normalMap);
+    }
+    return carried;
 }
 
 // An env map or specular reference of a material, and the image it names.
 int CheckReference(const GlbCheck& glb, const cgltf_material& material, const char* slot,
-                   const std::string& reference) {
+                   const std::string& reference, const model::TextureHint& hint) {
     if (reference.empty()) {
         return -1;
     }
-    const int image = ImageByName(glb.Data(), reference);
+    const int image = texture::ImageByName(glb.Document(), reference);
     if (image >= 0 || !IsUriReference(reference)) {
         if (image < 0) {
             glb.Out().Warning(glb.Material(&material),
@@ -184,7 +238,15 @@ int CheckReference(const GlbCheck& glb, const cgltf_material& material, const ch
         return image;
     }
     std::wstring physical;
-    ReportUri(glb, ResolveUri(glb, reference, physical), glb.Material(&material), reference);
+    const UriState state = ResolveUri(glb, reference, physical);
+    ReportUri(glb, state, glb.Material(&material), reference);
+    std::vector<uint8_t> png;
+    std::vector<uint8_t> dds;
+    if (state == UriState::kFound && core::ReadWholeFile(physical, png) &&
+        ReadSiblingDds(glb, reference, dds)) {
+        CheckDds(glb.Out(), glb.Material(&material) + " " + slot + " " + reference, png, dds,
+                 hint.compression, hint.mipmaps, false);
+    }
     return -1;
 }
 
@@ -213,11 +275,14 @@ bool PngSize(const uint8_t* bytes, size_t size, uint32_t& width, uint32_t& heigh
 
 void CheckTextures(const GlbCheck& glb) {
     const cgltf_data& data = glb.Data();
-    std::vector<ImageState> images;
+    std::vector<ImageState> images(data.images_count);
     for (cgltf_size i = 0; i < data.images_count; ++i) {
-        images.push_back(ReadImage(glb, data.images[i]));
+        if (!glb.Document().IsDds(&data.images[i])) {
+            images[i] = ReadImage(glb, data.images[i]);
+        }
     }
     CheckNames(glb);
+    const std::vector<bool> carried = CheckImageDds(glb, images);
     // The first material's hint of each image decides; later explicit
     // values that differ are ignored (format.md 10.2).
     std::map<int, std::pair<std::string, const cgltf_material*>> chosen;
@@ -227,8 +292,9 @@ void CheckTextures(const GlbCheck& glb) {
         const cgltf_texture* base = material.pbr_metallic_roughness.base_color_texture.texture;
         const int slots[3] = {
             base && base->image ? static_cast<int>(cgltf_image_index(&data, base->image)) : -1,
-            CheckReference(glb, material, "envMap", extras.envMap.texture),
-            CheckReference(glb, material, "specular", extras.specularMap.texture)};
+            CheckReference(glb, material, "envMap", extras.envMap.texture, extras.hints.envMap),
+            CheckReference(glb, material, "specular", extras.specularMap.texture,
+                           extras.hints.specular)};
         const model::TextureHint* hints[3] = {&extras.hints.baseColor, &extras.hints.envMap,
                                               &extras.hints.specular};
         for (int slot = 0; slot < 3; ++slot) {
@@ -237,8 +303,10 @@ void CheckTextures(const GlbCheck& glb) {
             if (image < 0 || !hint.explicitCompression) {
                 continue;
             }
+            // A DXT raster from the DDS needs no whole blocks on top.
             const ImageState& state = images[static_cast<size_t>(image)];
             if (state.readable && hint.compression != "none" &&
+                !carried[static_cast<size_t>(image)] &&
                 (state.width % kBlockSize != 0 || state.height % kBlockSize != 0)) {
                 glb.Out().Warning(glb.Material(&material),
                                   "compression " + hint.compression + " needs sizes that are "

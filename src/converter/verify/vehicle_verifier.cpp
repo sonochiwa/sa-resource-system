@@ -124,8 +124,7 @@ bool VerifyVehicle(convert::GameFiles& files, LibrwSession& session,
         BuildReference(files, session, shared, definition, vehicleClass, reference,
                        report.explained, error) &&
         glb.Load(glbPath, error) &&
-        BuildGlbState(glb, glbPath, outDir / convert::kTextureCacheDir, vehicleClass, model,
-                      converted, problems, error);
+        BuildGlbState(glb, glbPath, vehicleClass, model, converted, problems, error);
     if (!loaded) {
         std::printf("  FAILED: %s\n", error.c_str());
         return false;

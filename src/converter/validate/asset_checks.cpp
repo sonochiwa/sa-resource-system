@@ -1,5 +1,6 @@
 #include "converter/validate/asset_checks.h"
 
+#include "converter/validate/dds_checks.h"
 #include "converter/validate/extras_checks.h"
 #include "converter/validate/glb_validation.h"
 #include "converter/validate/texture_checks.h"
@@ -95,8 +96,27 @@ void CheckHandlingGroups(const core::JsonValue& manifest, Report& report) {
     warn(limits::ReadBoatHandling(*handling, boat, error), "boat", error);
 }
 
-// PNG files next to the glb (or in a texture set folder) and the settings
-// asset.json keys by their names.
+// The compression and mipmaps a PNG of the asset loads with: a texture
+// folder's defaults and entry, mipmaps off by default, or a model's
+// asset.json textures entry (format.md 13.3, 13.4).
+void PngSettings(const core::JsonValue& manifest, const std::string& texture,
+                 std::string& compression, bool& mipmaps) {
+    const bool folder = manifest.StringOr("type", "") == "textureSet";
+    const core::JsonValue* textures = manifest.Find("textures");
+    const core::JsonValue* entries[] = {folder ? manifest.Find("defaults") : nullptr,
+                                        textures ? textures->Find(texture.c_str()) : nullptr};
+    compression = "auto";
+    mipmaps = !folder;
+    for (const core::JsonValue* entry : entries) {
+        if (entry && entry->IsObject()) {
+            compression = entry->StringOr("compression", compression.c_str());
+            mipmaps = entry->BoolOr("mipmaps", mipmaps);
+        }
+    }
+}
+
+// PNG files next to the glb (or in a texture set folder), the DDS beside
+// each and the settings asset.json keys by their names.
 void CheckPngFiles(const AssetFiles& files, const core::JsonValue& manifest, Report& report) {
     std::set<std::string> textures;
     for (const auto& [name, file] : files.files) {
@@ -105,13 +125,22 @@ void CheckPngFiles(const AssetFiles& files, const core::JsonValue& manifest, Rep
         }
         textures.insert(vfs::PathKey(Stem(name)));
         std::vector<uint8_t> bytes;
-        if (!core::ReadWholeFile(file->physical, bytes) ||
-            SniffImage(bytes.data(), bytes.size()) != ImageFormat::kPng) {
+        const bool png = core::ReadWholeFile(file->physical, bytes) &&
+                         SniffImage(bytes.data(), bytes.size()) == ImageFormat::kPng;
+        if (!png) {
             report.Error(name, "not a PNG file", "save the texture as PNG");
         }
         if (Stem(name).size() > kMaxTextureName) {
             report.Warning(name, "texture name longer than 31 characters; the loader skips it",
                            "rename the file");
+        }
+        const vfs::FileEntry* ddsFile = files.Find(Stem(name) + ".dds");
+        std::vector<uint8_t> dds;
+        std::string compression;
+        bool mipmaps = false;
+        if (png && ddsFile && core::ReadWholeFile(ddsFile->physical, dds)) {
+            PngSettings(manifest, Stem(name), compression, mipmaps);
+            CheckDds(report, name, bytes, dds, compression, mipmaps, false);
         }
     }
     const core::JsonValue* settings = manifest.Find("textures");
@@ -128,10 +157,14 @@ void CheckPngFiles(const AssetFiles& files, const core::JsonValue& manifest, Rep
 void CheckOtherFiles(const AssetFiles& files, const std::string& model, Report& report) {
     for (const auto& [name, file] : files.files) {
         const std::string extension = Extension(name);
-        if (vfs::PathKey(name) == kManifestName || extension == ".png") {
+        if (vfs::PathKey(name) == kManifestName || extension == ".png" ||
+            (extension == ".dds" && files.Find(Stem(name) + ".png"))) {
             continue;
         }
-        if (extension == ".glb" && vfs::PathKey(name) != vfs::PathKey(model)) {
+        if (extension == ".dds") {
+            report.Warning(name, "no PNG of that name: a DDS is used only with its PNG",
+                           "add " + Stem(name) + ".png or delete the DDS");
+        } else if (extension == ".glb" && vfs::PathKey(name) != vfs::PathKey(model)) {
             report.Warning(name, "not the model file (" + model + "); unused",
                            "delete it, or name it in asset.json model");
         } else if (extension != ".glb") {

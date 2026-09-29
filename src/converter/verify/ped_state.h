@@ -40,10 +40,10 @@ void BuildPedReference(const convert::SourceModel& model,
 // Reads a ped glb the way the loader does: the root by role, joints by
 // boneId, frames relative to the root, the hierarchy the loader derives from
 // the joint tree, the skinned mesh's atomic on its nearest frame ancestor (the
-// clump root when it has none), the textures with rasters from the texture
-// cache, and the loose PNG files beside the glb.
+// clump root when it has none), the textures with rasters as the loader
+// builds them from the content, and the loose PNG files beside the glb.
 bool BuildPedGlbState(const gltf::LoadedGlb& glb, const std::filesystem::path& glbPath,
-                      const std::filesystem::path& textureCache, PedState& state,
-                      std::vector<std::string>& problems, std::string& error);
+                      PedState& state, std::vector<std::string>& problems,
+                      std::string& error);
 
 }

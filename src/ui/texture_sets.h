@@ -22,6 +22,11 @@ struct TextureFile {
     uint64_t size = 0;
     // FILETIME of the last write.
     uint64_t writeTime = 0;
+    // The DDS of the same name next to the PNG (format.md 13.1); empty path
+    // without one.
+    std::wstring ddsPath;
+    uint64_t ddsSize = 0;
+    uint64_t ddsWriteTime = 0;
 };
 
 struct TextureSet {

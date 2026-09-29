@@ -3,7 +3,6 @@
 #include "converter/convert/texture_library.h"
 #include "converter/gltf/gltf_document.h"
 
-#include <filesystem>
 #include <map>
 #include <string>
 #include <vector>
@@ -13,14 +12,14 @@ namespace convert {
 // Resolves material texture names the way the game does for vehicles
 // (vehicle.txd first, then the model's own dictionary) and adds the glTF
 // images, samplers and textures they need. Shared textures are referenced by
-// URI; the model's own textures are embedded as PNG and their DXT rasters
-// seed the texture cache. A texture samples as its TXD entry says: the
-// engine keeps the TXD's filter and addressing, not the DFF's.
+// URI; the model's own textures are embedded as PNG. A DXT raster also gets
+// its DDS (format.md 13.1): embedded beside an embedded PNG, the file next
+// to a shared one. A texture samples as its TXD entry says: the engine keeps
+// the TXD's filter and addressing, not the DFF's.
 class TextureBinder {
 public:
     TextureBinder(gltf::Document& target, const TextureDictionary& sharedTextures,
-                  const TextureDictionary& modelTextures, std::string sharedUri,
-                  std::filesystem::path textureCache);
+                  const TextureDictionary& modelTextures, std::string sharedUri);
 
     const TextureImage* Resolve(const std::string& name) const;
     bool IsShared(const std::string& name) const;
@@ -49,7 +48,6 @@ private:
     const TextureDictionary& shared;
     const TextureDictionary& model;
     std::string sharedUriPrefix;
-    std::filesystem::path cacheDirectory;
     std::map<std::string, int> images;
     std::map<std::string, int> textures;
     std::map<std::string, int> samplers;

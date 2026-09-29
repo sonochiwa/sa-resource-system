@@ -257,8 +257,8 @@ void BuildPedReference(const convert::SourceModel& model,
 }
 
 bool BuildPedGlbState(const gltf::LoadedGlb& glb, const std::filesystem::path& glbPath,
-                      const std::filesystem::path& textureCache, PedState& state,
-                      std::vector<std::string>& problems, std::string& error) {
+                      PedState& state, std::vector<std::string>& problems,
+                      std::string& error) {
     const cgltf_data* data = glb.Data();
     const cgltf_node* root = FindRoot(data, error);
     const cgltf_node* meshNode = root != nullptr ? FindSkinnedMesh(data, error) : nullptr;
@@ -287,9 +287,8 @@ bool BuildPedGlbState(const gltf::LoadedGlb& glb, const std::filesystem::path& g
     JsonValue storage;
     state.model.geometries.push_back(ReadGeometry(
         meshNode->mesh, ReadGtasaExtras(meshNode->mesh->extras, storage), problems, boneOfJoint));
-    ReadTextures(glb, glbPath, textureCache, state.model.geometries, state.model.textures,
-                 problems);
-    ReadLooseTextures(glbPath.parent_path(), textureCache, state.model.looseTextures, problems);
+    ReadTextures(glb, glbPath, state.model.geometries, state.model.textures, problems);
+    ReadLooseTextures(glbPath.parent_path(), state.model.looseTextures, problems);
     ReadInverseBinds(skin, boneIds, state);
     return true;
 }

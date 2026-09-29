@@ -192,9 +192,9 @@ car handling key.
 - glTF 2.0 binary (`.glb`) with embedded buffers. Images may be embedded or
   referenced by a relative `uri` (13.1).
 - Supported extensions: `KHR_lights_punctual`, `KHR_materials_variants`,
-  `KHR_texture_transform`, `KHR_mesh_quantization`, `MSFT_texture_dds`,
-  `KHR_texture_basisu`, `KHR_materials_emissive_strength` (read, 5.9). Any
-  other extension in
+  `KHR_texture_transform`, `KHR_mesh_quantization`, `MSFT_texture_dds`
+  (read: the DDS of a texture's PNG, 13.1), `KHR_texture_basisu`,
+  `KHR_materials_emissive_strength` (read, 5.9). Any other extension in
   `extensionsRequired` rejects the file; Draco and meshopt compression are not
   supported.
 - GTA data lives in `extras.gtasa` on nodes, meshes, materials, animations
@@ -1093,6 +1093,29 @@ outputs.
   matter to the game: weapon icons, the ped hand-signal skin, clothes
   textures, the shared vehicle textures.
 
+A PNG may carry a DDS: the block-compressed texture made from it. Converted
+content carries one for every vanilla DXT texture, holding the vanilla
+blocks and mip levels, so the content loads exactly as the vanilla game with
+or without `cache/`.
+
+- The DDS of an image of the glb is the image that `MSFT_texture_dds` names
+  on a texture whose `source` is the PNG: embedded (`image/vnd-ms.dds`) or
+  by `uri`. A DDS image is no texture of its own.
+- The DDS of a PNG file (a `uri` image without `MSFT_texture_dds`, a loose
+  PNG, a PNG in a texture folder, a file an `envMap` or `specular`
+  reference names) is the file of the same name ending in `.dds` next to it;
+  one named by a `uri` is looked up through the layers like the PNG.
+- The DDS records the PNG it was made from: its header's first reserved
+  words (`dwReserved1`) hold the characters `PNGH` and the SHA-256 of the
+  PNG file (32 bytes).
+- The loader takes the DDS when it is a 2D DXT1, DXT3 or DXT5 DDS that
+  records the SHA-256 of the PNG as it is now, has the PNG's size, the format
+  the texture hints resolve to (13.2) and mip levels exactly when `mipmaps`
+  is true, and the texture is no normal map. The blocks and levels are used
+  unchanged.
+- Otherwise the PNG is compressed as 13.2 says: an edited PNG wins over its
+  DDS. `validate` reports a DDS the loader does not take.
+
 ### 13.2 Texture hints
 
 `material.extras.gtasa.textureHints.<slot>` sets how the game stores the
@@ -1108,9 +1131,9 @@ texture:
   `compression` is `none`; author them as ordinary RGB normal maps.
 - An image used by several materials: an explicit `compression` beats
   `auto`; between two explicit values the first material wins (warning).
-- Textures are compressed when first loaded and kept in `cache/textures/`;
-  converted vanilla textures are already in the cache and load exactly as in
-  the vanilla game.
+- A texture without a DDS the loader takes (13.1) is compressed when first
+  loaded and kept in `cache/textures/`, keyed by the PNG's SHA-256 and the
+  hints; deleting the folder only costs the time to compress again.
 - Built models (vehicles, peds, world objects, weapons and models loaded by
   name), texture dictionaries, animation packages and collision archives are
   kept in `cache/cooked/` and built again when an asset's files or the
@@ -1122,7 +1145,8 @@ texture:
 ### 13.3 Loose PNG files
 
 PNG files directly in an asset folder join the model's texture dictionary
-under their file names. Their settings are `asset.json` `textures.<name>`:
+under their file names, each with its DDS when a `<name>.dds` is next to it
+(13.1). Their settings are `asset.json` `textures.<name>`:
 
 | Key | Values | Default |
 | --- | --- | --- |
@@ -1135,8 +1159,8 @@ under their file names. Their settings are `asset.json` `textures.<name>`:
 ### 13.4 Texture folders
 
 HUD, fonts, menus, radar tiles, particles and other textures without a model
-are folders of PNG files (file name = texture name) with a `textureSet`
-manifest:
+are folders of PNG files (file name = texture name), each with its DDS when
+a `<name>.dds` is next to it (13.1), and a `textureSet` manifest:
 
 ```json
 {
@@ -1152,7 +1176,8 @@ manifest:
   relative to the game folder, or `<archive>/<entry>` for one inside an IMG
   archive (`models/gta3.img/radar00.txd`).
 - Folders are found only at `ui/<name>`, `ui/<group>/<name>` and
-  `textures/<name>`. A mod replaces a folder whole, so copy every PNG you keep.
+  `textures/<name>`. A mod replaces a folder whole, so copy every PNG you
+  keep, with its DDS.
 - `defaults` applies to every texture (as 13.3, with `mipmaps` default
   false); `textures.<name>` overrides one.
 
@@ -1193,9 +1218,10 @@ installed as described in the [modding guide](modding.md#install-the-blender-add
 - File > Import > GTA SA Resource System (.glb) and File > Export > GTA SA
   Resource System (.glb) use the right glTF options. Always use them instead of
   the plain glTF importer and exporter: the add-on keeps shared textures
-  referenced by `uri`, restores the texture filters Blender changes, and turns
-  off the importer option that crashes on files without materials
-  (animation libraries).
+  referenced by `uri`, restores the texture filters Blender changes, gives
+  every texture whose PNG is unchanged its DDS back (13.1), and turns off the
+  importer option that crashes on files without materials (animation
+  libraries).
 - Export runs Check Scene first and, when the path to `ResourceConverter.exe`
   is set in the add-on preferences, validates the file.
 
@@ -1225,6 +1251,7 @@ a custom property.
 | Stores 8-bit ("Byte Color") vertex colours | Use float "Color" attributes (5.7). |
 | Exports the active colour attribute as day colours | Keep the day colours active, not `_NIGHT_COLOR`. |
 | Writes Closest as a mip filter | Harmless; the add-on restores the original filter. |
+| Drops `MSFT_texture_dds` and loads each DDS as an image of its own | Nothing; the add-on removes those images and gives the DDS back to each PNG that is unchanged. An edited PNG is compressed by the game. |
 | Rebinds skinned meshes to the rest pose | Expected; clothes handle it. |
 | Has no shear or mirroring in a bone's rest pose | Mirrored or sheared joints (the right cutscene hand `cspl1_r`) can come back changed; check such a model with `verify --glb` after a round trip. |
 | Flips some quaternion keys | Nothing; the loader aligns them (12.2). |
