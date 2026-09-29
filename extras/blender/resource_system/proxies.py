@@ -14,6 +14,9 @@ from . import gtasa_data
 from . import schema
 
 UNSET = "__unset__"
+# Blender's IntProperty holds a signed 32-bit value.
+INT_MIN = -2 ** 31
+INT_MAX = 2 ** 31 - 1
 
 # Keys the property group base class already uses.
 RENAMED = {"name": "name_"}
@@ -82,7 +85,7 @@ def _flags_property(kind, path, definition, key, node):
                                   items=items, options={"ENUM_FLAG"}, get=get, set=set_)
 
 
-def _limits(node):
+def _limits(node, integer):
     limits = {}
     if "minimum" in node:
         limits["min"] = node["minimum"]
@@ -90,6 +93,9 @@ def _limits(node):
         limits["min"] = node["exclusiveMinimum"]
     if "maximum" in node:
         limits["max"] = node["maximum"]
+    # An unsigned 32-bit key such as positionRule would fail to register.
+    if integer:
+        limits = {k: max(INT_MIN, min(INT_MAX, v)) for k, v in limits.items()}
     return limits
 
 
@@ -103,7 +109,10 @@ def _scalar_property(kind, path, definition, key, node, value_kind):
     if value_kind == "bool":
         make, convert = bpy.props.BoolProperty, bool
     elif value_kind == "int":
-        make, convert = bpy.props.IntProperty, int
+        make = bpy.props.IntProperty
+
+        def convert(value):
+            return max(INT_MIN, min(INT_MAX, int(value)))
     elif value_kind == "float":
         make, convert = bpy.props.FloatProperty, float
     else:
@@ -120,7 +129,7 @@ def _scalar_property(kind, path, definition, key, node, value_kind):
     def set_(self, value):
         store(self, None if value_kind == "string" and value == "" else value)
 
-    extra = _limits(node) if value_kind in ("int", "float") else {}
+    extra = _limits(node, value_kind == "int") if value_kind in ("int", "float") else {}
     if value_kind == "string" and "maxLength" in node:
         extra["maxlen"] = node["maxLength"] + 1
     return make(name=key, description=description, get=get, set=set_, **extra)
@@ -141,7 +150,7 @@ def _vector_property(kind, path, definition, key, node, integer):
         store(self, [int(v) if integer else float(v) for v in value])
 
     make = bpy.props.IntVectorProperty if integer else bpy.props.FloatVectorProperty
-    extra = _limits(items)
+    extra = _limits(items, integer)
     return make(name=key, description=node.get("description", ""), size=size, get=get,
                 set=set_, **extra)
 

@@ -24,6 +24,7 @@
   rotations differed from the game's files; run `convert` again.
 - Fixed the mirrored right hand of the cutscenes (`cspl1_r`); run `convert`
   again to update `content\base`.
+- Fixed the Blender add-on failing to register in Blender 5.2.
 
 ## 0.1.0
 
