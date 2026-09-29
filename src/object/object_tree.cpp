@@ -143,4 +143,26 @@ bool BuildObjectTree(const model::GltfDocument& document, ModelKind kind,
     return true;
 }
 
+std::vector<model::Mat4> PlanClumpFrames(const ObjectTree& tree, bool animated,
+                                         std::vector<model::FrameSpec>& frames,
+                                         std::vector<model::RigidNode>& rigid) {
+    std::vector<model::Mat4> worlds;
+    for (const FrameNode& frame : tree.frames) {
+        model::Mat4 world = model::Identity();
+        if (frame.parent >= 0) {
+            world = animated ? model::RigidFrame(frame.node, frame.world,
+                                                 model::RigidReason::kAnimatedObject, rigid)
+                             : frame.world;
+        }
+        const model::Mat4 local =
+            frame.parent < 0
+                ? model::Identity()
+                : model::Multiply(model::InverseAffine(worlds[static_cast<size_t>(frame.parent)]),
+                                  world);
+        frames.push_back({frame.name, frame.parent, local});
+        worlds.push_back(world);
+    }
+    return worlds;
+}
+
 }  // namespace object

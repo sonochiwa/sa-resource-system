@@ -150,6 +150,21 @@ void CheckObject(const GlbCheck& glb, bool worldObject) {
     }
 }
 
+// The frames of animated objects keep position and rotation only
+// (object_loader.cpp, format.md 5.2).
+void CheckAnimatedObject(const GlbCheck& glb) {
+    object::ObjectTree tree;
+    std::string error;
+    if (!object::BuildObjectTree(glb.Document(), object::ModelKind::kClump,
+                                 glb.Subject().modelName, tree, error)) {
+        return;
+    }
+    std::vector<model::FrameSpec> frames;
+    std::vector<model::RigidNode> rigid;
+    object::PlanClumpFrames(tree, true, frames, rigid);
+    ReportRigidFrames(glb, rigid);
+}
+
 // The loader's steps (anim/load_hook.cpp): the library read back with the
 // converter's rules undone, then written as the package the game's IFP
 // loader reads (ANPK for a cutscene or a library with floatKeys, else ANP3).
@@ -227,6 +242,8 @@ void CheckModelRules(const GlbCheck& glb) {
         CheckObject(glb, type != "upgrade");
     } else if (type == "weapon") {
         CheckRoles(glb, {"muzzleFlash", "spinningBarrel", "jetpackNozzle"});
+    } else if (type == "animatedObject" && glb.Data().skins_count == 0) {
+        CheckAnimatedObject(glb);
     } else if (type == "ped") {
         CheckPed(glb);
     } else if (type == "clothing") {

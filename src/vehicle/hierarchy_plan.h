@@ -2,6 +2,7 @@
 
 #include "model/clump_builder.h"
 #include "model/gltf_document.h"
+#include "model/rigid_frames.h"
 #include "model/transform.h"
 #include "vehicle/vehicle_classes.h"
 #include "vehicle/vehicle_tree.h"
@@ -27,13 +28,17 @@ struct VehiclePlan {
     std::vector<AtomicPlan> atomics;
     // The atomic that carries the model's 2dfx, or -1.
     int effectAtomic = -1;
+    // Nodes whose scale or shear the plan took from their frame.
+    std::vector<model::RigidNode> rigid;
 };
 
-// Lays out the RW frame tree of a vehicle (format.md 3.3, 5.1): the pivot of
-// each part becomes the part frame, member meshes merge by state, lod and
-// render path into canonical member frames at identity under it, role-less
-// nodes with extras.gtasa become frames, dummies hang from their nearest
-// frame, upgrade mounts from their part and extras from the chassis.
+// Lays out the RW frame tree of a vehicle (format.md 5.2, 5.3, 7.1): the
+// pivot of each part becomes the part frame with its position and rotation,
+// member meshes merge by state, lod and render path into canonical member
+// frames at identity under it in collapsed parts, role-less nodes with
+// extras.gtasa become frames with their full transform, dummies hang from
+// their nearest frame, upgrade mounts (position and rotation) from their part
+// and extras from the chassis.
 bool PlanVehicle(const model::GltfDocument& document, const VehicleTree& tree,
                  VehicleClass vehicleClass, const std::string& modelName, VehiclePlan& plan,
                  std::string& error);

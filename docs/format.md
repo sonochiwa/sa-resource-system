@@ -208,8 +208,35 @@ car handling key.
   shows GTA axes, and its exporter converts.
 - 1 unit = 1 metre, time in seconds.
 - Every vector inside `extras.gtasa` and `asset.json` is in GTA axes.
-- Node scale and shear are baked into the meshes below the node; frames keep
-  only position and rotation.
+- A frame keeps its node's whole transform relative to its parent frame:
+  translation, rotation, scale, shear and mirroring, as a DFF frame does. A
+  mesh node that is not a frame takes the transforms between it and its
+  frame into its vertices; normals follow the inverse transpose, and a
+  mirroring transform reverses the faces.
+- Where the engine rebuilds or drops a frame's matrix, the frame keeps its
+  position and rotation, and its scale and shear go where the table says. A
+  transform within 0.1 % of a rotation (float noise) stays as it is. The
+  validator warns for every scaled, sheared or mirrored node this concerns.
+
+| Frame | What the engine does | Scale and shear |
+| --- | --- | --- |
+| Vehicle part (the pivot, 7.1) | Turns moving parts by writing a rotation into their frame (`CVehicle::SetComponentRotation`, the wheel update) | Baked into the part's meshes |
+| Mesh of a damageable part or of the main wheel | Moves the mesh onto the part frame and drops its own frame (`CVehicleModelInfo::PreprocessHierarchy`) | Baked into the mesh with its whole transform (7.1) |
+| Vehicle upgrade mount | Reads only its position and rotation (`CVehicleModelInfo::PreprocessHierarchy`) | Dropped |
+| Frame of an animated object | Writes the animation's rotation and position into every frame while it plays, which is always (`FrameUpdateCallBackNonSkinned`) | Baked into the frame's meshes |
+| Ped or clothing joint | Builds bone matrices from animation rotations and positions (`FrameUpdateCallBackSkinned`) | Dropped |
+
+- Objects, timed objects and upgrade parts are one model each, without
+  frames: the engine gives the model a frame of its own
+  (`CFileLoader::SetRelatedModelInfoCB`), so every transform below the root
+  is baked into it (9.2).
+- Every other frame keeps all of it: vehicle frames other than part pivots
+  and mounts (members of parts that are not collapsed, role-less frames,
+  extras, dummies), weapons, clumps, named clumps and cutscene models. A
+  cutscene animation that plays on such a frame replaces its rotation and
+  scale, as it does with the DFF.
+- RenderWare marks a frame matrix orthonormal only when it is, as it does
+  when it reads a DFF.
 
 ### 5.3 Root and hierarchy
 
@@ -420,8 +447,9 @@ is a preview only.
   nodes with the same part, `state` and `lod` are an error.
 - The pivot is the part's role node without `state` and `lod`, else the one
   with `state: ok`, else the first. It places the part (door hinge, wheel
-  centre). The part's other role nodes must sit at the pivot within 1 mm and
-  0.01 degrees (warning otherwise).
+  centre) with its position and rotation; its scale goes into the part's
+  meshes (5.2). The part's other role nodes must sit at the pivot within
+  1 mm and 0.01 degrees (warning otherwise).
 - Every mesh below a part's role nodes, down to the next role node, is a
   member of the part. Each member stays a separate mesh with its own frame;
   members are not merged. `state` and `lod` on a member choose its version:
@@ -437,7 +465,8 @@ is a preview only.
   helicopter render paths only; no effect on planes, boats and trains).
 - Damageable parts (column D of 7.2) and the main wheel move all their
   members to the pivot when the vehicle is built, so their members follow
-  the pivot exactly; other parts keep each member's own transform.
+  the pivot exactly and their transforms go into their meshes; other parts
+  keep each member's own transform, scale included.
 - Main wheel (M): its first mesh in node order is the wheel model the game
   copies onto every other wheel (mirrored on the left). Other meshes on the
   main wheel are drawn on that wheel only; meshes on other wheels are drawn in
@@ -755,6 +784,8 @@ specifics and cheats stay tied to the vanilla model IDs.
   (a different parent is a warning).
 - Exactly one joint (normally `Root`) may hang directly below the model
   root; the joints below it may be ordered freely (the loader orders them).
+- Joints keep their position and rotation; a joint's scale is dropped, as
+  the game builds bones from animations (5.2).
 - At most 4 bone weights per vertex.
 - Ped collision is the game's: collision nodes are ignored.
 - Textures: the glb's images plus loose PNG files next to it (for example the
@@ -815,7 +846,8 @@ body per vertex, so an item is three meshes with the same vertices.
   Attributes" is on. Every ID from 0 to the largest must be present.
 - Skeleton: the item's own joints, 1-64, each with a `boneId` (any bone tag,
   each once), forming one tree. `fat` and `ripped` use joints of `normal`'s
-  skin. Joint names are the engine names.
+  skin. Joint names are the engine names. Joints keep position and rotation
+  only (5.2).
 - Joints stand in the bind pose of the skin; meshes bound elsewhere are moved
   into it (warning).
 - Materials are untextured: the game composites the item's textures itself.
@@ -848,20 +880,22 @@ body per vertex, so an item is three meshes with the same vertices.
 
 ### 9.2 World objects
 
-- `object` and `timedObject`: every mesh of the model merges into one model,
-  except the damaged meshes, which form the damaged model shown after the
-  object breaks. A mesh is damaged when the nearest node at or above it that
-  sets `state` says `damaged` (5.3), so `state: ok` below a damaged node
-  puts a mesh back into the model. The model needs at least one mesh that is
-  not damaged. The damaged model needs the IDE flag `damageable` in `flags`,
-  and that flag needs a damaged mesh.
+- `object` and `timedObject`: every mesh of the model merges into one model
+  in root space (5.2), except the damaged meshes, which form the damaged
+  model shown after the object breaks. A mesh is damaged when the nearest
+  node at or above it that sets `state` says `damaged` (5.3), so `state: ok`
+  below a damaged node puts a mesh back into the model. The model needs at
+  least one mesh that is not damaged. The damaged model needs the IDE flag
+  `damageable` in `flags`, and that flag needs a damaged mesh.
 - `role: breakable` meshes are the fragments of breakable objects (glass,
   fences); they are not drawn as part of the model.
 - A `tagLayer` material is the spray tag layer of tag objects.
 - `animatedObject`: every node is a frame named after its node, because the
   animation targets frames by name; the model plays the clip named like the
-  model from its `animationBlock`. `clump` models of IDE `hier` are built
-  the same way and keep the game's collision.
+  model from its `animationBlock`. Its frames keep position and rotation, and
+  their scale goes into their meshes (5.2). `clump` models of IDE `hier` are
+  built the same way, frames with their whole transform, and keep the game's
+  collision.
 - Texture dictionaries are shared: models whose manifests name the same
   `textureDictionary` share one dictionary built from all of them. When the
   name is a vehicle's or ped's model, the dictionary is that model's own,
@@ -878,9 +912,10 @@ skeleton) or a `clump`.
 - The model name is the name the script or the `.cut` file requests.
 - `clump`: the root, the nodes with GTA data and the skin's joints are
   frames; a mesh node without GTA data is a mesh of its nearest frame (the
-  shape Blender produces). Joints keep their own `boneId` values (-1 for a
-  frame without tag) and their order, which must visit the joint tree depth
-  first.
+  shape Blender produces). Frames, joints included, keep their node's whole
+  transform, a mirror as in the left and right cutscene hands included
+  (5.2). Joints keep their own `boneId` values (-1 for a frame without tag)
+  and their order, which must visit the joint tree depth first.
 - Vehicle material keys (`paint`, `light`, `plate`, `remap`) work on cutscene
   cars.
 - Textures referenced by `uri` from `textures/shared/vehicle/` are the shared
@@ -892,9 +927,11 @@ game's text format, and the animation library `anims/<name>/` with
 
 ## 10. Effects (2dfx)
 
-Effects are nodes: the position is the node position relative to the root;
-node rotation and scale are ignored (warning). Every vector is in GTA axes;
-offsets are relative to the effect position.
+Effects are nodes: the position is the node's origin, placed by every
+transform above it. The fields are the engine's values: every vector is in
+GTA axes and every size in metres, offsets are relative to the effect
+position, and the node's own rotation and scale do not turn or scale them
+(warning when set).
 
 | Type | Node | Fields |
 | --- | --- | --- |
@@ -922,11 +959,16 @@ offsets are relative to the effect position.
 
 | Shape | Node | Data |
 | --- | --- | --- |
-| sphere | empty node, `collision.shape: sphere` | centre = node position; `radius`; `surface`, `piece`, `lighting`, `light` |
-| box | empty node, `collision.shape: box` | centre = node position; `size` (full extents, aligned with the model axes); `surface`, `piece`, `lighting`, `light` |
-| mesh | mesh node, `collision.shape: mesh` | triangles; surface and lighting from each primitive's collision material (`surface`, `lighting`) |
+| sphere | empty node, `collision.shape: sphere` | centre = node origin; `radius` times the node's scale; `surface`, `piece`, `lighting`, `light` |
+| box | empty node, `collision.shape: box` | centre = node origin; `size` (full extents along the node's axes, times its scale); `surface`, `piece`, `lighting`, `light` |
+| mesh | mesh node, `collision.shape: mesh` | triangles, placed by every transform above them; surface and lighting from each primitive's collision material (`surface`, `lighting`) |
 | shadow mesh | mesh node, `collision.shape: mesh`, `role: shadow` | the shadow mesh |
 
+- The game's spheres have one radius and its boxes follow the model axes. A
+  sphere's node must scale it the same along every axis, and a box's node may
+  scale, mirror or turn it by right angles only; anything else is an error
+  (the loader then takes the sphere or the axis-aligned box around the
+  shape). Use a collision mesh for other shapes.
 - Collision nodes are never drawn; the base colour of a collision material is
   a preview.
 - Mesh vertices lie within 255.99 m of the model origin (the game stores them
@@ -1184,6 +1226,7 @@ a custom property.
 | Exports the active colour attribute as day colours | Keep the day colours active, not `_NIGHT_COLOR`. |
 | Writes Closest as a mip filter | Harmless; the add-on restores the original filter. |
 | Rebinds skinned meshes to the rest pose | Expected; clothes handle it. |
+| Has no shear or mirroring in a bone's rest pose | Mirrored or sheared joints (the right cutscene hand `cspl1_r`) can come back changed; check such a model with `verify --glb` after a round trip. |
 | Flips some quaternion keys | Nothing; the loader aligns them (12.2). |
 | Merges keys closer than 0.01 frame | Keep keys apart; converted repeated times are 1 ms apart, which it keeps. |
 | Drops texture-level extras, glTF light range, texture and animation sampler extras | Keep GTA data on nodes, meshes and materials; an animation then loses its stored keys (12.3). |

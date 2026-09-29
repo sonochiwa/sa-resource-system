@@ -173,6 +173,9 @@
     <ClCompile Include="..\collision\col_entry.cpp">
       <ObjectFileName>$(IntDir)collision_%(Filename).obj</ObjectFileName>
     </ClCompile>
+    <ClCompile Include="..\collision\shape_placement.cpp">
+      <ObjectFileName>$(IntDir)collision_%(Filename).obj</ObjectFileName>
+    </ClCompile>
     <ClCompile Include="..\limits\handling_values.cpp">
       <ObjectFileName>$(IntDir)limits_%(Filename).obj</ObjectFileName>
     </ClCompile>
@@ -586,6 +589,9 @@
     <ClCompile Include="..\model\mesh_data.cpp">
       <ObjectFileName>$(IntDir)model_%(Filename).obj</ObjectFileName>
     </ClCompile>
+    <ClCompile Include="..\model\rigid_frames.cpp">
+      <ObjectFileName>$(IntDir)model_%(Filename).obj</ObjectFileName>
+    </ClCompile>
     <ClCompile Include="..\model\transform.cpp">
       <ObjectFileName>$(IntDir)model_%(Filename).obj</ObjectFileName>
     </ClCompile>
@@ -746,6 +752,7 @@
     <ClInclude Include="file_io.h" />
     <ClInclude Include="format_stats.h" />
     <ClInclude Include="..\collision\col_entry.h" />
+    <ClInclude Include="..\collision\shape_placement.h" />
     <ClInclude Include="..\limits\handling_values.h" />
     <ClInclude Include="..\anim\anp3_writer.h" />
     <ClInclude Include="..\anim\anpk_writer.h" />
@@ -876,6 +883,7 @@
     <ClInclude Include="..\ped\skin_stream.h" />
     <ClInclude Include="..\ui\texture_sets.h" />
     <ClInclude Include="..\model\mesh_data.h" />
+    <ClInclude Include="..\model\rigid_frames.h" />
     <ClInclude Include="..\model\transform.h" />
     <ClInclude Include="..\vehicle\frame_names.h" />
     <ClInclude Include="..\vehicle\hierarchy_plan.h" />

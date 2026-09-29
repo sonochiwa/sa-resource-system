@@ -134,11 +134,11 @@ void AddFrames(const model::GltfDocument& document, const Joints& joints,
     plan.frames.push_back(model::FrameSpec{"", -1, model::Identity()});
     for (const size_t bone : CreationOrder(joints)) {
         const int parent = joints.parents[bone];
-        const model::Mat4 local = model::Multiply(model::InverseAffine(relative(parent)),
-                                                  relative(static_cast<int>(bone)));
-        model::FrameSpec frame{kStockBones[bone].name,
-                               parent < 0 ? 0 : frameOfBone[static_cast<size_t>(parent)],
-                               model::RigidPart(model::GltfToGta(local))};
+        const model::Mat4 local = model::GltfToGta(model::Multiply(
+            model::InverseAffine(relative(parent)), relative(static_cast<int>(bone))));
+        model::FrameSpec frame{
+            kStockBones[bone].name, parent < 0 ? 0 : frameOfBone[static_cast<size_t>(parent)],
+            model::RigidFrame(joints.nodes[bone], local, model::RigidReason::kJoint, plan.rigid)};
         const int32_t boneId = kStockBones[bone].boneId;
         frame.hanim = HAnimStream(boneId, boneId == hierarchy.front().boneId
                                               ? hierarchy

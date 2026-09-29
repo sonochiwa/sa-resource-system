@@ -153,9 +153,10 @@ private:
         return true;
     }
 
+    // Relative to the root, GTA axes; the root's own transform is ignored.
     model::Mat4 Relative(const cgltf_node* node) const {
         return node == root_ ? model::Identity()
-                             : model::Multiply(toRoot_, document_.World(node));
+                             : model::GltfToGta(model::Multiply(toRoot_, document_.World(node)));
     }
 
     // Frames in node order, each moved after its parent.
@@ -188,7 +189,7 @@ private:
                        : model::Identity();
             const bool named = node != root_ && node->name;
             const std::string name = named ? model::StripBlenderSuffix(node->name) : std::string();
-            model::FrameSpec frame{name, parentFrame, model::RigidPart(model::GltfToGta(local))};
+            model::FrameSpec frame{name, parentFrame, local};
             const model::NodeExtras& extras = document_.Node(node);
             if (IsJoint(plan_.skin, node)) {
                 const size_t joint = static_cast<size_t>(
@@ -200,10 +201,6 @@ private:
             } else if (node != root_ && extras.boneId >= 0) {
                 frame.hanim = ped::HAnimStream(extras.boneId, {});
             }
-            // The frame's world transform as the loader builds it: rigid
-            // locals only.
-            rigidWorld_[node] =
-                parent ? model::Multiply(rigidWorld_.at(parent), frame.local) : model::Identity();
             frameOf_[node] = static_cast<int>(plan_.frames.size());
             plan_.frames.push_back(std::move(frame));
         }
@@ -222,9 +219,8 @@ private:
             atomic.frame = owner ? frameOf_.at(owner) : 0;
             atomic.skinned = node->skin != nullptr;
             if (!atomic.skinned) {
-                const model::Mat4 frameWorld = owner ? rigidWorld_.at(owner) : model::Identity();
-                atomic.bake = model::Multiply(model::InverseAffine(frameWorld),
-                                              model::GltfToGta(Relative(node)));
+                const model::Mat4 frameWorld = owner ? Relative(owner) : model::Identity();
+                atomic.bake = model::BakeInto(frameWorld, Relative(node));
             }
             plan_.atomics.push_back(atomic);
         }
@@ -253,7 +249,6 @@ private:
     std::vector<const cgltf_node*> candidates_;
     std::vector<ped::HAnimNode> nodes_;
     std::map<const cgltf_node*, int> frameOf_;
-    std::map<const cgltf_node*, model::Mat4> rigidWorld_;
 };
 
 }  // namespace

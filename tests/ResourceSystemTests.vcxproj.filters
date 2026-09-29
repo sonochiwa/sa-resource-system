@@ -40,6 +40,9 @@
     <Filter Include="src\converter\validate">
       <UniqueIdentifier>{8E1D4B72-9C35-4A6F-B2E0-1D7F3A9C5B48}</UniqueIdentifier>
     </Filter>
+    <Filter Include="src\converter\gltf">
+      <UniqueIdentifier>{7B3E9A52-1C84-4D6F-A2B9-5E0C8D4F1A63}</UniqueIdentifier>
+    </Filter>
     <Filter Include="src\vehicle">
       <UniqueIdentifier>{5C9E3A18-7D24-4B6F-8E1A-2F4D6B8C0A97}</UniqueIdentifier>
     </Filter>
@@ -319,6 +322,19 @@
     <ClCompile Include="..\src\object\object_tree.cpp">
       <Filter>src\object</Filter>
     </ClCompile>
+    <ClCompile Include="frame_tests.cpp" />
+    <ClCompile Include="..\src\collision\shape_placement.cpp">
+      <Filter>src\collision</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\model\rigid_frames.cpp">
+      <Filter>src\model</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\converter\convert\transform.cpp">
+      <Filter>src\converter\convert</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\converter\gltf\gltf_document.cpp">
+      <Filter>src\converter\gltf</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\src\autotest\legacy_files.h">
@@ -338,6 +354,7 @@
     <ClInclude Include="collision_tests.h" />
     <ClInclude Include="data_tests.h" />
     <ClInclude Include="clothes_tests.h" />
+    <ClInclude Include="frame_tests.h" />
     <ClInclude Include="ped_tests.h" />
     <ClInclude Include="model_tests.h" />
     <ClInclude Include="registry_tests.h" />

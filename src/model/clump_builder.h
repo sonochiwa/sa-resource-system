@@ -14,7 +14,8 @@ struct FrameSpec {
     // Index of the parent in the frame list; -1 only for the first frame,
     // which becomes the clump root. Parents precede their children.
     int parent;
-    // Rigid transform relative to the parent, GTA axes.
+    // Transform relative to the parent, GTA axes; scale and shear included
+    // where the frame keeps them (format.md 5.2).
     Mat4 local;
     // HAnim plugin data (bone ID, and the hierarchy on its root frame) in the
     // DFF stream layout; empty for frames without it.

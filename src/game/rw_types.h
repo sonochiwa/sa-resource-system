@@ -265,8 +265,12 @@ struct RwChunkHeaderInfo {
     int32_t isComplex;
 };
 
+// rwMATRIXTYPENORMAL and rwMATRIXTYPEORTHOGONAL; both together are
 // rwMATRIXTYPEORTHONORMAL.
-constexpr uint32_t kMatrixOrthonormal = 0x3;
+constexpr uint32_t kMatrixTypeNormal = 0x1;
+constexpr uint32_t kMatrixTypeOrthogonal = 0x2;
+// RwMatrixOptimize's default tolerance for both, a squared error.
+constexpr float kMatrixOptimizeTolerance = 0.01f;
 
 // rpGEOMETRY* format flags.
 constexpr uint32_t kGeometryPositions = 0x02;

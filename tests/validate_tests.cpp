@@ -355,6 +355,47 @@ void TestDamagedState() {
                          result.Dump());
 }
 
+// format.md 5.2 and 11: scale a frame cannot keep is reported where it goes,
+// and collision shapes the engine cannot hold are errors.
+void TestFrameScale() {
+    const std::wstring mod = TemporaryDirectory(L"validate_scale");
+    std::vector<std::string> car = CarNodes();
+    car[0] = R"({"name":"chassis","mesh":0,"scale":[2,2,2],)"
+             R"("extras":{"gtasa":{"role":"chassis"}}})";
+    car.push_back(R"({"name":"door_ok","mesh":0,"translation":[1,0,0],)"
+                  R"("extras":{"gtasa":{"role":"door","side":"lf","state":"ok"}}})");
+    car.push_back(R"({"name":"door_dam","mesh":0,"translation":[1,0,0],"scale":[2,2,2],)"
+                  R"("extras":{"gtasa":{"role":"door","side":"lf","state":"damaged"}}})");
+    WriteAsset(mod, "vehicles/scaled", kCarManifest, Glb(kRoot, car));
+    WriteAsset(mod, "objects/shapes", kObjectManifest,
+               Glb(kRoot, {R"({"name":"body","mesh":0})",
+                           R"({"name":"oval","scale":[2,1,1],"extras":{"gtasa":{"collision":)"
+                           R"({"shape":"sphere","radius":1}}}})",
+                           R"({"name":"long","scale":[2,1,1],"extras":{"gtasa":{"collision":)"
+                           R"({"shape":"box","size":[1,1,1]}}}})",
+                           R"({"name":"askew","rotation":[0,0.3826834,0,0.9238795],)"
+                           R"("extras":{"gtasa":{"collision":{"shape":"box","size":[1,1,1]}}}})"}));
+    WriteAsset(mod, "objects/spinner",
+               R"({"formatVersion":1,"type":"animatedObject","drawDistance":100,)"
+               R"("animationBlock":"spinner"})",
+               Glb(kRoot, {R"({"name":"blade","mesh":0,"scale":[1,3,1]})"}));
+    Result result;
+    Run(mod, result);
+    Check(result.Has(Severity::kWarning, "vehicle part are baked into its meshes"),
+          "a scaled vehicle part is reported" + result.Dump());
+    Check(result.Has(Severity::kWarning, "onto the part frame") &&
+              !result.Has(Severity::kWarning, "differs from the part's pivot"),
+          "a scaled damaged door sits at its pivot; its scale goes into the mesh" +
+              result.Dump());
+    Check(result.Has(Severity::kError, "scaled differently along its axes") &&
+              result.Has(Severity::kError, "turned off the model axes"),
+          "uneven spheres and turned boxes are errors" + result.Dump());
+    Check(!result.Has(Severity::kError, "\"long\""), "a box scaled along an axis is valid" +
+                                                         result.Dump());
+    Check(result.Has(Severity::kWarning, "every frame of an animated object"),
+          "a scaled animated object frame is reported" + result.Dump());
+}
+
 }  // namespace
 
 void RunValidateTests() {
@@ -367,6 +408,7 @@ void RunValidateTests() {
     TestInputs();
     TestClothing();
     TestDamagedState();
+    TestFrameScale();
 }
 
 }  // namespace tests

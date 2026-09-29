@@ -43,4 +43,10 @@ std::string JointNodeExtras(int32_t boneId) {
     return json.Text();
 }
 
+std::string JointTransformNote(const std::string& jointName) {
+    return "joint " + jointName + ": shear or mirroring of the frame matrix is dropped; a "
+           "joint holds translation, rotation and scale, and the engine builds bone matrices "
+           "from animation rotations and positions";
+}
+
 }

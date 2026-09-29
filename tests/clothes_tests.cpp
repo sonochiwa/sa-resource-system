@@ -88,13 +88,14 @@ std::string ShapeNode(const char* shape, int mesh) {
 }  // namespace
 
 // The skin lists Pelvis before its parent Root, so the loader must reorder.
-std::string ClothesItemGlb(const char* rippedShape, int fatIndices) {
+std::string ClothesItemGlb(const char* rippedShape, int fatIndices,
+                           const std::string& pelvisTransform) {
     const std::string json =
         R"({"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0]}],"nodes":[)"
         R"({"name":"item","children":[1,3,4,5],)"
         R"("extras":{"gtasa":{"role":"root","formatVersion":1}}},)"
         R"({"name":"Root","children":[2],"extras":{"gtasa":{"boneId":0}}},)"
-        R"({"name":"Pelvis","extras":{"gtasa":{"boneId":1}}},)" +
+        R"({"name":"Pelvis",)" + pelvisTransform + R"("extras":{"gtasa":{"boneId":1}}},)" +
         ShapeNode("normal", 0) + "," + ShapeNode("fat", 1) + "," + ShapeNode(rippedShape, 2) +
         R"(],"skins":[{"joints":[2,1],"inverseBindMatrices":7}],"meshes":[)" + Mesh(0, 6) + "," +
         Mesh(1, fatIndices) + "," + Mesh(2, 6) +

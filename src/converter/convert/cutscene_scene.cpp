@@ -138,12 +138,9 @@ public:
             gltf::Node node;
             node.name = source.name;
             node.extras = source.hasHAnim ? JointNodeExtras(source.hanim.id) : PlainFrameExtras();
-            const Matrix4 local = FromRwFrame(source.matrix);
-            SetJointTransform(local, node);
-            if (MaxDifference(RigidPart(local), local) > kIdentityTolerance) {
-                notes.push_back(FrameLabel(model, frame) +
-                                ": scale or shear of the frame matrix is dropped");
-            }
+            // The clump's frames keep their whole matrix (format.md 5.2); no
+            // animation of this glb targets them.
+            SetNodeTransform(GtaToGltf(FromRwFrame(source.matrix)), node);
             nodes.push_back(document.AddNode(std::move(node)));
             const size_t parent = static_cast<size_t>(source.parent);
             document.nodes[static_cast<size_t>(nodes[parent])].children.push_back(nodes.back());

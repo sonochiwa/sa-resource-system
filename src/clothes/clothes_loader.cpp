@@ -104,6 +104,7 @@ bool Prepare(const ClothesEntry& entry, bool model, Offer& offer, std::string& e
         for (const std::string& warning : warnings) {
             core::Log("clothes: %s: %s", file.path.c_str(), warning.c_str());
         }
+        model::LogRigid("clothes: " + file.path, plan->skeleton.rigid);
         offer.plan = std::move(plan);
         return true;
     }

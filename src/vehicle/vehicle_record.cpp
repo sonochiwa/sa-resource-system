@@ -52,6 +52,7 @@ bool PlanVehicleRecord(const model::GltfDocument& document, VehicleClass vehicle
         !BuildCollisionFile(tree, modelName, record.collision, error)) {
         return false;
     }
+    model::LogRigid(modelName, plan.rigid);
     std::vector<uint8_t> effects = BuildEffectStream(tree);
     record.clump.atomics.resize(plan.atomics.size());
     for (size_t i = 0; i < plan.atomics.size(); ++i) {

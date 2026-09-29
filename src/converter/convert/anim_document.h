@@ -33,6 +33,8 @@ public:
 
     size_t ExtraBoneNodes() const { return byBoneId.size(); }
     size_t NamedNodes() const { return byName.size(); }
+    // Rest transforms the joints could not hold (JointTransformNote).
+    const std::vector<std::string>& SkeletonNotes() const { return skeletonNotes; }
 
 private:
     void AddSkeleton(const PedSkeleton& skeleton);
@@ -50,6 +52,7 @@ private:
     std::map<int32_t, int> stockBones;
     std::map<int32_t, int> byBoneId;
     std::map<std::string, int> byName;
+    std::vector<std::string> skeletonNotes;
 };
 
 }

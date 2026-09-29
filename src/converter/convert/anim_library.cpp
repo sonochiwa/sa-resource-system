@@ -118,6 +118,8 @@ bool ConvertAnimationLibrary(AnimationFiles& files, const PedSkeleton& skeleton,
     gltf::Document document;
     document.generator = kGenerator;
     AnimationDocumentBuilder builder(skeleton, source.name, anpk, document);
+    result.notes.insert(result.notes.end(), builder.SkeletonNotes().begin(),
+                        builder.SkeletonNotes().end());
     size_t durationChanges = 0;
     for (const formats::IfpClip& clip : ifp.clips) {
         const size_t channels = builder.AddClip(clip, anpk, result.adjustments, result.notes);

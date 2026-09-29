@@ -1,5 +1,6 @@
 #include "collision/glb_collision.h"
 
+#include "collision/shape_placement.h"
 #include "core/json.h"
 #include "object/object_tree.h"
 #include "vehicle/surface_names.h"
@@ -189,11 +190,12 @@ bool AddNode(const object::DataNode& node, Model& model,
         return true;
     }
     const std::string kind = shape->StringOr("shape", "");
-    const std::array<float, 3> centre = ToArray(model::TransformPoint(node.world, {0, 0, 0}));
     if (kind == "sphere") {
         Sphere sphere;
-        sphere.centre = centre;
-        sphere.radius = static_cast<float>(shape->NumberOr("radius", 0.0));
+        model::Vec3 centre = {};
+        PlaceSphere(node.world, static_cast<float>(shape->NumberOr("radius", 0.0)), centre,
+                    sphere.radius);
+        sphere.centre = ToArray(centre);
         model.spheres.push_back(sphere);
         return ShapeSurface(*shape, model.spheres.back().surface, error);
     }
@@ -204,10 +206,11 @@ bool AddNode(const object::DataNode& node, Model& model,
             error = "collision box without size";
             return false;
         }
-        for (size_t i = 0; i < 3; ++i) {
-            box.min[i] = centre[i] - size[i] * 0.5f;
-            box.max[i] = centre[i] + size[i] * 0.5f;
-        }
+        model::Vec3 min = {};
+        model::Vec3 max = {};
+        PlaceBox(node.world, {size[0], size[1], size[2]}, min, max);
+        box.min = ToArray(min);
+        box.max = ToArray(max);
         model.boxes.push_back(box);
         return ShapeSurface(*shape, model.boxes.back().surface, error);
     }

@@ -36,6 +36,7 @@ bool PlanPedRecord(const model::GltfDocument& document, const std::string& model
     if (!PlanSkeleton(document, modelName, plan, error)) {
         return false;
     }
+    model::LogRigid(modelName, plan.rigid);
     model::AtomicRecord atomic;
     model::MeshData& mesh = atomic.geometry.mesh;
     if (!model::AppendMesh(document, plan.meshNode->mesh, model::Identity(), mesh, error)) {

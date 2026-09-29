@@ -6,16 +6,24 @@
   that take it, and the mod garages sell it at its own price and name.
 - Added collision for world objects that mods add, streamed by the area of
   their map placements.
+- Added validation warnings for scale that a vehicle part, upgrade mount,
+  joint or animated object frame cannot keep, saying where it goes.
 - Changed vehicle upgrade parts into `upgrade` assets that replace
   `carmods.dat`; run `convert` again to update `content\base`.
 - Changed animation libraries with scale keys other than 1 to be rejected;
   the game plays no scale.
+- Changed frames of clumps, weapons, cutscene models and vehicle frames
+  other than parts to keep the node's scale, shear and mirroring.
+- Changed collision spheres and boxes to take their node's scale; an uneven
+  sphere or a box turned off the model axes is a validation error.
 - Fixed `state: ok` below a damaged node, which now keeps a mesh on the
   intact object.
 - Fixed garage cars whose stored part came from a removed mod; they come
   out without it.
 - Fixed converted animations, most of them cutscenes, whose key times and
   rotations differed from the game's files; run `convert` again.
+- Fixed the mirrored right hand of the cutscenes (`cspl1_r`); run `convert`
+  again to update `content\base`.
 
 ## 0.1.0
 

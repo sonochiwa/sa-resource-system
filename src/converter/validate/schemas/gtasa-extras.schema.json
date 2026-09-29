@@ -149,7 +149,7 @@
       }
     },
     "effect": {
-      "description": "Non-light 2dfx on an empty node. The effect position is the node position relative to the model root; node rotation and scale are ignored. Offsets inside the effect are relative to that position, in GTA axes.",
+      "description": "Non-light 2dfx on an empty node. The effect position is the node's origin relative to the model root; the node's rotation and scale do not turn or scale the fields. Offsets inside the effect are relative to that position, in GTA axes.",
       "type": "object",
       "required": ["type"],
       "properties": {
@@ -307,10 +307,10 @@
       "required": ["shape"],
       "additionalProperties": false,
       "properties": {
-        "shape": { "description": "mesh: triangle mesh (COL faces, or the shadow mesh with role shadow). box: axis-aligned box centred on the node. sphere: sphere centred on the node.", "enum": ["mesh", "box", "sphere"] },
+        "shape": { "description": "mesh: triangle mesh (COL faces, or the shadow mesh with role shadow). box: box centred on the node along its axes, which must lie along the model axes. sphere: sphere centred on the node.", "enum": ["mesh", "box", "sphere"] },
         "role": { "description": "shadow: the triangles form the COL3 shadow mesh used for vehicle and ped shadows instead of collision. Mesh only.", "enum": ["shadow"] },
-        "radius": { "description": "Sphere radius in metres. Required for sphere.", "type": "number", "exclusiveMinimum": 0 },
-        "size": { "description": "Box full extents [x, y, z] in metres, GTA axes (the box is axis-aligned in model space; node rotation is ignored). Required for box.", "$ref": "#/$defs/vec3" },
+        "radius": { "description": "Sphere radius in metres, times the node's scale, which must be the same along every axis. Required for sphere.", "type": "number", "exclusiveMinimum": 0 },
+        "size": { "description": "Box full extents [x, y, z] in metres along the node's axes, times the node's scale; the node may turn the box by right angles only (the game's boxes follow the model axes). Required for box.", "$ref": "#/$defs/vec3" },
         "surface": { "description": "Surface of a sphere or box. Mesh faces take the surface of their material. Default DEFAULT.", "$ref": "#/$defs/surface" },
         "lighting": { "$ref": "#/$defs/lighting" },
         "piece": { "description": "Piece byte of a sphere or box: for vehicles the eCarPiece hit (0 default, 1 bonnet, 2 boot, 3 front bumper, 4 rear bumper, 5-8 doors lf/rf/lr/rr, 9-12 wings lf/rf/lr/rr, 13-16 wheels lf/rf/lr/rr, 17-18 bike wheels front/rear, 19 windscreen); other models store it as is. Default 0.", "$ref": "#/$defs/u8" },

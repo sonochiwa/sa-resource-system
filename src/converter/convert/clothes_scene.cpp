@@ -199,7 +199,9 @@ public:
                                                                            : source.name;
             node.extras = JointNodeExtras(source.hanim.id);
             const size_t parent = static_cast<size_t>(source.parent);
-            SetJointTransform(Multiply(InverseAffine(worlds[parent]), worlds[frame]), node);
+            if (!SetJointTransform(Multiply(InverseAffine(worlds[parent]), worlds[frame]), node)) {
+                notes.push_back(JointTransformNote(node.name));
+            }
             frameNodes[frame] = document.AddNode(std::move(node));
             document.nodes[static_cast<size_t>(frameNodes[parent])].children.push_back(
                 frameNodes[frame]);

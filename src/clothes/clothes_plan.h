@@ -3,6 +3,7 @@
 #include "model/gltf_document.h"
 #include "model/material_builder.h"
 #include "model/mesh_data.h"
+#include "model/rigid_frames.h"
 #include "model/transform.h"
 
 #include <array>
@@ -25,7 +26,8 @@ struct ClothesJoint {
     int32_t boneId = -1;
     // Node index of the parent, -1 for the root.
     int parent = -1;
-    // Rigid transform relative to the parent, GTA axes.
+    // Transform relative to the parent, GTA axes, without scale and shear:
+    // joints drop them (format.md 5.2).
     model::Mat4 local;
 };
 
@@ -42,6 +44,8 @@ struct ClothesSkeleton {
     // builder needs them. Identity for converter output.
     model::Mat4 bindChange;
     bool rebind = false;
+    // Joints whose scale or shear the skeleton drops.
+    std::vector<model::RigidNode> rigid;
 };
 
 struct ClothesPlan {

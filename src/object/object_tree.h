@@ -1,6 +1,8 @@
 #pragma once
 
+#include "model/clump_builder.h"
 #include "model/gltf_document.h"
+#include "model/rigid_frames.h"
 #include "model/transform.h"
 
 #include <string>
@@ -58,5 +60,14 @@ struct ObjectTree {
 // extras or a mesh, and the weapon's root frame is named after the model.
 bool BuildObjectTree(const model::GltfDocument& document, ModelKind kind,
                      const std::string& modelName, ObjectTree& tree, std::string& error);
+
+// The RW frames of a clump model's tree (format.md 5.2): every frame keeps its
+// node's transform relative to its parent frame, the root's own transform
+// aside; the frames of animated objects keep position and rotation only, as
+// the animation rebuilds them. Returns each frame's transform relative to the
+// root, the space its meshes are baked into.
+std::vector<model::Mat4> PlanClumpFrames(const ObjectTree& tree, bool animated,
+                                         std::vector<model::FrameSpec>& frames,
+                                         std::vector<model::RigidNode>& rigid);
 
 }  // namespace object

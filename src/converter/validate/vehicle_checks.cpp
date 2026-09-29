@@ -167,8 +167,9 @@ void CheckPivotAgreement(const GlbCheck& glb, VehicleClass vehicleClass,
     if (found == tree.pivots.end() || found->second == static_cast<int>(index)) {
         return;
     }
+    // Position and rotation only: scale goes into the meshes (format.md 5.2).
     const vehicle::TreeNode& pivot = tree.nodes[static_cast<size_t>(found->second)];
-    if (!model::NearlyEqual(node.world, pivot.world)) {
+    if (!model::NearlyEqual(model::RigidPart(node.world), model::RigidPart(pivot.world))) {
         glb.Out().Warning(glb.Node(node.node),
                           "differs from the part's pivot " + glb.Node(pivot.node) +
                               " by more than 1 mm or 0.01 degrees; the engine draws it at the "

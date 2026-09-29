@@ -86,6 +86,7 @@ void CheckVehiclePlan(const GlbCheck& glb, vehicle::VehicleClass vehicleClass,
         return;
     }
     CheckRenamedFrames(glb, vehicleClass, tree);
+    ReportRigidFrames(glb, plan.rigid);
     CheckAtomics(glb, plan, quiet);
     std::vector<uint8_t> collision;
     if (!vehicle::BuildCollisionFile(tree, glb.Subject().modelName, collision, error) && !quiet) {

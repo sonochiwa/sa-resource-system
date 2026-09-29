@@ -99,25 +99,20 @@ bool PlanAtomics(const registry::Asset& asset, bool damageable,
     return true;
 }
 
-bool PlanClumpParts(const model::GltfDocument& document, const ObjectTree& tree,
+bool PlanClumpParts(const model::GltfDocument& document, const ObjectTree& tree, bool animated,
                     const std::string& modelName, model::ClumpRecord& record,
                     std::string& error) {
-    std::vector<model::Mat4> rigid;
-    for (const FrameNode& frame : tree.frames) {
-        rigid.push_back(frame.parent < 0 ? model::Identity() : model::RigidPart(frame.world));
-        const model::Mat4 local =
-            frame.parent < 0 ? model::Identity()
-                             : model::Multiply(model::InverseAffine(
-                                                   rigid[static_cast<size_t>(frame.parent)]),
-                                               rigid.back());
-        record.frames.push_back({frame.name, frame.parent, local});
-    }
+    std::vector<model::RigidNode> rigid;
+    const std::vector<model::Mat4> worlds = PlanClumpFrames(tree, animated, record.frames, rigid);
+    model::LogRigid(modelName, rigid);
     std::vector<uint8_t> effects = BuildEffectStream(tree.effects);
     for (const MeshNode& mesh : tree.meshes) {
         model::AtomicRecord atomic;
         atomic.frame = mesh.owner;
-        const model::Mat4 space = model::InverseAffine(rigid[static_cast<size_t>(mesh.owner)]);
-        if (!PlanObjectGeometry(document, {mesh}, space, std::move(effects), {}, atomic, error)) {
+        MeshNode inFrame = mesh;
+        inFrame.world = model::BakeInto(worlds[static_cast<size_t>(mesh.owner)], mesh.world);
+        if (!PlanObjectGeometry(document, {inFrame}, model::Identity(), std::move(effects), {},
+                                atomic, error)) {
             return false;
         }
         effects.clear();
@@ -177,10 +172,11 @@ bool PlanRecord(const registry::Asset& asset, ModelKind kind, bool damageable,
     if (kind == ModelKind::kClump && document.data().skins_count > 0) {
         return cutscene::PlanNamedClump(document, record, error);
     }
+    const bool animated = asset.type == registry::AssetType::kAnimatedObject;
     return BuildObjectTree(document, kind, asset.modelName, tree, error) &&
            (kind == ModelKind::kAtomic
                 ? PlanAtomics(asset, damageable, document, tree, record, error)
-                : PlanClumpParts(document, tree, asset.modelName, record, error));
+                : PlanClumpParts(document, tree, animated, asset.modelName, record, error));
 }
 
 // The record of a model: from its cooked file when the stream holds one

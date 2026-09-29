@@ -33,8 +33,10 @@ struct ClumpPlan {
 // Frames are the root (role root) and every node below it with
 // extras.gtasa, apart from effect, corona and collision nodes, plus the
 // joints of the skin; a frame node's name without Blender's suffix is the
-// frame name. A mesh node that is not a frame is an atomic of its nearest
-// frame ancestor, its transform baked into the geometry. The HAnim nodes
+// frame name, and its full transform relative to its parent frame (scale,
+// shear and mirroring included) is the frame matrix, as in a DFF. A mesh
+// node that is not a frame is an atomic of its nearest frame ancestor, its
+// transform relative to that frame baked into the geometry. The HAnim nodes
 // are the joints of the skinned mesh's skin, else of the first skin, with
 // their boneId (-1 when absent); the first joint's frame carries the node
 // table, whose push and pop flags follow the joint tree, which the joint

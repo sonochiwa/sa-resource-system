@@ -1,5 +1,6 @@
 #include "converter/validate/collision_checks.h"
 
+#include "collision/shape_placement.h"
 #include "converter/validate/mesh_checks.h"
 
 #include <cmath>
@@ -81,10 +82,23 @@ void CheckShape(const GlbCheck& glb, const cgltf_node* node, const core::JsonVal
         glb.Out().Warning(glb.Node(node), "the mesh of a collision " + shape + " is ignored",
                           "use an empty for spheres and boxes");
     }
-    if (shape == "box" && !IsIdentityBasis(glb.World(node))) {
-        glb.Out().Warning(glb.Node(node), "collision boxes are axis-aligned; rotation and scale "
-                                          "are ignored",
-                          "clear the rotation and scale; set the extents in size");
+    // The loader's placement (format.md 11): the engine's spheres have one
+    // radius and its boxes follow the model axes.
+    const model::Mat4 world = glb.World(node);
+    model::Vec3 a = {};
+    model::Vec3 b = {};
+    float radius = 0.0f;
+    if (shape == "sphere" && !::collision::PlaceSphere(world, 1.0f, a, radius)) {
+        glb.Out().Error(glb.Node(node), "collision sphere scaled differently along its axes; "
+                                        "the game's spheres have one radius (the loader takes "
+                                        "the largest)",
+                        "scale the sphere evenly, or use a collision mesh");
+    }
+    if (shape == "box" && !::collision::PlaceBox(world, {1.0f, 1.0f, 1.0f}, a, b)) {
+        glb.Out().Error(glb.Node(node), "collision box turned off the model axes; the game's "
+                                        "boxes follow the model axes (the loader takes the box "
+                                        "around the turned one)",
+                        "turn the box only by right angles, or use a collision mesh");
     }
 }
 
@@ -129,10 +143,11 @@ void CheckEffects(const GlbCheck& glb) {
                             "add a point or spot light to this node; its colour is the corona "
                             "colour");
         }
-        if (extras.effect && !IsIdentityBasis(glb.World(node))) {
+        if ((extras.effect || extras.corona) && !IsIdentityBasis(glb.World(node))) {
             glb.Out().Warning(glb.Node(node), "effects use the node position only; rotation and "
                                               "scale are ignored",
-                              "clear the rotation and scale; directions are fields of the effect");
+                              "clear the rotation and scale; directions and sizes are fields "
+                              "of the effect");
         }
     }
 }

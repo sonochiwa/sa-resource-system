@@ -232,6 +232,9 @@
     <ClCompile Include="collision\new_objects.cpp">
       <Filter>collision</Filter>
     </ClCompile>
+    <ClCompile Include="collision\shape_placement.cpp">
+      <Filter>collision</Filter>
+    </ClCompile>
     <ClCompile Include="core\byte_stream.cpp">
       <Filter>core</Filter>
     </ClCompile>
@@ -329,6 +332,9 @@
       <Filter>model</Filter>
     </ClCompile>
     <ClCompile Include="model\record_clump.cpp">
+      <Filter>model</Filter>
+    </ClCompile>
+    <ClCompile Include="model\rigid_frames.cpp">
       <Filter>model</Filter>
     </ClCompile>
     <ClCompile Include="model\tangents.cpp">
@@ -666,6 +672,9 @@
     <ClInclude Include="collision\new_objects.h">
       <Filter>collision</Filter>
     </ClInclude>
+    <ClInclude Include="collision\shape_placement.h">
+      <Filter>collision</Filter>
+    </ClInclude>
     <ClInclude Include="core\call_redirect.h">
       <Filter>core</Filter>
     </ClInclude>
@@ -975,6 +984,9 @@
       <Filter>model</Filter>
     </ClInclude>
     <ClInclude Include="model\pbr_spec.h">
+      <Filter>model</Filter>
+    </ClInclude>
+    <ClInclude Include="model\rigid_frames.h">
       <Filter>model</Filter>
     </ClInclude>
     <ClInclude Include="model\tangents.h">

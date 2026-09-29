@@ -1,5 +1,7 @@
 #include "converter/convert/transform.h"
 
+#include "model/transform.h"
+
 #include <algorithm>
 #include <cmath>
 
@@ -129,6 +131,35 @@ Vec3d TransformPoint(const Matrix4& matrix, const Vec3d& point) {
     result.z = matrix.At(2, 0) * point.x + matrix.At(2, 1) * point.y + matrix.At(2, 2) * point.z +
                matrix.At(2, 3);
     return result;
+}
+
+double Determinant3(const Matrix4& matrix) {
+    const double a = matrix.At(0, 0), b = matrix.At(0, 1), c = matrix.At(0, 2);
+    const double d = matrix.At(1, 0), e = matrix.At(1, 1), f = matrix.At(1, 2);
+    const double g = matrix.At(2, 0), h = matrix.At(2, 1), i = matrix.At(2, 2);
+    return a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g);
+}
+
+Matrix4 NormalMatrix(const Matrix4& matrix) {
+    const Matrix4 inverse = InverseAffine(matrix);
+    Matrix4 result;
+    for (int row = 0; row < 3; ++row) {
+        for (int column = 0; column < 3; ++column) {
+            result.At(row, column) = inverse.At(column, row);
+        }
+    }
+    return result;
+}
+
+Vec3d TransformNormal(const Matrix4& normalMatrix, const Vec3d& normal) {
+    Matrix4 linear = normalMatrix;
+    linear.At(0, 3) = linear.At(1, 3) = linear.At(2, 3) = 0.0;
+    const Vec3d moved = TransformPoint(linear, normal);
+    const double length = std::sqrt(moved.x * moved.x + moved.y * moved.y + moved.z * moved.z);
+    if (length <= 1e-12) {
+        return {0.0, 0.0, 1.0};
+    }
+    return {moved.x / length, moved.y / length, moved.z / length};
 }
 
 Matrix4 GtaToGltf(const Matrix4& matrix) {
@@ -265,13 +296,22 @@ Matrix4 RigidPart(const Matrix4& matrix) {
     return result;
 }
 
-Matrix4 SetJointTransform(const Matrix4& gtaLocal, gltf::Node& node) {
-    SetNodeTransform(GtaToGltf(gtaLocal), node);
-    if (node.hasMatrix) {
-        node.hasMatrix = false;
-        SetNodeTransform(RigidPart(GtaToGltf(gtaLocal)), node);
+Matrix4 RebuiltFrame(const Matrix4& matrix) {
+    model::Mat4 loader = {};
+    for (size_t i = 0; i < 16; ++i) {
+        loader.m[i] = static_cast<float>(matrix.m[i]);
     }
-    return NodeMatrix(node);
+    return model::IsRigid(loader) ? matrix : RigidPart(matrix);
+}
+
+bool SetJointTransform(const Matrix4& gtaLocal, gltf::Node& node) {
+    SetNodeTransform(GtaToGltf(gtaLocal), node);
+    if (!node.hasMatrix) {
+        return true;
+    }
+    node.hasMatrix = false;
+    SetNodeTransform(RigidPart(GtaToGltf(gtaLocal)), node);
+    return false;
 }
 
 }

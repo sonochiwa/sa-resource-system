@@ -4,6 +4,7 @@
 #include "converter/validate/schemas.h"
 #include "core/json.h"
 #include "model/gltf_document.h"
+#include "model/rigid_frames.h"
 #include "model/transform.h"
 #include "vfs/file_index.h"
 
@@ -84,5 +85,9 @@ private:
 
 // The gtasa object inside a parsed extras document, or nullptr.
 const core::JsonValue* GtasaOf(const core::JsonValue& extras);
+
+// A warning per node whose scale or shear a loader plan took from its frame
+// (format.md 5.2).
+void ReportRigidFrames(const GlbCheck& glb, const std::vector<model::RigidNode>& rigid);
 
 }  // namespace validate

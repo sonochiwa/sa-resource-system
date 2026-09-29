@@ -98,6 +98,7 @@ void CheckClothingPipeline(const GlbCheck& glb) {
     for (const std::string& warning : warnings) {
         glb.Out().Warning(glb.File(), "the loader repairs the item: " + warning);
     }
+    ReportRigidFrames(glb, plan.skeleton.rigid);
     std::vector<uint8_t> nodes(plan.skeleton.nodes.size());
     for (size_t i = 0; i < nodes.size(); ++i) {
         nodes[i] = static_cast<uint8_t>(i);
@@ -129,6 +130,7 @@ void CheckPedPipeline(const GlbCheck& glb) {
         }
         return;
     }
+    ReportRigidFrames(glb, plan.rigid);
     model::MeshData mesh;
     std::vector<uint8_t> skin;
     if (!model::AppendMesh(glb.Document(), plan.meshNode->mesh, model::Identity(), mesh, error)) {

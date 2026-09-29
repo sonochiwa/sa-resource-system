@@ -48,15 +48,16 @@ bool ExtrasUnderRoot(convert::VehicleClass vehicleClass) {
            vehicleClass == VehicleClass::Trailer;
 }
 
-void TransformVertex(VertexState& vertex, const convert::Matrix4& transform) {
+// Positions by the bake, normals by its inverse transpose made unit length
+// again, as the loader bakes a mesh (model/mesh_data.cpp).
+void TransformVertex(VertexState& vertex, const convert::Matrix4& transform,
+                     const convert::Matrix4& normalMatrix) {
     const auto& p = vertex.position;
     const convert::Vec3d moved = convert::TransformPoint(transform, {p[0], p[1], p[2]});
     vertex.position = {static_cast<float>(moved.x), static_cast<float>(moved.y),
                        static_cast<float>(moved.z)};
-    convert::Matrix4 rotation = transform;
-    rotation.At(0, 3) = rotation.At(1, 3) = rotation.At(2, 3) = 0.0;
     const auto& n = vertex.normal;
-    const convert::Vec3d turned = convert::TransformPoint(rotation, {n[0], n[1], n[2]});
+    const convert::Vec3d turned = convert::TransformNormal(normalMatrix, {n[0], n[1], n[2]});
     vertex.normal = {static_cast<float>(turned.x), static_cast<float>(turned.y),
                      static_cast<float>(turned.z)};
 }
@@ -82,15 +83,19 @@ void AppendGeometry(GeometryState& target, const GeometryState& source,
     const uint32_t vertexBase = static_cast<uint32_t>(target.vertices.size());
     const int materialBase = static_cast<int>(target.materials.size());
     const bool identity = convert::IsIdentity(transform, kIdentityTolerance);
+    const convert::Matrix4 normalMatrix = convert::NormalMatrix(transform);
     for (VertexState vertex : source.vertices) {
         if (!identity) {
-            TransformVertex(vertex, transform);
+            TransformVertex(vertex, transform, normalMatrix);
         }
         target.vertices.push_back(vertex);
     }
+    // A mirroring bake turns the faces inside out; the loader reverses them.
+    const bool mirrored = convert::Determinant3(transform) < 0.0;
     for (const std::array<uint32_t, 3>& triangle : source.triangles) {
-        target.triangles.push_back(
-            {triangle[0] + vertexBase, triangle[1] + vertexBase, triangle[2] + vertexBase});
+        target.triangles.push_back({triangle[0] + vertexBase,
+                                    triangle[mirrored ? 2 : 1] + vertexBase,
+                                    triangle[mirrored ? 1 : 2] + vertexBase});
     }
     for (int material : source.triangleMaterials) {
         target.triangleMaterials.push_back(material + materialBase);
@@ -318,8 +323,15 @@ private:
             const int pivotFrame = frameOf[static_cast<size_t>(pivot)];
             return AddFrame(name, pivotFrame, frameWorlds[static_cast<size_t>(pivotFrame)]);
         }
-        return AddFrame(name, ParentFrame(node),
-                        convert::RigidPart(world[static_cast<size_t>(node)]));
+        return AddFrame(name, ParentFrame(node), world[static_cast<size_t>(node)]);
+    }
+
+    // Part frames and upgrade mounts keep position and rotation, every other
+    // frame its node's transform (format.md 5.2).
+    convert::Matrix4 FrameWorld(int node) const {
+        const Kind kind = KindAt(node);
+        const convert::Matrix4& full = world[static_cast<size_t>(node)];
+        return kind == Kind::Part || kind == Kind::Mount ? convert::RebuiltFrame(full) : full;
     }
 
     std::string RoleName(int node) const {
@@ -390,8 +402,7 @@ private:
             parent = kind == Kind::Extra ? (ExtrasUnderRoot(vehicleClass) ? 0 : ChassisFrame())
                                          : parent;
         }
-        const int frame =
-            AddFrame(name, parent, convert::RigidPart(world[static_cast<size_t>(node)]));
+        const int frame = AddFrame(name, parent, FrameWorld(node));
         SetFrame(node, frame, kind == Kind::Roleless || kind == Kind::Extra);
     }
 

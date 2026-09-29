@@ -154,15 +154,34 @@ private:
         return static_cast<int>(plan_.frames.size() - 1);
     }
 
-    // A member frame of a collapsed part sits at identity under the pivot;
-    // elsewhere it keeps its node's transform like any other frame.
+    // A member frame of a collapsed part sits at identity under the pivot and
+    // its transform goes into the mesh; elsewhere it keeps its node's
+    // transform like any other frame.
     int AddMemberFrame(int node, const std::string& name) {
         const int pivot = PivotOf(node);
         if (Collapsed(pivot)) {
+            model::NoteRigid(Node(node).node, Node(node).world,
+                             model::RigidReason::kCollapsedMember, plan_.rigid);
             const int pivotFrame = frameOf_[static_cast<size_t>(pivot)];
             return AddFrame(name, pivotFrame, worlds_[static_cast<size_t>(pivotFrame)]);
         }
-        return AddFrame(name, ParentFrame(node), model::RigidPart(Node(node).world));
+        return AddFrame(name, ParentFrame(node), Node(node).world);
+    }
+
+    // Part frames and upgrade mounts keep position and rotation: the engine
+    // writes rotations into the frames of moving parts and reads only the
+    // position and rotation of a mount. Every other frame keeps its node's
+    // transform.
+    model::Mat4 FrameWorld(int node) {
+        const TreeNode& source = Node(node);
+        if (source.kind != NodeKind::kPart && source.kind != NodeKind::kMount) {
+            return source.world;
+        }
+        return model::RigidFrame(source.node, source.world,
+                                 source.kind == NodeKind::kPart
+                                     ? model::RigidReason::kVehiclePart
+                                     : model::RigidReason::kUpgradeMount,
+                                 plan_.rigid);
     }
 
     std::string CanonicalName(int node, int pivot) const {
@@ -214,7 +233,7 @@ private:
                 parent = ExtrasUnderRoot(class_) ? 0 : ChassisFrame();
             }
         }
-        frameOf_[i] = AddFrame(name, parent, model::RigidPart(source.world));
+        frameOf_[i] = AddFrame(name, parent, FrameWorld(node));
         if (source.kind == NodeKind::kRoleless || source.kind == NodeKind::kExtra) {
             meshFrame_[i] = frameOf_[i];
         }
@@ -262,8 +281,8 @@ private:
         if (frame < 0) {
             return;
         }
-        const model::Mat4 bake = model::Multiply(
-            model::InverseAffine(worlds_[static_cast<size_t>(frame)]), Node(node).world);
+        const model::Mat4 bake =
+            model::BakeInto(worlds_[static_cast<size_t>(frame)], Node(node).world);
         const auto found = atomicOf_.find(frame);
         if (found != atomicOf_.end()) {
             plan_.atomics[static_cast<size_t>(found->second)].sources.push_back(

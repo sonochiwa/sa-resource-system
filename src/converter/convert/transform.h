@@ -28,6 +28,12 @@ Matrix4 Multiply(const Matrix4& a, const Matrix4& b);
 // Inverse of an affine matrix; singular matrices return identity.
 Matrix4 InverseAffine(const Matrix4& matrix);
 Vec3d TransformPoint(const Matrix4& matrix, const Vec3d& point);
+double Determinant3(const Matrix4& matrix);
+// The inverse transpose of the linear part, which carries normals.
+Matrix4 NormalMatrix(const Matrix4& matrix);
+// A normal moved by a NormalMatrix and made unit length again, as the loader
+// bakes it; (0, 0, 1) when nothing is left of it.
+Vec3d TransformNormal(const Matrix4& normalMatrix, const Vec3d& normal);
 
 Matrix4 GtaToGltf(const Matrix4& matrix);
 Matrix4 GltfToGta(const Matrix4& matrix);
@@ -45,13 +51,19 @@ bool IsIdentity(const Matrix4& matrix, double tolerance);
 double MaxDifference(const Matrix4& a, const Matrix4& b);
 
 // Rotation and translation of a transform with scale, shear and mirroring
-// removed, as the loader gives frames (the rest is baked into geometry).
+// removed, as the loader gives the frames the engine rebuilds (format.md
+// 5.2; the rest is baked into geometry).
 Matrix4 RigidPart(const Matrix4& matrix);
 
+// A frame the engine rebuilds, as the loader gives it (model::RigidFrame):
+// the matrix itself when it is a rotation within float noise, else its rigid
+// part.
+Matrix4 RebuiltFrame(const Matrix4& matrix);
+
 // Sets a joint node's rest transform from a GTA-axes local matrix. Joints are
-// animation targets, which cannot use a matrix, so a local matrix that is not
-// a rotation with positive scale (float noise in vanilla frames) is
-// orthonormalised first. Returns the glTF-axes matrix the node now holds.
-Matrix4 SetJointTransform(const Matrix4& gtaLocal, gltf::Node& node);
+// animation targets, which glTF gives translation, rotation and scale only, so
+// a matrix with shear or mirroring keeps just its rotation and translation;
+// false then, for the caller's note.
+bool SetJointTransform(const Matrix4& gtaLocal, gltf::Node& node);
 
 }

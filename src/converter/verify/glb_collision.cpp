@@ -1,5 +1,6 @@
 #include "converter/verify/glb_parts.h"
 
+#include "collision/shape_placement.h"
 #include "converter/convert/colour_space.h"
 #include "converter/convert/surface_names.h"
 #include "converter/gltf/glb_reader.h"
@@ -45,6 +46,14 @@ int IndexOf(const char* const (&names)[Count], const std::string& value) {
 std::array<float, 3> Origin(const convert::Matrix4& toRoot) {
     const convert::Vec3d point = convert::TransformPoint(toRoot, {});
     return {static_cast<float>(point.x), static_cast<float>(point.y), static_cast<float>(point.z)};
+}
+
+model::Mat4 ToMat4(const convert::Matrix4& matrix) {
+    model::Mat4 result = {};
+    for (size_t i = 0; i < 16; ++i) {
+        result.m[i] = static_cast<float>(matrix.m[i]);
+    }
+    return result;
 }
 
 int Lighting(const JsonValue* lighting) {
@@ -143,11 +152,24 @@ void ReadCollisionNode(const cgltf_node* node, const JsonValue& collision,
     result.piece = static_cast<int>(collision.NumberOr("piece", 0));
     result.lighting = Lighting(collision.Find("lighting"));
     result.light = static_cast<int>(collision.NumberOr("light", 0));
+    // Placed by the loader's own rule: the node scales the sphere and the box
+    // (format.md 11).
+    const model::Mat4 world = ToMat4(toRoot);
     if (shape == "sphere") {
-        result.radius = static_cast<float>(collision.NumberOr("radius", 0.0));
+        model::Vec3 centre = {};
+        ::collision::PlaceSphere(world, static_cast<float>(collision.NumberOr("radius", 0.0)),
+                               centre, result.radius);
         state.spheres.push_back(result);
     } else if (shape == "box") {
-        result.size = ReadVec3(collision.Find("size"));
+        // Extents about the origin, so the size is not rounded through the
+        // centre's magnitude.
+        model::Mat4 linear = world;
+        linear.m[12] = linear.m[13] = linear.m[14] = 0.0f;
+        const std::array<float, 3> size = ReadVec3(collision.Find("size"));
+        model::Vec3 min = {};
+        model::Vec3 max = {};
+        ::collision::PlaceBox(linear, {size[0], size[1], size[2]}, min, max);
+        result.size = {max.x - min.x, max.y - min.y, max.z - min.z};
         state.boxes.push_back(result);
     } else {
         problems.push_back("unknown collision shape " + shape);

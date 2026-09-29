@@ -195,6 +195,15 @@
     </ClCompile>
     <ClCompile Include="..\src\cutscene\clump_plan.cpp" />
     <ClCompile Include="..\src\object\object_tree.cpp" />
+    <ClCompile Include="frame_tests.cpp" />
+    <ClCompile Include="..\src\collision\shape_placement.cpp" />
+    <ClCompile Include="..\src\model\rigid_frames.cpp" />
+    <ClCompile Include="..\src\converter\convert\transform.cpp">
+      <ObjectFileName>$(IntDir)convert_%(Filename).obj</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\src\converter\gltf\gltf_document.cpp">
+      <ObjectFileName>$(IntDir)gltf_%(Filename).obj</ObjectFileName>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\src\autotest\legacy_files.h" />
@@ -206,6 +215,7 @@
     <ClInclude Include="collision_tests.h" />
     <ClInclude Include="data_tests.h" />
     <ClInclude Include="clothes_tests.h" />
+    <ClInclude Include="frame_tests.h" />
     <ClInclude Include="ped_tests.h" />
     <ClInclude Include="model_tests.h" />
     <ClInclude Include="registry_tests.h" />

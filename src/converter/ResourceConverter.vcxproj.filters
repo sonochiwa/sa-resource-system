@@ -346,6 +346,9 @@
     <ClCompile Include="..\collision\col_entry.cpp">
       <Filter>collision</Filter>
     </ClCompile>
+    <ClCompile Include="..\collision\shape_placement.cpp">
+      <Filter>collision</Filter>
+    </ClCompile>
     <ClCompile Include="..\limits\handling_values.cpp">
       <Filter>limits</Filter>
     </ClCompile>
@@ -704,6 +707,9 @@
       <Filter>ui</Filter>
     </ClCompile>
     <ClCompile Include="..\model\mesh_data.cpp">
+      <Filter>model</Filter>
+    </ClCompile>
+    <ClCompile Include="..\model\rigid_frames.cpp">
       <Filter>model</Filter>
     </ClCompile>
     <ClCompile Include="..\model\transform.cpp">
@@ -1091,6 +1097,9 @@
     <ClInclude Include="..\collision\col_entry.h">
       <Filter>collision</Filter>
     </ClInclude>
+    <ClInclude Include="..\collision\shape_placement.h">
+      <Filter>collision</Filter>
+    </ClInclude>
     <ClInclude Include="..\limits\handling_values.h">
       <Filter>limits</Filter>
     </ClInclude>
@@ -1363,6 +1372,9 @@
       <Filter>ui</Filter>
     </ClInclude>
     <ClInclude Include="..\model\mesh_data.h">
+      <Filter>model</Filter>
+    </ClInclude>
+    <ClInclude Include="..\model\rigid_frames.h">
       <Filter>model</Filter>
     </ClInclude>
     <ClInclude Include="..\model\transform.h">

@@ -1,5 +1,7 @@
 #include "model/transform.h"
 
+#include "game/rw_types.h"
+
 #include <cmath>
 
 namespace model {
@@ -8,6 +10,9 @@ namespace {
 constexpr float kPositionTolerance = 0.001f;
 // Direction cosine difference of about 0.01 degrees.
 constexpr float kAxisTolerance = 0.000175f;
+// Axis length and direction cosine noise that float frames carry; a scale
+// of 0.1 % or more is authored.
+constexpr float kRigidTolerance = 0.001f;
 
 float& At(Mat4& a, int row, int column) {
     return a.m[column * 4 + row];
@@ -160,6 +165,53 @@ Mat4 RigidPart(const Mat4& a) {
     SetColumn(result, 2, z);
     SetColumn(result, 3, Column(a, 3));
     return result;
+}
+
+bool IsRigid(const Mat4& a) {
+    const Vec3 x = Column(a, 0);
+    const Vec3 y = Column(a, 1);
+    const Vec3 z = Column(a, 2);
+    const Vec3 lengths = AxisLengths(a);
+    if (std::fabs(lengths.x - 1.0f) > kRigidTolerance ||
+        std::fabs(lengths.y - 1.0f) > kRigidTolerance ||
+        std::fabs(lengths.z - 1.0f) > kRigidTolerance) {
+        return false;
+    }
+    return std::fabs(Dot(x, y)) <= kRigidTolerance && std::fabs(Dot(x, z)) <= kRigidTolerance &&
+           std::fabs(Dot(y, z)) <= kRigidTolerance && Determinant3(a) > 0.0f;
+}
+
+Vec3 AxisLengths(const Mat4& a) {
+    const Vec3 x = Column(a, 0);
+    const Vec3 y = Column(a, 1);
+    const Vec3 z = Column(a, 2);
+    return {std::sqrt(Dot(x, x)), std::sqrt(Dot(y, y)), std::sqrt(Dot(z, z))};
+}
+
+uint32_t StreamMatrixFlags(const Mat4& a) {
+    const Vec3 x = Column(a, 0);
+    const Vec3 y = Column(a, 1);
+    const Vec3 z = Column(a, 2);
+    const float xn = Dot(x, x) - 1.0f;
+    const float yn = Dot(y, y) - 1.0f;
+    const float zn = Dot(z, z) - 1.0f;
+    const float normalError = xn * xn + yn * yn + zn * zn;
+    const float xy = Dot(x, y);
+    const float xz = Dot(x, z);
+    const float yz = Dot(y, z);
+    const float orthogonalError = xy * xy + xz * xz + yz * yz;
+    uint32_t flags = 0;
+    flags |= normalError <= game::kMatrixOptimizeTolerance ? game::kMatrixTypeNormal : 0;
+    flags |= orthogonalError <= game::kMatrixOptimizeTolerance ? game::kMatrixTypeOrthogonal : 0;
+    return flags;
+}
+
+Mat4 BakeInto(const Mat4& frameWorld, const Mat4& world) {
+    bool same = true;
+    for (int i = 0; i < 16; ++i) {
+        same = same && frameWorld.m[i] == world.m[i];
+    }
+    return same ? Identity() : Multiply(InverseAffine(frameWorld), world);
 }
 
 bool NearlyEqual(const Mat4& a, const Mat4& b) {

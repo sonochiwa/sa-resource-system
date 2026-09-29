@@ -14,7 +14,7 @@ void SetMatrix(game::RwMatrix& matrix, const Mat4& local) {
     matrix.up = {m[4], m[5], m[6]};
     matrix.at = {m[8], m[9], m[10]};
     matrix.pos = {m[12], m[13], m[14]};
-    matrix.flags = game::kMatrixOrthonormal;
+    matrix.flags = StreamMatrixFlags(local);
 }
 
 void ReleaseGeometries(const std::vector<AtomicSpec>& atomics, size_t from) {

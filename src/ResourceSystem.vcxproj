@@ -158,6 +158,7 @@
     <ClCompile Include="collision\collision_cache.cpp" />
     <ClCompile Include="collision\glb_collision.cpp" />
     <ClCompile Include="collision\new_objects.cpp" />
+    <ClCompile Include="collision\shape_placement.cpp" />
     <ClCompile Include="core\byte_stream.cpp" />
     <ClCompile Include="core\call_redirect.cpp" />
     <ClCompile Include="core\code_patch.cpp" />
@@ -196,6 +197,7 @@
     <ClCompile Include="model\mesh_data.cpp" />
     <ClCompile Include="model\pbr_spec.cpp" />
     <ClCompile Include="model\record_clump.cpp" />
+    <ClCompile Include="model\rigid_frames.cpp" />
     <ClCompile Include="model\tangents.cpp" />
     <ClCompile Include="model\transform.cpp" />
     <ClCompile Include="model\uv_animations.cpp" />
@@ -334,6 +336,7 @@
     <ClInclude Include="collision\collision_cache.h" />
     <ClInclude Include="collision\glb_collision.h" />
     <ClInclude Include="collision\new_objects.h" />
+    <ClInclude Include="collision\shape_placement.h" />
     <ClInclude Include="core\call_redirect.h" />
     <ClInclude Include="game\object_api.h" />
     <ClInclude Include="model\clump_record.h" />
@@ -439,6 +442,7 @@
     <ClInclude Include="model\material_builder.h" />
     <ClInclude Include="model\mesh_data.h" />
     <ClInclude Include="model\pbr_spec.h" />
+    <ClInclude Include="model\rigid_frames.h" />
     <ClInclude Include="model\tangents.h" />
     <ClInclude Include="model\transform.h" />
     <ClInclude Include="registry\asset_registry.h" />

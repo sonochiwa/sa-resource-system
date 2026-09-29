@@ -57,7 +57,7 @@ public:
     PedSceneBuilder(const SourceModel& source, gltf::Document& target)
         : model(source), document(target) {}
 
-    void AddNodes(const std::string& modelName) {
+    void AddNodes(const std::string& modelName, std::vector<std::string>& notes) {
         gltf::Node root;
         root.name = modelName;
         root.extras = RootNodeExtras();
@@ -67,7 +67,9 @@ public:
             gltf::Node node;
             node.name = source.name;
             node.extras = JointNodeExtras(source.hanim.id);
-            SetJointTransform(FromRwFrame(source.matrix), node);
+            if (!SetJointTransform(FromRwFrame(source.matrix), node)) {
+                notes.push_back(JointTransformNote(source.name));
+            }
             nodes.push_back(document.AddNode(std::move(node)));
             const size_t parent = static_cast<size_t>(source.parent);
             document.nodes[static_cast<size_t>(nodes[parent])].children.push_back(nodes.back());
@@ -167,7 +169,7 @@ bool BuildPedScene(const SourceModel& model, const std::string& modelName,
         notes.push_back("the clump root frame's transform is dropped; the loader's is identity");
     }
     PedSceneBuilder builder(model, document);
-    builder.AddNodes(modelName);
+    builder.AddNodes(modelName, notes);
     builder.AddSkin(skeleton, modelName);
     SourceGeometry geometry = model.geometries[0];
     const size_t merged = MergeRepeatedBones(geometry.skin);

@@ -2,6 +2,7 @@
 
 #include "model/clump_builder.h"
 #include "model/gltf_document.h"
+#include "model/rigid_frames.h"
 #include "model/transform.h"
 #include "ped/ped_bones.h"
 #include "ped/skin_stream.h"
@@ -27,6 +28,8 @@ struct SkeletonPlan {
     std::vector<uint8_t> boneOfJoint;
     // Inverse bind matrices by hierarchy node, GTA axes.
     std::array<model::Mat4, kStockBoneCount> inverseBinds;
+    // Joints whose scale or shear the frames drop (format.md 5.2).
+    std::vector<model::RigidNode> rigid;
 };
 
 // The HAnim nodes of a joint tree, given the parent of each stock bone (index

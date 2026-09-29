@@ -25,26 +25,33 @@ std::array<float, 3> Origin(const convert::Matrix4& toRoot) {
     return {static_cast<float>(point.x), static_cast<float>(point.y), static_cast<float>(point.z)};
 }
 
-std::array<float, 3> Transform(const convert::Matrix4& matrix, const std::array<float, 3>& point,
-                               bool direction) {
-    if (convert::IsIdentity(matrix, 0.0)) {
-        return point;
+std::array<float, 3> ToFloats(const convert::Vec3d& v) {
+    return {static_cast<float>(v.x), static_cast<float>(v.y), static_cast<float>(v.z)};
+}
+
+// Bakes a mesh as the loader does: positions by the matrix, normals by its
+// inverse transpose made unit length again, faces reversed by a mirror.
+void Bake(GeometryState& part, const convert::Matrix4& bake) {
+    if (convert::IsIdentity(bake, 0.0)) {
+        return;
     }
-    convert::Matrix4 linear = matrix;
-    if (direction) {
-        linear.m[12] = linear.m[13] = linear.m[14] = 0.0;
+    const convert::Matrix4 normalMatrix = convert::NormalMatrix(bake);
+    for (VertexState& vertex : part.vertices) {
+        const auto& p = vertex.position;
+        const auto& n = vertex.normal;
+        vertex.position = ToFloats(convert::TransformPoint(bake, {p[0], p[1], p[2]}));
+        vertex.normal = ToFloats(convert::TransformNormal(normalMatrix, {n[0], n[1], n[2]}));
     }
-    const convert::Vec3d result = convert::TransformPoint(linear, {point[0], point[1], point[2]});
-    return {static_cast<float>(result.x), static_cast<float>(result.y),
-            static_cast<float>(result.z)};
+    if (convert::Determinant3(bake) < 0.0) {
+        for (std::array<uint32_t, 3>& triangle : part.triangles) {
+            std::swap(triangle[1], triangle[2]);
+        }
+    }
 }
 
 // Appends a mesh's geometry baked into root space.
 void Merge(GeometryState& target, bool& empty, GeometryState part, const convert::Matrix4& bake) {
-    for (VertexState& vertex : part.vertices) {
-        vertex.position = Transform(bake, vertex.position, false);
-        vertex.normal = Transform(bake, vertex.normal, true);
-    }
+    Bake(part, bake);
     if (empty) {
         target = std::move(part);
         empty = false;
@@ -69,10 +76,14 @@ public:
            std::vector<std::string>& messages)
         : definition(object), state(target), problems(messages),
           atomic(object.kind == convert::ObjectKind::Object ||
-                 object.kind == convert::ObjectKind::TimedObject) {}
+                 object.kind == convert::ObjectKind::TimedObject),
+          animated(object.kind == convert::ObjectKind::AnimatedObject) {}
 
+    // parentFrameWorld: the loader's transform of the nearest frame above,
+    // relative to the root.
     void Visit(const cgltf_node* node, const convert::Matrix4& parentToRoot, bool root,
-               const std::string& owner, const std::string& parentFrame) {
+               const std::string& owner, const std::string& parentFrame,
+               const convert::Matrix4& parentFrameWorld) {
         JsonValue storage;
         const JsonValue* gtasa = ReadGtasaExtras(node->extras, storage);
         const convert::Matrix4 local = root ? convert::Matrix4{} : NodeLocalGta(node);
@@ -82,6 +93,7 @@ public:
         }
         std::string childOwner = owner;
         std::string frameName = parentFrame;
+        convert::Matrix4 frameWorld = parentFrameWorld;
         if (atomic) {
             const bool damaged = gtasa != nullptr && gtasa->StringOr("state", "") == "damaged";
             childOwner = damaged ? "damaged" : owner;
@@ -89,10 +101,21 @@ public:
                 AddAtomicMesh(node, damaged ? "damaged" : "atomic", toRoot);
             }
         } else {
-            frameName = AddFrame(node, gtasa, local, root, parentFrame);
+            // Animated objects keep position and rotation in their frames and
+            // bake the rest into the meshes (format.md 5.2).
+            frameWorld = root ? convert::Matrix4{}
+                              : (animated ? convert::RebuiltFrame(toRoot) : toRoot);
+            const convert::Matrix4 frameLocal =
+                root ? convert::Matrix4{}
+                     : convert::Multiply(convert::InverseAffine(parentFrameWorld), frameWorld);
+            const convert::Matrix4 bake =
+                frameWorld.m == toRoot.m
+                    ? convert::Matrix4{}
+                    : convert::Multiply(convert::InverseAffine(frameWorld), toRoot);
+            frameName = AddFrame(node, gtasa, frameLocal, bake, root, parentFrame);
         }
         for (size_t i = 0; i < node->children_count; ++i) {
-            Visit(node->children[i], toRoot, false, childOwner, frameName);
+            Visit(node->children[i], toRoot, false, childOwner, frameName, frameWorld);
         }
     }
 
@@ -198,7 +221,8 @@ private:
     }
 
     std::string AddFrame(const cgltf_node* node, const JsonValue* gtasa,
-                         const convert::Matrix4& local, bool root, const std::string& parent) {
+                         const convert::Matrix4& local, const convert::Matrix4& bake, bool root,
+                         const std::string& parent) {
         FrameState frame;
         frame.name = FrameName(node, gtasa, root);
         frame.parent = root ? std::string() : parent;
@@ -207,6 +231,7 @@ private:
             JsonValue meshStorage;
             const JsonValue* meshExtras = ReadGtasaExtras(node->mesh->extras, meshStorage);
             GeometryState geometry = ReadGeometry(node->mesh, meshExtras, problems);
+            Bake(geometry, bake);
             ReadMaterialExtras(node->mesh, geometry, frame.name);
             frame.geometry = static_cast<int>(state.model.geometries.size());
             state.model.geometries.push_back(std::move(geometry));
@@ -255,6 +280,7 @@ private:
     ObjectState& state;
     std::vector<std::string>& problems;
     bool atomic;
+    bool animated;
     std::map<std::string, GeometryState> atomicGeometries;
     std::map<std::string, bool> emptyGeometries;
 };
@@ -297,7 +323,7 @@ bool BuildObjectGlbState(const gltf::LoadedGlb& glb, const std::filesystem::path
         ReadCollisionBounds(*gtasa, state.model.collision);
     }
     Walker walker(definition, state, problems);
-    walker.Visit(root, convert::Matrix4{}, true, "atomic", std::string());
+    walker.Visit(root, convert::Matrix4{}, true, "atomic", std::string(), convert::Matrix4{});
     walker.Finish();
     std::vector<GeometryState> all = state.model.geometries;
     all.insert(all.end(), walker.fragments.begin(), walker.fragments.end());

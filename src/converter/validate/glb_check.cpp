@@ -118,4 +118,16 @@ size_t GlbCheck::Index(const cgltf_node* node) const {
     return cgltf_node_index(&Data(), node);
 }
 
+void ReportRigidFrames(const GlbCheck& glb, const std::vector<model::RigidNode>& rigid) {
+    for (const model::RigidNode& entry : rigid) {
+        const bool dropped = entry.reason == model::RigidReason::kJoint ||
+                             entry.reason == model::RigidReason::kUpgradeMount;
+        glb.Out().Warning(glb.Node(entry.node), model::RigidReasonText(entry.reason),
+                          dropped ? "apply the scale (Object > Apply > Scale); the game uses the "
+                                    "node unscaled"
+                                  : "apply the scale (Object > Apply > Scale); the game shows "
+                                    "the meshes scaled either way");
+    }
+}
+
 }  // namespace validate

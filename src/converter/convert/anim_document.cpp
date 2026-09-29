@@ -104,7 +104,10 @@ void AnimationDocumentBuilder::AddSkeleton(const PedSkeleton& skeleton) {
         gltf::Node node;
         node.name = bone.name;
         node.extras = JointNodeExtras(bone.boneId);
-        const Matrix4 local = SetJointTransform(bone.local, node);
+        if (!SetJointTransform(bone.local, node)) {
+            skeletonNotes.push_back(JointTransformNote(bone.name));
+        }
+        const Matrix4 local = NodeMatrix(node);
         const int parent = bone.parent >= 0 ? nodes[static_cast<size_t>(bone.parent)] : root;
         nodes.push_back(AddJoint(std::move(node), parent, local));
         stockBones.emplace(bone.boneId, nodes.back());

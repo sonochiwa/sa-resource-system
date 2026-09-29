@@ -106,8 +106,9 @@ bool PlanSkeleton(const model::GltfDocument& document, const cgltf_skin& skin,
         spec.parent = parents[joint] < 0 ? -1 : nodeOfJoint[static_cast<size_t>(parents[joint])];
         const model::Mat4 parentWorld =
             spec.parent < 0 ? model::Identity() : worlds[static_cast<size_t>(spec.parent)];
-        spec.local = model::RigidPart(model::Multiply(model::InverseAffine(parentWorld),
-                                                      worlds.back()));
+        spec.local = model::RigidFrame(
+            node, model::Multiply(model::InverseAffine(parentWorld), worlds.back()),
+            model::RigidReason::kJoint, skeleton.rigid);
         skeleton.nodes.push_back(std::move(spec));
         skeleton.jointNodes.push_back(node);
         model::Mat4 inverse = model::Identity();

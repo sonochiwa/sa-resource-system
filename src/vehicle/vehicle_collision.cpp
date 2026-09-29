@@ -1,6 +1,7 @@
 #include "vehicle/vehicle_collision.h"
 
 #include "collision/col_entry.h"
+#include "collision/shape_placement.h"
 #include "core/json.h"
 #include "game/addresses.h"
 #include "vehicle/surface_names.h"
@@ -91,7 +92,6 @@ bool Surface(const core::JsonValue& owner, uint8_t& surface, std::string& error)
 bool AddShape(const core::JsonValue& collision, const model::Mat4& world, Collision& out,
               std::string& error) {
     Shape shape = {};
-    const model::Vec3 centre = {world.m[12], world.m[13], world.m[14]};
     if (!Surface(collision, shape.surface[0], error)) {
         return false;
     }
@@ -100,13 +100,11 @@ bool AddShape(const core::JsonValue& collision, const model::Mat4& world, Collis
     shape.surface[3] = static_cast<uint8_t>(collision.NumberOr("light", 0.0));
     const std::string kind = collision.StringOr("shape", "");
     if (kind == "sphere") {
-        shape.a = centre;
-        shape.radius = static_cast<float>(collision.NumberOr("radius", 0.0));
+        const float radius = static_cast<float>(collision.NumberOr("radius", 0.0));
+        ::collision::PlaceSphere(world, radius, shape.a, shape.radius);
         out.spheres.push_back(shape);
     } else if (kind == "box") {
-        const model::Vec3 half = ReadVec3(collision.Find("size"));
-        shape.a = {centre.x - half.x * 0.5f, centre.y - half.y * 0.5f, centre.z - half.z * 0.5f};
-        shape.b = {centre.x + half.x * 0.5f, centre.y + half.y * 0.5f, centre.z + half.z * 0.5f};
+        ::collision::PlaceBox(world, ReadVec3(collision.Find("size")), shape.a, shape.b);
         out.boxes.push_back(shape);
     } else {
         error = "unknown collision shape " + kind;

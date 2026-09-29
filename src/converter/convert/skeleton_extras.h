@@ -16,4 +16,8 @@ std::string FloatKeysRootExtras();
 // extras of a joint: its bone tag (format.md 4.3).
 std::string JointNodeExtras(int32_t boneId);
 
+// The note for a joint whose frame matrix has shear or mirroring, which
+// SetJointTransform drops (format.md 5.2).
+std::string JointTransformNote(const std::string& jointName);
+
 }
