@@ -3,6 +3,7 @@
 #include "core/log.h"
 #include "game/game_api.h"
 #include "game/object_api.h"
+#include "game/plugin_types.h"
 #include "game/rw_api.h"
 
 namespace model {

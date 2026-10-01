@@ -938,6 +938,9 @@
     <ClInclude Include="game\plant_addresses.h">
       <Filter>game</Filter>
     </ClInclude>
+    <ClInclude Include="game\plugin_types.h">
+      <Filter>game</Filter>
+    </ClInclude>
     <ClInclude Include="game\rw_api.h">
       <Filter>game</Filter>
     </ClInclude>

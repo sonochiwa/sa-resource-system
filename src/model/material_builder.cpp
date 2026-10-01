@@ -2,6 +2,7 @@
 
 #include "core/log.h"
 #include "game/game_api.h"
+#include "game/plugin_types.h"
 #include "game/rw_api.h"
 #include "model/colour_space.h"
 #include "render/material_table.h"

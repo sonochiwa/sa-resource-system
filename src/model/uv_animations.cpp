@@ -3,6 +3,7 @@
 #include "core/json.h"
 #include "core/log.h"
 #include "game/object_api.h"
+#include "game/plugin_types.h"
 #include "game/rw_api.h"
 
 #include <algorithm>
@@ -20,8 +21,6 @@ constexpr uint32_t kParamKeyFrames = 0x1C1;
 constexpr size_t kNameSize = 32;
 constexpr size_t kChannelMapSize = 8;
 constexpr size_t kKeyValues = 6;
-// rpMATFXEFFECTUVTRANSFORM.
-constexpr int32_t kMatFxUvTransform = 5;
 
 template <typename T>
 void Append(std::vector<uint8_t>& out, const T& value) {
@@ -113,7 +112,7 @@ bool AttachUvAnimations(const UvAnimationSlots& slots, game::RpMaterial* target)
     // The dual texture effect with the UV transform was set up with the
     // material (model/material_builder.cpp).
     if (attached && game::RpMatFXMaterialGetEffects(target) != game::kMatFxDualUvTransform) {
-        game::RpMatFXMaterialSetEffects(target, kMatFxUvTransform);
+        game::RpMatFXMaterialSetEffects(target, game::kMatFxUvTransform);
     }
     return attached;
 }

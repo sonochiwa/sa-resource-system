@@ -4,6 +4,7 @@
 #include "game/addresses.h"
 #include "game/debug_addresses.h"
 #include "game/game_api.h"
+#include "game/plugin_types.h"
 #include "game/rw_api.h"
 
 #include <windows.h>

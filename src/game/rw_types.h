@@ -282,15 +282,6 @@ constexpr uint32_t kGeometryModulateMaterialColor = 0x40;
 constexpr uint32_t kGeometryTextured2 = 0x80;
 // rpGEOMETRYLOCKALL.
 constexpr int32_t kGeometryLockAll = 0xFFF;
-// rpMATFXEFFECTBUMPMAP, ENVMAP, BUMPENVMAP, DUAL and DUALUVTRANSFORM.
-constexpr int32_t kMatFxBumpMap = 1;
-constexpr int32_t kMatFxEnvMap = 2;
-constexpr int32_t kMatFxBumpEnvMap = 3;
-constexpr int32_t kMatFxDual = 4;
-constexpr int32_t kMatFxDualUvTransform = 6;
-// RpSkinType rpSKINTYPEGENERIC and rpSKINTYPEMATFX.
-constexpr int32_t kSkinTypeGeneric = 1;
-constexpr int32_t kSkinTypeMatFx = 2;
 
 // RwTextureFilterMode and RwTextureAddressMode, packed into filterAddressing
 // as filter | addressU << 8 | addressV << 12.
@@ -304,11 +295,9 @@ constexpr uint32_t kAddressWrap = 1;
 constexpr uint32_t kAddressMirror = 2;
 constexpr uint32_t kAddressClamp = 3;
 
-// rwSTREAMMEMORY, rwSTREAMREAD and the chunk IDs the plugin walks.
+// rwSTREAMMEMORY, rwSTREAMREAD and the clump chunk ID the plugin looks for.
 constexpr int32_t kStreamMemory = 3;
 constexpr int32_t kStreamRead = 1;
-constexpr uint32_t kChunkExtension = 0x03;
 constexpr uint32_t kChunkClump = 0x10;
-constexpr uint32_t kChunkCollisionPlugin = 0x253F2FA;
 
 }  // namespace game

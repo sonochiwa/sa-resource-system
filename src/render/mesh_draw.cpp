@@ -2,6 +2,7 @@
 
 #include "game/game_api.h"
 #include "game/render_api.h"
+#include "game/plugin_types.h"
 #include "game/rw_api.h"
 #include "render/geometry_table.h"
 #include "render/material_table.h"

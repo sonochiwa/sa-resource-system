@@ -426,6 +426,7 @@
     <ClInclude Include="game\upgrade_addresses.h" />
     <ClInclude Include="game\upgrade_test_addresses.h" />
     <ClInclude Include="game\plant_addresses.h" />
+    <ClInclude Include="game\plugin_types.h" />
     <ClInclude Include="game\rw_api.h" />
     <ClInclude Include="game\rw_types.h" />
     <ClInclude Include="game\test_addresses.h" />
