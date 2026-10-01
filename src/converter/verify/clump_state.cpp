@@ -126,7 +126,11 @@ void ReadSkin(const cgltf_skin& skin, bool skinned, const cgltf_node* root, Clum
                 matrix.m[k] = inverse[j * 16 + k];
             }
             state.skinned.inverseBinds.push_back(convert::GltfToGta(matrix));
+            state.skinned.inverseBindWords.push_back(JointWords(skin.joints[j]));
         }
+    }
+    if (skin.joints_count > 0) {
+        state.skinned.header = JointHeader(skin.joints[0]);
     }
 }
 
@@ -190,10 +194,16 @@ void BuildClumpReference(const convert::SourceModel& model,
         state.skinned.boneIds.push_back(source.hanim.id);
         state.nodeFrames.push_back(source.name);
     }
+    if (skeleton.hierarchyFrame >= 0) {
+        state.skinned.header =
+            StoredHeader(model.frames[static_cast<size_t>(skeleton.hierarchyFrame)].hanim);
+    }
     for (const convert::SourceGeometry& geometry : model.geometries) {
         for (size_t i = 0; geometry.hasSkin && i < geometry.skin.inverseBindMatrices.size(); ++i) {
             state.skinned.inverseBinds.push_back(
                 convert::GltfToGta(convert::StoredMatrix(geometry.skin.inverseBindMatrices[i])));
+            state.skinned.inverseBindWords.push_back(
+                StoredWords(geometry.skin.inverseBindMatrices[i]));
         }
     }
 }

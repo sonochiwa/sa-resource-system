@@ -84,7 +84,11 @@ public:
         result.name = modelName;
         std::vector<float> inverseBinds;
         for (size_t i = 0; i < skeleton.nodeFrames.size(); ++i) {
-            result.joints.push_back(nodes[static_cast<size_t>(skeleton.nodeFrames[i])]);
+            const size_t frame = static_cast<size_t>(skeleton.nodeFrames[i]);
+            result.joints.push_back(nodes[frame]);
+            document.nodes[static_cast<size_t>(nodes[frame])].extras = JointNodeExtras(
+                model.frames[frame].hanim.id,
+                NodeJointData(model, &skin, skeleton.hierarchyFrame, skeleton.nodeFrames, i));
             const Matrix4 inverse = StoredMatrix(skin.inverseBindMatrices[i]);
             for (double value : inverse.m) {
                 inverseBinds.push_back(static_cast<float>(value));
@@ -175,8 +179,8 @@ bool BuildPedScene(const SourceModel& model, const std::string& modelName,
     const size_t merged = MergeRepeatedBones(geometry.skin);
     if (merged > 0) {
         notes.push_back(std::to_string(merged) +
-                        " vertices list a bone twice; its influences are merged, as the engine "
-                        "sums them");
+                        " vertices list a bone twice; glTF allows one weight per joint, so the "
+                        "two are stored as their sum, which the engine skins with");
     }
     int mesh = -1;
     if (!BuildGeometryMesh(document, materials, geometry, model.atomics[0], modelName, notes, mesh,

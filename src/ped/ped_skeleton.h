@@ -26,8 +26,10 @@ struct SkeletonPlan {
     // Hierarchy node of each skin joint, so JOINTS_0 values become the bone
     // indices of the hierarchy.
     std::vector<uint8_t> boneOfJoint;
-    // Inverse bind matrices by hierarchy node, GTA axes.
+    // Inverse bind matrices by hierarchy node, GTA axes, and their flag and
+    // pad words from the joints' extras.
     std::array<model::Mat4, kStockBoneCount> inverseBinds;
+    std::array<MatrixWords, kStockBoneCount> inverseBindWords{};
     // Joints whose scale or shear the frames drop (format.md 5.2).
     std::vector<model::RigidNode> rigid;
 };

@@ -217,7 +217,8 @@ void CheckNamedClump(const GlbCheck& glb) {
         }
         std::vector<uint8_t> skin;
         if (atomic.skinned &&
-            !ped::SkinStream(mesh, boneOfJoint, plan.inverseBinds, skin, error)) {
+            !ped::SkinStream(mesh, boneOfJoint, plan.inverseBinds, plan.inverseBindWords, skin,
+                             error)) {
             glb.Out().Error(glb.Node(atomic.node), "the loader rejects the skin: " + error,
                             "limit the weights to 4 per vertex and export with skinning on");
         }

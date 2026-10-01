@@ -423,6 +423,21 @@ keys are ignored with a warning. Keys starting with `gltf2_` are Blender's.
 | Named clump, cutscene model | The model's own bone tags, -1 for a frame without tag. |
 | Animation library | The ped bones plus the animation-only bones 9-20, 27-30, 38-40, 100, 101, 5001-5021. |
 
+Joints also keep what the DFF stores beside the matrices glTF holds:
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `inverseBindWords` | [0, 0, 0, 0] | The flag word and the three pad words of the joint's inverse bind matrix (peds, named and skinned clumps). The engine reads the flag word when it inverts the matrix (`RwMatrixInvert` in the bone position table, 0x735360); the pad words hold whatever the exporter left there. |
+| `hierarchyFlags` | 0 | On the skin's first joint: the HAnim hierarchy's flags. |
+| `keyFrameSize` | 36 | On the skin's first joint: the HAnim hierarchy's key frame size. |
+
+- glTF allows one non-zero weight per joint and vertex, so a vertex that
+  lists one bone twice in a DFF is stored with the sum of the two weights,
+  which the engine skins with in the same way (converter note).
+- Clothing items keep neither the words nor the header: the clothes builder
+  skins with the player's matrices (`CClothesBuilder::CreateSkinnedClump`,
+  0x5A69D0), and the converter notes words it drops.
+
 ### 6.4 Material keys
 
 | Key | Values | Meaning |

@@ -18,7 +18,8 @@ bool PlanSkin(const model::MeshData& mesh, const ClumpPlan& plan, std::vector<ui
     for (size_t j = 0; j < plan.inverseBinds.size(); ++j) {
         boneOfJoint.push_back(static_cast<uint8_t>(j));
     }
-    return ped::SkinStream(mesh, boneOfJoint, plan.inverseBinds, skin, error);
+    return ped::SkinStream(mesh, boneOfJoint, plan.inverseBinds, plan.inverseBindWords, skin,
+                           error);
 }
 
 bool PlanAtomic(const model::GltfDocument& document, const ClumpPlan& plan,

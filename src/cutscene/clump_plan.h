@@ -3,11 +3,12 @@
 #include "model/clump_builder.h"
 #include "model/gltf_document.h"
 #include "model/transform.h"
+#include "ped/skin_stream.h"
 
 #include <string>
 #include <vector>
 
-// A clump glb (format.md 6.4, models loaded by name) laid out as the frames,
+// A clump glb (format.md 9.3, models loaded by name) laid out as the frames,
 // HAnim hierarchy and atomics of the DFF it replaces.
 namespace cutscene {
 
@@ -26,8 +27,10 @@ struct ClumpPlan {
     std::vector<AtomicPlan> atomics;
     // The skin whose joints are the HAnim nodes in order, or nullptr.
     const cgltf_skin* skin = nullptr;
-    // Its inverse bind matrices in GTA axes, when a mesh is skinned.
+    // Its inverse bind matrices in GTA axes, when a mesh is skinned, and their
+    // flag and pad words from the joints' extras.
     std::vector<model::Mat4> inverseBinds;
+    std::vector<ped::MatrixWords> inverseBindWords;
 };
 
 // Frames are the root (role root), every node below it apart from effect,

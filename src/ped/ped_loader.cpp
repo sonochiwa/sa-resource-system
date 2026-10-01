@@ -43,7 +43,8 @@ bool PlanPedRecord(const model::GltfDocument& document, const std::string& model
         return false;
     }
     model::WeldVertices(mesh);
-    if (!SkinStream(mesh, plan.boneOfJoint, plan.inverseBinds, atomic.geometry.skin, error)) {
+    if (!SkinStream(mesh, plan.boneOfJoint, plan.inverseBinds, plan.inverseBindWords,
+                    atomic.geometry.skin, error)) {
         return false;
     }
     for (const cgltf_material* material : mesh.materials) {

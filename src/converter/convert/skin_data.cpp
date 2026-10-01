@@ -4,13 +4,6 @@
 
 namespace convert {
 
-namespace {
-
-// rpHANIMSTDKEYFRAMESIZE, the key frame size of every vanilla hierarchy.
-constexpr int32_t kStandardKeyFrameSize = 36;
-
-}
-
 uint32_t DerivedNodeFlags(const std::vector<int>& parents, size_t node) {
     uint32_t flags = 0;
     for (size_t other = node + 1; other < parents.size(); ++other) {
@@ -24,11 +17,6 @@ uint32_t DerivedNodeFlags(const std::vector<int>& parents, size_t node) {
 void NoteHierarchy(const SourceModel& model, int hierarchyFrame,
                    const std::vector<int>& nodeFrames, std::vector<std::string>& notes) {
     const formats::HAnimFrame& hanim = model.frames[static_cast<size_t>(hierarchyFrame)].hanim;
-    if (hanim.hierarchyFlags != 0 || hanim.keyFrameSize != kStandardKeyFrameSize) {
-        notes.push_back("HAnim hierarchy flags " + std::to_string(hanim.hierarchyFlags) +
-                        " and key frame size " + std::to_string(hanim.keyFrameSize) +
-                        " are not stored; the loader writes 0 and 36");
-    }
     std::vector<int> parents;
     for (int frame : nodeFrames) {
         int parent = -1;
@@ -48,6 +36,21 @@ void NoteHierarchy(const SourceModel& model, int hierarchyFrame,
                             "): index or push/pop flags differ from the ones the loader derives");
         }
     }
+}
+
+JointData NodeJointData(const SourceModel& model, const formats::Skin* skin, int hierarchyFrame,
+                        const std::vector<int>& nodeFrames, size_t node) {
+    JointData data;
+    if (skin != nullptr && node < skin->inverseBindMatrices.size()) {
+        const std::array<uint32_t, 16>& words = skin->inverseBindMatrices[node];
+        data.inverseBindWords = {words[3], words[7], words[11], words[15]};
+    }
+    if (nodeFrames[node] == hierarchyFrame) {
+        const formats::HAnimFrame& hanim = model.frames[static_cast<size_t>(hierarchyFrame)].hanim;
+        data.hierarchyFlags = hanim.hierarchyFlags;
+        data.keyFrameSize = hanim.keyFrameSize;
+    }
+    return data;
 }
 
 size_t MergeRepeatedBones(formats::Skin& skin) {

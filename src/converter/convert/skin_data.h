@@ -1,6 +1,7 @@
 #pragma once
 
 #include "converter/convert/dff_model.h"
+#include "converter/convert/skeleton_extras.h"
 #include "converter/convert/transform.h"
 
 #include <array>
@@ -18,15 +19,20 @@ namespace convert {
 // parent, pop when no node has it as parent.
 uint32_t DerivedNodeFlags(const std::vector<int>& parents, size_t node);
 
-// Notes what the loader rebuilds instead of reading: hierarchy flags and key
-// frame size other than 0 and 36, node indices and push/pop flags other than
-// the derived ones.
+// Notes what the loader rebuilds instead of reading: node indices and
+// push/pop flags other than the derived ones.
 void NoteHierarchy(const SourceModel& model, int hierarchyFrame,
                    const std::vector<int>& nodeFrames, std::vector<std::string>& notes);
 
-// Merges influences that name one bone twice into the first of them; the
-// engine sums them anyway, and Blender keeps only one of them. Returns the
-// number of vertices changed.
+// The joint data of HAnim node `node`: the flag and pad words of its inverse
+// bind matrix in `skin` (zeros without a skin) and, when its frame carries
+// the hierarchy, the hierarchy's flags and key frame size.
+JointData NodeJointData(const SourceModel& model, const formats::Skin* skin, int hierarchyFrame,
+                        const std::vector<int>& nodeFrames, size_t node);
+
+// Merges influences that name one bone twice into the first of them, since
+// glTF allows one non-zero weight per joint and vertex; the engine sums
+// them, so the sum skins the same. Returns the number of vertices changed.
 size_t MergeRepeatedBones(formats::Skin& skin);
 
 // The glTF form of a stored RwMatrix: right, up, at and position columns.

@@ -143,8 +143,16 @@ public:
         }
         gltf::Skin skin;
         skin.name = modelName;
-        for (int frame : skeleton.nodeFrames) {
-            skin.joints.push_back(nodes[static_cast<size_t>(frame)]);
+        const formats::Skin* stored = nullptr;
+        for (const SourceGeometry& geometry : model.geometries) {
+            stored = geometry.hasSkin ? &geometry.skin : stored;
+        }
+        for (size_t node = 0; node < skeleton.nodeFrames.size(); ++node) {
+            const size_t frame = static_cast<size_t>(skeleton.nodeFrames[node]);
+            skin.joints.push_back(nodes[frame]);
+            document.nodes[static_cast<size_t>(nodes[frame])].extras = JointNodeExtras(
+                model.frames[frame].hanim.id,
+                NodeJointData(model, stored, skeleton.hierarchyFrame, skeleton.nodeFrames, node));
         }
         for (const SourceGeometry& geometry : model.geometries) {
             if (!geometry.hasSkin) {
@@ -174,8 +182,9 @@ public:
                 const size_t merged = MergeRepeatedBones(geometry.skin);
                 if (merged > 0) {
                     notes.push_back(std::to_string(merged) +
-                                    " vertices list a bone twice; its influences are merged, as "
-                                    "the engine sums them");
+                                    " vertices list a bone twice; glTF allows one weight per "
+                                    "joint, so the two are stored as their sum, which the "
+                                    "engine skins with");
                 }
             }
             int mesh = -1;

@@ -7,6 +7,7 @@
 
 #include <array>
 #include <cstdint>
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -112,12 +113,44 @@ void TestTwoTopJoints() {
           "a second joint below the clump root is rejected");
 }
 
+uint32_t WordAt(const std::vector<uint8_t>& stream, size_t offset) {
+    uint32_t word = 0;
+    std::memcpy(&word, stream.data() + offset, sizeof(word));
+    return word;
+}
+
+// format.md 6.3: the hierarchy header and the matrices' flag and pad words
+// reach the plugin streams as stored.
+void TestStoredWords() {
+    const std::vector<uint8_t> hanim = ped::HAnimStream(1, {{1, 3}}, {7, 40});
+    Check(hanim.size() == 32 && WordAt(hanim, 12) == 7 && WordAt(hanim, 16) == 40,
+          "the hierarchy flags and key frame size are written as given");
+    model::MeshData mesh;
+    mesh.positions = {{0, 0, 0}};
+    mesh.joints = {{0, 0, 0, 0}};
+    mesh.weights = {{1, 0, 0, 0}};
+    std::vector<uint8_t> skin;
+    std::string error;
+    const ped::MatrixWords words = {3, 0x6E0072, 0x5C5C0000, 0xFFFFFFFF};
+    const std::vector<model::Mat4> matrices = {model::Identity()};
+    const bool written = ped::SkinStream(mesh, {0}, matrices, std::vector<ped::MatrixWords>{words},
+                                         skin, error);
+    // Header 4, one used bone, 4 indices and 16 bytes of weights, then the
+    // matrix: right, flags, up, pad1, at, pad2, pos, pad3.
+    const size_t matrix = 4 + 1 + 4 + 16;
+    Check(written && WordAt(skin, matrix + 12) == words[0] &&
+              WordAt(skin, matrix + 28) == words[1] && WordAt(skin, matrix + 44) == words[2] &&
+              WordAt(skin, matrix + 60) == words[3],
+          "the inverse bind matrix keeps its flag and pad words: " + error);
+}
+
 }  // namespace
 
 void RunPedTests() {
     TestStockTree();
     TestSwappedSpine();
     TestTwoTopJoints();
+    TestStoredWords();
 }
 
 }  // namespace tests

@@ -158,6 +158,14 @@ NodeExtras ParseNodeExtras(const char* json) {
     extras.dummy = gtasa->StringOr("dummy", "");
     extras.upgradeSlot = gtasa->StringOr("upgradeSlot", "");
     extras.boneId = static_cast<int>(gtasa->NumberOr("boneId", -1.0));
+    const core::JsonValue* words = gtasa->Find("inverseBindWords");
+    if (words && words->IsArray() && words->Items().size() == extras.inverseBindWords.size()) {
+        for (size_t w = 0; w < extras.inverseBindWords.size(); ++w) {
+            extras.inverseBindWords[w] = static_cast<uint32_t>(words->Items()[w].AsNumber(0.0));
+        }
+    }
+    extras.hierarchyFlags = static_cast<uint32_t>(gtasa->NumberOr("hierarchyFlags", 0.0));
+    extras.keyFrameSize = static_cast<int32_t>(gtasa->NumberOr("keyFrameSize", 36.0));
     extras.bodyShape = gtasa->StringOr("bodyShape", "");
     extras.formatVersion = static_cast<int>(gtasa->NumberOr("formatVersion", 0.0));
     extras.effect = gtasa->Find("effect") != nullptr;

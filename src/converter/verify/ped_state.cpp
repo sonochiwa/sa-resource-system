@@ -212,18 +212,63 @@ void ReadInverseBinds(const cgltf_skin& skin, const std::vector<int32_t>& boneId
     for (const convert::StockBone& bone : convert::kStockBones) {
         state.boneIds.push_back(bone.boneId);
         convert::Matrix4 matrix;
+        ped::MatrixWords words{};
         for (size_t j = 0; j < boneIds.size(); ++j) {
-            if (boneIds[j] != bone.boneId || inverse.size() < (j + 1) * 16) {
+            if (boneIds[j] != bone.boneId) {
                 continue;
             }
-            for (size_t k = 0; k < 16; ++k) {
+            words = JointWords(skin.joints[j]);
+            for (size_t k = 0; k < 16 && inverse.size() >= (j + 1) * 16; ++k) {
                 matrix.m[k] = inverse[j * 16 + k];
             }
         }
         state.inverseBinds.push_back(convert::GltfToGta(matrix));
+        state.inverseBindWords.push_back(words);
     }
 }
 
+// The header the loader writes: from the joint whose frame carries the
+// hierarchy, the first node's.
+void ReadHeader(const cgltf_skin& skin, const std::vector<int32_t>& boneIds, PedState& state) {
+    for (size_t j = 0; j < boneIds.size() && !state.hierarchy.empty(); ++j) {
+        if (boneIds[j] == state.hierarchy.front().boneId) {
+            state.header = JointHeader(skin.joints[j]);
+        }
+    }
+}
+
+}
+
+ped::MatrixWords JointWords(const cgltf_node* joint) {
+    JsonValue storage;
+    const JsonValue* gtasa = ReadGtasaExtras(joint->extras, storage);
+    const JsonValue* words = gtasa != nullptr ? gtasa->Find("inverseBindWords") : nullptr;
+    ped::MatrixWords result{};
+    for (size_t w = 0; words != nullptr && words->items.size() == result.size() &&
+                       w < result.size();
+         ++w) {
+        result[w] = static_cast<uint32_t>(words->items[w].number);
+    }
+    return result;
+}
+
+ped::HAnimHeader JointHeader(const cgltf_node* joint) {
+    JsonValue storage;
+    const JsonValue* gtasa = ReadGtasaExtras(joint->extras, storage);
+    ped::HAnimHeader header;
+    if (gtasa != nullptr) {
+        header.flags = static_cast<uint32_t>(gtasa->NumberOr("hierarchyFlags", 0));
+        header.keyFrameSize = static_cast<int32_t>(gtasa->NumberOr("keyFrameSize", 36));
+    }
+    return header;
+}
+
+ped::MatrixWords StoredWords(const std::array<uint32_t, 16>& matrix) {
+    return {matrix[3], matrix[7], matrix[11], matrix[15]};
+}
+
+ped::HAnimHeader StoredHeader(const formats::HAnimFrame& hanim) {
+    return {hanim.hierarchyFlags, hanim.keyFrameSize};
 }
 
 void BuildPedReference(const convert::SourceModel& model,
@@ -231,8 +276,10 @@ void BuildPedReference(const convert::SourceModel& model,
                        const convert::TextureDictionary& modelTextures, PedState& state,
                        std::vector<std::string>& explanations) {
     AddReferenceFrames(model, state, explanations);
-    const std::vector<formats::HAnimNode>& nodes =
-        model.frames[static_cast<size_t>(skeleton.hierarchyFrame)].hanim.nodes;
+    const formats::HAnimFrame& hanim =
+        model.frames[static_cast<size_t>(skeleton.hierarchyFrame)].hanim;
+    const std::vector<formats::HAnimNode>& nodes = hanim.nodes;
+    state.header = StoredHeader(hanim);
     std::vector<int> stockOf;
     for (const formats::HAnimNode& node : nodes) {
         stockOf.push_back(convert::StockBoneIndex(node.id));
@@ -251,6 +298,7 @@ void BuildPedReference(const convert::SourceModel& model,
         for (size_t i = 0; i < nodes.size() && i < skin.inverseBindMatrices.size(); ++i) {
             if (nodes[i].id == bone.boneId) {
                 state.inverseBinds.push_back(StoredInverseBind(skin.inverseBindMatrices[i]));
+                state.inverseBindWords.push_back(StoredWords(skin.inverseBindMatrices[i]));
             }
         }
     }
@@ -272,6 +320,7 @@ bool BuildPedGlbState(const gltf::LoadedGlb& glb, const std::filesystem::path& g
     if (!ReadHierarchy(root, skin, boneIds, state, hierarchyError)) {
         problems.push_back("the loader rejects the skeleton: " + hierarchyError);
     }
+    ReadHeader(skin, boneIds, state);
     std::set<const cgltf_node*> frames = {root};
     frames.insert(skin.joints, skin.joints + skin.joints_count);
     const cgltf_node* atomicFrame = FrameAncestor(meshNode, frames);

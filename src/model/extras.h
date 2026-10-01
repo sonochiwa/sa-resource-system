@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -20,6 +21,12 @@ struct NodeExtras {
     std::string upgradeSlot;
     // Joints: the stock bone tag (format.md 6.1), -1 when absent.
     int boneId = -1;
+    // Joints (format.md 6.3): the flag and pad words of the joint's inverse
+    // bind matrix, and on the joint that carries the HAnim hierarchy its flags
+    // and key frame size.
+    std::array<uint32_t, 4> inverseBindWords{};
+    uint32_t hierarchyFlags = 0;
+    int32_t keyFrameSize = 36;
     // Clothing mesh nodes: normal, fat or ripped (format.md 6.2).
     std::string bodyShape;
     // Root node only.

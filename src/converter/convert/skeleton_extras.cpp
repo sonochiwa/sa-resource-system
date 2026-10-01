@@ -34,10 +34,28 @@ std::string FloatKeysRootExtras() {
 }
 
 std::string JointNodeExtras(int32_t boneId) {
+    return JointNodeExtras(boneId, JointData{});
+}
+
+std::string JointNodeExtras(int32_t boneId, const JointData& data) {
+    const JointData defaults;
     JsonWriter json(true);
     json.BeginObject();
     json.BeginObjectField("gtasa");
     json.IntField("boneId", boneId);
+    if (data.inverseBindWords != defaults.inverseBindWords) {
+        json.BeginArrayField("inverseBindWords");
+        for (uint32_t word : data.inverseBindWords) {
+            json.UInt(word);
+        }
+        json.EndArray();
+    }
+    if (data.hierarchyFlags != defaults.hierarchyFlags) {
+        json.UIntField("hierarchyFlags", data.hierarchyFlags);
+    }
+    if (data.keyFrameSize != defaults.keyFrameSize) {
+        json.IntField("keyFrameSize", data.keyFrameSize);
+    }
     json.EndObject();
     json.EndObject();
     return json.Text();

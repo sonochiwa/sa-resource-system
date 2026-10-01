@@ -192,9 +192,13 @@ void CompareSkins(const PedState& reference, const PedState& converted, CompareR
                                          std::to_string(drift));
         }
     }
+    if (reference.inverseBindWords != converted.inverseBindWords) {
+        report.differences.push_back("skin: the flag and pad words of the inverse bind matrices "
+                                     "differ");
+    }
     report.summary.push_back("skin: " + std::to_string(reference.boneIds.size()) +
                              " bones in stock order, inverse bind matrices within " +
-                             std::to_string(worst));
+                             std::to_string(worst) + ", their flag and pad words exact");
 }
 
 std::string NodeText(const ped::HAnimNode& node) {
@@ -206,6 +210,14 @@ std::string NodeText(const ped::HAnimNode& node) {
 void CompareHierarchies(const PedState& reference, const PedState& converted,
                         CompareReport& report) {
     const size_t differences = report.differences.size();
+    if (reference.header.flags != converted.header.flags ||
+        reference.header.keyFrameSize != converted.header.keyFrameSize) {
+        report.differences.push_back(
+            "hierarchy flags " + std::to_string(reference.header.flags) + " and key frame size " +
+            std::to_string(reference.header.keyFrameSize) + " become " +
+            std::to_string(converted.header.flags) + " and " +
+            std::to_string(converted.header.keyFrameSize));
+    }
     const size_t count = std::max(reference.hierarchy.size(), converted.hierarchy.size());
     for (size_t i = 0; i < count; ++i) {
         const bool inLeft = i < reference.hierarchy.size();
@@ -221,7 +233,7 @@ void CompareHierarchies(const PedState& reference, const PedState& converted,
     }
     if (report.differences.size() == differences) {
         report.summary.push_back("hierarchy: " + std::to_string(count) +
-                                 " nodes, order and push/pop flags");
+                                 " nodes, order and push/pop flags, header");
     }
 }
 

@@ -23,12 +23,26 @@ namespace verify {
 struct PedState {
     // The clump root is the frame with the empty name.
     ModelState model;
-    // HAnim nodes with their push and pop flags, in hierarchy order.
+    // HAnim nodes with their push and pop flags, in hierarchy order, and the
+    // hierarchy's flags and key frame size.
     std::vector<ped::HAnimNode> hierarchy;
-    // Bone IDs in stock order and their inverse bind matrices (GTA axes).
+    ped::HAnimHeader header;
+    // Bone IDs in stock order and their inverse bind matrices (GTA axes)
+    // with the matrices' flag and pad words.
     std::vector<int32_t> boneIds;
     std::vector<convert::Matrix4> inverseBinds;
+    std::vector<ped::MatrixWords> inverseBindWords;
 };
+
+// The flag and pad words and the hierarchy header a joint's extras.gtasa
+// give the loader (format.md 6.3); the defaults for a node without them.
+ped::MatrixWords JointWords(const cgltf_node* joint);
+ped::HAnimHeader JointHeader(const cgltf_node* joint);
+
+// The same from the DFF: the words of a stored RwMatrix and the header of
+// the frame that carries the hierarchy.
+ped::MatrixWords StoredWords(const std::array<uint32_t, 16>& matrix);
+ped::HAnimHeader StoredHeader(const formats::HAnimFrame& hanim);
 
 // The vanilla ped. Explanations list what the loader writes differently:
 // joint names other than the stock ones.

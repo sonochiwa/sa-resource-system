@@ -40,7 +40,10 @@ game::RpGeometry* BuildGeometry(const ClothesPlan& plan, const model::MeshData& 
         nodes[i] = static_cast<uint8_t>(i);
     }
     std::vector<uint8_t> skin;
-    if (!ped::SkinStream(mesh, nodes, plan.skeleton.inverseBinds, skin, error)) {
+    // CClothesBuilder::CreateSkinnedClump (0x5A69D0) skins with the player's
+    // matrices, so the item's flag and pad words reach nothing.
+    if (!ped::SkinStream(mesh, nodes, plan.skeleton.inverseBinds, std::vector<ped::MatrixWords>(),
+                         skin, error)) {
         return nullptr;
     }
     game::RpGeometry* geometry = model::CreateGeometry(mesh, plan.materials, error);
@@ -86,9 +89,8 @@ game::RpClump* BuildClothesClump(const ClothesPlan& plan, std::string& error) {
             model::FrameSpec frame{node == 0 ? kFrameNames[shape] : joint.name,
                                    joint.parent < 0 ? clumpRoot : first + joint.parent,
                                    joint.local};
-            frame.hanim = ped::HAnimStream(joint.boneId, node == 0
-                                                             ? hierarchy
-                                                             : std::vector<ped::HAnimNode>());
+            frame.hanim = ped::HAnimStream(
+                joint.boneId, node == 0 ? hierarchy : std::vector<ped::HAnimNode>(), {});
             frames.push_back(std::move(frame));
         }
         model::AtomicSpec atomic = {first, geometry, plan.matFx};

@@ -22,21 +22,37 @@ struct HAnimNode {
     uint32_t flags;
 };
 
+// The hierarchy flags and key frame size of a node table (format.md 6.3).
+struct HAnimHeader {
+    uint32_t flags = 0;
+    // rpHANIMSTDKEYFRAMESIZE.
+    int32_t keyFrameSize = 36;
+};
+
+// The flag word and the three pad words of an RwMatrix as a DFF stores them
+// (format.md 6.3); RwMatrixInvert reads the flag word.
+using MatrixWords = std::array<uint32_t, 4>;
+
 // HAnim PLG of a frame: its bone ID, and on the frame that carries the
-// hierarchy the node table (hierarchy flags 0, standard key frame size).
-std::vector<uint8_t> HAnimStream(int32_t boneId, const std::vector<HAnimNode>& nodes);
+// hierarchy the header and the node table.
+std::vector<uint8_t> HAnimStream(int32_t boneId, const std::vector<HAnimNode>& nodes,
+                                 const HAnimHeader& header);
 
 // Skin PLG of a geometry: the bones in hierarchy order, the used bones and the
 // most influences per vertex as the vanilla files store them (every bone and
 // count with a non-zero weight), the vertices' bone indices through
-// boneOfJoint and weights, and the inverse bind matrices; no split data.
+// boneOfJoint and weights, and the inverse bind matrices with their words;
+// no split data.
 bool SkinStream(const model::MeshData& mesh, const std::vector<uint8_t>& boneOfJoint,
                 const std::array<model::Mat4, kStockBoneCount>& inverseBinds,
+                const std::array<MatrixWords, kStockBoneCount>& words,
                 std::vector<uint8_t>& stream, std::string& error);
 
-// The same for any bone count: one bone per inverse bind matrix (at most 255).
+// The same for any bone count: one bone per inverse bind matrix (at most
+// 255); `words` holds one entry per matrix, or none for zeros.
 bool SkinStream(const model::MeshData& mesh, const std::vector<uint8_t>& boneOfJoint,
-                const std::vector<model::Mat4>& inverseBinds, std::vector<uint8_t>& stream,
+                const std::vector<model::Mat4>& inverseBinds,
+                const std::vector<MatrixWords>& words, std::vector<uint8_t>& stream,
                 std::string& error);
 
 }  // namespace ped

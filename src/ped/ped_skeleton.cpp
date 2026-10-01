@@ -140,9 +140,10 @@ void AddFrames(const model::GltfDocument& document, const Joints& joints,
             kStockBones[bone].name, parent < 0 ? 0 : frameOfBone[static_cast<size_t>(parent)],
             model::RigidFrame(joints.nodes[bone], local, model::RigidReason::kJoint, plan.rigid)};
         const int32_t boneId = kStockBones[bone].boneId;
-        frame.hanim = HAnimStream(boneId, boneId == hierarchy.front().boneId
-                                              ? hierarchy
-                                              : std::vector<HAnimNode>());
+        const model::NodeExtras& extras = document.Node(joints.nodes[bone]);
+        frame.hanim = HAnimStream(
+            boneId, boneId == hierarchy.front().boneId ? hierarchy : std::vector<HAnimNode>(),
+            {extras.hierarchyFlags, extras.keyFrameSize});
         frameOfBone[bone] = static_cast<int>(plan.frames.size());
         plan.frames.push_back(std::move(frame));
     }
@@ -151,8 +152,9 @@ void AddFrames(const model::GltfDocument& document, const Joints& joints,
 }
 
 // Renumbers the skin joints and their inverse bind matrices into node order.
-void MapSkin(const cgltf_skin& skin, const std::vector<int>& stockOfJoint,
-             const std::vector<HAnimNode>& hierarchy, SkeletonPlan& plan) {
+void MapSkin(const model::GltfDocument& document, const cgltf_skin& skin,
+             const std::vector<int>& stockOfJoint, const std::vector<HAnimNode>& hierarchy,
+             SkeletonPlan& plan) {
     for (cgltf_size j = 0; j < skin.joints_count; ++j) {
         const int32_t boneId = kStockBones[static_cast<size_t>(stockOfJoint[j])].boneId;
         size_t node = 0;
@@ -165,6 +167,7 @@ void MapSkin(const cgltf_skin& skin, const std::vector<int>& stockOfJoint,
         }
         plan.boneOfJoint.push_back(static_cast<uint8_t>(node));
         plan.inverseBinds[node] = model::GltfToGta(matrix);
+        plan.inverseBindWords[node] = document.Node(skin.joints[j]).inverseBindWords;
     }
 }
 
@@ -222,7 +225,7 @@ bool PlanSkeleton(const model::GltfDocument& document, const std::string& modelN
     }
     LogStockParents(joints, modelName);
     AddFrames(document, joints, hierarchy, plan);
-    MapSkin(*plan.meshNode->skin, stockOfJoint, hierarchy, plan);
+    MapSkin(document, *plan.meshNode->skin, stockOfJoint, hierarchy, plan);
     return true;
 }
 

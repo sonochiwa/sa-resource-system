@@ -105,8 +105,8 @@ void CheckClothingPipeline(const GlbCheck& glb) {
     }
     for (size_t shape = 0; shape < clothes::kShapeCount; ++shape) {
         std::vector<uint8_t> skin;
-        if (!ped::SkinStream(plan.meshes[shape], nodes, plan.skeleton.inverseBinds, skin,
-                             error)) {
+        if (!ped::SkinStream(plan.meshes[shape], nodes, plan.skeleton.inverseBinds,
+                             std::vector<ped::MatrixWords>(), skin, error)) {
             glb.Out().Error(glb.File(), std::string(clothes::kShapeNames[shape]) +
                                             ": the loader rejects the skin: " + error,
                             "limit the weights to 4 per vertex and export with skinning on");
@@ -143,7 +143,8 @@ void CheckPedPipeline(const GlbCheck& glb) {
                         std::to_string(mesh.positions.size()) +
                             " vertices; a geometry holds at most 65535",
                         "reduce the vertex count");
-    } else if (!ped::SkinStream(mesh, plan.boneOfJoint, plan.inverseBinds, skin, error)) {
+    } else if (!ped::SkinStream(mesh, plan.boneOfJoint, plan.inverseBinds, plan.inverseBindWords,
+                                skin, error)) {
         glb.Out().Error(glb.Node(plan.meshNode), "the loader rejects the skin: " + error,
                         "limit the weights to 4 per vertex and export with skinning on");
     }

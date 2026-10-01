@@ -214,10 +214,11 @@ private:
                     std::find(plan_.skin->joints, plan_.skin->joints + plan_.skin->joints_count,
                               node) -
                     plan_.skin->joints);
-                frame.hanim = ped::HAnimStream(extras.boneId,
-                                               joint == 0 ? nodes_ : std::vector<ped::HAnimNode>());
+                frame.hanim = ped::HAnimStream(
+                    extras.boneId, joint == 0 ? nodes_ : std::vector<ped::HAnimNode>(),
+                    {extras.hierarchyFlags, extras.keyFrameSize});
             } else if (node != root_ && extras.boneId >= 0) {
-                frame.hanim = ped::HAnimStream(extras.boneId, {});
+                frame.hanim = ped::HAnimStream(extras.boneId, {}, {});
             }
             frameOf_[node] = static_cast<int>(plan_.frames.size());
             plan_.frames.push_back(std::move(frame));
@@ -256,6 +257,7 @@ private:
                 cgltf_accessor_read_float(skin->inverse_bind_matrices, j, matrix.m, 16);
             }
             plan_.inverseBinds.push_back(model::GltfToGta(matrix));
+            plan_.inverseBindWords.push_back(document_.Node(skin->joints[j]).inverseBindWords);
         }
     }
 

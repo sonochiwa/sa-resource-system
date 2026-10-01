@@ -7,9 +7,8 @@
 namespace ped {
 namespace {
 
-// Version word of the HAnim PLG and rpHANIMSTDKEYFRAMESIZE.
+// Version word of the HAnim PLG.
 constexpr int32_t kHAnimVersion = 0x100;
-constexpr int32_t kStandardKeyFrameSize = 36;
 constexpr size_t kInfluences = 4;
 
 template <typename T>
@@ -18,27 +17,28 @@ void Append(std::vector<uint8_t>& stream, const T& value) {
     stream.insert(stream.end(), bytes, bytes + sizeof(T));
 }
 
-// An RwMatrix as stored: right, flags, up, pad, at, pad, pos, pad; the flag
-// and pad words are 0 (vanilla pads hold leftover bytes the engine never reads).
-void AppendMatrix(std::vector<uint8_t>& stream, const model::Mat4& matrix) {
+// An RwMatrix as stored: right, flags, up, pad1, at, pad2, pos, pad3.
+void AppendMatrix(std::vector<uint8_t>& stream, const model::Mat4& matrix,
+                  const MatrixWords& words) {
     for (int column = 0; column < 4; ++column) {
         for (int row = 0; row < 3; ++row) {
             Append(stream, matrix.m[column * 4 + row]);
         }
-        Append(stream, uint32_t{0});
+        Append(stream, words[static_cast<size_t>(column)]);
     }
 }
 
 }  // namespace
 
-std::vector<uint8_t> HAnimStream(int32_t boneId, const std::vector<HAnimNode>& nodes) {
+std::vector<uint8_t> HAnimStream(int32_t boneId, const std::vector<HAnimNode>& nodes,
+                                 const HAnimHeader& header) {
     std::vector<uint8_t> stream;
     Append(stream, kHAnimVersion);
     Append(stream, boneId);
     Append(stream, static_cast<int32_t>(nodes.size()));
     if (!nodes.empty()) {
-        Append(stream, uint32_t{0});
-        Append(stream, kStandardKeyFrameSize);
+        Append(stream, header.flags);
+        Append(stream, header.keyFrameSize);
         for (size_t i = 0; i < nodes.size(); ++i) {
             Append(stream, nodes[i].boneId);
             Append(stream, static_cast<int32_t>(i));
@@ -50,17 +50,24 @@ std::vector<uint8_t> HAnimStream(int32_t boneId, const std::vector<HAnimNode>& n
 
 bool SkinStream(const model::MeshData& mesh, const std::vector<uint8_t>& boneOfJoint,
                 const std::array<model::Mat4, kStockBoneCount>& inverseBinds,
+                const std::array<MatrixWords, kStockBoneCount>& words,
                 std::vector<uint8_t>& stream, std::string& error) {
     return SkinStream(mesh, boneOfJoint,
-                      std::vector<model::Mat4>(inverseBinds.begin(), inverseBinds.end()), stream,
-                      error);
+                      std::vector<model::Mat4>(inverseBinds.begin(), inverseBinds.end()),
+                      std::vector<MatrixWords>(words.begin(), words.end()), stream, error);
 }
 
 bool SkinStream(const model::MeshData& mesh, const std::vector<uint8_t>& boneOfJoint,
-                const std::vector<model::Mat4>& inverseBinds, std::vector<uint8_t>& stream,
+                const std::vector<model::Mat4>& inverseBinds,
+                const std::vector<MatrixWords>& words, std::vector<uint8_t>& stream,
                 std::string& error) {
     if (inverseBinds.empty() || inverseBinds.size() > UINT8_MAX) {
         error = "the skin has " + std::to_string(inverseBinds.size()) + " bones";
+        return false;
+    }
+    if (!words.empty() && words.size() != inverseBinds.size()) {
+        error = "the skin has " + std::to_string(words.size()) + " matrix word sets for " +
+                std::to_string(inverseBinds.size()) + " bones";
         return false;
     }
     if (mesh.joints.size() != mesh.positions.size()) {
@@ -98,8 +105,8 @@ bool SkinStream(const model::MeshData& mesh, const std::vector<uint8_t>& boneOfJ
             Append(stream, weight);
         }
     }
-    for (const model::Mat4& matrix : inverseBinds) {
-        AppendMatrix(stream, matrix);
+    for (size_t b = 0; b < inverseBinds.size(); ++b) {
+        AppendMatrix(stream, inverseBinds[b], words.empty() ? MatrixWords{} : words[b]);
     }
     // Bone limit, mesh count and run-length count of the split data.
     for (int i = 0; i < 3; ++i) {

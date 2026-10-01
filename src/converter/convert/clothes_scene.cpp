@@ -444,6 +444,16 @@ bool BuildClothesScene(const ClothesModel& model, const std::string& item,
         notes.push_back("HAnim hierarchy flags and key frame size are not stored; the loader "
                         "writes 0 and 36");
     }
+    // CClothesBuilder::CreateSkinnedClump (0x5A69D0) skins with the player's
+    // inverse bind matrices, so the item's are never read.
+    for (const std::array<uint32_t, 16>& words :
+         normal.geometries[0].skin.inverseBindMatrices) {
+        if (words[3] != 0 || words[7] != 0 || words[11] != 0 || words[15] != 0) {
+            notes.push_back("inverse bind matrix flag and pad words dropped; the clothes "
+                            "builder skins with the player's matrices");
+            break;
+        }
+    }
     builder.AddNodes(item);
     builder.AddSkin(item);
     return builder.AddMeshes(item, materials, error);
