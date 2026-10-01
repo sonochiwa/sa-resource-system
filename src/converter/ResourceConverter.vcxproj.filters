@@ -775,6 +775,9 @@
     <ClCompile Include="..\registry\glb_facts.cpp">
       <Filter>registry</Filter>
     </ClCompile>
+    <ClCompile Include="..\registry\handling_plan.cpp">
+      <Filter>registry</Filter>
+    </ClCompile>
     <ClCompile Include="..\registry\id_table.cpp">
       <Filter>registry</Filter>
     </ClCompile>
@@ -1468,6 +1471,9 @@
       <Filter>registry</Filter>
     </ClInclude>
     <ClInclude Include="..\registry\glb_facts.h">
+      <Filter>registry</Filter>
+    </ClInclude>
+    <ClInclude Include="..\registry\handling_plan.h">
       <Filter>registry</Filter>
     </ClInclude>
     <ClInclude Include="..\registry\id_table.h">

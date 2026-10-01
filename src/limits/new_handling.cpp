@@ -19,20 +19,6 @@ namespace {
 
 using ConvertFunction = void(__thiscall*)(void*, void*);
 
-// The ID ConvertDataToGameUnits sees while it converts a record without a
-// base line: its bike range (162-174) gives two-wheelers their reverse speed.
-constexpr int32_t kBikeConversionId = game::kFirstBikeHandling;
-// Vanilla vehicle model IDs.
-constexpr int32_t kFirstVehicleModel = 400;
-constexpr int32_t kLastVehicleModel = 611;
-
-struct Assignment {
-    HandlingSet set;
-    bool hasCar = false;
-    // A column group came from the manifest.
-    bool fromManifest = false;
-};
-
 int32_t VanillaHandlingId(const std::string& name) {
     if (name.empty() || name.size() >= game::kHandlingNameSize) {
         return -1;
@@ -80,10 +66,6 @@ int32_t CarDifference(const game::HandlingRecord& a, const game::HandlingRecord&
     return -1;
 }
 
-bool SameCar(const game::HandlingRecord& a, const game::HandlingRecord& b) {
-    return CarDifference(a, b) < 0;
-}
-
 template <typename Record>
 bool SameValues(const Record& a, const Record& b) {
     return std::memcmp(reinterpret_cast<const uint8_t*>(&a) + sizeof(int32_t),
@@ -91,85 +73,48 @@ bool SameValues(const Record& a, const Record& b) {
                        sizeof(Record) - sizeof(int32_t)) == 0;
 }
 
-void Report(const registry::Asset& asset, const char* part, const std::string& error) {
-    core::Log("limits: %s: %s; %s", asset.path.c_str(), error.c_str(),
-              part ? part : "the car line comes from the base line");
-}
-
-// Takes one sub-record from the manifest (converted by `convert` when set)
-// or, when the manifest has none or a broken one, from the base line.
+// One group: the manifest's, converted as cHandlingDataMgr converts a line
+// of the line's ID (convert 0 for groups it does not convert), or the
+// line's record when the manifest leaves the group out. The registry
+// rejected manifests with an incomplete group, so kIncomplete means the file
+// changed since the scan.
 template <typename Record, typename ReadFunction>
-bool TakePart(const registry::Asset& asset, const core::JsonValue& handling, ReadFunction read,
-              const Record* base, uintptr_t convert, int32_t conversionId, Record& out,
-              bool& fromManifest) {
+bool TakeGroup(const core::JsonValue& handling, ReadFunction read, const Record* line,
+               uintptr_t convert, int32_t lineId, Record& out, bool& has) {
     std::string error;
-    const HandlingValues values = read(handling, out, error);
-    if (values == HandlingValues::kComplete) {
-        out.id = conversionId;
+    switch (read(handling, out, error)) {
+    case HandlingValues::kComplete:
+        out.id = lineId;
         if (convert != 0) {
             Convert(convert, &out);
         }
-        fromManifest = fromManifest || !base || !SameValues(out, *base);
+        has = true;
         return true;
-    }
-    if (values == HandlingValues::kIncomplete) {
-        Report(asset, "the base line's values are used", error);
-    }
-    if (base) {
-        out = *base;
+    case HandlingValues::kAbsent:
+        has = line != nullptr;
+        if (line) {
+            out = *line;
+        }
         return true;
+    case HandlingValues::kIncomplete:
+        break;
     }
+    core::Log("limits: %s", error.c_str());
     return false;
 }
 
-int32_t ConversionId(int32_t baseId, const std::string& vehicleType) {
-    if (baseId >= 0) {
-        return baseId;
-    }
-    const bool twoWheeler = vehicleType == "bike" || vehicleType == "bmx" || vehicleType == "quad";
-    return twoWheeler ? kBikeConversionId : 0;
-}
-
-bool Build(const registry::Asset& asset, const core::JsonValue& handling, int32_t baseId,
-           int32_t conversionId, Assignment& result) {
-    const game::HandlingRecord* baseCar = CarHandling(baseId);
-    std::string error;
-    const HandlingValues car = ReadCarHandling(handling, result.set.car, error);
-    if (car == HandlingValues::kComplete) {
-        result.set.car.id = conversionId;
-        Convert(game::kConvertDataToGameUnits.address, &result.set.car);
-        result.fromManifest = !baseCar || !SameCar(result.set.car, *baseCar);
-    } else if (baseCar) {
-        if (car == HandlingValues::kIncomplete) {
-            Report(asset, nullptr, error);
-        }
-        result.set.car = *baseCar;
-    } else {
-        core::Log("limits: %s: %s and there is no base line; it keeps the %s record",
-                  asset.path.c_str(), car == HandlingValues::kAbsent ? "handling has no car columns"
-                                                                     : error.c_str(),
-                  asset.handlingName.c_str());
-        return false;
-    }
-    result.set.hasBike =
-        TakePart(asset, handling, ReadBikeHandling, BikeHandling(baseId),
-                 game::kConvertBikeDataToGameUnits.address, conversionId, result.set.bike,
-                 result.fromManifest);
-    result.set.hasFlying = TakePart(asset, handling, ReadFlyingHandling, FlyingHandling(baseId),
-                                    0, conversionId, result.set.flying, result.fromManifest);
-    result.set.hasBoat = TakePart(asset, handling, ReadBoatHandling, BoatHandling(baseId), 0,
-                                  conversionId, result.set.boat, result.fromManifest);
-    return true;
-}
-
-// The base line: legacyName when it names a handling.cfg line, else the
-// line the basedOn parent uses.
-int32_t BaseLine(const registry::Asset& asset, const core::JsonValue& handling) {
-    const int32_t named = VanillaHandlingId(handling.StringOr("legacyName", ""));
-    if (named >= 0 || asset.parentId < 0) {
-        return named;
-    }
-    return ModelHandlingId(asset.parentId);
+// The records of a vehicle: its manifest's groups over the line its IDE
+// column names (format.md 7.7).
+bool Build(const core::JsonValue& handling, int32_t lineId, HandlingSet& set) {
+    bool hasCar = false;
+    return TakeGroup(handling, ReadCarHandling, CarHandling(lineId),
+                     game::kConvertDataToGameUnits.address, lineId, set.car, hasCar) &&
+           TakeGroup(handling, ReadBikeHandling, BikeHandling(lineId),
+                     game::kConvertBikeDataToGameUnits.address, lineId, set.bike, set.hasBike) &&
+           TakeGroup(handling, ReadFlyingHandling, FlyingHandling(lineId), 0, lineId, set.flying,
+                     set.hasFlying) &&
+           TakeGroup(handling, ReadBoatHandling, BoatHandling(lineId), 0, lineId, set.boat,
+                     set.hasBoat);
 }
 
 void SetModelHandlingId(int32_t modelId, int32_t handlingId) {
@@ -180,88 +125,45 @@ void SetModelHandlingId(int32_t modelId, int32_t handlingId) {
 
 struct Added {
     int32_t modelId;
-    int32_t fallback;
+    int32_t line;
 };
 
-// Gives a vehicle its own records under the next free handling ID; without
-// one it keeps its IDE column's line.
-void UseOwnRecords(const registry::Asset& asset, const Assignment& result, int32_t fallback,
-                   std::vector<Added>& added) {
+// Builds a vehicle's records as the registry decided (HandlingUse): written
+// over its line, or stored under the next added handling ID.
+void Assign(const registry::Asset& asset, std::vector<Added>& added) {
     const int32_t modelId = asset.Id();
-    const int32_t handlingId = AddHandlingSet(result.set);
-    if (handlingId < 0) {
-        core::Log("limits: %s: no handling ID left for its own records; it uses %s",
-                  asset.path.c_str(), asset.handlingName.c_str());
-        return;
-    }
-    SetModelHandlingId(modelId, handlingId);
-    added.push_back({modelId, fallback});
-    core::Log("limits: %s: handling ID %d from asset.json (mass %.1f, top speed %.4f, "
-              "traction %.3f%s%s%s)",
-              asset.path.c_str(), handlingId, result.set.car.mass, result.set.car.maxVelocity,
-              result.set.car.tractionMultiplier, result.set.hasBike ? ", bike" : "",
-              result.set.hasFlying ? ", flying" : "", result.set.hasBoat ? ", boat" : "");
-}
-
-// The vanilla vehicle models whose IDE line names a handling line.
-int LineUsers(int32_t handlingId) {
-    int users = 0;
-    for (int32_t modelId = kFirstVehicleModel; modelId <= kLastVehicleModel; ++modelId) {
-        users += ModelHandlingId(modelId) == handlingId ? 1 : 0;
-    }
-    return users;
-}
-
-// A vehicle with a vanilla ID: the manifest's groups over its own handling.cfg
-// line. Records equal to the line's change nothing. Others are written over
-// the line when no other model uses it and it has a record of every group;
-// else the vehicle gets its own records, as a new vehicle does, so the other
-// users of the line keep its values.
-void AssignVanilla(const registry::Asset& asset, std::vector<Added>& added) {
-    const int32_t line = ModelHandlingId(asset.Id());
+    const int32_t line = ModelHandlingId(modelId);
     core::JsonValue manifest;
     const core::JsonValue* handling = nullptr;
+    HandlingSet set;
     if (line < 0 || line >= game::kVehicleHandlingCount || !ReadManifest(asset, manifest) ||
-        !(handling = manifest.Find("handling"))) {
-        return;
-    }
-    Assignment result;
-    if (!Build(asset, *handling, line, line, result) || !result.fromManifest) {
-        return;
-    }
-    if (LineUsers(line) == 1 && ReplaceVanillaHandling(line, result.set)) {
-        core::Log("limits: %s: asset.json handling written over the %s line (mass %.1f, top "
-                  "speed %.4f, traction %.3f)",
-                  asset.path.c_str(), asset.handlingName.c_str(), result.set.car.mass,
-                  result.set.car.maxVelocity, result.set.car.tractionMultiplier);
-        return;
-    }
-    UseOwnRecords(asset, result, line, added);
-}
-
-void AssignOne(const registry::Asset& asset, std::vector<Added>& added) {
-    const int32_t modelId = asset.Id();
-    const int32_t fallback = ModelHandlingId(modelId);
-    core::JsonValue manifest;
-    const core::JsonValue* handling = nullptr;
-    if (fallback < 0 || !ReadManifest(asset, manifest) ||
-        !(handling = manifest.Find("handling"))) {
+        !(handling = manifest.Find("handling")) || !Build(*handling, line, set)) {
         core::Log("limits: %s: asset.json cannot be read again; handling stays %s",
                   asset.path.c_str(), asset.handlingName.c_str());
         return;
     }
-    const int32_t baseId = BaseLine(asset, *handling);
-    Assignment result;
-    if (!Build(asset, *handling, baseId, ConversionId(baseId, asset.vehicleType), result)) {
+    if (asset.handlingUse == registry::HandlingUse::kWriteLine) {
+        if (ReplaceVanillaHandling(line, set)) {
+            core::Log("limits: %s: asset.json handling written over the %s line (mass %.1f, "
+                      "top speed %.4f, traction %.3f)",
+                      asset.path.c_str(), asset.handlingName.c_str(), set.car.mass,
+                      set.car.maxVelocity, set.car.tractionMultiplier);
+        }
         return;
     }
-    if (!result.fromManifest && baseId >= 0) {
-        SetModelHandlingId(modelId, baseId);
-        core::Log("limits: %s: handling ID %d, the base line's records", asset.path.c_str(),
-                  baseId);
+    const int32_t handlingId = AddHandlingSet(set);
+    if (handlingId < 0) {
+        core::Log("limits: %s: the handling hooks are missing; it uses %s", asset.path.c_str(),
+                  asset.handlingName.c_str());
         return;
     }
-    UseOwnRecords(asset, result, fallback, added);
+    SetModelHandlingId(modelId, handlingId);
+    added.push_back({modelId, line});
+    core::Log("limits: %s: handling ID %d from asset.json over %s (mass %.1f, top speed %.4f, "
+              "traction %.3f%s%s%s)",
+              asset.path.c_str(), handlingId, asset.handlingName.c_str(), set.car.mass,
+              set.car.maxVelocity, set.car.tractionMultiplier, set.hasBike ? ", bike" : "",
+              set.hasFlying ? ", flying" : "", set.hasBoat ? ", boat" : "");
 }
 
 // Debug builds: every vanilla vehicle's asset.json must rebuild its
@@ -277,22 +179,22 @@ void CheckVanillaHandling(const registry::Content& content) {
             continue;
         }
         const int32_t id = VanillaHandlingId(asset.handlingName);
-        Assignment rebuilt;
-        if (id < 0 || !Build(asset, *handling, -1, id, rebuilt)) {
+        HandlingSet rebuilt;
+        if (id < 0 || !Build(*handling, id, rebuilt)) {
             continue;
         }
         ++checked;
-        const bool same = SameCar(rebuilt.set.car, *CarHandling(id)) &&
-                          (!BikeHandling(id) || SameValues(rebuilt.set.bike, *BikeHandling(id))) &&
+        const bool same = CarDifference(rebuilt.car, *CarHandling(id)) < 0 &&
+                          (!BikeHandling(id) || SameValues(rebuilt.bike, *BikeHandling(id))) &&
                           (!FlyingHandling(id) ||
-                           SameValues(rebuilt.set.flying, *FlyingHandling(id))) &&
-                          (!BoatHandling(id) || SameValues(rebuilt.set.boat, *BoatHandling(id)));
+                           SameValues(rebuilt.flying, *FlyingHandling(id))) &&
+                          (!BoatHandling(id) || SameValues(rebuilt.boat, *BoatHandling(id)));
         identical += same ? 1 : 0;
         if (!same) {
             core::Log("limits: %s: asset.json handling differs from handling.cfg %s (car "
                       "record byte %d)",
                       asset.path.c_str(), asset.handlingName.c_str(),
-                      CarDifference(rebuilt.set.car, *CarHandling(id)));
+                      CarDifference(rebuilt.car, *CarHandling(id)));
         }
     }
     core::Log("limits: handling of %d of %d vanilla vehicles rebuilt bit for bit", identical,
@@ -304,29 +206,27 @@ void CheckVanillaHandling(const registry::Content& content) {
 void AssignNewHandling(const registry::Content& content) {
     if (!core::VerifyPattern(game::kConvertDataToGameUnits) ||
         !core::VerifyPattern(game::kConvertBikeDataToGameUnits)) {
-        core::Log("limits: new vehicles use handling.cfg lines");
+        core::Log("limits: vehicles use their handling.cfg lines");
         return;
     }
     if constexpr (core::kDebugBuild) {
         CheckVanillaHandling(content);
     }
     std::vector<Added> added;
-    // Vanilla lines change first: a new vehicle's base line may be one of them.
-    for (const registry::Asset& asset : content.assets.Assets()) {
-        if (asset.type == registry::AssetType::kVehicle && !asset.newId && !asset.ids.empty() &&
-            game::ModelInfo(asset.Id())) {
-            AssignVanilla(asset, added);
-        }
-    }
-    for (const registry::Asset& asset : content.assets.Assets()) {
-        if (asset.type == registry::AssetType::kVehicle && asset.newId && !asset.ids.empty() &&
-            game::ModelInfo(asset.Id())) {
-            AssignOne(asset, added);
+    // Lines change first: a vehicle that gets records of its own may build
+    // over one of them.
+    for (const registry::HandlingUse use :
+         {registry::HandlingUse::kWriteLine, registry::HandlingUse::kOwn}) {
+        for (const registry::Asset& asset : content.assets.Assets()) {
+            if (asset.type == registry::AssetType::kVehicle && !asset.ids.empty() &&
+                asset.handlingUse == use && game::ModelInfo(asset.Id())) {
+                Assign(asset, added);
+            }
         }
     }
     if (!added.empty() && !ActivateHandlingSets()) {
         for (const Added& vehicle : added) {
-            SetModelHandlingId(vehicle.modelId, vehicle.fallback);
+            SetModelHandlingId(vehicle.modelId, vehicle.line);
         }
     }
 }

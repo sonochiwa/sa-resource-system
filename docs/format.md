@@ -784,14 +784,17 @@ ignored.
 
 ### 7.7 Handling and new vehicles
 
-| Vehicle | `handling.legacyName` | Handling in game |
-| --- | --- | --- |
-| Vanilla ID (a mod at a vanilla path) | Required: the handling.cfg line (at most 13 characters) | Built from the manifest over that line (below). When other vanilla vehicles share the line (for example GLENDALE), a changed vehicle gets handling of its own and the others keep the line's values. |
-| New path (new ID) | Optional | Built from the manifest (below). |
+Every vehicle has a handling line: a line of `data/handling.cfg`, which the
+game still reads. The vehicle's IDE line names it, and the game converts a
+vehicle's values to game units as those of its line (the line decides the
+RC Bandit's speeds and the reverse speed of two-wheelers).
 
-A vehicle's handling starts from a base line: the handling.cfg line its
-`legacyName` names, else (new vehicles) the line its `basedOn` vehicle uses. The manifest's
-`handling` is read in four groups, each as a whole:
+| Vehicle | Handling line |
+| --- | --- |
+| Vanilla ID (a mod at a vanilla path) | `handling.legacyName`, required (at most 13 characters). |
+| New path (new ID) | `handling.legacyName`, which must name a line a vehicle of the content uses; without it, the line of the `basedOn` vehicle, followed through new vehicles. A new vehicle without either is an error. |
+
+The manifest's `handling` holds up to four groups:
 
 | Group | Keys |
 | --- | --- |
@@ -800,21 +803,25 @@ A vehicle's handling starts from a base line: the handling.cfg line its
 | flying | `handling.flying` |
 | boat | `handling.boat` |
 
-- A complete group is used as written, converted to game units exactly as
-  handling.cfg values are.
-- A missing group, or one with a missing or invalid key (the validator
-  reports it), comes from the base line. A new vehicle without a base line needs a complete car
-  group. With a base line a partial group is accepted, but it is replaced as
-  a whole by the base line's group (the validator warns): to change a value,
-  write the complete group.
-- Up to 46 new vehicles can have their own handling values (the game has 256
-  handling slots and 210 are vanilla). A new vehicle whose values all equal its
-  base line shares that line and uses no slot. Vehicles beyond the limit keep
-  their base line's values; the validator does not count them.
-- Without `legacyName` or `basedOn`, the vehicle type's default line is used
-  for the IDE entry: LANDSTAL (automobile), MONSTER, QUADBIKE, MAVERICK
-  (heli), DODO (plane), SPEEDER (boat), FREIGHT (train), RCGOBLIN, RCBARON,
-  BIKE, BMX, ARTICT1 (trailer).
+- A group is complete or left out, as a handling.cfg line has every column:
+  a group with a missing or invalid key is an error. A group left out comes
+  from the handling line.
+- Values are converted to game units exactly as handling.cfg values of the
+  handling line are. `transmission.gears` is 1 to 5: the game keeps a
+  reverse and five forward gears.
+- A vehicle whose groups equal its line's uses the line. A vanilla vehicle
+  that changes a line no other vehicle uses, and gives no group the line
+  lacks, writes its groups over the line; vehicles that build on that line
+  get the changed values. Every other vehicle with changed values gets
+  handling of its own (when other vanilla vehicles share the line, for
+  example GLENDALE, they keep the line's values).
+- 46 vehicles at most get handling of their own (the game reaches 256
+  handling IDs and handling.cfg fills 210): vehicles with vanilla IDs first,
+  then new vehicles in load order. Any further such vehicle is an error and
+  is not loaded.
+- A bike, BMX or quad reads a bike record, which only the bike lines of
+  handling.cfg have: its line must be one, or the manifest gives
+  `handling.bike`.
 
 `basedOn` on a new vehicle names an existing vehicle asset; the chain is
 followed to the first vanilla vehicle. The new vehicle then behaves as that

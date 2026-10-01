@@ -136,10 +136,12 @@ every image you do not change.
 3. `basedOn` names the vehicle whose behaviour the new car copies wherever
    the game decides by model ID: engine sounds, sirens and police
    behaviour, aircraft weapons, boat buoyancy, towing, kill counters.
-4. The new car starts from the handling line of its `basedOn` vehicle. To
-   change a value, write the whole group in `handling`: every car key, or
-   the complete `bike`, `flying` or `boat` object. A partial group is
-   replaced by the base line's group, and validate warns about it.
+4. The new car starts from the handling line of its `basedOn` vehicle (or
+   the line `handling.legacyName` names). To change a value, write the
+   whole group in `handling`: every car key, or the complete `bike`,
+   `flying` or `boat` object. A partial group is an error, and so is a car
+   with neither `basedOn` nor `legacyName`. The game has room for 46
+   vehicles with handling of their own; validate reports any beyond that.
 5. The car's ID is in `mods/ids.json` once the game has started with the
    mod. Keep that file: the car keeps its ID while the mod path exists.
 

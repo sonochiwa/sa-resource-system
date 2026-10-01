@@ -274,6 +274,9 @@
     <ClCompile Include="..\src\registry\glb_facts.cpp">
       <Filter>src\registry</Filter>
     </ClCompile>
+    <ClCompile Include="..\src\registry\handling_plan.cpp">
+      <Filter>src\registry</Filter>
+    </ClCompile>
     <ClCompile Include="..\src\registry\id_table.cpp">
       <Filter>src\registry</Filter>
     </ClCompile>

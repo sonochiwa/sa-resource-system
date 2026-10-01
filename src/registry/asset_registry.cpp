@@ -1,6 +1,7 @@
 #include "registry/asset_registry.h"
 
 #include "registry/glb_facts.h"
+#include "registry/handling_plan.h"
 #include "registry/ide_lines.h"
 #include "registry/manifest_reader.h"
 #include "vfs/logical_path.h"
@@ -34,36 +35,12 @@ std::string Describe(const Asset& asset) {
     return asset.path + " (" + asset.layerName + ")";
 }
 
-// A handling.cfg line of each vehicle type, for the IDE column of a new
-// vehicle that names no line and has no basedOn vehicle.
-const char* DefaultHandlingName(const std::string& vehicleType) {
-    static constexpr const char* kLines[][2] = {
-        {"automobile", "LANDSTAL"}, {"monsterTruck", "MONSTER"}, {"quad", "QUADBIKE"},
-        {"heli", "MAVERICK"},       {"plane", "DODO"},           {"boat", "SPEEDER"},
-        {"train", "FREIGHT"},       {"rcHeli", "RCGOBLIN"},      {"rcPlane", "RCBARON"},
-        {"bike", "BIKE"},           {"bmx", "BMX"},              {"trailer", "ARTICT1"},
-    };
-    for (const auto& line : kLines) {
-        if (vehicleType == line[0]) {
-            return line[1];
-        }
-    }
-    return nullptr;
-}
-
-// The ID the base copy of a path pins, or -1.
-int32_t InheritedId(const vfs::AssetEntry& entry, const std::vector<vfs::Layer>& layers,
-                    vfs::IndexCache& cache) {
-    if (entry.sources.size() < 2 || entry.sources.back().layer != 0) {
-        return -1;
-    }
-    ManifestRead base;
+// The base layer's copy of a path that mods replace, when it reads.
+bool ReadBaseCopy(const vfs::AssetEntry& entry, const std::vector<vfs::Layer>& layers,
+                  vfs::IndexCache& cache, ManifestRead& base) {
     std::string error;
-    if (!ReadAssetSource(entry, entry.sources.size() - 1, layers, cache, base, error) ||
-        base.legacyIds.size() != 1) {
-        return -1;
-    }
-    return base.legacyIds.front();
+    return entry.sources.size() >= 2 && entry.sources.back().layer == 0 &&
+           ReadAssetSource(entry, entry.sources.size() - 1, layers, cache, base, error);
 }
 
 // The copies below the selected one whose manifests read and name a glb of
@@ -96,8 +73,8 @@ void AssetRegistry::Build(vfs::FileIndex& index, vfs::IndexCache& cache, IdTable
     SelectSources(index, cache, candidates, notes);
     AssignIds(candidates, ids, notes);
     Finish(candidates, cache, notes);
+    PlanHandling(assets_, notes);
     Index();
-    ResolveHandlingNames(notes);
     BuildUpgradeTables(
         assets_, [this](std::string_view path) { return FindByPath(path); }, upgrades_, notes);
 }
@@ -107,12 +84,19 @@ void AssetRegistry::SelectSources(vfs::FileIndex& index, vfs::IndexCache& cache,
                                   std::vector<std::string>& notes) {
     const std::vector<vfs::Layer>& layers = index.Layers();
     for (vfs::AssetEntry& entry : index.Assets()) {
-        const int32_t inherited = InheritedId(entry, layers, cache);
+        ManifestRead base;
+        const bool hasBase = ReadBaseCopy(entry, layers, cache, base);
+        // The ID the base copy pins, or -1.
+        const int32_t inherited =
+            hasBase && base.legacyIds.size() == 1 ? base.legacyIds.front() : -1;
         for (size_t i = 0; i < entry.sources.size(); ++i) {
             Candidate candidate;
             candidate.inherited = inherited;
             std::string error;
             bool ok = ReadAssetSource(entry, i, layers, cache, candidate.read, error);
+            if (ok && hasBase && base.asset.type == AssetType::kVehicle) {
+                candidate.read.asset.baseHandling = base.asset.handling;
+            }
             const std::vector<int32_t>& legacy = candidate.read.legacyIds;
             if (ok && inherited >= 0 && !legacy.empty() && legacy.front() != inherited) {
                 error = "legacyId " + std::to_string(legacy.front()) +
@@ -304,50 +288,6 @@ void AssetRegistry::Index() {
         byPath_[assets_[i].key] = i;
         byName_.emplace(vfs::PathKey(assets_[i].modelName), i);
     }
-}
-
-// handling.cfg keeps its vanilla lines (format.md 14.2); the IDE column of a
-// vehicle must name one of them. A new vehicle that names no such line gets
-// its basedOn parent's, else a line of its vehicle type; its own record is
-// built from asset.json when the level loads (limits::AssignNewHandling).
-void AssetRegistry::ResolveHandlingNames(std::vector<std::string>& notes) {
-    std::set<std::string> known;
-    for (Asset& asset : assets_) {
-        if (asset.type != AssetType::kVehicle || asset.newId) {
-            continue;
-        }
-        if (asset.handlingName.empty()) {
-            notes.push_back("error: " + Describe(asset) +
-                            ": a vehicle with a vanilla ID needs handling.legacyName; the "
-                            "asset is absent");
-            asset.ids.clear();
-            continue;
-        }
-        known.insert(asset.handlingName);
-    }
-    for (Asset& asset : assets_) {
-        if (asset.type != AssetType::kVehicle || !asset.newId ||
-            known.count(asset.handlingName) != 0) {
-            continue;
-        }
-        const Asset* parent = FindById(asset.parentId);
-        const size_t start = asset.ideTail.find(' ') + 1;
-        const size_t end = asset.ideTail.find(' ', start);
-        const char* typeLine = DefaultHandlingName(asset.vehicleType);
-        if (start == 0 || end == std::string::npos || (!parent && !typeLine)) {
-            notes.push_back("error: " + Describe(asset) + ": no handling line for the IDE "
-                            "column; the asset is absent");
-            asset.ids.clear();
-            continue;
-        }
-        const std::string line = parent && parent->type == AssetType::kVehicle &&
-                                         !parent->handlingName.empty()
-                                     ? parent->handlingName
-                                     : std::string(typeLine);
-        asset.ideTail.replace(start, end - start, line);
-        asset.handlingName = line;
-    }
-    Index();
 }
 
 const Asset* AssetRegistry::FindById(int32_t id) const {

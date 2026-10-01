@@ -218,6 +218,7 @@
     <ClCompile Include="registry\asset.cpp" />
     <ClCompile Include="registry\content_scan.cpp" />
     <ClCompile Include="registry\glb_facts.cpp" />
+    <ClCompile Include="registry\handling_plan.cpp" />
     <ClCompile Include="registry\id_table.cpp" />
     <ClCompile Include="registry\ide_columns.cpp" />
     <ClCompile Include="registry\ide_lines.cpp" />
@@ -455,6 +456,7 @@
     <ClInclude Include="registry\asset.h" />
     <ClInclude Include="registry\content_scan.h" />
     <ClInclude Include="registry\glb_facts.h" />
+    <ClInclude Include="registry\handling_plan.h" />
     <ClInclude Include="registry\id_table.h" />
     <ClInclude Include="registry\ide_columns.h" />
     <ClInclude Include="registry\ide_lines.h" />

@@ -173,6 +173,15 @@ void TestGlbFacts() {
           "glb facts round trip");
 }
 
+bool HasNote(const std::vector<std::string>& notes, const std::string& text) {
+    for (const std::string& note : notes) {
+        if (note.find(text) != std::string::npos) {
+            return true;
+        }
+    }
+    return false;
+}
+
 std::wstring MakeRegistryGame() {
     const std::wstring game = TemporaryDirectory(L"registry");
     const std::wstring base = game + L"\\content\\base\\vehicles";
@@ -197,10 +206,11 @@ std::wstring MakeRegistryGame() {
               R"({"formatVersion": 1, "type": "object", "legacyId": 3533, "drawDistance": 100,)"
               R"( "textureDictionary": "vegepart", "modelName": "kb_planter+bush"})");
     WriteFile(planter + L"\\kb_planter_bush.glb", MakeGlb("{}"));
-    // New vehicles that name no handling.cfg line.
+    // New vehicles that name no handling.cfg line: one with a basedOn
+    // vehicle, one without (no line), one with a partial car group.
     const std::string named = "{\"legacyName\": \"INFERNUS\"}";
     std::string ownLine = kNewCar;
-    ownLine.replace(ownLine.find(named), named.size(), "{\"mass\": 1400}");
+    ownLine.replace(ownLine.find(named), named.size(), "{}");
     WriteFile(game + L"\\mods\\zextra\\vehicles\\ownline\\asset.json", ownLine);
     WriteFile(game + L"\\mods\\zextra\\vehicles\\ownline\\ownline.glb", MakeGlb("{}"));
     std::string boat = ownLine;
@@ -209,6 +219,10 @@ std::wstring MakeRegistryGame() {
     boat.replace(boat.find("automobile"), 10, "boat");
     WriteFile(game + L"\\mods\\zextra\\vehicles\\newboat\\asset.json", boat);
     WriteFile(game + L"\\mods\\zextra\\vehicles\\newboat\\newboat.glb", MakeGlb("{}"));
+    std::string partial = kNewCar;
+    partial.replace(partial.find(named), named.size(), "{\"mass\": 1400}");
+    WriteFile(game + L"\\mods\\zextra\\vehicles\\partial\\asset.json", partial);
+    WriteFile(game + L"\\mods\\zextra\\vehicles\\partial\\partial.glb", MakeGlb("{}"));
     // A basedOn chain through a new vehicle.
     std::string grandchild = kNewCar;
     grandchild.replace(grandchild.find("vehicles/infernus"), 17, "vehicles/newcar");
@@ -273,11 +287,16 @@ void TestRegistry() {
           "modelName names the model; the glb follows the path segment");
     const registry::Asset* ownLine = assets.FindByPath("vehicles/ownline");
     Check(ownLine && ownLine->handlingName == "INFERNUS" &&
-              ownLine->ideTail.find(" INFERNUS ") != std::string::npos,
+              ownLine->ideTail.find(" INFERNUS ") != std::string::npos &&
+              ownLine->handlingUse == registry::HandlingUse::kLine,
           "a new vehicle without legacyName names its parent's handling line");
     const registry::Asset* newBoat = assets.FindByPath("vehicles/newboat");
-    Check(newBoat && newBoat->handlingName == "SPEEDER",
-          "a new vehicle without legacyName or parent names a line of its type");
+    Check((!newBoat || newBoat->ids.empty()) &&
+              HasNote(notes, "needs handling.legacyName or a basedOn vehicle"),
+          "a new vehicle without legacyName or parent is absent");
+    const registry::Asset* partial = assets.FindByPath("vehicles/partial");
+    Check(!partial && HasNote(notes, "handling turnMass is missing or invalid"),
+          "a partial handling group rejects the manifest");
     const registry::Asset* cheetah = assets.FindById(415);
     Check(!cheetah, "a vanilla ID without legacyName is absent");
 
@@ -285,6 +304,120 @@ void TestRegistry() {
     notes.clear();
     const registry::Asset* reloaded = Build(game, again, notes);
     Check(reloaded && reloaded->Id() == 11682, "the new ID persists through mods\\ids.json");
+}
+
+// A complete car group of handling with the given mass, and a bike group.
+std::string CarGroup(int mass) {
+    return R"("mass":)" + std::to_string(mass) + R"(,"turnMass":2725.3,"dragMultiplier":1.5,
+    "centreOfMass":[0,0,-0.25],"percentSubmerged":70,"tractionMultiplier":0.7,
+    "tractionLoss":0.8,"tractionBias":0.5,"transmission":{"gears":5,"maxVelocity":240,
+    "engineAcceleration":30,"engineInertia":10,"driveType":"fourWheel","engineType":"petrol"},
+    "brakeDeceleration":11,"brakeBias":0.51,"abs":false,"steeringLock":30,
+    "suspension":{"forceLevel":1.2,"dampingLevel":0.19,"highSpeedComDamp":0,"upperLimit":0.25,
+    "lowerLimit":-0.1,"frontRearBias":0.5,"antiDiveMultiplier":0.4},"seatOffsetDistance":0.37,
+    "collisionDamageMultiplier":0.72,"monetaryValue":95000,"frontLights":"small",
+    "rearLights":"small","animGroup":1)";
+}
+
+const char kBikeGroup[] = R"("bike":{"leanFwdCOM":0.1,"leanFwdForce":0.2,"leanBakCOM":0.15,
+    "leanBackForce":0.1,"maxLean":45,"fullAnimLean":38,"desLean":0.9,"speedSteer":0.6,
+    "slipSteer":0.5,"noPlayerCOMz":0.1,"wheelieAng":35,"stoppieAng":-40,"wheelieSteer":-0.01,
+    "wheelieStabMult":0.5,"stoppieStabMult":0.4})";
+
+// A vehicle manifest: a vanilla ID or none (-1), basedOn or none, and the
+// members of its handling object.
+std::string VehicleManifest(const std::string& type, int32_t id, const std::string& basedOn,
+                            const std::string& handling) {
+    return R"({"formatVersion": 1, "type": "vehicle", "vehicleType": ")" + type + "\"," +
+           (id >= 0 ? "\"legacyId\": " + std::to_string(id) + "," : std::string()) +
+           (basedOn.empty() ? std::string() : "\"basedOn\": \"" + basedOn + "\",") +
+           R"("gameName": "CAR", "vehicleClass": "normal", "frequency": 1, "handling": {)" +
+           handling + "}}";
+}
+
+void WriteVehicle(const std::wstring& layer, const std::string& name,
+                  const std::string& manifest) {
+    const std::wstring directory = layer + L"\\vehicles\\" + std::wstring(name.begin(), name.end());
+    WriteFile(directory + L"\\asset.json", manifest);
+    WriteFile(directory + L"\\" + std::wstring(name.begin(), name.end()) + L".glb",
+              MakeGlb("{}"));
+}
+
+// The handling plan (format.md 7.7): a changed line that one vehicle uses
+// is written over, a shared one gives records of its own, new vehicles
+// build over a line and use records of their own only for other values,
+// two-wheelers need a bike record and 46 vehicles at most get own records.
+void TestHandlingPlan() {
+    const std::wstring game = TemporaryDirectory(L"handling");
+    const std::wstring base = game + L"\\content\\base";
+    const std::wstring mod = game + L"\\mods\\cars";
+    const std::string infernus = R"("legacyName": "INFERNUS",)" + CarGroup(1400);
+    const std::string glendale = R"("legacyName": "GLENDALE",)" + CarGroup(1600);
+    WriteVehicle(base, "infernus", VehicleManifest("automobile", 411, "", infernus));
+    WriteVehicle(base, "glendale", VehicleManifest("automobile", 466, "", glendale));
+    WriteVehicle(base, "glenshit", VehicleManifest("automobile", 604, "", glendale));
+    WriteVehicle(base, "pcj600",
+                 VehicleManifest("bike", 461, "", R"("legacyName": "PCJ600",)" + CarGroup(500) +
+                                                      "," + kBikeGroup));
+    WriteVehicle(mod, "infernus",
+                 VehicleManifest("automobile", 411, "", R"("legacyName": "INFERNUS",)" +
+                                                            CarGroup(1500)));
+    WriteVehicle(mod, "glendale",
+                 VehicleManifest("automobile", 466, "", R"("legacyName": "GLENDALE",)" +
+                                                            CarGroup(1700)));
+    WriteVehicle(mod, "same", VehicleManifest("automobile", -1, "vehicles/glenshit", ""));
+    WriteVehicle(mod, "own", VehicleManifest("automobile", -1, "vehicles/glenshit",
+                                             CarGroup(2000)));
+    WriteVehicle(mod, "chain", VehicleManifest("automobile", -1, "vehicles/same", ""));
+    WriteVehicle(mod, "nobike", VehicleManifest("bike", -1, "vehicles/infernus", ""));
+    WriteVehicle(mod, "bike", VehicleManifest("bike", -1, "", R"("legacyName": "PCJ600")"));
+    WriteVehicle(mod, "badline", VehicleManifest("automobile", -1, "", R"("legacyName": "FOO")"));
+    std::vector<std::string> notes;
+    registry::AssetRegistry assets;
+    Build(game, assets, notes);
+    const auto use = [&assets](const char* path) {
+        const registry::Asset* asset = assets.FindByPath(path);
+        return asset && !asset->ids.empty() ? static_cast<int>(asset->handlingUse) : -1;
+    };
+    Check(use("vehicles/infernus") == static_cast<int>(registry::HandlingUse::kWriteLine),
+          "a changed line that one vehicle uses is written over");
+    Check(use("vehicles/glendale") == static_cast<int>(registry::HandlingUse::kOwn),
+          "a changed line that two vehicles use gives records of its own");
+    Check(use("vehicles/glenshit") == static_cast<int>(registry::HandlingUse::kLine),
+          "an unchanged vehicle keeps its line");
+    const registry::Asset* same = assets.FindByPath("vehicles/same");
+    Check(same && same->handlingName == "GLENDALE" &&
+              use("vehicles/same") == static_cast<int>(registry::HandlingUse::kLine),
+          "a new vehicle without handling groups uses its parent's line");
+    Check(use("vehicles/own") == static_cast<int>(registry::HandlingUse::kOwn),
+          "a new vehicle with other values gets records of its own");
+    const registry::Asset* chain = assets.FindByPath("vehicles/chain");
+    Check(chain && chain->handlingName == "GLENDALE",
+          "the line follows the basedOn chain through new vehicles");
+    Check(use("vehicles/nobike") == -1 && HasNote(notes, "reads a bike record"),
+          "a two-wheeler over a line without a bike record is absent");
+    Check(use("vehicles/bike") == static_cast<int>(registry::HandlingUse::kLine),
+          "a two-wheeler over a bike line is accepted");
+    Check(use("vehicles/badline") == -1 && HasNote(notes, "FOO is no handling.cfg line"),
+          "a legacyName naming no line of the content is rejected");
+
+    const std::wstring many = game + L"\\mods\\many";
+    for (int i = 0; i < 47; ++i) {
+        WriteVehicle(many, "many" + std::to_string(i),
+                     VehicleManifest("automobile", -1, "vehicles/glenshit", CarGroup(3000 + i)));
+    }
+    notes.clear();
+    registry::AssetRegistry full;
+    Build(game, full, notes);
+    size_t own = 0;
+    for (const registry::Asset& asset : full.Assets()) {
+        own += asset.type == registry::AssetType::kVehicle && !asset.ids.empty() &&
+                       asset.handlingUse == registry::HandlingUse::kOwn
+                   ? 1
+                   : 0;
+    }
+    Check(own == 46 && HasNote(notes, "all 46 handling IDs past handling.cfg are taken"),
+          "46 vehicles get records of their own, the next is absent");
 }
 
 registry::Asset Vehicle(const std::string& name, int32_t id,
@@ -312,15 +445,6 @@ registry::Asset Part(const std::string& name, int32_t id, const std::string& slo
     asset.layerName = "base";
     asset.upgrade.slot = slot;
     return asset;
-}
-
-bool HasNote(const std::vector<std::string>& notes, const std::string& text) {
-    for (const std::string& note : notes) {
-        if (note.find(text) != std::string::npos) {
-            return true;
-        }
-    }
-    return false;
 }
 
 // Vehicles and parts covering own lists, wheel sets, links, a sold part and an
@@ -431,6 +555,7 @@ void RunRegistryTests() {
     TestIdAllocation();
     TestGlbFacts();
     TestRegistry();
+    TestHandlingPlan();
     TestUpgradeTables();
 }
 

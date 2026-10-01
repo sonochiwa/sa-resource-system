@@ -156,17 +156,19 @@ void TestHandlingGroups(const validate::Schemas& schemas) {
         "gameName":"TESTCAR","vehicleClass":"executive","frequency":1,%s
         "handling":{%s"mass":1500,"transmission":{"maxVelocity":250}}})";
     char text[512];
+    // Whether a group is complete is the registry's check (format.md 7.7);
+    // the schema checks each key.
     std::snprintf(text, sizeof(text), partial, "", "\"legacyName\":\"INFERNUS\",");
     Check(Issues(schemas.asset, "#", text).empty(),
-          "a partial car group over a legacyName line passes" +
+          "a partial car group over a legacyName line passes the schema" +
               Dump(Issues(schemas.asset, "#", text)));
     std::snprintf(text, sizeof(text), partial, "\"basedOn\":\"vehicles/infernus\",", "");
-    Check(Issues(schemas.asset, "#", text).empty(), "a partial car group over basedOn passes");
+    Check(Issues(schemas.asset, "#", text).empty(),
+          "a partial car group over basedOn passes the schema");
     std::snprintf(text, sizeof(text), partial, "", "");
-    const auto incomplete = Issues(schemas.asset, "#", text);
-    Check(Has(incomplete, "handling", "missing required key \"turnMass\"") &&
-              Has(incomplete, "handling.transmission", "missing required key \"gears\""),
-          "without a base line the car group is complete" + Dump(incomplete));
+    const auto lineless = Issues(schemas.asset, "#", text);
+    Check(Has(lineless, "", "matches none of the allowed forms"),
+          "a vehicle without legacyName or basedOn names no handling line" + Dump(lineless));
     std::snprintf(text, sizeof(text), partial, "", "\"legacyName\":\"ABCDEFGHIJKLMN\",");
     Check(Has(Issues(schemas.asset, "#", text), "handling.legacyName", "at most 13"),
           "legacyName holds 13 characters");

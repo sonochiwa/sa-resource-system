@@ -165,8 +165,8 @@ void TestValidVehicle() {
     Run(mod, result);
     Check(result.assets == 1 && result.report.Count(Severity::kError) == 0,
           "a complete vehicle validates without errors" + result.Dump());
-    Check(!result.Has(Severity::kWarning, "group is incomplete"),
-          "a complete car group has no warning" + result.Dump());
+    Check(!result.Has(Severity::kError, "is missing or invalid"),
+          "a complete car group has no error" + result.Dump());
 
     const std::wstring partialMod = TemporaryDirectory(L"validate_partial");
     std::string partial = kCarManifest;
@@ -175,9 +175,8 @@ void TestValidVehicle() {
     WriteAsset(partialMod, "vehicles/testcar", partial, Glb(kRoot, CarNodes()));
     Result partialResult;
     Run(partialMod, partialResult);
-    Check(partialResult.report.Count(Severity::kError) == 0 &&
-              partialResult.Has(Severity::kWarning, "the car group is incomplete"),
-          "a partial car group over a base line is valid and warned" + partialResult.Dump());
+    Check(partialResult.Has(Severity::kError, "handling turnMass is missing or invalid"),
+          "a partial car group rejects the vehicle" + partialResult.Dump());
 }
 
 void TestVehicleRules() {

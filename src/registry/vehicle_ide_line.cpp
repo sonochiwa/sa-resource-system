@@ -123,7 +123,7 @@ bool BuildVehicleTail(const core::JsonValue& manifest, const IdLookup& lookup, s
     double frequency = 0.0;
     const core::JsonValue* handling = manifest.Find("handling");
     // A new vehicle may omit legacyName; the registry then names a line for
-    // the IDE column (AssetRegistry::ResolveHandlingNames).
+    // the IDE column (registry/handling_plan.h).
     std::string handlingName = handling ? handling->StringOr("legacyName", "") : "";
     if (!TypeColumn(manifest, type, bike, error) ||
         !RequireString(manifest, "gameName", gameName, error) ||

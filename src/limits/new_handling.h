@@ -4,16 +4,13 @@
 
 #include <cstdint>
 
-// Handling from asset.json (format.md 5.7, 14.2): each column group of
+// Handling from asset.json (format.md 7.7): the registry decided from the
+// manifests which vehicles keep their line, which write over it and which
+// get records of their own (registry/handling_plan.h). Each group of
 // asset.json handling (the car line, bike, flying, boat) is built as
-// handling.cfg's parser and cHandlingDataMgr would build it over a base
-// line; a group the manifest leaves out or breaks comes from the base line.
-// A vehicle with a vanilla ID builds over its own handling.cfg line; records
-// that differ are written over that line, or become the vehicle's own records
-// when another model shares the line. A new vehicle builds over the line
-// legacyName names, else the basedOn parent's; when its records all equal
-// that line's it uses the line, else it gets its own handling ID
-// (limits/handling_table.h).
+// handling.cfg's parser and cHandlingDataMgr would build it for the line the
+// vehicle's IDE column names; a group the manifest leaves out is the line's.
+// Own records live under the added handling IDs (limits/handling_table.h).
 namespace limits {
 
 // Runs once the registry's model infos exist, before any vehicle is

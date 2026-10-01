@@ -33,7 +33,7 @@
         "formatVersion": { "description": "Manifest format version. Specification 0.4 still defines 1. A loader rejects a greater major version.", "const": 1 },
         "type": { "description": "Asset type; see the root enum.", "type": "string" },
         "model": { "description": "File name of the model glb inside the asset directory. Default: <asset name>.glb, where the asset name is the last segment of the logical path. Not used by slot and textureSet assets.", "type": "string", "maxLength": 64, "pattern": "^[A-Za-z0-9_.-]+\\.[Gg][Ll][Bb]$" },
-        "basedOn": { "description": "Asset path of an existing asset whose engine behaviour a new model copies: audio, kill-count mapping and, for a vehicle whose handling.legacyName names no handling.cfg line, the handling line. A path that is no known asset is ignored with a warning.", "type": "string", "pattern": "^(?!\\.\\.?(/|$))[A-Za-z0-9_.-]+(/(?!\\.\\.?(/|$))[A-Za-z0-9_.-]+)*$" },
+        "basedOn": { "description": "Asset path of an existing asset whose engine behaviour a new model copies: audio, kill-count mapping and, for a new vehicle without handling.legacyName, the handling line (format.md 7.7). A path that is no known asset is ignored with a warning.", "type": "string", "pattern": "^(?!\\.\\.?(/|$))[A-Za-z0-9_.-]+(/(?!\\.\\.?(/|$))[A-Za-z0-9_.-]+)*$" },
         "textureDictionary": { "description": "Engine texture dictionary the model shares instead of its own (the TXD pool has about 1350 free slots, so new objects cannot each own one). Default: the model's own dictionary, or the vanilla one when the asset replaces a vanilla IDE line.", "type": "string", "minLength": 1, "maxLength": 23 },
         "modelName": { "description": "Engine model name when it holds characters a logical path cannot ('(' or '+', vanilla CJ_FIREBIN_(L0)); the path segment then carries a mapped name. Default: the last path segment.", "type": "string", "minLength": 1, "maxLength": 23 },
         "textures": {
@@ -241,11 +241,11 @@
     },
     "vec3": { "description": "Three numbers [x, y, z] in GTA axes.", "type": "array", "minItems": 3, "maxItems": 3, "items": { "type": "number" } },
     "handling": {
-      "description": "One handling.cfg car line (columns A-aj) plus the optional boat (%), bike (!) and flying ($) lines. The car keys are required only without a base line (handling.legacyName or basedOn); with one, an incomplete car group is replaced as a whole by the base line's (format.md 5.7). Boats reuse some car fields with a different meaning (handling.cfg comment): tractionMultiplier = bank force multiplier, tractionLoss = rudder turn force, tractionBias = speed steer falloff, suspension.antiDiveMultiplier and seatOffsetDistance keep their slots; the JSON keeps the car names so values round-trip unchanged.",
+      "description": "One handling.cfg car line (columns A-aj) plus the optional boat (%), bike (!) and flying ($) lines. Each group (the car keys, bike, flying, boat) is complete or absent, as a handling.cfg line has every column; a group with a missing or invalid key rejects the asset, and an absent group comes from the vehicle's handling line (format.md 7.7). Boats reuse some car fields with a different meaning (handling.cfg comment): tractionMultiplier = bank force multiplier, tractionLoss = rudder turn force, tractionBias = speed steer falloff, suspension.antiDiveMultiplier and seatOffsetDistance keep their slots; the JSON keeps the car names so values round-trip unchanged.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "legacyName": { "description": "handling.cfg identifier (column A), at most 13 characters: the engine's handling name table holds 13 and the terminator. Required for a vehicle with a vanilla ID, where it names the line of the vehicles.ide handling column; optional for a new vehicle, where it names the base line (format.md 5.7).", "type": "string", "maxLength": 13, "pattern": "^[A-Z0-9_]+$" },
+        "legacyName": { "description": "handling.cfg identifier (column A), at most 13 characters: the engine's handling name table holds 13 and the terminator. Required for a vehicle with a vanilla ID, where it names the line of the vehicles.ide handling column. Optional for a new vehicle, where it names the line the vehicle builds on, one a vehicle of the content uses; without it the line of the basedOn vehicle is used (format.md 7.7).", "type": "string", "maxLength": 13, "pattern": "^[A-Z0-9_]+$" },
         "mass": { "description": "Column B. Mass in kg. Vanilla: 100 (RCBANDIT) to 60000 (AT400).", "type": "number", "minimum": 1, "maximum": 60000 },
         "turnMass": { "description": "Column C. Rotational inertia (kg·m²). Vanilla: 24.1 (RCBANDIT) to 9000000 (AT400).", "type": "number", "exclusiveMinimum": 0 },
         "dragMultiplier": { "description": "Column D. Aerodynamic drag multiplier. Vanilla: 0.05 to 120.", "type": "number", "minimum": 0 },
@@ -259,7 +259,7 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "gears": { "description": "Column M. Number of gears. Vanilla: 1 to 5.", "type": "integer", "minimum": 1, "maximum": 5 },
+            "gears": { "description": "Column M. Number of forward gears: cTransmission::InitGearRatios fills five besides reverse. Vanilla: 1 to 5.", "type": "integer", "minimum": 1, "maximum": 5 },
             "maxVelocity": { "description": "Column N. Top speed in km/h. Vanilla: 60 to 240.", "type": "number", "exclusiveMinimum": 0 },
             "engineAcceleration": { "description": "Column O. Engine acceleration in m/s² (0.1-10 per the file header; vanilla uses larger values, stored as written). Vanilla: 0.5 to 60.", "type": "number" },
             "engineInertia": { "description": "Column P. Engine inertia (0-50); higher values change revs more slowly. Vanilla: 5 to 150.", "type": "number" },
@@ -298,14 +298,6 @@
         "flying": { "$ref": "#/$defs/flyingHandling" }
       }
     },
-    "completeCarHandling": {
-      "description": "The complete car group of handling, required when the vehicle has no base line (format.md 5.7).",
-      "required": ["mass", "turnMass", "dragMultiplier", "centreOfMass", "percentSubmerged", "tractionMultiplier", "tractionLoss", "tractionBias", "transmission", "brakeDeceleration", "brakeBias", "abs", "steeringLock", "suspension", "seatOffsetDistance", "collisionDamageMultiplier", "monetaryValue", "frontLights", "rearLights", "animGroup"],
-      "properties": {
-        "transmission": { "required": ["gears", "maxVelocity", "engineAcceleration", "engineInertia", "driveType", "engineType"] },
-        "suspension": { "required": ["forceLevel", "dampingLevel", "highSpeedComDamp", "upperLimit", "lowerLimit", "frontRearBias", "antiDiveMultiplier"] }
-      }
-    },
     "boatHandling": {
       "description": "handling.cfg '%' line (columns B-O). Required for boats; also present on SEAPLANE (skimmer).",
       "type": "object",
@@ -325,7 +317,7 @@
       }
     },
     "bikeHandling": {
-      "description": "handling.cfg '!' line (columns B-P). Required for bike, bmx and quad.",
+      "description": "handling.cfg '!' line (columns B-P). A bike, bmx or quad needs it when its handling line has none (format.md 7.7).",
       "type": "object",
       "additionalProperties": false,
       "required": ["leanFwdCOM", "leanFwdForce", "leanBakCOM", "leanBackForce", "maxLean", "fullAnimLean", "desLean", "speedSteer", "slipSteer", "noPlayerCOMz", "wheelieAng", "stoppieAng", "wheelieSteer", "wheelieStabMult", "stoppieStabMult"],
@@ -378,8 +370,8 @@
       "allOf": [
         { "$ref": "#/$defs/common" },
         {
-          "if": { "not": { "anyOf": [{ "required": ["basedOn"] }, { "required": ["handling"], "properties": { "handling": { "required": ["legacyName"] } } }] } },
-          "then": { "properties": { "handling": { "$ref": "#/$defs/completeCarHandling" } } }
+          "description": "A vehicle names its handling line: handling.legacyName, or for a new vehicle a basedOn vehicle (format.md 7.7).",
+          "anyOf": [{ "required": ["basedOn"] }, { "properties": { "handling": { "required": ["legacyName"] } } }]
         }
       ],
       "required": ["vehicleType", "gameName", "vehicleClass", "frequency", "handling"],

@@ -47,6 +47,32 @@ struct LowerSource {
     uint64_t glbWriteTime = 0;
 };
 
+// The column groups of a vehicle's handling: the car line and the '!',
+// '$' and '%' lines of handling.cfg (format.md 7.7).
+enum class HandlingGroup : uint8_t { kCar, kBike, kFlying, kBoat, kCount };
+
+// Which groups a manifest's handling holds, each with a digest of its values
+// as the handling.cfg line parser stores them.
+struct HandlingDigests {
+    uint8_t present = 0;
+    uint64_t values[static_cast<size_t>(HandlingGroup::kCount)] = {};
+
+    bool Has(HandlingGroup group) const {
+        return (present & (1u << static_cast<uint32_t>(group))) != 0;
+    }
+};
+
+// Where a vehicle's handling records come from (format.md 7.7).
+enum class HandlingUse : uint8_t {
+    // The handling.cfg line its IDE column names, unchanged.
+    kLine,
+    // Its manifest's groups written over that line, which no other vehicle
+    // uses.
+    kWriteLine,
+    // Records of its own under one of the added handling IDs.
+    kOwn,
+};
+
 // The manifest data of a vehicle upgrade part (format.md 7.4).
 struct UpgradePart {
     std::string slot;
@@ -99,9 +125,15 @@ struct Asset {
     std::string basedOn;
     int32_t parentId = -1;
 
-    // Vehicles.
+    // Vehicles. handlingName is the line of the IDE column: legacyName, or
+    // for a new vehicle without one the line of its basedOn vehicle.
     std::string vehicleType;
     std::string handlingName;
+    HandlingDigests handling;
+    // The base layer's copy of the same path, which holds the handling.cfg
+    // line as the converter read it; the selected copy's for other paths.
+    HandlingDigests baseHandling;
+    HandlingUse handlingUse = HandlingUse::kLine;
     std::vector<std::vector<int>> colors;
     std::vector<std::string> upgrades;
     int paintjobs = 0;

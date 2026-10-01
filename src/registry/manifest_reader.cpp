@@ -1,6 +1,7 @@
 #include "registry/manifest_reader.h"
 
 #include "core/file.h"
+#include "registry/handling_plan.h"
 #include "registry/ide_lines.h"
 #include "registry/upgrade_tables.h"
 #include "vfs/logical_path.h"
@@ -78,10 +79,14 @@ bool NeedsGlb(const Asset& asset) {
     return asset.type != AssetType::kTextureSet && !asset.slot;
 }
 
-void ReadVehicleFields(const core::JsonValue& manifest, Asset& asset) {
+bool ReadVehicleFields(const core::JsonValue& manifest, Asset& asset, std::string& error) {
     asset.vehicleType = manifest.StringOr("vehicleType", "");
     if (const core::JsonValue* handling = manifest.Find("handling")) {
         asset.handlingName = handling->StringOr("legacyName", "");
+        if (!ReadHandlingDigests(*handling, asset.handling, error)) {
+            return false;
+        }
+        asset.baseHandling = asset.handling;
     }
     if (const core::JsonValue* colors = manifest.Find("colors")) {
         for (const core::JsonValue& combination : colors->Items()) {
@@ -97,6 +102,7 @@ void ReadVehicleFields(const core::JsonValue& manifest, Asset& asset) {
             asset.upgrades.push_back(upgrade.AsString(""));
         }
     }
+    return true;
 }
 
 std::vector<std::string> Strings(const core::JsonValue* array) {
@@ -258,8 +264,8 @@ bool ReadAssetSource(const vfs::AssetEntry& entry, size_t sourceIndex,
     asset.basedOn = manifest.StringOr("basedOn", "");
     asset.preload = manifest.BoolOr("preload", false);
     asset.cutscene = manifest.BoolOr("cutscene", false);
-    if (asset.type == AssetType::kVehicle) {
-        ReadVehicleFields(manifest, asset);
+    if (asset.type == AssetType::kVehicle && !ReadVehicleFields(manifest, asset, error)) {
+        return false;
     }
     if (asset.type == AssetType::kUpgrade && !ReadUpgradeFields(manifest, asset, error)) {
         return false;

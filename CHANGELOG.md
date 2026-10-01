@@ -23,6 +23,9 @@
   objects are no longer needed, and vehicle names the engine would misread
   get a `~` prefix instead of `node<N>`.
 - Changed frame names over 23 characters from a silent rename into an error.
+- Changed vehicle handling: a partial handling group, a new vehicle without
+  `basedOn` or `legacyName` and a vehicle past the 46 with handling of
+  their own are errors validate reports, instead of taking another line.
 - Fixed vanilla textures being compressed again after `cache` was deleted:
   the converted content keeps them as DDS beside each PNG, and an edited PNG
   still wins. Run `convert` again to update `content\base`.
@@ -38,6 +41,8 @@
 - Fixed tuning parts differing from `carmods.dat`: a part a car lists twice
   stays listed twice, and the two Slamvan bonnets it never names are plain
   objects. Run `convert` again to update `content\base`.
+- Fixed new bikes, BMX and quads without a bike handling record reading
+  past the game's records; they now need one.
 
 ## 0.1.0
 

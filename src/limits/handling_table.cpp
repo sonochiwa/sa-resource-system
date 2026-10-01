@@ -50,9 +50,11 @@ uint32_t __cdecl HandlingOffset(uint32_t handlingId) {
 }
 
 // The value add r,0C3491Ch leaves after shl r,6: the bike record's address.
+// The vanilla sum is in m_aBikeHandling only for IDs 162-174; an added ID
+// always gets its set's record, which the registry gives every bike, BMX and
+// quad (registry/handling_plan.h), the only vehicles that come here.
 uint32_t __cdecl BikeAddress(uint32_t scaledId) {
-    const HandlingSet* set = AddedSet(scaledId >> game::kBikeIndexShift);
-    if (set && set->hasBike) {
+    if (const HandlingSet* set = AddedSet(scaledId >> game::kBikeIndexShift)) {
         return static_cast<uint32_t>(reinterpret_cast<uintptr_t>(&set->bike));
     }
     return static_cast<uint32_t>(scaledId + game::kBikeIndexBase);

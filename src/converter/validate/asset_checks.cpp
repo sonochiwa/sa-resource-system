@@ -6,7 +6,6 @@
 #include "converter/validate/texture_checks.h"
 #include "core/file.h"
 #include "core/module.h"
-#include "limits/handling_values.h"
 #include "ui/texture_sets.h"
 #include "vfs/logical_path.h"
 
@@ -64,36 +63,6 @@ void CheckColors(const core::JsonValue& manifest, Report& report) {
             return;
         }
     }
-}
-
-// The loader takes each column group of handling as a whole: a group with a
-// missing or invalid key is replaced by the base line's (format.md 5.7).
-void CheckHandlingGroups(const core::JsonValue& manifest, Report& report) {
-    const core::JsonValue* handling = manifest.Find("handling");
-    if (!handling || !handling->IsObject()) {
-        return;
-    }
-    game::HandlingRecord car = {};
-    game::BikeHandlingRecord bike = {};
-    game::FlyingHandlingRecord flying = {};
-    game::BoatHandlingRecord boat = {};
-    const auto warn = [&report](limits::HandlingValues values, const char* group,
-                                const std::string& error) {
-        if (values == limits::HandlingValues::kIncomplete) {
-            report.Warning(kManifestName,
-                           std::string("handling: the ") + group + " group is incomplete (" +
-                               error + "); the loader uses the base line's values instead",
-                           "give every key of the group to change it");
-        }
-    };
-    std::string error;
-    warn(limits::ReadCarHandling(*handling, car, error), "car", error);
-    error.clear();
-    warn(limits::ReadBikeHandling(*handling, bike, error), "bike", error);
-    error.clear();
-    warn(limits::ReadFlyingHandling(*handling, flying, error), "flying", error);
-    error.clear();
-    warn(limits::ReadBoatHandling(*handling, boat, error), "boat", error);
 }
 
 // The compression and mipmaps a PNG of the asset loads with: a texture
@@ -235,9 +204,6 @@ void CheckAssetSource(const CheckContext& context, const vfs::AssetEntry& entry,
     ReportSchemaIssues(context.schemas.asset, manifest, "#", "", kManifestName, true, report);
     CheckColors(manifest, report);
     const std::string type = manifest.StringOr("type", "");
-    if (type == "vehicle") {
-        CheckHandlingGroups(manifest, report);
-    }
     CheckPngFiles(files, manifest, report);
     const std::string modelName(vfs::LastSegment(entry.path));
     const std::string model = manifest.StringOr("model", (modelName + ".glb").c_str());

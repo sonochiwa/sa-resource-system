@@ -173,6 +173,7 @@
     <ClCompile Include="..\src\registry\asset.cpp" />
     <ClCompile Include="..\src\registry\asset_registry.cpp" />
     <ClCompile Include="..\src\registry\glb_facts.cpp" />
+    <ClCompile Include="..\src\registry\handling_plan.cpp" />
     <ClCompile Include="..\src\registry\id_table.cpp" />
     <ClCompile Include="..\src\registry\ide_columns.cpp" />
     <ClCompile Include="..\src\registry\ide_lines.cpp" />

@@ -194,9 +194,16 @@ HandlingValues Finish(const Reader& reader, std::string& error) {
     return HandlingValues::kIncomplete;
 }
 
+// cTransmission::InitGearRatios (0x6D0460), which ConvertDataToGameUnits
+// calls, divides the top speed by the gear count and fills gears 1..count
+// of a six-entry table whose entry 0 is reverse: 1 to 5 forward gears.
+constexpr int64_t kMinGears = 1;
+constexpr int64_t kMaxGears = 5;
+
 void ReadTransmission(Reader& handling, game::HandlingRecord& record) {
     Reader transmission = handling.Child("transmission", "transmission.");
-    record.gearCount = static_cast<uint8_t>(transmission.Integer("gears", 1, 5));
+    record.gearCount =
+        static_cast<uint8_t>(transmission.Integer("gears", kMinGears, kMaxGears));
     record.maxVelocity = transmission.Float("maxVelocity");
     record.engineAcceleration =
         static_cast<float>(transmission.Number("engineAcceleration") * kEngineAccelerationScale);
@@ -248,6 +255,8 @@ HandlingValues ReadCarHandling(const core::JsonValue& handling, game::HandlingRe
     record.monetaryValue = static_cast<uint32_t>(reader.Integer("monetaryValue", 0, UINT32_MAX));
     record.modelFlags = reader.Flags("modelFlags", kModelFlagNames);
     record.handlingFlags = reader.Flags("handlingFlags", kHandlingFlagNames);
+    // cHandlingDataMgr::LoadHandlingData copies the flags it read into the
+    // transmission data (mov [ebp+78h],edx at 0x5BE400).
     record.transmissionFlags = record.handlingFlags;
     record.frontLights = static_cast<uint8_t>(reader.Choice("frontLights", kLightShapes));
     record.rearLights = static_cast<uint8_t>(reader.Choice("rearLights", kLightShapes));

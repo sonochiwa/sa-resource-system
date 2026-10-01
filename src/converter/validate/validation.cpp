@@ -53,8 +53,8 @@ Note ParseNote(const std::string& line) {
 }
 
 // Registry notes read "<path> (<layer>): <message>" or "<path> (<layer>)
-// <message>". Without base content, handling names and basedOn targets
-// cannot be known, so those notes only inform.
+// <message>". Without base content, the handling.cfg lines and basedOn
+// targets cannot be known, so the notes that name them only inform.
 void AddRegistryNote(const ValidationInput& input, const std::string& line, Report& report) {
     Note note = ParseNote(line);
     const size_t open = note.text.find(" (");
@@ -75,7 +75,7 @@ void AddRegistryNote(const ValidationInput& input, const std::string& line, Repo
     }
     std::string message = note.text.substr(close + 1);
     message.erase(0, message.find_first_not_of(": "));
-    const bool needsBase = message.find("handling") != std::string::npos ||
+    const bool needsBase = message.find("handling.cfg") != std::string::npos ||
                            message.find("basedOn") != std::string::npos;
     if (!input.hasBase && needsBase) {
         note.severity = Severity::kInfo;

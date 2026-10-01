@@ -647,6 +647,9 @@
     <ClCompile Include="..\registry\glb_facts.cpp">
       <ObjectFileName>$(IntDir)registry_%(Filename).obj</ObjectFileName>
     </ClCompile>
+    <ClCompile Include="..\registry\handling_plan.cpp">
+      <ObjectFileName>$(IntDir)registry_%(Filename).obj</ObjectFileName>
+    </ClCompile>
     <ClCompile Include="..\registry\id_table.cpp">
       <ObjectFileName>$(IntDir)registry_%(Filename).obj</ObjectFileName>
     </ClCompile>
@@ -927,6 +930,7 @@
     <ClInclude Include="..\registry\asset.h" />
     <ClInclude Include="..\registry\asset_registry.h" />
     <ClInclude Include="..\registry\glb_facts.h" />
+    <ClInclude Include="..\registry\handling_plan.h" />
     <ClInclude Include="..\registry\id_table.h" />
     <ClInclude Include="..\registry\ide_columns.h" />
     <ClInclude Include="..\registry\ide_lines.h" />
