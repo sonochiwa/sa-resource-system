@@ -74,7 +74,8 @@ none of its IMG archives, DFF, TXD, IFP, COL, IDE or IPL files:
   vanilla one for a base path). If its glb cannot be built when the game loads
   it, the next lower layer's copy of the asset is built instead; when no copy
   builds, the model or dictionary is not loaded (the game does not ask for
-  it again, and whatever uses it stays invisible). The plugin writes no log;
+  it again, and whatever uses it stays invisible) and an animation library's
+  block stays empty; no vanilla file is read instead. The plugin writes no log;
   `ResourceConverter validate` reports the errors behind both (section 16).
 
 ### 2.3 Names and IDs

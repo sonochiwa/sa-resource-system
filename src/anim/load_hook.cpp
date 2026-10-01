@@ -286,14 +286,19 @@ void LoadIfp(game::RwStream* stream, std::vector<uint8_t>& ifp, bool compressed,
     if (library) {
         const bool anpk = std::memcmp(ifp.data(), "ANPK", 4) == 0;
         std::vector<uint8_t> package;
-        if (BuildFromCopies(*library, name, anpk, 0, -1, package)) {
-            LoadPackage(package.data(), package.size(), compressed, uncompressed);
-            Notify(name);
-            return;
+        if (!BuildFromCopies(*library, name, anpk, 0, -1, package)) {
+            // As for a streamed block (LoadGlb), the block exists without
+            // clips; the IFP data the game read is not used either.
+            core::Log("anim: ERROR: %s: no layer's library builds; the block stays empty",
+                      library->path.c_str());
+            Library empty;
+            empty.name = name;
+            std::string error;
+            WriteAnp3(empty, package, error);
         }
-        core::Log("anim: ERROR: %s: no layer's library builds; the package the game read "
-                  "is used",
-                  library->path.c_str());
+        LoadPackage(package.data(), package.size(), compressed, uncompressed);
+        Notify(name);
+        return;
     }
     LoadPackage(ifp.data(), ifp.size(), compressed, uncompressed);
     Notify(name);
