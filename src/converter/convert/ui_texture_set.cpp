@@ -52,11 +52,15 @@ Settings CommonSettings(const std::vector<Settings>& all) {
     return common;
 }
 
+// Raster formats stay names even when they are digits ("888"); filter and
+// addressing values without a name are written as their numbers.
 void WriteSetting(JsonWriter& json, size_t key, const std::string& value) {
     if (key == kMipmapsSetting) {
         json.BoolField(kSettingKeys[key], value == "true");
-    } else {
+    } else if (key > kMipmapsSetting) {
         WriteSettingValue(json, kSettingKeys[key], value);
+    } else {
+        json.StringField(kSettingKeys[key], value);
     }
 }
 
