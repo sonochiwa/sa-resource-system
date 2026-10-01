@@ -16,6 +16,13 @@
   other than parts to keep the node's scale, shear and mirroring.
 - Changed collision spheres and boxes to take their node's scale; an uneven
   sphere or a box turned off the model axes is a validation error.
+- Changed the converter to keep data it dropped or rewrote: draw distances,
+  unnamed flags and 2dfx values, UV sets, MatFX effects, texture sampling,
+  clump atomics and skin data; run `convert` again.
+- Changed the frames of a model to follow the glb's node graph: empty `gtasa`
+  objects are no longer needed, and vehicle names the engine would misread
+  get a `~` prefix instead of `node<N>`.
+- Changed frame names over 23 characters from a silent rename into an error.
 - Fixed vanilla textures being compressed again after `cache` was deleted:
   the converted content keeps them as DDS beside each PNG, and an edited PNG
   still wins. Run `convert` again to update `content\base`.

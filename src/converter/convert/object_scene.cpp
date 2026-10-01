@@ -146,6 +146,10 @@ bool BuildAtomicObjectScene(const SourceModel& model, const ModelDefinition& def
         error = "the DFF has no atomic without the _dam suffix";
         return false;
     }
+    // CFileLoader::SetRelatedModelInfoCB (0x537150) hands every atomic to
+    // SetAtomic or SetDamagedAtomic, which keep the last one given; the clump
+    // lists its atomics in reverse stream order, so the model keeps the first
+    // of each kind in the file.
     for (size_t i = 0; i < model.atomics.size(); ++i) {
         const int index = static_cast<int>(i);
         if (index != selection.main && index != selection.damaged) {
