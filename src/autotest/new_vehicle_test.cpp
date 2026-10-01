@@ -12,8 +12,6 @@
 #include "registry/content_scan.h"
 #include "vehicle/parent_behaviour.h"
 
-#include <intrin.h>
-
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -80,6 +78,9 @@ enum class Phase { kPolice, kBoat, kPlane, kDone };
 Phase g_phase = Phase::kPolice;
 uint8_t* g_police[2] = {};
 RegisterCoronaFunction g_registerCorona = nullptr;
+// Every RegisterCorona call, and those attached to each police car.
+uint32_t g_coronaCalls = 0;
+uint32_t g_attachedCalls[2] = {};
 // The siren lights CAutomobile::PreRender registered for each police car:
 // light number, position relative to the car and colour, before the siren
 // was switched on and, per game frame, while it was on.
@@ -152,31 +153,34 @@ bool Flag(const core::PatternSite& site, void* vehicle) {
     return reinterpret_cast<FlagFunction>(site.address)(vehicle);
 }
 
-// Records the siren lights of the police cars; the position is relative to
-// the car the corona is attached to.
+// Records the siren lights of the police cars: coronas attached to the car
+// with the IDs CAutomobile::PreRender gives them (vehicle + 0x15 + light,
+// whatever code made the call); the position is relative to the car.
 void __cdecl RegisterCoronaHook(uint32_t id, void* attachTo, uint8_t r, uint8_t g, uint8_t b,
                                 uint8_t alpha, const Vector* pos, float size, float farClip,
                                 uint8_t type, uint8_t flare, uint8_t reflection, uint8_t los,
                                 uint8_t trail, float normalAngle, bool neonFade, float pull,
                                 bool fullBright, float fadeSpeed, bool onlyFromBelow,
                                 bool whiteCore) {
-    const auto caller = reinterpret_cast<uintptr_t>(_ReturnAddress());
-    if (caller == game::kSirenCoronaReturn || caller == game::kSingleSirenCoronaReturn) {
-        for (size_t i = 0; i < std::size(g_police); ++i) {
-            if (!g_police[i] || attachTo != g_police[i]) {
-                continue;
-            }
-            const uint32_t light = id - static_cast<uint32_t>(reinterpret_cast<uintptr_t>(
-                                            attachTo)) - game::kSirenCoronaIdBase;
-            char key[96];
-            std::snprintf(key, sizeof(key),
-                          "light %u pos=(%.4f %.4f %.4f) rgba=%u,%u,%u,%u size=%.3f", light,
-                          pos->x, pos->y, pos->z, r, g, b, alpha, size);
-            if (g_sirenOn) {
-                g_sirenLights[i][g_frame].insert(key);
-            } else {
-                g_idleLights[i].insert(key);
-            }
+    ++g_coronaCalls;
+    for (size_t i = 0; i < std::size(g_police); ++i) {
+        if (!g_police[i] || attachTo != g_police[i]) {
+            continue;
+        }
+        ++g_attachedCalls[i];
+        const auto car = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(attachTo));
+        const uint32_t light = id - car - game::kSirenCoronaIdBase;
+        if (light >= game::kSirenLightCount) {
+            continue;
+        }
+        char key[96];
+        std::snprintf(key, sizeof(key),
+                      "light %u pos=(%.4f %.4f %.4f) rgba=%u,%u,%u,%u size=%.3f", light,
+                      pos->x, pos->y, pos->z, r, g, b, alpha, size);
+        if (g_sirenOn) {
+            g_sirenLights[i][g_frame].insert(key);
+        } else {
+            g_idleLights[i].insert(key);
         }
     }
     g_registerCorona(id, attachTo, r, g, b, alpha, pos, size, farClip, type, flare, reflection,
@@ -217,10 +221,11 @@ void CheckPolice() {
         for (const auto& [frame, lights] : g_sirenLights[i]) {
             all[i].insert(lights.begin(), lights.end());
         }
-        core::Log("new vehicle test: %s: law enforcement %d, siren %d, siren flag %d, lights "
-                  "before the siren: %s; siren lights in %u frames: %s",
-                  kPoliceCars[i], Flag(game::kIsLawEnforcementVehicle, vehicle),
-                  Flag(game::kUsesSiren, vehicle),
+        core::Log("new vehicle test: %s: %u coronas attached to it of %u registered; law "
+                  "enforcement %d, siren %d, siren flag %d, lights before the siren: %s; siren "
+                  "lights in %u frames: %s",
+                  kPoliceCars[i], g_attachedCalls[i], g_coronaCalls,
+                  Flag(game::kIsLawEnforcementVehicle, vehicle), Flag(game::kUsesSiren, vehicle),
                   (Field<uint8_t>(vehicle, game::kVehicleSirenByte) & game::kVehicleSirenBit) != 0,
                   Joined(g_idleLights[i]).c_str(),
                   static_cast<unsigned>(g_sirenLights[i].size()), Joined(all[i]).c_str());

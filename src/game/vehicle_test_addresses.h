@@ -51,13 +51,12 @@ inline constexpr core::PatternSite kRegisterCorona = {"CCoronas::RegisterCorona"
                                                       "0F B6 54 24 28|E9 ?? ?? ?? ??"};
 // CAutomobile::PreRender registers the siren lights of the models its switch
 // at 0x6AB350 names (the police cars, ENFORCER, AMBULAN, FIRETRUK, FBIRANCH)
-// with the ID vehicle + 0x15 + light; these are the return addresses of its
-// two RegisterCorona calls (four two-colour lights; one single-colour
-// light). The light positions are chosen by a second switch on the model
-// (0x6ACD94), not read from the model.
-constexpr uintptr_t kSirenCoronaReturn = 0x6ABA65;
-constexpr uintptr_t kSingleSirenCoronaReturn = 0x6ABC6E;
+// attached to the vehicle with the ID vehicle + 0x15 + light (calls at
+// 0x6ABA60 for the four two-colour lights, 0x6ABC69 for the single-colour
+// one; the taxi light uses + 0x11). The light positions are chosen by a
+// second switch on the model (0x6ACD94), not read from the model.
 constexpr uint32_t kSirenCoronaIdBase = 0x15;
+constexpr uint32_t kSirenLightCount = 4;
 // CVehicle::m_nCreatedBy; 2 (MISSION_VEHICLE) keeps the game from removing
 // the vehicle.
 constexpr size_t kVehicleCreatedBy = 0x4A4;
