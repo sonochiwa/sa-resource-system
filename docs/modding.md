@@ -310,7 +310,7 @@ Press **N** in the 3D viewport and open the **GTA SA** tab:
   state, lod, dummy, upgrade mount, bone ID, and the collision, corona and
   effect sections. Each value offers the allowed values; the panel adds the
   keys a choice requires and hides the ones it forbids. **Add GTA SA data**
-  creates an empty `gtasa`, which makes a node without mesh a frame.
+  creates an empty `gtasa` to fill in.
 - **Mesh**: `normals`, `lit` and `pipeline` of the active mesh.
 - **Material**: paint, light, plate, remap, dirt, reflection, specular,
   texture hints, collision surface.
@@ -337,7 +337,7 @@ lose:
   to Color (float);
 - `_NIGHT_COLOR` as the active colour attribute (the day colours would be
   exported from it);
-- more than two UV maps, shape keys, modifiers other than Armature, more
+- more than eight UV maps, shape keys, modifiers other than Armature, more
   than 4 bone weights per vertex;
 - a missing or duplicate `root`, values outside the allowed lists, unknown
   keys, frame names over 23 and texture names over 31 characters.

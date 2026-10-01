@@ -40,8 +40,8 @@ void WritePart(JsonWriter& json, const PartRole& part) {
     }
 }
 
-// Every frame node carries extras.gtasa, empty for frames without a role, so
-// that the loader keeps it as a frame (format.md 3.3).
+// The GTA data of a frame node; a frame without any has no extras, since
+// every node is a frame (format.md 5.3).
 std::string NodeExtras(const FramePlan& plan, const SourceModel& model) {
     JsonWriter json(true);
     json.BeginObject();
@@ -58,7 +58,7 @@ std::string NodeExtras(const FramePlan& plan, const SourceModel& model) {
     }
     json.EndObject();
     json.EndObject();
-    return json.Text();
+    return json.Text() == R"({"gtasa":{}})" ? std::string() : json.Text();
 }
 
 // CClumpModelInfo::SetClump counts the 2dfx of the first atomic with any in

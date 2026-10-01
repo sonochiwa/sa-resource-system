@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 
@@ -139,6 +140,14 @@ struct MaterialExtras {
     bool hasBreakableColor = false;
     float breakableColor[3] = {};
 };
+
+// Characters an engine frame name holds (the frame name plugin's 24-byte
+// field).
+constexpr size_t kMaxFrameName = 23;
+
+// False, with the reason, for a frame name longer than kMaxFrameName: every
+// loader rejects such a model rather than cut or replace the name.
+bool CheckFrameName(const std::string& name, std::string& error);
 
 // Each parser takes the raw extras JSON of the object (may be null) and
 // reads its "gtasa" member. Malformed JSON leaves the defaults.

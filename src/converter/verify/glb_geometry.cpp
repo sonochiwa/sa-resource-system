@@ -102,7 +102,7 @@ void ReadVertices(const cgltf_primitive& primitive, size_t base,
                 convert::GltfToGta(normals[i * 3], normals[i * 3 + 1], normals[i * 3 + 2]);
         }
     }
-    for (size_t set = 0; set < 2; ++set) {
+    for (size_t set = 0; set < VertexState{}.texCoords.size(); ++set) {
         const std::string name = "TEXCOORD_" + std::to_string(set);
         if (const cgltf_attribute* uv = FindAttribute(primitive, name.c_str())) {
             const std::vector<float> values = gltf::ReadFloats(uv->data, components);
@@ -237,9 +237,13 @@ GeometryState ReadGeometry(const cgltf_mesh* mesh, const JsonValue* gtasa,
         geometry.normals = normalsWanted && FindAttribute(primitive, "NORMAL") != nullptr;
         geometry.prelit = FindAttribute(primitive, "COLOR_0") != nullptr;
         geometry.night = FindAttribute(primitive, "_NIGHT_COLOR") != nullptr;
-        geometry.texCoordSets = FindAttribute(primitive, "TEXCOORD_1") != nullptr   ? 2
-                                : FindAttribute(primitive, "TEXCOORD_0") != nullptr ? 1
-                                                                                     : 0;
+        // The loader's geometry holds every set up to the highest one.
+        geometry.texCoordSets = 0;
+        for (int set = 0; set < static_cast<int>(VertexState{}.texCoords.size()); ++set) {
+            const std::string name = "TEXCOORD_" + std::to_string(set);
+            geometry.texCoordSets =
+                FindAttribute(primitive, name.c_str()) != nullptr ? set + 1 : geometry.texCoordSets;
+        }
         auto found = bases.find(position->data);
         if (found == bases.end()) {
             found = bases.emplace(position->data, geometry.vertices.size()).first;

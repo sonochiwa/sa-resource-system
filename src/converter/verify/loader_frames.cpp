@@ -255,9 +255,10 @@ private:
         case Kind::Roleless:
             break;
         }
-        // A mesh below a dummy, mount or extra belongs to it and makes no frame.
+        // Every node is a frame, except a mesh below a dummy, mount or extra,
+        // which belongs to it.
         const int owner = owners[static_cast<size_t>(node)];
-        return Node(node).gtasa || (HasMesh(node) && owner < 0);
+        return !HasMesh(node) || owner < 0;
     }
 
     // The frame a node's children hang from; a part's role nodes without a
@@ -351,15 +352,13 @@ private:
         return entry == nullptr
                    ? RoleName(pivot)
                    : convert::MemberFrameName(*entry, states[i], lods[i],
-                                              Node(node).renderPath == "alpha",
-                                              Node(pivot).nodeIndex);
+                                              Node(node).renderPath == "alpha");
     }
 
     std::string RolelessName(int node) const {
         const size_t i = static_cast<size_t>(node);
         return convert::RolelessFrameName(Node(node).name, states[i], lods[i],
-                                          Node(node).renderPath == "alpha", Node(node).nodeIndex,
-                                          vehicleClass);
+                                          Node(node).renderPath == "alpha", vehicleClass);
     }
 
     void SetFrame(int node, int frame, bool mesh) {

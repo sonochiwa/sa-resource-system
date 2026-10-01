@@ -87,7 +87,7 @@ GeometryState DescribeGeometry(const convert::SourceGeometry& source,
         if (geometry.normals && i < source.normals.size()) {
             vertex.normal = ToArray(source.normals[i]);
         }
-        for (size_t set = 0; set < 2; ++set) {
+        for (size_t set = 0; set < vertex.texCoords.size(); ++set) {
             if (i < source.texCoords[set].size()) {
                 vertex.texCoords[set] = {source.texCoords[set][i].x, source.texCoords[set][i].y};
             }

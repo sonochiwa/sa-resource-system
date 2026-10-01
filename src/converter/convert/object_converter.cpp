@@ -100,6 +100,9 @@ private:
 
 }
 
+// CFileLoader::LoadClumpFile (0x5372D0) points the collision plugin at the
+// model info only for vehicles, and LoadAtomicFile (0x5371F0) never, so a
+// world object's or weapon's DFF collision chunk reaches no model.
 const formats::ColModel* ObjectCollision(const ObjectContext& context,
                                          const ModelDefinition& definition,
                                          const SourceModel& source,
@@ -185,10 +188,7 @@ bool HudTextures(ObjectContext& context, const ModelDefinition& definition,
 
 void NoteSource(const SourceModel& source, std::vector<std::string>& notes) {
     notes.insert(notes.end(), source.unsupported.begin(), source.unsupported.end());
-    if (source.lights > 0) {
-        notes.push_back(std::to_string(source.lights) +
-                        " clump lights dropped; the game never reads them");
-    }
+    NoteClumpLights(source, notes);
 }
 
 }

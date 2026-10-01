@@ -40,6 +40,9 @@ public:
         }
     }
 
+    // The first frame name the engine cannot hold; empty when there is none.
+    const std::string& Error() const { return error_; }
+
 private:
     const TreeNode& Node(int node) const { return tree_.nodes[static_cast<size_t>(node)]; }
     const model::NodeExtras& Extras(int node) const { return document_.Node(Node(node).node); }
@@ -96,8 +99,9 @@ private:
         case NodeKind::kRoleless:
             break;
         }
-        // A mesh below a dummy, mount or extra belongs to it and makes no frame.
-        return Extras(node).present || (HasMesh(node) && Node(node).owner < 0);
+        // Every node is a frame (format.md 5.3), except a mesh below a dummy,
+        // mount or extra, which belongs to it.
+        return !HasMesh(node) || Node(node).owner < 0;
     }
 
     // The frame a node's children hang from; a part's role nodes without a
@@ -184,16 +188,32 @@ private:
                                  plan_.rigid);
     }
 
-    std::string CanonicalName(int node, int pivot) const {
+    std::string CanonicalName(int node, int pivot) {
         const TreeNode& source = Node(node);
-        return MemberFrameName(*EntryOf(pivot), source.state, source.lod,
-                               Extras(node).renderPath == "alpha", Node(pivot).gltfIndex);
+        std::string name;
+        std::string error;
+        if (!MemberFrameName(*EntryOf(pivot), source.state, source.lod,
+                             Extras(node).renderPath == "alpha", name, error)) {
+            NoteError(error);
+        }
+        return name;
     }
 
-    std::string RolelessName(int node) const {
+    std::string RolelessName(int node) {
         const TreeNode& source = Node(node);
-        return RolelessFrameName(source.node->name, source.state, source.lod,
-                                 Extras(node).renderPath == "alpha", source.gltfIndex, class_);
+        std::string name;
+        std::string error;
+        if (!RolelessFrameName(source.node->name, source.state, source.lod,
+                               Extras(node).renderPath == "alpha", class_, name, error)) {
+            NoteError("node " + std::string(source.node->name ? source.node->name : "") + ": " +
+                      error);
+        }
+        return name;
+    }
+
+    // The first frame name the engine cannot hold rejects the model.
+    void NoteError(const std::string& error) {
+        error_ = error_.empty() ? error : error_;
     }
 
     void EmitFrame(int node, const std::string& modelName) {
@@ -310,6 +330,7 @@ private:
     std::vector<model::Mat4> worlds_;
     std::map<int, int> templateOf_;
     std::map<int, int> atomicOf_;
+    std::string error_;
 };
 
 }  // namespace
@@ -317,7 +338,12 @@ private:
 bool PlanVehicle(const model::GltfDocument& document, const VehicleTree& tree,
                  VehicleClass vehicleClass, const std::string& modelName, VehiclePlan& plan,
                  std::string& error) {
-    Planner(document, tree, vehicleClass, plan).Run(modelName);
+    Planner planner(document, tree, vehicleClass, plan);
+    planner.Run(modelName);
+    if (!planner.Error().empty()) {
+        error = planner.Error();
+        return false;
+    }
     if (plan.frames.size() < 2) {
         error = "the model has no frames below its root";
         return false;

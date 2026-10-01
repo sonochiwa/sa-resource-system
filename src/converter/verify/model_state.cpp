@@ -21,6 +21,14 @@ std::string Number(float value) {
 
 }
 
+void AddAtomic(FrameState& frame, int geometry) {
+    if (frame.geometry < 0) {
+        frame.geometry = geometry;
+    } else {
+        frame.moreGeometries.push_back(geometry);
+    }
+}
+
 std::string MaterialKey(const MaterialState& material) {
     std::string key;
     for (uint8_t channel : material.colour) {

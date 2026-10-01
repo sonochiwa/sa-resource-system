@@ -165,7 +165,7 @@ class GTASA_PT_object(GTASA_PT_base):
             return
         layout.label(text=obj.name, icon="OBJECT_DATA")
         if gtasa_data.read(obj) is None:
-            layout.label(text="Not a frame: no GTA SA data")
+            layout.label(text="No GTA SA data")
             _button(layout, "gtasa.add_key", "object", (), "Add GTA SA data", "ADD")
             return
         group = context.window_manager.gtasa_object

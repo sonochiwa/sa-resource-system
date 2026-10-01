@@ -27,11 +27,11 @@ constexpr ClassName kClassNames[] = {
     {VehicleClass::Trailer, "trailer", "trailer"},
 };
 
-// Frame names hold at most 23 characters in the game's 24-byte field.
-constexpr size_t kMaxFrameName = 23;
 constexpr const char* kDummySuffix = "_dummy";
 constexpr const char* kOkSuffix = "_ok";
 constexpr const char* kAlphaPrefix = "windscreen";
+// The loader's prefix for a role-less name the engine would misread.
+constexpr const char* kDistinctPrefix = "~";
 
 bool EndsWith(const std::string& text, const std::string& suffix) {
     return text.size() >= suffix.size() &&
@@ -44,14 +44,8 @@ bool StartsWith(const std::string& text, const std::string& prefix) {
 }
 
 // The windscreen prefix the default and heli render callbacks test.
-std::string AlphaFrameName(const std::string& name, const std::string& suffix, int node) {
-    if (StartsWith(name, kAlphaPrefix)) {
-        return name;
-    }
-    const std::string prefixed = std::string(kAlphaPrefix) + "_" + name;
-    return prefixed.size() <= kMaxFrameName
-               ? prefixed
-               : std::string(kAlphaPrefix) + "_n" + std::to_string(node) + suffix;
+std::string AlphaFrameName(const std::string& name) {
+    return StartsWith(name, kAlphaPrefix) ? name : std::string(kAlphaPrefix) + "_" + name;
 }
 
 bool SameName(const char* tableName, const std::string& frame) {
@@ -202,7 +196,7 @@ bool FrameNameForRole(VehicleClass vehicleClass, const PartRole& part, std::stri
 }
 
 std::string MemberFrameName(const PivotEntry& pivot, const std::string& state,
-                            const std::string& lod, bool alpha, int pivotNode) {
+                            const std::string& lod, bool alpha) {
     const std::string suffix = StateSuffix(state, lod);
     std::string name;
     if (suffix.empty()) {
@@ -214,28 +208,18 @@ std::string MemberFrameName(const PivotEntry& pivot, const std::string& state,
     } else {
         name = PivotStem(pivot) + suffix;
     }
-    return alpha ? AlphaFrameName(name, suffix, pivotNode) : name;
+    return alpha ? AlphaFrameName(name) : name;
 }
 
 std::string RolelessFrameName(const std::string& base, const std::string& state,
-                              const std::string& lod, bool alpha, int node,
-                              VehicleClass vehicleClass) {
-    static const char* const kReserved[] = {"_ok", "_dam", "_vlo", "_l0", "_L0", "_nt", "_dy"};
-    static const char* const kPrefixes[] = {"toprotor", "rearrotor", "remap"};
-    bool reserved = base.empty() || (!alpha && StartsWith(base, kAlphaPrefix));
-    for (const char* part : kReserved) {
-        reserved = reserved || base.find(part) != std::string::npos;
-    }
-    for (const char* prefix : kPrefixes) {
-        reserved = reserved || StartsWith(base, prefix);
-    }
-    const std::string suffix = StateSuffix(state, lod);
-    const std::string numbered = "node" + std::to_string(node);
-    std::string name = (reserved ? numbered : base) + suffix;
-    if (name.size() > kMaxFrameName || IsClassTableName(name, vehicleClass)) {
-        name = numbered + suffix;
-    }
-    return alpha ? AlphaFrameName(name, suffix, node) : name;
+                              const std::string& lod, bool alpha, VehicleClass vehicleClass) {
+    const bool heli = vehicleClass == VehicleClass::Heli || vehicleClass == VehicleClass::RcHeli;
+    const std::string name = base + StateSuffix(state, lod);
+    const bool misread = (!alpha && StartsWith(base, kAlphaPrefix)) ||
+                         (heli && (StartsWith(base, "toprotor") ||
+                                   StartsWith(base, "rearrotor"))) ||
+                         IsClassTableName(name, vehicleClass);
+    return alpha ? AlphaFrameName(name) : (misread ? kDistinctPrefix + name : name);
 }
 
 }

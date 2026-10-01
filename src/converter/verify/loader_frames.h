@@ -19,16 +19,12 @@ struct TreeNode {
     // Role fields and the node's own state and lod.
     convert::PartRole part;
     std::string renderPath;
-    // The node carries an extras.gtasa object.
-    bool gtasa = false;
     bool root = false;
     int parent = -1;
     // Relative to the parent, GTA axes.
     convert::Matrix4 local;
     // Index into the raw geometry list, in this node's space; -1 for none.
     int geometry = -1;
-    // glTF node index, for node<N> and windscreen_n<N> names.
-    int nodeIndex = -1;
 };
 
 struct LoaderFrames {
@@ -41,13 +37,14 @@ struct LoaderFrames {
     std::vector<std::string> nodeNotes;
 };
 
-// Applies the frame rules of the format (format.md 3.3, 3.4, 5.1): parts are
+// Applies the frame rules of the format (format.md 5.3, 5.4, 7.1): parts are
 // the role nodes with one key plus their role-less descendants; the pivot
 // becomes the part frame and every member mesh keeps its own atomic on its
 // own frame, at identity under the pivot in collapsed parts; the main
-// wheel's template goes to "wheel"; role-less nodes with extras.gtasa become
-// frames named after them; dummies hang from their nearest frame, upgrade
-// mounts from their part, extras from the chassis.
+// wheel's template goes to "wheel"; every other role-less node becomes a
+// frame named after it, except a mesh below a dummy, mount or extra; dummies
+// hang from their nearest frame, upgrade mounts from their part, extras from
+// the chassis.
 LoaderFrames BuildLoaderFrames(const std::vector<TreeNode>& nodes,
                                const std::vector<GeometryState>& geometries,
                                convert::VehicleClass vehicleClass, const std::string& modelName,

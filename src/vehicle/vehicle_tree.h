@@ -15,7 +15,6 @@ enum class NodeKind { kRoot, kPart, kDummy, kMount, kExtra, kRoleless };
 // A node of the model subtree that is not a data node.
 struct TreeNode {
     const cgltf_node* node;
-    size_t gltfIndex;
     // Tree index of the parent; -1 for the root.
     int parent;
     NodeKind kind;

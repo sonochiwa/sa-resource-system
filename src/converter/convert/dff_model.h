@@ -67,7 +67,8 @@ struct SourceGeometry {
     std::vector<formats::Vec3> positions;
     std::vector<formats::Vec3> normals;
     std::vector<formats::Rgba> prelight;
-    std::array<std::vector<formats::Vec2>, 2> texCoords;
+    // Every UV set the geometry stores (rpMAXTEXCOORDS 8).
+    std::array<std::vector<formats::Vec2>, 8> texCoords;
     std::vector<SourceTriangle> triangles;
     std::vector<SourceMaterial> materials;
     formats::NightVertexColours night;
@@ -106,5 +107,11 @@ constexpr uint32_t kGeometryModulate = 0x40;
 
 bool LoadSourceModel(LibrwSession& session, std::vector<uint8_t>& bytes, SourceModel& model,
                      std::string& error);
+
+// Notes the clump's lights, which the conversion drops: a light acts only in
+// a world, and gta_sa.exe adds a clump to a world and walks its lights only
+// inside RenderWare (RpWorldAddClump 0x751300 and RpClumpForAllLights
+// 0x749C00 have no caller in game code).
+void NoteClumpLights(const SourceModel& model, std::vector<std::string>& notes);
 
 }

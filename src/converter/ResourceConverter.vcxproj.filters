@@ -81,6 +81,9 @@
     <ClCompile Include="convert\clothes_scene.cpp">
       <Filter>convert</Filter>
     </ClCompile>
+    <ClCompile Include="convert\clump_atomics.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
     <ClCompile Include="convert\collision_builder.cpp">
       <Filter>convert</Filter>
     </ClCompile>
@@ -861,6 +864,9 @@
       <Filter>convert</Filter>
     </ClInclude>
     <ClInclude Include="convert\clothes_scene.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\clump_atomics.h">
       <Filter>convert</Filter>
     </ClInclude>
     <ClInclude Include="convert\collision_builder.h">

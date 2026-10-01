@@ -22,16 +22,20 @@ std::string StateSuffix(const std::string& state, const std::string& lod);
 
 // The canonical frame of a part's member group: the pivot itself, "wheel"
 // or "chassis" for a group without state and lod, else the pivot stem plus
-// the suffixes; an alpha group gets the windscreen prefix, or
-// windscreen_n<pivotNode> plus the suffixes when that is too long.
-std::string MemberFrameName(const PivotEntry& pivot, const std::string& state,
-                            const std::string& lod, bool alpha, size_t pivotNode);
+// the suffixes; an alpha group gets the windscreen prefix. False, with the
+// reason, when the name is longer than 23 characters.
+bool MemberFrameName(const PivotEntry& pivot, const std::string& state, const std::string& lod,
+                     bool alpha, std::string& name, std::string& error);
 
 // The frame name of a role-less frame node: its glTF name without Blender's
-// suffix plus the suffixes, node<N> when that name holds a convention the
-// engine tests, is too long or is a name of the class table.
-std::string RolelessFrameName(const char* gltfName, const std::string& state,
-                              const std::string& lod, bool alpha, size_t node,
-                              VehicleClass vehicleClass);
+// suffix plus the suffixes, with the windscreen prefix for renderPath alpha,
+// and with "~" in front when the engine would take it for a frame of its
+// table or a render prefix (windscreen without renderPath alpha, the rotor
+// prefixes of helicopters). False, with the reason, for a name holding _ok,
+// _dam or _vlo, which the engine reads as state and lod, and for one longer
+// than 23 characters (format.md 5.4).
+bool RolelessFrameName(const char* gltfName, const std::string& state, const std::string& lod,
+                       bool alpha, VehicleClass vehicleClass, std::string& name,
+                       std::string& error);
 
 }  // namespace vehicle

@@ -7,7 +7,8 @@ namespace validate {
 namespace {
 
 constexpr size_t kMaxVertices = 65535;
-constexpr int kMaxUvSets = 2;
+// A RenderWare geometry holds eight UV sets (rpMAXTEXCOORDS).
+constexpr int kMaxUvSets = 8;
 constexpr int kMaxInfluenceSets = 1;
 constexpr int kWeightComponents = 4;
 
@@ -57,7 +58,8 @@ void CheckAttribute(const GlbCheck& glb, const cgltf_mesh* mesh,
         break;
     case cgltf_attribute_type_texcoord:
         if (attribute.index >= kMaxUvSets) {
-            glb.Out().Warning(glb.Mesh(mesh), name + " is ignored; only two UV sets are used",
+            glb.Out().Warning(glb.Mesh(mesh),
+                              name + " is ignored; a geometry holds eight UV sets",
                               "remove the extra UV maps");
         }
         break;

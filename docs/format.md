@@ -253,22 +253,26 @@ car handling key.
 - The model is the root's subtree plus, for skinned models, the skinned
   meshes and the joints of their skins. Other nodes with a mesh, GTA data or a
   light are ignored (warning).
-- Which nodes become engine frames depends on the type:
+- The node graph is the frame tree: every node below the root is an engine
+  frame named after the node, and a node's mesh is an atomic on that frame.
+  `extras.gtasa` gives a node its GTA meaning; it never decides whether the
+  node is a frame. The exceptions, by type:
 
-| Node | Vehicle, weapon | Named clump, cutscene model | Object, timed object |
-| --- | --- | --- | --- |
-| Root | Root frame | Root frame (unnamed) | The model |
-| Has `role` | Frame | Frame | only `breakable` |
-| Has `extras.gtasa`, even `{}` | Frame | Frame | Part of the model |
-| Has a mesh, no `extras.gtasa` | Frame | Mesh on its nearest frame | Merged into the model |
-| Has `collision`, `effect` or `corona` | Collision or effect data | same | same |
-| Joint (`boneId`) | Frame | Frame | not used |
-| Anything else | Dropped; its transform moves to its children | same | same |
+| Node | Vehicle | Weapon, animated object, clump | Named clump, skinned clump | Object, timed object |
+| --- | --- | --- | --- | --- |
+| Root | Root frame, named after the model | Root frame (weapons: named after the model) | Root frame (unnamed) | The model |
+| Other node | Frame (7.1) | Frame | Frame | Merged into the model |
+| Mesh node below a dummy, mount or extra | Mesh of that frame | - | - | - |
+| Mesh node without skin, children or `extras.gtasa` below a joint | - | - | Mesh of the joint's frame | - |
+| Skinned mesh node | - | - | Skinned mesh of its nearest frame | - |
+| `collision`, `effect`, `corona`, `role: breakable` | Data, never a frame | same | same | same |
 
-  Peds and clothes use only the root and the joints as frames. Animated
-  objects make a frame of every node, since animations target frames by
-  name.
-- An empty `gtasa: {}` keeps a node as a frame; Blender keeps it.
+  The mesh-only node below a joint is how Blender stores a mesh parented to
+  a bone. Peds and clothes use only the root and the joints as frames.
+- A frame holds the atomics of the meshes that land on it. A converted clump
+  frame with two atomics in the DFF keeps the second on a child frame named
+  `<frame>_mesh<n>` at identity, since a glTF node holds one mesh (a note
+  says so; no vanilla model has one).
 - `state` and `lod` are inherited: a node without them takes the value of
   its nearest ancestor that sets them, up to the nearest role node.
 
@@ -281,11 +285,18 @@ car handling key.
 | Other frames | The glTF node name without Blender's `.001` suffix; vehicle frames add `_ok`, `_dam`, `_vlo` from `state` and `lod`. |
 | Texture | The image name (embedded) or the file name without `.png` (uri), at most 31 characters, unique in the model. |
 
-Frame names hold at most 23 characters. A longer vehicle frame name, or one
-that contains `_ok`, `_dam`, `_vlo`, `_l0`, `_nt`, `_dy`, starts with
-`windscreen`, `toprotor`, `rearrotor` or `remap`, or equals a role frame name
-of its class, is renamed `node<N>` (warning): use `state`, `lod` and
-`renderPath` instead of name suffixes.
+Frame names hold at most 23 characters, the engine's name field: the loader
+rejects a model with a longer one (error), for every type. Vehicle frames
+are named by rules the engine reads:
+
+- A role-less vehicle node name that contains `_ok`, `_dam` or `_vlo` is an
+  error, since the engine reads those as damage state and low detail: set
+  `state` and `lod` on the node instead.
+- A role-less vehicle frame whose name the engine would take for one of its
+  own gets `~` in front (warning): a part, dummy, mount or extra name of the
+  class, a name starting with `windscreen` without `renderPath: alpha`, and
+  on helicopters a name starting with `toprotor` or `rearrotor`. The name
+  stays the node's own, whatever its place in the file.
 
 ### 5.5 Vertex data
 
@@ -293,7 +304,7 @@ of its class, is renamed `node<N>` (warning): use `state`, `lod` and
 | --- | --- |
 | `POSITION` | Required. |
 | `NORMAL` | Used unless the mesh sets `normals: false` (prelit-only geometry). |
-| `TEXCOORD_0`, `TEXCOORD_1` | Two UV sets. Vehicles use the second for the environment map. More are ignored. |
+| `TEXCOORD_0` .. `TEXCOORD_7` | UV sets, as many as the geometry stores (a RenderWare geometry holds eight). Vehicles use the second for the environment map, MatFX dual textures for the second texture. `TEXCOORD_8` and later are ignored (warning). |
 | `COLOR_0` | Day vertex colours (prelight), linear, 16-bit or float. 8-bit colours are an error (5.7). |
 | `_NIGHT_COLOR` | Night vertex colours of buildings, same format. |
 | `COLOR_1` and later | Ignored (warning). |
@@ -895,8 +906,8 @@ body per vertex, so an item is three meshes with the same vertices.
 | spinningBarrel | | `minigun2` | Rotated by gun spin speed |
 | jetpackNozzle | left, right | `jetball1`, `jetball2` | Nozzle tilt and thrust effects |
 
-- The root may carry the main mesh. Every node with GTA data or a mesh is a
-  frame; each mesh stays separate.
+- The root may carry the main mesh. Every node is a frame (5.3); each mesh
+  stays separate.
 - HUD icon and crosshair: `<model>icon.png`, `<model>crosshair.png` next to
   the glb.
 - Weapon behaviour stays in `data/weapon.dat`, which refers to the model ID.
@@ -919,7 +930,11 @@ body per vertex, so an item is three meshes with the same vertices.
   model from its `animationBlock`. Its frames keep position and rotation, and
   their scale goes into their meshes (5.2). `clump` models of IDE `hier` are
   built the same way, frames with their whole transform, and keep the game's
-  collision.
+  collision. A skinned one is built like a named clump (9.3).
+- Breakable data (`role: breakable`) works on `object` and `timedObject`
+  only: the game breaks a model only when it is a single atomic
+  (`BreakObject_c::Init`, 0x59E750), so the converter drops the breakable
+  data of clump models with a note.
 - Texture dictionaries are shared: models whose manifests name the same
   `textureDictionary` share one dictionary built from all of them. When the
   name is a vehicle's or ped's model, the dictionary is that model's own,
@@ -933,12 +948,17 @@ characters and cutscene props and characters. Their manifest sets
 skeleton) or a `clump`.
 
 - The model name is the name the script or the `.cut` file requests.
-- `clump`: the root, the nodes with GTA data and the skin's joints are
-  frames; a mesh node without GTA data is a mesh of its nearest frame (the
-  shape Blender produces). Frames, joints included, keep their node's whole
-  transform, a mirror as in the left and right cutscene hands included
-  (5.2). Joints keep their own `boneId` values (-1 for a frame without tag)
-  and their order, which must visit the joint tree depth first.
+- `clump`: the root, every node below it and the skin's joints are frames,
+  except data nodes, skinned meshes and mesh-only nodes below a joint, which
+  are meshes of their nearest frame (5.3). Frames, joints included, keep
+  their node's whole transform, a mirror as in the left and right cutscene
+  hands included (5.2). Joints keep their own `boneId` values (-1 for a
+  frame without tag) and their order, which must visit the joint tree depth
+  first.
+- The converter drops the lights a DFF clump carries, with a note: a light
+  acts only in a world, and the game never adds a model clump to one
+  (`RpWorldAddClump`, 0x751300, and `RpClumpForAllLights`, 0x749C00, have no
+  caller in the game's code).
 - Vehicle material keys (`paint`, `light`, `plate`, `remap`) work on cutscene
   cars.
 - Textures referenced by `uri` from `textures/shared/vehicle/` are the shared
@@ -988,6 +1008,12 @@ position, and the node's own rotation and scale do not turn or scale them
 - `lines` are the lines a road sign shows. Its four line slots store text
   past them too, which the game never draws: `hiddenLines` keeps it, and
   without it those slots hold underscores, as in the vanilla files.
+- The effects of a model belong to the model, not to one of its meshes. A
+  DFF stores 2dfx per geometry, but the game reads only those of the model's
+  atomic, or of one atomic of a clump (`CBaseModelInfo::Get2dEffect`,
+  0x4C4C70; `CClumpModelInfo::SetClump`, 0x4C4F70), and never those of a
+  damaged atomic (`CDamageAtomicModelInfo::SetDamagedAtomic`, 0x4C48D0). The
+  converter keeps the ones the game reads and notes the others as dropped.
 
 ## 11. Collision
 
@@ -1016,7 +1042,12 @@ position, and the node's own rotation and scale do not turn or scale them
   as is. `light`: an extra byte kept from vanilla files, no known effect.
 - Vehicles need collision. World objects get their collision compiled into
   the collision file that names them; peds, clothes, weapons and upgrade
-  parts use the game's or the vehicle's collision.
+  parts use the game's or the vehicle's collision. A collision chunk inside
+  a non-vehicle DFF is never used by the game (`LoadClumpFile`, 0x5372D0,
+  attaches it to vehicles only; `LoadAtomicFile`, 0x5371F0, never). The
+  converter writes the collision the collision files give the model and
+  notes such a chunk as dropped; a model no collision file names gets the
+  chunk's shapes as its own.
 - New world objects, which no collision file names, get theirs in extra
   collision slots, one per asset folder (`objects/my-map/...`) while the
   game's 255 slots last, the rest sharing the last one. Each slot streams by
@@ -1273,14 +1304,15 @@ merging vertices, Blender bone heuristic, custom properties imported.
 The sidebar tab "GTA SA" edits `extras.gtasa` of the active object (Node),
 its mesh (Mesh) and its material (Material) from the schema: drop-downs for
 enums, flag lists, vectors and nested groups; keys a role does not allow are
-hidden. "Add GTA SA data" makes an object a frame. `uvAnimations` is edited as
-a custom property.
+hidden. "Add GTA SA data" gives an object an empty `gtasa` to fill in.
+`uvAnimations` is edited as a custom property.
 
 ### 15.3 Things Blender changes
 
 | Blender behaviour | What to do |
 | --- | --- |
 | Adds an armature node above the scene | Nothing; the root is found by its role. |
+| Splits a mesh on a bone into a bone and a mesh object below it | Nothing; the mesh-only node below a joint is a mesh of the joint's frame (5.3). |
 | Drops a face that uses the same vertices as another face | Keep the separate vertices converted files have; Check Scene warns. |
 | Swaps the corner UVs of faces lying on the same positions | Check such faces after a round trip. |
 | Stores 8-bit ("Byte Color") vertex colours | Use float "Color" attributes (5.7). |

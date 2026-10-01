@@ -187,4 +187,12 @@ bool LoadSourceModel(LibrwSession& session, std::vector<uint8_t>& bytes, SourceM
     return ReadObjectPlugins(clump, model, error);
 }
 
+void NoteClumpLights(const SourceModel& model, std::vector<std::string>& notes) {
+    if (model.lights > 0) {
+        notes.push_back(std::to_string(model.lights) +
+                        " clump lights dropped; the game never puts a model clump into a world, "
+                        "where a light acts");
+    }
+}
+
 }

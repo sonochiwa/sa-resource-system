@@ -80,10 +80,24 @@ public:
     }
 
 private:
+    // A mesh node without skin, children or GTA data below a joint: the shape
+    // Blender gives a mesh parented to a bone. Its mesh is an atomic of the
+    // joint's frame (format.md 5.3).
+    bool IsBoneMesh(const cgltf_node* node, const model::NodeExtras& extras) const {
+        return node->mesh && !node->skin && node->children_count == 0 && !extras.present &&
+               node->parent && IsJoint(plan_.skin, node->parent);
+    }
+
+    // Every node of the root's subtree is a frame except data nodes, skinned
+    // meshes and bone meshes (format.md 5.3); joints are frames wherever they
+    // are.
     bool IsFrameNode(const cgltf_node* node) const {
         const model::NodeExtras& extras = document_.Node(node);
         const bool data = extras.effect || extras.corona || extras.collision;
-        return node == root_ || IsJoint(plan_.skin, node) || (extras.present && !data);
+        if (node == root_ || IsJoint(plan_.skin, node)) {
+            return true;
+        }
+        return InSubtree(node, root_) && !data && !node->skin && !IsBoneMesh(node, extras);
     }
 
     bool CollectFrames(std::string& error) {
@@ -95,6 +109,10 @@ private:
             if (!InSubtree(node, root_)) {
                 error = std::string("frame node ") + (node->name ? node->name : "") +
                         " is outside the root's subtree";
+                return false;
+            }
+            if (node != root_ && node->name &&
+                !model::CheckFrameName(model::StripBlenderSuffix(node->name), error)) {
                 return false;
             }
             candidates_.push_back(node);

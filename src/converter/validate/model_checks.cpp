@@ -152,21 +152,6 @@ void CheckObject(const GlbCheck& glb, bool worldObject) {
     }
 }
 
-// The frames of animated objects keep position and rotation only
-// (object_loader.cpp, format.md 5.2).
-void CheckAnimatedObject(const GlbCheck& glb) {
-    object::ObjectTree tree;
-    std::string error;
-    if (!object::BuildObjectTree(glb.Document(), object::ModelKind::kClump,
-                                 glb.Subject().modelName, tree, error)) {
-        return;
-    }
-    std::vector<model::FrameSpec> frames;
-    std::vector<model::RigidNode> rigid;
-    object::PlanClumpFrames(tree, true, frames, rigid);
-    ReportRigidFrames(glb, rigid);
-}
-
 // The loader's steps (anim/load_hook.cpp): the library read back with the
 // converter's rules undone, then written as the package the game's IFP
 // loader reads (ANPK for a cutscene or a library with floatKeys, else ANP3).
@@ -234,6 +219,33 @@ void CheckAnimationLibrary(const GlbCheck& glb) {
     CheckLibraryPackage(glb);
 }
 
+// Animated objects, IDE hier clumps and weapons: the loader's own walk lays
+// out the frames (format.md 5.3, 5.4); a skinned clump is laid out as a
+// clump loaded by name is. The frames of animated objects keep position and
+// rotation only (object_loader.cpp, format.md 5.2).
+void CheckClumpObject(const GlbCheck& glb) {
+    const bool weapon = glb.Subject().type == "weapon";
+    if (!weapon && glb.Data().skins_count > 0) {
+        CheckNamedClump(glb);
+        return;
+    }
+    object::ObjectTree tree;
+    std::string error;
+    if (!object::BuildObjectTree(glb.Document(),
+                                 weapon ? object::ModelKind::kWeapon : object::ModelKind::kClump,
+                                 glb.Subject().modelName, tree, error)) {
+        glb.Out().Error(glb.File(), "the loader rejects the model: " + error,
+                        "keep one root and frame names of at most 23 characters");
+        return;
+    }
+    if (glb.Subject().type == "animatedObject") {
+        std::vector<model::FrameSpec> frames;
+        std::vector<model::RigidNode> rigid;
+        object::PlanClumpFrames(tree, true, frames, rigid);
+        ReportRigidFrames(glb, rigid);
+    }
+}
+
 }  // namespace
 
 void CheckModelRules(const GlbCheck& glb) {
@@ -244,8 +256,7 @@ void CheckModelRules(const GlbCheck& glb) {
         CheckObject(glb, type != "upgrade");
     } else if (type == "weapon") {
         CheckRoles(glb, {"muzzleFlash", "spinningBarrel", "jetpackNozzle"});
-    } else if (type == "animatedObject" && glb.Data().skins_count == 0) {
-        CheckAnimatedObject(glb);
+        CheckClumpObject(glb);
     } else if (type == "ped") {
         CheckPed(glb);
     } else if (type == "clothing") {
@@ -254,6 +265,8 @@ void CheckModelRules(const GlbCheck& glb) {
         CheckAnimationLibrary(glb);
     } else if (NamedClump(glb)) {
         CheckNamedClump(glb);
+    } else if (type == "animatedObject" || type == "clump") {
+        CheckClumpObject(glb);
     }
 }
 

@@ -228,6 +228,15 @@ std::string TextureRefName(const std::string& reference) {
     return stem;
 }
 
+bool CheckFrameName(const std::string& name, std::string& error) {
+    if (name.size() <= kMaxFrameName) {
+        return true;
+    }
+    error = "frame name " + name + " has " + std::to_string(name.size()) +
+            " characters; an engine frame name holds " + std::to_string(kMaxFrameName);
+    return false;
+}
+
 std::string StripBlenderSuffix(const std::string& name) {
     const size_t dot = name.find_last_of('.');
     if (dot == std::string::npos || name.size() - dot != 4) {

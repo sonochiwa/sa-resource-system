@@ -49,7 +49,7 @@ bool Close(const VertexState& a, const VertexState& b) {
             return false;
         }
     }
-    for (size_t set = 0; set < 2; ++set) {
+    for (size_t set = 0; set < a.texCoords.size(); ++set) {
         for (size_t i = 0; i < 2; ++i) {
             if (std::fabs(a.texCoords[set][i] - b.texCoords[set][i]) > kTexCoordTolerance) {
                 return false;

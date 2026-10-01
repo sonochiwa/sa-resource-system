@@ -176,10 +176,7 @@ bool ConvertNamedClump(GameFiles& archive, GameFiles& parents, LibrwSession& ses
         return false;
     }
     result.notes.insert(result.notes.end(), model.unsupported.begin(), model.unsupported.end());
-    if (model.lights > 0) {
-        result.notes.push_back(std::to_string(model.lights) +
-                               " clump lights dropped; the game never reads them");
-    }
+    NoteClumpLights(model, result.notes);
     for (const std::string& parent : source.parentTxds) {
         result.notes.push_back("textures of the parent dictionary " + parent +
                                " that materials use are copied in");

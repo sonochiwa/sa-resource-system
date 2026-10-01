@@ -170,12 +170,13 @@ void TestObjectFrames() {
           "the animated object's scaled nodes are reported");
 }
 
-// Named and cutscene clumps keep the whole frame matrix, mirroring included.
+// Named and cutscene clumps keep the whole frame matrix, mirroring included;
+// a mesh node without a joint above it is a frame of its own (format.md 5.3).
 void TestClumpFrames() {
     model::GltfDocument document;
     const std::string glb = SceneGlb(
         Root("1") + R"(,{"name":"prop","matrix":[-1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1],)"
-                    R"("children":[2],"extras":{"gtasa":{}}},)"
+                    R"("children":[2]},)"
                     R"({"name":"prop_mesh","translation":[0,0.5,0],"mesh":0})");
     cutscene::ClumpPlan plan;
     std::string error;
@@ -183,13 +184,14 @@ void TestClumpFrames() {
         Check(false, "clump plan: " + error);
         return;
     }
-    Check(plan.frames.size() == 2 && model::Determinant3(plan.frames[1].local) < 0.0f &&
+    Check(plan.frames.size() == 3 && model::Determinant3(plan.frames[1].local) < 0.0f &&
               model::StreamMatrixFlags(plan.frames[1].local) ==
                   (game::kMatrixTypeNormal | game::kMatrixTypeOrthogonal),
           "a mirrored clump frame keeps its mirror");
-    Check(plan.atomics.size() == 1 && plan.atomics[0].frame == 1 &&
-              model::IsRigid(plan.atomics[0].bake) && Near(plan.atomics[0].bake.m[14], 0.5f),
-          "a mesh below the frame bakes only its own transform");
+    Check(plan.atomics.size() == 1 && plan.atomics[0].frame == 2 &&
+              Near(plan.frames[2].local.m[14], 0.5f) && model::IsRigid(plan.atomics[0].bake) &&
+              Near(plan.atomics[0].bake.m[14], 0.0f),
+          "a mesh node's transform is its frame's, its mesh unbaked");
 }
 
 std::string CarGlb() {
@@ -207,7 +209,7 @@ std::string CarGlb() {
         R"({"name":"door","translation":[1,0,0],"children":[7],)"
         R"("extras":{"gtasa":{"role":"door","side":"lf"}}},)"
         R"({"name":"panel","mesh":0,"scale":[3,3,3]},)"
-        R"({"name":"fin","mesh":0,"scale":[1.5,1.5,1.5],"extras":{"gtasa":{}}},)"
+        R"({"name":"fin","mesh":0,"scale":[1.5,1.5,1.5]},)"
         R"({"name":"mount","scale":[2,2,2],)"
         R"("extras":{"gtasa":{"role":"upgradeMount","upgradeSlot":"roof"}}})");
 }

@@ -197,8 +197,8 @@ void CheckNamedClump(const GlbCheck& glb) {
     std::string error;
     if (!cutscene::PlanClump(glb.Document(), plan, error)) {
         glb.Out().Error(glb.File(), "the loader rejects the clump: " + error,
-                        "keep one root, frames with extras.gtasa and a skin whose joints "
-                        "visit the joint tree depth first");
+                        "keep one root, frame names of at most 23 characters and a skin "
+                        "whose joints visit the joint tree depth first");
         return;
     }
     for (const cutscene::AtomicPlan& atomic : plan.atomics) {

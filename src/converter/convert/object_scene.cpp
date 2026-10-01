@@ -1,6 +1,7 @@
 #include "converter/convert/object_scene.h"
 
 #include "converter/ascii_text.h"
+#include "converter/convert/clump_atomics.h"
 #include "converter/convert/collision_builder.h"
 #include "converter/convert/mesh_builder.h"
 #include "converter/convert/object_breakable.h"
@@ -51,10 +52,6 @@ bool AddMesh(gltf::Document& document, MaterialBuilder& materials, const SourceM
              int atomicIndex, const SourceGeometry& geometry, const std::string& name,
              std::vector<std::string>& notes, int& mesh, std::string& error) {
     const SourceAtomic& atomic = model.atomics[static_cast<size_t>(atomicIndex)];
-    if (geometry.texCoordSets > 2) {
-        notes.push_back("mesh " + name + ": " + std::to_string(geometry.texCoordSets) +
-                        " texture coordinate sets; sets beyond two dropped (format.md 3.5)");
-    }
     return BuildGeometryMesh(document, materials, geometry, atomic, name, notes, mesh, error);
 }
 
@@ -63,6 +60,10 @@ bool AddCollision(gltf::Document& document, const formats::ColModel* collision, 
     return collision == nullptr || BuildCollision(document, *collision, root, notes, error);
 }
 
+// CBaseModelInfo::Get2dEffect (0x4C4C70) reads the 2dfx of the model's atomic,
+// or of one clump atomic (CClumpModelInfo::SetClump, 0x4C4F70); a damaged
+// atomic's are never counted (CDamageAtomicModelInfo::SetDamagedAtomic,
+// 0x4C48D0).
 void NoteDroppedEffects(const SourceGeometry& geometry, const std::string& name,
                         std::vector<std::string>& notes) {
     if (!geometry.effects.empty()) {
@@ -223,19 +224,13 @@ public:
     ClumpScene(const SourceModel& source, const ModelDefinition& object, MaterialBuilder& builder,
                gltf::Document& target, std::vector<std::string>& messages)
         : model(source), definition(object), materials(builder), document(target),
-          notes(messages), children(model.frames.size()), atomics(model.frames.size()) {
+          notes(messages), children(model.frames.size()) {
         for (size_t i = 0; i < model.frames.size(); ++i) {
             const int parent = model.frames[i].parent;
             if (parent >= 0 && static_cast<size_t>(parent) < model.frames.size()) {
                 children[static_cast<size_t>(parent)].push_back(static_cast<int>(i));
             } else {
                 roots.push_back(static_cast<int>(i));
-            }
-        }
-        for (size_t i = 0; i < model.atomics.size(); ++i) {
-            const int frame = model.atomics[i].frame;
-            if (frame >= 0 && static_cast<size_t>(frame) < model.frames.size()) {
-                atomics[static_cast<size_t>(frame)].push_back(static_cast<int>(i));
             }
         }
     }
@@ -262,11 +257,13 @@ public:
     int Root() const { return root; }
 
 private:
+    // Every node is a frame (format.md 5.3); only weapon role frames carry
+    // GTA data.
     std::string FrameExtras(const std::string& name) const {
         std::string role;
         std::string side;
         if (definition.kind != ObjectKind::Weapon || !WeaponRole(name, role, side)) {
-            return R"({"gtasa":{}})";
+            return std::string();
         }
         JsonWriter json(true);
         json.BeginObject();
@@ -316,34 +313,46 @@ private:
         return -1;
     }
 
+    // The mesh of a frame's first atomic sits on the frame's node; a further
+    // atomic gets a child frame at identity (PlaceClumpAtomics).
     bool AttachMeshes(std::string& error) {
         const int effectAtomic = EffectAtomic();
-        for (size_t frame = 0; frame < model.frames.size(); ++frame) {
-            const std::vector<int>& list = atomics[frame];
-            for (size_t n = 0; n < list.size(); ++n) {
-                const int atomic = list[n];
-                const std::string& name = model.frames[frame].name;
-                if (n > 0) {
-                    notes.push_back("frame " + name + ": atomic " + std::to_string(atomic) +
-                                    " dropped; a node carries one mesh");
-                    continue;
-                }
-                const SourceGeometry& geometry = model.geometries[static_cast<size_t>(
-                    model.atomics[static_cast<size_t>(atomic)].geometry)];
-                int mesh = -1;
-                if (!AddMesh(document, materials, model, atomic, geometry, name, notes, mesh,
-                             error)) {
-                    return false;
-                }
+        const std::vector<AtomicNode> placed =
+            PlaceClumpAtomics(model, std::vector<bool>(model.frames.size(), false),
+                              definition.name);
+        for (size_t a = 0; a < model.atomics.size(); ++a) {
+            const size_t frame = static_cast<size_t>(model.atomics[a].frame);
+            const SourceGeometry& geometry =
+                model.geometries[static_cast<size_t>(model.atomics[a].geometry)];
+            const std::string name =
+                placed[a].onFrame ? model.frames[frame].name : placed[a].name;
+            int mesh = -1;
+            if (!AddMesh(document, materials, model, static_cast<int>(a), geometry, name, notes,
+                         mesh, error)) {
+                return false;
+            }
+            if (placed[a].onFrame) {
                 document.nodes[static_cast<size_t>(nodes[frame])].mesh = mesh;
-                if (atomic == effectAtomic) {
-                    BuildObjectEffects(document, geometry.effects, root, "mesh " + name, notes);
-                } else {
-                    NoteDroppedEffects(geometry, name, notes);
-                }
-                if (geometry.breakable.present) {
-                    notes.push_back("mesh " + name + ": breakable data of a clump model dropped");
-                }
+            } else {
+                notes.push_back("frame " + model.frames[frame].name + ": atomic " +
+                                std::to_string(a) + " goes on child frame " + name +
+                                " at identity; a glTF node holds one mesh");
+                gltf::Node node;
+                node.name = name;
+                node.mesh = mesh;
+                const int index = document.AddNode(std::move(node));
+                document.nodes[static_cast<size_t>(nodes[frame])].children.push_back(index);
+            }
+            if (static_cast<int>(a) == effectAtomic) {
+                BuildObjectEffects(document, geometry.effects, root, "mesh " + name, notes);
+            } else {
+                NoteDroppedEffects(geometry, name, notes);
+            }
+            // BreakObject_c::Init (0x59E750) breaks only objects whose RW
+            // object is an atomic.
+            if (geometry.breakable.present) {
+                notes.push_back("mesh " + name + ": breakable data of a clump model "
+                                "dropped; the game breaks atomic models only");
             }
         }
         return true;
@@ -355,7 +364,6 @@ private:
     gltf::Document& document;
     std::vector<std::string>& notes;
     std::vector<std::vector<int>> children;
-    std::vector<std::vector<int>> atomics;
     std::vector<int> roots;
     std::vector<int> nodes;
     int root = -1;

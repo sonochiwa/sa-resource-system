@@ -20,12 +20,19 @@ struct FrameState {
     convert::Matrix4 local;
     // Index into ModelState::geometries, or -1.
     int geometry = -1;
+    // The frame's further atomics in stream order (clump objects and named
+    // clumps hang several on one frame).
+    std::vector<int> moreGeometries;
 };
+
+// Gives the frame the geometry as its first atomic, else as a further one.
+void AddAtomic(FrameState& frame, int geometry);
 
 struct VertexState {
     std::array<float, 3> position{};
     std::array<float, 3> normal{};
-    std::array<std::array<float, 2>, 2> texCoords{};
+    // Every UV set (rpMAXTEXCOORDS 8); unused sets hold zeros.
+    std::array<std::array<float, 2>, 8> texCoords{};
     std::array<uint8_t, 4> prelight{};
     std::array<uint8_t, 4> night{};
     // Skin influences in canonical order (SetSkin); zero for unskinned geometry.

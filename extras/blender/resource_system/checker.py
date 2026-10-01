@@ -9,7 +9,7 @@ from . import schema
 
 MAX_FRAME_NAME = 23
 MAX_TEXTURE_NAME = 31
-MAX_UV_SETS = 2
+MAX_UV_SETS = 8
 MAX_INFLUENCES = 4
 NIGHT_COLOUR = "_NIGHT_COLOR"
 
@@ -56,7 +56,7 @@ def _check_mesh(obj, findings):
                          "vertices, e.g. Mesh > Split > Faces by Edges)" % (duplicates, repeated)))
     _check_colours(obj, mesh, findings)
     if len(mesh.uv_layers) > MAX_UV_SETS:
-        findings.append(("WARNING", obj.name, "%d UV maps; only the first two are used"
+        findings.append(("WARNING", obj.name, "%d UV maps; a geometry holds eight"
                          % len(mesh.uv_layers)))
     if mesh.shape_keys:
         findings.append(("WARNING", obj.name, "shape keys are ignored by the loader"))
@@ -97,9 +97,11 @@ def check_scene(scene):
         _check_values("object", obj, obj.name, findings)
         data = gtasa_data.read(obj)
         name = obj.name.rsplit(".", 1)[0] if obj.name[-4:-3] == "." else obj.name
-        if data is not None and "role" not in data and len(name) > MAX_FRAME_NAME:
-            findings.append(("WARNING", obj.name, "frame names hold 23 characters; the loader "
-                             "renames this frame node<N>"))
+        data_node = data is not None and any(k in data for k in ("collision", "corona", "effect"))
+        if not data_node and "role" not in (data or {}) and len(name) > MAX_FRAME_NAME:
+            findings.append(("WARNING", obj.name, "frame names hold 23 characters; vehicles, "
+                             "weapons, animated objects and clumps with a longer one are "
+                             "rejected"))
         if obj.type == "MESH":
             _check_mesh(obj, findings)
             _check_values("mesh", obj.data, obj.data.name, findings)

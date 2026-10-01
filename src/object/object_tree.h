@@ -52,12 +52,13 @@ struct ObjectTree {
     std::vector<DataNode> collisions;
 };
 
-// Walks the subtree of the node with role "root" (format.md 3.3, 6.3, 6.4,
-// 7). Atomic models: a mesh belongs to the damaged atomic when the nearest
-// node at or above it that sets state says damaged, else to the atomic.
-// Clump models: every node of animated objects and clumps is a frame named
-// after the node; weapon nodes are frames when they have a role, gtasa
-// extras or a mesh, and the weapon's root frame is named after the model.
+// Walks the subtree of the node with role "root" (format.md 5.3, 9, 10, 11).
+// Atomic models: a mesh belongs to the damaged atomic when the nearest node
+// at or above it that sets state says damaged, else to the atomic. Clump
+// models and weapons: every node is a frame named after the node, its mesh
+// the frame's atomic; the weapon's root frame is named after the model and
+// its role frames after the role. Fails on a frame name the engine cannot
+// hold (format.md 5.4).
 bool BuildObjectTree(const model::GltfDocument& document, ModelKind kind,
                      const std::string& modelName, ObjectTree& tree, std::string& error);
 

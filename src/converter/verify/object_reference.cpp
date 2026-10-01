@@ -1,6 +1,7 @@
 #include "converter/verify/object_reference.h"
 
 #include "converter/ascii_text.h"
+#include "converter/convert/clump_atomics.h"
 #include "converter/convert/mesh_builder.h"
 #include "converter/convert/object_scene.h"
 #include "converter/convert/transform.h"
@@ -58,7 +59,7 @@ GeometryState DescribeGeometry(const convert::SourceGeometry& source,
     geometry.lit = (source.format & convert::kGeometryLight) != 0;
     geometry.prelit = (source.format & convert::kGeometryPrelit) != 0;
     geometry.night = source.night.present && !source.night.colours.empty();
-    geometry.texCoordSets = source.texCoordSets > 2 ? 2 : source.texCoordSets;
+    geometry.texCoordSets = source.texCoordSets;
     const char* pipeline = atomic.hasPipeline ? convert::PipelineName(atomic.pipeline) : nullptr;
     geometry.pipeline = pipeline != nullptr ? pipeline : "";
     for (size_t i = 0; i < source.positions.size(); ++i) {
@@ -67,7 +68,7 @@ GeometryState DescribeGeometry(const convert::SourceGeometry& source,
         if (geometry.normals && i < source.normals.size()) {
             vertex.normal = ToArray(source.normals[i]);
         }
-        for (size_t set = 0; set < 2; ++set) {
+        for (size_t set = 0; set < vertex.texCoords.size(); ++set) {
             if (i < source.texCoords[set].size()) {
                 vertex.texCoords[set] = {source.texCoords[set][i].x, source.texCoords[set][i].y};
             }
@@ -242,14 +243,6 @@ void DescribeUvAnimations(const std::string& owner, const convert::SourceGeometr
     }
 }
 
-void NoteExtraUvSets(const convert::SourceGeometry& geometry, const std::string& name,
-                     std::vector<std::string>& explanations) {
-    if (geometry.texCoordSets > 2) {
-        explanations.push_back("mesh " + name + ": " + std::to_string(geometry.texCoordSets) +
-                               " texture coordinate sets, the format keeps two (format.md 3.5)");
-    }
-}
-
 void AddEffects(const convert::SourceGeometry& geometry, std::vector<std::string>& effects) {
     for (const formats::Effect2d& effect : geometry.effects) {
         effects.push_back(EffectKey(effect));
@@ -278,7 +271,6 @@ void DescribeAtomicModel(const convert::SourceModel& model,
         frame.geometry = static_cast<int>(state.model.geometries.size());
         state.model.frames.push_back(frame);
         state.model.geometries.push_back(DescribeGeometry(source, atomic, textures));
-        NoteExtraUvSets(source, name, explanations);
         if (source.breakable.present) {
             DescribeBreakable(name, source.breakable, textures, state.breakables);
             fragments.push_back(FragmentMaterials(source.breakable, textures));
@@ -311,15 +303,6 @@ void DescribeClumpModel(const convert::SourceModel& model,
                         const convert::ModelDefinition& definition,
                         const convert::TextureDictionary& textures, ObjectState& state,
                         std::vector<std::string>& explanations) {
-    std::vector<int> firstAtomic(model.frames.size(), -1);
-    for (size_t a = 0; a < model.atomics.size(); ++a) {
-        const size_t frame = static_cast<size_t>(model.atomics[a].frame);
-        if (firstAtomic[frame] >= 0) {
-            explanations.push_back("frame " + model.frames[frame].name +
-                                   ": a second atomic on one frame is not converted");
-        }
-        firstAtomic[frame] = firstAtomic[frame] < 0 ? static_cast<int>(a) : firstAtomic[frame];
-    }
     for (size_t f = 0; f < model.frames.size(); ++f) {
         const convert::SourceFrame& source = model.frames[f];
         FrameState frame;
@@ -337,21 +320,34 @@ void DescribeClumpModel(const convert::SourceModel& model,
         if (!root) {
             frame.local = convert::FromRwFrame(source.matrix);
         }
-        const int atomic = firstAtomic[f];
-        if (atomic >= 0) {
-            const convert::SourceAtomic& owner = model.atomics[static_cast<size_t>(atomic)];
-            const convert::SourceGeometry& geometry =
-                model.geometries[static_cast<size_t>(owner.geometry)];
-            frame.geometry = static_cast<int>(state.model.geometries.size());
-            state.model.geometries.push_back(DescribeGeometry(geometry, owner, textures));
-            NoteExtraUvSets(geometry, frame.name, explanations);
-            DescribeUvAnimations(frame.name, geometry, state.model.geometries.back(),
-                                 model.uvAnimationDictionary, state.uvAnimations);
-            if (geometry.breakable.present) {
-                explanations.push_back("breakable data of a clump model: not converted");
-            }
-        }
         state.model.frames.push_back(frame);
+    }
+    const std::vector<convert::AtomicNode> placed = convert::PlaceClumpAtomics(
+        model, std::vector<bool>(model.frames.size(), false), definition.name);
+    for (size_t a = 0; a < model.atomics.size(); ++a) {
+        const convert::SourceAtomic& atomic = model.atomics[a];
+        const size_t owner = static_cast<size_t>(atomic.frame);
+        if (placed[a].newFrame) {
+            explanations.push_back("atomic " + std::to_string(a) + " of frame " +
+                                   model.frames[owner].name + " is on child frame " +
+                                   placed[a].name + " at identity; a glTF node holds one mesh");
+            FrameState child;
+            child.name = placed[a].name;
+            child.parent = state.model.frames[owner].name;
+            state.model.frames.push_back(child);
+        }
+        FrameState& frame = state.model.frames[placed[a].newFrame ? state.model.frames.size() - 1
+                                                                  : owner];
+        const convert::SourceGeometry& geometry =
+            model.geometries[static_cast<size_t>(atomic.geometry)];
+        frame.geometry = static_cast<int>(state.model.geometries.size());
+        state.model.geometries.push_back(DescribeGeometry(geometry, atomic, textures));
+        DescribeUvAnimations(frame.name, geometry, state.model.geometries.back(),
+                             model.uvAnimationDictionary, state.uvAnimations);
+        if (geometry.breakable.present) {
+            explanations.push_back("breakable data of a clump model: the game breaks atomic "
+                                   "models only (BreakObject_c::Init)");
+        }
     }
     for (size_t a = model.atomics.size(); a-- > 0;) {
         const convert::SourceGeometry& geometry =

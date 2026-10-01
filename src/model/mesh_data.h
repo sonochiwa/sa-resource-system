@@ -26,6 +26,9 @@ struct Triangle {
     uint32_t material;
 };
 
+// UV sets past the first two a RenderWare geometry holds (rpMAXTEXCOORDS 8).
+constexpr size_t kMaxMoreUvSets = 6;
+
 // Vertex data of one future RW geometry, in GTA axes and in the space of the
 // frame it will hang on. Attribute arrays are either empty or one entry per
 // position.
@@ -34,6 +37,9 @@ struct MeshData {
     std::vector<Vec3> normals;
     std::vector<float> uv0;
     std::vector<float> uv1;
+    // TEXCOORD_2 and later, in set order; a set of a primitive without it
+    // holds zeros.
+    std::vector<std::vector<float>> moreUvs;
     std::vector<Color> colors;
     std::vector<Color> nightColors;
     // glTF TANGENT, or computed for normal mapping (model/tangents.h).

@@ -24,14 +24,16 @@ struct ClumpSkeleton {
 // hierarchy's nodes, every atomic has its own geometry.
 bool ReadClumpSkeleton(const SourceModel& model, ClumpSkeleton& skeleton, std::string& error);
 
-// Builds the glTF scene of a clump (format.md 6.4): one node per frame in
+// Per frame: whether it is a joint of the skin the scene gets.
+std::vector<bool> JointFrames(const SourceModel& model, const ClumpSkeleton& skeleton);
+
+// Builds the glTF scene of a clump (format.md 9.3): one node per frame in
 // frame-list order named after the frame, the clump root with role root,
-// every other frame with extras.gtasa ({} or its boneId, -1 included); each
-// atomic is a mesh node without extras below its frame's node, so it is not
-// a frame itself. A hierarchy becomes a skin whose joints are the frames in
-// HAnim node order; the skinned mesh uses it, with the DFF's inverse bind
-// matrices, and without a skinned mesh it has no mesh and only records the
-// node order.
+// bone frames with their boneId (-1 included) and other frames without GTA
+// data; the atomics go where PlaceClumpAtomics puts them. A hierarchy becomes
+// a skin whose joints are the frames in HAnim node order; the skinned mesh
+// uses it, with the DFF's inverse bind matrices, and without a skinned mesh
+// it has no mesh and only records the node order.
 bool BuildClumpScene(const SourceModel& model, const std::string& modelName,
                      MaterialBuilder& materials, gltf::Document& document,
                      std::vector<std::string>& notes, std::string& error);

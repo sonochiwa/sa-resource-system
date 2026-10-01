@@ -5,8 +5,6 @@
 namespace object {
 namespace {
 
-constexpr size_t kMaxFrameName = 23;
-
 struct WeaponRole {
     const char* role;
     const char* side;
@@ -27,9 +25,13 @@ public:
            ObjectTree& tree)
         : document_(document), kind_(kind), modelName_(modelName), tree_(tree) {}
 
-    void Walk(const cgltf_node* root) {
+    // False, with the reason, when a frame name does not fit the engine's
+    // name field (format.md 5.4).
+    bool Walk(const cgltf_node* root, std::string& error) {
         toRoot_ = model::InverseAffine(document_.World(root));
         Visit(root, true, 0, -1);
+        error = error_;
+        return error_.empty();
     }
 
 private:
@@ -69,8 +71,9 @@ private:
             }
         }
         const std::string name = model::StripBlenderSuffix(node->name ? node->name : "");
-        if (name.size() > kMaxFrameName) {
-            return "node" + std::to_string(cgltf_node_index(&document_.data(), node));
+        std::string error;
+        if (error_.empty() && !model::CheckFrameName(name, error)) {
+            error_ = error;
         }
         return name;
     }
@@ -93,12 +96,9 @@ private:
                 tree_.meshes.push_back({node, World(node), owner});
             }
         } else {
-            const bool isFrame = kind_ == ModelKind::kClump || root || extras.present || node->mesh;
-            if (isFrame) {
-                frame = static_cast<int>(tree_.frames.size());
-                tree_.frames.push_back(
-                    {node, FrameName(node, extras, root), root ? -1 : parentFrame, World(node)});
-            }
+            frame = static_cast<int>(tree_.frames.size());
+            tree_.frames.push_back(
+                {node, FrameName(node, extras, root), root ? -1 : parentFrame, World(node)});
             if (node->mesh) {
                 tree_.meshes.push_back({node, World(node), frame});
             }
@@ -113,6 +113,7 @@ private:
     const std::string& modelName_;
     ObjectTree& tree_;
     model::Mat4 toRoot_ = model::Identity();
+    std::string error_;
 };
 
 }  // namespace
@@ -139,8 +140,7 @@ bool BuildObjectTree(const model::GltfDocument& document, ModelKind kind,
         error = "the root node has no formatVersion 1";
         return false;
     }
-    Walker(document, kind, modelName, tree).Walk(root);
-    return true;
+    return Walker(document, kind, modelName, tree).Walk(root, error);
 }
 
 std::vector<model::Mat4> PlanClumpFrames(const ObjectTree& tree, bool animated,

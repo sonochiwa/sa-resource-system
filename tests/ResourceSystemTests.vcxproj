@@ -94,6 +94,7 @@
     <ClCompile Include="collision_tests.cpp" />
     <ClCompile Include="data_tests.cpp" />
     <ClCompile Include="effect_tests.cpp" />
+    <ClCompile Include="frame_rule_tests.cpp" />
     <ClCompile Include="clothes_tests.cpp" />
     <ClCompile Include="model_tests.cpp" />
     <ClCompile Include="ResourceSystemTests.cpp" />
@@ -222,6 +223,7 @@
     <ClCompile Include="..\src\converter\convert\object_effects.cpp">
       <ObjectFileName>$(IntDir)convert_%(Filename).obj</ObjectFileName>
     </ClCompile>
+    <ClCompile Include="..\src\converter\convert\clump_atomics.cpp" />
     <ClCompile Include="..\src\converter\convert\effect_builder.cpp" />
     <ClCompile Include="..\src\converter\convert\colour_space.cpp">
       <ObjectFileName>$(IntDir)convert_%(Filename).obj</ObjectFileName>
@@ -239,6 +241,7 @@
     <ClInclude Include="collision_tests.h" />
     <ClInclude Include="data_tests.h" />
     <ClInclude Include="effect_tests.h" />
+    <ClInclude Include="frame_rule_tests.h" />
     <ClInclude Include="clothes_tests.h" />
     <ClInclude Include="frame_tests.h" />
     <ClInclude Include="ped_tests.h" />

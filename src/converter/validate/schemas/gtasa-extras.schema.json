@@ -28,7 +28,7 @@
       }
     },
     "node": {
-      "description": "extras.gtasa on a glTF node. Any gtasa object, including an empty {}, makes the node an RW frame (format.md 3.3).",
+      "description": "extras.gtasa on a glTF node. Which nodes become RW frames follows the node graph and the model type (format.md 5.3).",
       "type": "object",
       "additionalProperties": false,
       "properties": {

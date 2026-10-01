@@ -10,32 +10,30 @@ namespace {
 
 constexpr size_t kMaxVertices = 65535;
 
-// Role-less frames whose names the engine would misread get node<N> names
-// from the loader (format.md 3.4).
+// Role-less frames whose names the engine would take for a frame of its
+// table or a render prefix get "~" in front from the loader (format.md 5.4).
 void CheckRenamedFrames(const GlbCheck& glb, vehicle::VehicleClass vehicleClass,
                         const vehicle::VehicleTree& tree) {
     for (const vehicle::TreeNode& node : tree.nodes) {
         const model::NodeExtras& extras = glb.Document().Node(node.node);
-        if (node.kind != vehicle::NodeKind::kRoleless || (!extras.present && !node.node->mesh)) {
+        if (node.kind != vehicle::NodeKind::kRoleless || extras.renderPath == "alpha") {
             continue;
         }
-        const bool alpha = extras.renderPath == "alpha";
-        const std::string name = vehicle::RolelessFrameName(
-            node.node->name, node.state, node.lod, alpha, node.gltfIndex, vehicleClass);
+        std::string name;
+        std::string error;
         const std::string wanted =
             model::StripBlenderSuffix(node.node->name ? node.node->name : "") +
             vehicle::StateSuffix(node.state, node.lod);
-        const std::string numbered = "node" + std::to_string(node.gltfIndex);
-        const bool renamed = name.find(numbered) != std::string::npos &&
-                             wanted.find(numbered) == std::string::npos;
-        const bool windscreen = name.find("windscreen_n") == 0 && wanted.find("windscreen") != 0;
-        if (renamed || windscreen) {
+        if (vehicle::RolelessFrameName(node.node->name, node.state, node.lod, false,
+                                       vehicleClass, name, error) &&
+            name != wanted) {
             glb.Out().Warning(glb.Node(node.node),
-                              "the loader names this frame " + name + " instead of " + wanted,
-                              "use at most 23 characters with the state suffixes, no _ok, _dam, "
-                              "_vlo, _l0, _nt or _dy inside the name (set state and lod "
-                              "instead), no windscreen, toprotor, rearrotor or remap prefix and "
-                              "no part name such as chassis");
+                              "the loader names this frame " + name + " instead of " + wanted +
+                                  ": the engine would take " + wanted +
+                                  " for a frame it looks up or a render prefix",
+                              "rename the node: no part, dummy or mount frame name, no "
+                              "windscreen prefix (set renderPath alpha instead) and no rotor "
+                              "prefix on helicopters");
         }
     }
 }

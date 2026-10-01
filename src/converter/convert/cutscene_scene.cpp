@@ -1,12 +1,10 @@
 #include "converter/convert/cutscene_scene.h"
 
+#include "converter/convert/clump_atomics.h"
 #include "converter/convert/mesh_builder.h"
 #include "converter/convert/skeleton_extras.h"
 #include "converter/convert/skin_data.h"
 #include "converter/convert/transform.h"
-#include "converter/json_writer.h"
-
-#include <map>
 
 namespace convert {
 
@@ -16,17 +14,6 @@ constexpr double kIdentityTolerance = 1e-6;
 
 std::string FrameLabel(const SourceModel& model, size_t frame) {
     return "frame " + std::to_string(frame) + " '" + model.frames[frame].name + "'";
-}
-
-// extras of a frame without a bone: an empty gtasa object keeps it a frame
-// (format.md 3.3).
-std::string PlainFrameExtras() {
-    JsonWriter json(true);
-    json.BeginObject();
-    json.BeginObjectField("gtasa");
-    json.EndObject();
-    json.EndObject();
-    return json.Text();
 }
 
 bool FindHierarchy(const SourceModel& model, ClumpSkeleton& skeleton, std::string& error) {
@@ -137,9 +124,10 @@ public:
             const SourceFrame& source = model.frames[frame];
             gltf::Node node;
             node.name = source.name;
-            node.extras = source.hasHAnim ? JointNodeExtras(source.hanim.id) : PlainFrameExtras();
-            // The clump's frames keep their whole matrix (format.md 5.2); no
-            // animation of this glb targets them.
+            // Every node is a frame (format.md 5.3); a frame without a bone
+            // has no GTA data. The clump's frames keep their whole matrix
+            // (5.2); no animation of this glb targets them.
+            node.extras = source.hasHAnim ? JointNodeExtras(source.hanim.id) : std::string();
             SetNodeTransform(GtaToGltf(FromRwFrame(source.matrix)), node);
             nodes.push_back(document.AddNode(std::move(node)));
             const size_t parent = static_cast<size_t>(source.parent);
@@ -174,15 +162,14 @@ public:
         document.skins.push_back(std::move(skin));
     }
 
-    bool AddAtomics(MaterialBuilder& materials, const std::string& modelName,
-                    std::string& error) {
-        std::map<std::string, int> uses;
-        for (const SourceAtomic& atomic : model.atomics) {
+    bool AddAtomics(MaterialBuilder& materials, const std::vector<bool>& joints,
+                    const std::string& modelName, std::string& error) {
+        const std::vector<AtomicNode> placed = PlaceClumpAtomics(model, joints, modelName);
+        for (size_t a = 0; a < model.atomics.size(); ++a) {
+            const SourceAtomic& atomic = model.atomics[a];
             SourceGeometry geometry = model.geometries[static_cast<size_t>(atomic.geometry)];
-            const std::string& frameName = model.frames[static_cast<size_t>(atomic.frame)].name;
-            std::string name = (frameName.empty() ? modelName : frameName) + "_mesh";
-            const int use = uses[name]++;
-            name += use > 0 ? std::to_string(use) : std::string();
+            const size_t frame = static_cast<size_t>(atomic.frame);
+            const std::string& name = placed[a].onFrame ? model.frames[frame].name : placed[a].name;
             if (geometry.hasSkin) {
                 const size_t merged = MergeRepeatedBones(geometry.skin);
                 if (merged > 0) {
@@ -196,12 +183,20 @@ public:
                                    error)) {
                 return false;
             }
+            if (placed[a].onFrame) {
+                document.nodes[static_cast<size_t>(nodes[frame])].mesh = mesh;
+                continue;
+            }
+            if (placed[a].newFrame) {
+                notes.push_back(FrameLabel(model, frame) + ": atomic " + std::to_string(a) +
+                                " goes on child frame " + name +
+                                " at identity; a glTF node holds one mesh");
+            }
             gltf::Node node;
             node.name = name;
             node.mesh = mesh;
             node.skin = geometry.hasSkin ? 0 : -1;
             const int index = document.AddNode(std::move(node));
-            const size_t frame = static_cast<size_t>(atomic.frame);
             document.nodes[static_cast<size_t>(nodes[frame])].children.push_back(index);
         }
         return true;
@@ -233,6 +228,14 @@ bool ReadClumpSkeleton(const SourceModel& model, ClumpSkeleton& skeleton, std::s
            CheckSkin(model, skeleton, error);
 }
 
+std::vector<bool> JointFrames(const SourceModel& model, const ClumpSkeleton& skeleton) {
+    std::vector<bool> joints(model.frames.size(), false);
+    for (int frame : skeleton.nodeFrames) {
+        joints[static_cast<size_t>(frame)] = true;
+    }
+    return joints;
+}
+
 bool BuildClumpScene(const SourceModel& model, const std::string& modelName,
                      MaterialBuilder& materials, gltf::Document& document,
                      std::vector<std::string>& notes, std::string& error) {
@@ -246,7 +249,7 @@ bool BuildClumpScene(const SourceModel& model, const std::string& modelName,
     ClumpSceneBuilder builder(model, document, notes);
     builder.AddNodes(modelName);
     builder.AddSkin(skeleton, modelName);
-    return builder.AddAtomics(materials, modelName, error);
+    return builder.AddAtomics(materials, JointFrames(model, skeleton), modelName, error);
 }
 
 }

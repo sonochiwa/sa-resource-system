@@ -18,7 +18,6 @@ namespace {
 constexpr uint32_t kGlbMagic = 0x46546C67;
 constexpr uint32_t kGlbVersion = 2;
 constexpr size_t kGlbHeaderSize = 12;
-constexpr size_t kMaxFrameName = 23;
 
 uint32_t ReadU32(const std::vector<uint8_t>& bytes, size_t offset) {
     uint32_t value = 0;
@@ -113,31 +112,24 @@ bool IsAscii(const std::string& text) {
     return true;
 }
 
-// Vehicles get their frame names from the loader's own rules (vehicle_checks).
+// The node names that become frame names of vehicles and clumps (format.md
+// 5.3); the loaders' own walks reject names longer than 23 characters.
 void CheckFrameNames(const GlbCheck& glb) {
+    const std::string& type = glb.Subject().type;
+    if (type != "vehicle" && type != "animatedObject" && type != "clump" && type != "weapon") {
+        return;
+    }
     const cgltf_data& data = glb.Data();
     for (cgltf_size i = 0; i < data.nodes_count; ++i) {
         const cgltf_node* node = &data.nodes[i];
         const model::NodeExtras& extras = glb.Document().Node(node);
-        // A mesh node without extras of a clump loaded by name is an atomic,
-        // not a frame (format.md 6.4).
-        const bool atomicOnly = !extras.present && glb.Subject().type == "clump" &&
-                                glb.Subject().manifest &&
-                                glb.Subject().manifest->BoolOr("loadedByName", false);
-        if (!glb.InModel(node) || (!extras.present && !node->mesh) || extras.collision ||
-            extras.effect || extras.corona || atomicOnly) {
+        if (!glb.InModel(node) || extras.collision || extras.effect || extras.corona) {
             continue;
         }
         const std::string name = model::StripBlenderSuffix(node->name ? node->name : "");
         if (!IsAscii(name)) {
             glb.Out().Warning(glb.Node(node), "the name has characters outside printable ASCII",
                               "rename the node with letters, digits and _ only");
-        } else if (extras.role.empty() && name.size() > kMaxFrameName &&
-                   glb.Subject().type != "vehicle") {
-            glb.Out().Warning(glb.Node(node),
-                              "frame name is " + std::to_string(name.size()) +
-                                  " characters; the engine keeps 23",
-                              "shorten the node name to 23 characters");
         }
     }
 }

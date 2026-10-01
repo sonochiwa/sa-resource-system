@@ -96,18 +96,17 @@ bool FrameNameForRole(VehicleClass vehicleClass, const PartRole& part, std::stri
 // "_ok" or "_dam" for the state, then "_vlo" for the lod.
 std::string StateSuffix(const std::string& state, const std::string& lod);
 
-// The canonical frame of a part's member group (format.md 5.1): the pivot
+// The canonical frame of a part's member group (format.md 7.1): the pivot
 // itself, "wheel" or "chassis" for a group without state and lod, else the
-// pivot stem plus the suffixes; an alpha group gets the windscreen prefix,
-// or windscreen_n<pivotNode> plus the suffixes when that is too long.
+// pivot stem plus the suffixes; an alpha group gets the windscreen prefix.
 std::string MemberFrameName(const PivotEntry& pivot, const std::string& state,
-                            const std::string& lod, bool alpha, int pivotNode);
+                            const std::string& lod, bool alpha);
 
 // The frame name the loader writes for a role-less frame node (format.md
-// 3.4): the base name plus the suffixes, node<N> when the base holds a
-// convention the engine tests or the name is too long or a table name.
+// 5.4): the base name plus the suffixes, with the windscreen prefix for
+// renderPath alpha, and with "~" in front when the engine would take it for
+// a table name or a render prefix.
 std::string RolelessFrameName(const std::string& base, const std::string& state,
-                              const std::string& lod, bool alpha, int node,
-                              VehicleClass vehicleClass);
+                              const std::string& lod, bool alpha, VehicleClass vehicleClass);
 
 }

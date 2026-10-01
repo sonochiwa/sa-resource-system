@@ -106,6 +106,7 @@
     <ClCompile Include="convert\clothes_converter.cpp" />
     <ClCompile Include="convert\clothes_model.cpp" />
     <ClCompile Include="convert\clothes_scene.cpp" />
+    <ClCompile Include="convert\clump_atomics.cpp" />
     <ClCompile Include="convert\collision_builder.cpp" />
     <ClCompile Include="convert\collision_library.cpp" />
     <ClCompile Include="convert\collision_seed.cpp" />
@@ -708,6 +709,7 @@
     <ClInclude Include="convert\clothes_converter.h" />
     <ClInclude Include="convert\clothes_model.h" />
     <ClInclude Include="convert\clothes_scene.h" />
+    <ClInclude Include="convert\clump_atomics.h" />
     <ClInclude Include="convert\collision_builder.h" />
     <ClInclude Include="convert\collision_library.h" />
     <ClInclude Include="convert\collision_seed.h" />

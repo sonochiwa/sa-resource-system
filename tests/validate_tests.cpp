@@ -192,8 +192,18 @@ void TestVehicleRules() {
     std::vector<std::string> noCollision = CarNodes();
     noCollision.pop_back();
     WriteAsset(mod, "vehicles/nocol", kCarManifest, Glb(kRoot, noCollision));
+    std::vector<std::string> misread = CarNodes();
+    misread.push_back(R"({"name":"windscreen_trim","mesh":0})");
+    WriteAsset(mod, "vehicles/misread", kCarManifest, Glb(kRoot, misread));
+    std::vector<std::string> longName = CarNodes();
+    longName.push_back(R"({"name":"a_frame_name_of_24_chars"})");
+    WriteAsset(mod, "vehicles/longname", kCarManifest, Glb(kRoot, longName));
     Result result;
     Run(mod, result);
+    Check(result.Has(Severity::kWarning, "names this frame ~windscreen_trim"),
+          "a role-less name the engine would misread is kept apart" + result.Dump());
+    Check(result.Has(Severity::kError, "has 24 characters"),
+          "a vehicle frame name over 23 characters" + result.Dump());
     Check(result.Has(Severity::kError, "without wheel lr"), "a missing wheel" + result.Dump());
     Check(result.Has(Severity::kError, "role door side lm is not in the automobile class table"),
           "a side the class table lacks" + result.Dump());

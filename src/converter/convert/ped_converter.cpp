@@ -22,10 +22,7 @@ void NoteSource(const SourceModel& source, std::vector<std::string>& notes) {
     if (source.hasUvAnimations) {
         notes.push_back("UV animation dictionary is not converted");
     }
-    if (source.lights > 0) {
-        notes.push_back(std::to_string(source.lights) +
-                        " clump lights dropped; the game never reads them");
-    }
+    NoteClumpLights(source, notes);
 }
 
 bool BuildManifest(const PedSource& source, const std::vector<const TextureImage*>& loose,

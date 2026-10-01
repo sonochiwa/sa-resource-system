@@ -19,6 +19,7 @@ struct PrimitiveInputs {
     const cgltf_accessor* normal = nullptr;
     const cgltf_accessor* uv0 = nullptr;
     const cgltf_accessor* uv1 = nullptr;
+    std::array<const cgltf_accessor*, kMaxMoreUvSets> moreUvs{};
     const cgltf_accessor* color = nullptr;
     const cgltf_accessor* night = nullptr;
     const cgltf_accessor* tangent = nullptr;
@@ -45,6 +46,9 @@ PrimitiveInputs FindInputs(const cgltf_primitive& primitive) {
                 inputs.uv0 = attribute.data;
             } else if (attribute.index == 1) {
                 inputs.uv1 = attribute.data;
+            } else if (attribute.index >= 2 &&
+                       static_cast<size_t>(attribute.index) < 2 + kMaxMoreUvSets) {
+                inputs.moreUvs[static_cast<size_t>(attribute.index) - 2] = attribute.data;
             }
             break;
         case cgltf_attribute_type_color:
@@ -156,6 +160,12 @@ void AppendVertices(const PrimitiveInputs& inputs, const Mat4& bake, size_t base
     if (inputs.uv1) {
         AppendUvs(inputs.uv1, base, out.uv1);
     }
+    for (size_t set = 0; set < kMaxMoreUvSets; ++set) {
+        if (inputs.moreUvs[set]) {
+            out.moreUvs.resize(std::max(out.moreUvs.size(), set + 1));
+            AppendUvs(inputs.moreUvs[set], base, out.moreUvs[set]);
+        }
+    }
     if (inputs.color) {
         AppendColors(inputs.color, base, out.colors);
     }
@@ -258,10 +268,11 @@ bool AppendMesh(const GltfDocument& document, const cgltf_mesh* mesh, const Mat4
                 return false;
             }
         }
-        const std::vector<const cgltf_accessor*> key = {inputs.position, inputs.normal, inputs.uv0,
-                                                        inputs.uv1,     inputs.color,  inputs.night,
-                                                        inputs.joints,  inputs.weights,
-                                                        inputs.tangent};
+        std::vector<const cgltf_accessor*> key = {inputs.position, inputs.normal, inputs.uv0,
+                                                  inputs.uv1,     inputs.color,  inputs.night,
+                                                  inputs.joints,  inputs.weights,
+                                                  inputs.tangent};
+        key.insert(key.end(), inputs.moreUvs.begin(), inputs.moreUvs.end());
         const auto found = shared.find(key);
         const size_t base = found != shared.end() ? found->second : out.positions.size();
         if (found == shared.end()) {
@@ -281,6 +292,9 @@ bool AppendMesh(const GltfDocument& document, const cgltf_mesh* mesh, const Mat4
     }
     if (!out.uv1.empty()) {
         PadTo(out.uv1, count * 2, 0.0f);
+    }
+    for (std::vector<float>& uvs : out.moreUvs) {
+        PadTo(uvs, count * 2, 0.0f);
     }
     if (!out.colors.empty()) {
         PadTo(out.colors, count, kWhite);
@@ -333,6 +347,9 @@ void WeldVertices(MeshData& mesh) {
         AppendBytes(key, mesh.normals, i, 1);
         AppendBytes(key, mesh.uv0, i, 2);
         AppendBytes(key, mesh.uv1, i, 2);
+        for (const std::vector<float>& uvs : mesh.moreUvs) {
+            AppendBytes(key, uvs, i, 2);
+        }
         AppendBytes(key, mesh.colors, i, 1);
         AppendBytes(key, mesh.nightColors, i, 1);
         AppendBytes(key, mesh.tangents, i, 1);
@@ -353,6 +370,9 @@ void WeldVertices(MeshData& mesh) {
     Compact(mesh.normals, kept, 1);
     Compact(mesh.uv0, kept, 2);
     Compact(mesh.uv1, kept, 2);
+    for (std::vector<float>& uvs : mesh.moreUvs) {
+        Compact(uvs, kept, 2);
+    }
     Compact(mesh.colors, kept, 1);
     Compact(mesh.nightColors, kept, 1);
     Compact(mesh.tangents, kept, 1);

@@ -35,8 +35,7 @@ public:
             return false;
         }
         toRoot_ = model::InverseAffine(document_.World(root));
-        tree_.nodes.push_back({root, Index(root), -1, NodeKind::kRoot, -1, "", "",
-                               model::Identity()});
+        tree_.nodes.push_back({root, -1, NodeKind::kRoot, -1, "", "", model::Identity()});
         for (cgltf_size i = 0; i < root->children_count; ++i) {
             if (!Visit(root->children[i], 0, 1, error)) {
                 return false;
@@ -49,10 +48,6 @@ public:
     }
 
 private:
-    size_t Index(const cgltf_node* node) const {
-        return cgltf_node_index(&document_.data(), node);
-    }
-
     const cgltf_node* FindRoot(std::string& error) const {
         const cgltf_data& data = document_.data();
         const cgltf_node* root = nullptr;
@@ -108,7 +103,7 @@ private:
                     " is not in the class table";
             return false;
         }
-        TreeNode entry = {node, Index(node), parent, kind, -1, extras.state, extras.lod,
+        TreeNode entry = {node, parent, kind, -1, extras.state, extras.lod,
                           model::GltfToGta(model::Multiply(toRoot_, document_.World(node)))};
         const TreeNode& above = tree_.nodes[static_cast<size_t>(parent)];
         entry.owner = kind != NodeKind::kRoleless ? static_cast<int>(tree_.nodes.size())

@@ -30,7 +30,8 @@ bool VerifyNamedClump(convert::GameFiles& archive, convert::GameFiles& parents,
 // atomics, textures, HAnim nodes and bone IDs, skin), as for a named clump;
 // textures are the model's own dictionary chain, vehicleTextures those of
 // vehicle.txd. False with error when either side cannot be read.
-bool CompareClumpGlb(const convert::SourceModel& model, const convert::TextureDictionary& textures,
+bool CompareClumpGlb(const convert::SourceModel& model, const std::string& modelName,
+                     const convert::TextureDictionary& textures,
                      const convert::TextureDictionary& vehicleTextures,
                      const std::filesystem::path& glbPath, CompareReport& report,
                      std::vector<std::string>& problems, std::string& error);

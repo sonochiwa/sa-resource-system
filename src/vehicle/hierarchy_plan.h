@@ -35,10 +35,11 @@ struct VehiclePlan {
 // Lays out the RW frame tree of a vehicle (format.md 5.2, 5.3, 7.1): the
 // pivot of each part becomes the part frame with its position and rotation,
 // member meshes merge by state, lod and render path into canonical member
-// frames at identity under it in collapsed parts, role-less nodes with
-// extras.gtasa become frames with their full transform, dummies hang from
-// their nearest frame, upgrade mounts (position and rotation) from their part
-// and extras from the chassis.
+// frames at identity under it in collapsed parts, every other role-less node
+// becomes a frame with its full transform except a mesh below a dummy, mount
+// or extra, dummies hang from their nearest frame, upgrade mounts (position
+// and rotation) from their part and extras from the chassis. Fails on a frame
+// name the engine cannot hold (format.md 5.4).
 bool PlanVehicle(const model::GltfDocument& document, const VehicleTree& tree,
                  VehicleClass vehicleClass, const std::string& modelName, VehiclePlan& plan,
                  std::string& error);

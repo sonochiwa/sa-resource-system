@@ -188,8 +188,8 @@ bool VerifyObject(convert::ObjectContext& context, const convert::ModelDefinitio
         convert::LoadSourceModel(context.session, dff, model, error) &&
         convert::ReferencedTextures(context, definition, textures, vehicleTextures, error) &&
         LoadManifest(directory / "asset.json", manifest, error) &&
-        (skinned ? CompareClumpGlb(model, textures, vehicleTextures, glbPath, report, problems,
-                                   error)
+        (skinned ? CompareClumpGlb(model, definition.name, textures, vehicleTextures, glbPath,
+                                   report, problems, error)
                  : glb.Load(glbPath, error) &&
                        BuildObjectGlbState(glb, glbPath, definition, converted, problems,
                                            error));

@@ -107,7 +107,7 @@ void Explain(const convert::SourceModel& model, const std::vector<int>& treeInde
             explanations.push_back("vanilla frame " + vanilla + " produces no frame");
         } else if (!SameName(loader, vanilla) && !(parent < 0 && SameName(loader, modelName))) {
             explanations.push_back("vanilla frame " + vanilla + " becomes " + loader +
-                                   " (format.md 5.1: member frames, extra order, node<N>)");
+                                   " (format.md 5.4 and 7.1: member frames, extra order, ~)");
         } else if (parent >= 0 && !SameName(parents[ToLowerAscii(loader)], vanillaParent)) {
             explanations.push_back("vanilla frame " + vanilla + ": parent " + vanillaParent +
                                    " becomes " + parents[ToLowerAscii(loader)] +
@@ -152,12 +152,10 @@ void BuildReferenceState(const convert::SourceModel& model,
         node.name = plan.nodeName;
         node.part = plan.part;
         node.renderPath = plan.renderPath;
-        node.gtasa = true;
         node.root = plan.root;
         const int parent = model.frames[static_cast<size_t>(i)].parent;
         node.parent = parent < 0 ? -1 : treeIndex[static_cast<size_t>(parent)];
         node.local = plan.local;
-        node.nodeIndex = static_cast<int>(tree.size());
         if (atomics[static_cast<size_t>(i)] >= 0) {
             const convert::SourceAtomic& atomic =
                 model.atomics[static_cast<size_t>(atomics[static_cast<size_t>(i)])];

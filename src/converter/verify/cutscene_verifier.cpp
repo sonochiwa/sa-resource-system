@@ -32,7 +32,7 @@ bool BuildReference(convert::GameFiles& archive, convert::GameFiles& parents,
                                          error)) {
         return false;
     }
-    BuildClumpReference(model, skeleton, textures, ownCount, vehicleTextures, state,
+    BuildClumpReference(model, skeleton, textures, ownCount, vehicleTextures, source.model, state,
                         explanations);
     return true;
 }
@@ -140,7 +140,8 @@ bool VerifyNamedClump(convert::GameFiles& archive, convert::GameFiles& parents,
     return report.differences.empty() && problems.empty();
 }
 
-bool CompareClumpGlb(const convert::SourceModel& model, const convert::TextureDictionary& textures,
+bool CompareClumpGlb(const convert::SourceModel& model, const std::string& modelName,
+                     const convert::TextureDictionary& textures,
                      const convert::TextureDictionary& vehicleTextures,
                      const std::filesystem::path& glbPath, CompareReport& report,
                      std::vector<std::string>& problems, std::string& error) {
@@ -154,7 +155,7 @@ bool CompareClumpGlb(const convert::SourceModel& model, const convert::TextureDi
         return false;
     }
     BuildClumpReference(model, skeleton, textures, textures.textures.size(), vehicleTextures,
-                        reference, explanations);
+                        modelName, reference, explanations);
     report = ComparePeds(reference.skinned, converted.skinned);
     report.explained.insert(report.explained.begin(), explanations.begin(), explanations.end());
     CompareNodes(reference, converted, report);

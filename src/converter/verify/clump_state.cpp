@@ -36,11 +36,6 @@ void DropMissingTextures(const convert::TextureDictionary& modelTextures,
     }
 }
 
-bool HasGtasa(const cgltf_node* node) {
-    JsonValue storage;
-    return ReadGtasaExtras(node->extras, storage) != nullptr;
-}
-
 bool InSubtree(const cgltf_node* node, const cgltf_node* root) {
     for (const cgltf_node* current = node; current != nullptr; current = current->parent) {
         if (current == root) {
@@ -48,6 +43,12 @@ bool InSubtree(const cgltf_node* node, const cgltf_node* root) {
         }
     }
     return false;
+}
+
+bool IsJoint(const cgltf_skin* skin, const cgltf_node* node) {
+    return skin != nullptr && node != nullptr &&
+           std::find(skin->joints, skin->joints + skin->joints_count, node) !=
+               skin->joints + skin->joints_count;
 }
 
 const cgltf_node* FrameAncestor(const cgltf_node* node, const std::set<const cgltf_node*>& frames) {
@@ -134,7 +135,8 @@ void ReadSkin(const cgltf_skin& skin, bool skinned, const cgltf_node* root, Clum
 void BuildClumpReference(const convert::SourceModel& model,
                          const convert::ClumpSkeleton& skeleton,
                          const convert::TextureDictionary& modelTextures, size_t ownCount,
-                         const convert::TextureDictionary& vehicleTextures, ClumpState& state,
+                         const convert::TextureDictionary& vehicleTextures,
+                         const std::string& modelName, ClumpState& state,
                          std::vector<std::string>& explanations) {
     ModelState& result = state.skinned.model;
     for (size_t frame = 0; frame < model.frames.size(); ++frame) {
@@ -148,13 +150,35 @@ void BuildClumpReference(const convert::SourceModel& model,
         }
         result.frames.push_back(described);
     }
-    for (const convert::SourceAtomic& atomic : model.atomics) {
-        GeometryState geometry = DescribeGeometry(
-            model.geometries[static_cast<size_t>(atomic.geometry)], atomic);
-        DropMissingTextures(modelTextures, vehicleTextures, geometry, explanations);
-        result.frames[static_cast<size_t>(atomic.frame)].geometry =
-            static_cast<int>(result.geometries.size());
-        result.geometries.push_back(std::move(geometry));
+    const std::vector<convert::AtomicNode> placed =
+        convert::PlaceClumpAtomics(model, convert::JointFrames(model, skeleton), modelName);
+    // The glb reader meets the meshes on frame nodes before those of the
+    // nodes below them.
+    for (const bool onFrame : {true, false}) {
+        for (size_t a = 0; a < model.atomics.size(); ++a) {
+            if (placed[a].onFrame != onFrame) {
+                continue;
+            }
+            const convert::SourceAtomic& atomic = model.atomics[a];
+            GeometryState geometry = DescribeGeometry(
+                model.geometries[static_cast<size_t>(atomic.geometry)], atomic);
+            DropMissingTextures(modelTextures, vehicleTextures, geometry, explanations);
+            const int index = static_cast<int>(result.geometries.size());
+            result.geometries.push_back(std::move(geometry));
+            const size_t frame = static_cast<size_t>(atomic.frame);
+            if (!placed[a].newFrame) {
+                AddAtomic(result.frames[frame], index);
+                continue;
+            }
+            explanations.push_back("atomic " + std::to_string(a) + " of frame " +
+                                   model.frames[frame].name + " is on child frame " +
+                                   placed[a].name + " at identity; a glTF node holds one mesh");
+            FrameState child;
+            child.name = placed[a].name;
+            child.parent = result.frames[frame].name;
+            child.geometry = index;
+            result.frames.push_back(child);
+        }
     }
     DescribeTextures(result.geometries, vehicleTextures, modelTextures, result.textures);
     convert::TextureDictionary own;
@@ -186,13 +210,21 @@ bool BuildClumpGlbState(const gltf::LoadedGlb& glb, const std::filesystem::path&
     if (!error.empty()) {
         return false;
     }
+    // Every node of the root's subtree is a frame except data nodes, skinned
+    // meshes and mesh-only leaves below a joint (format.md 5.3).
     std::set<const cgltf_node*> frames = {root};
     for (size_t i = 0; i < data->nodes_count; ++i) {
         const cgltf_node* node = &data->nodes[i];
-        const bool joint = skin != nullptr &&
-                           std::find(skin->joints, skin->joints + skin->joints_count, node) !=
-                               skin->joints + skin->joints_count;
-        if (InSubtree(node, root) && (HasGtasa(node) || joint)) {
+        JsonValue storage;
+        const JsonValue* gtasa = ReadGtasaExtras(node->extras, storage);
+        const bool dataNode = gtasa != nullptr && (gtasa->Find("effect") != nullptr ||
+                                                   gtasa->Find("corona") != nullptr ||
+                                                   gtasa->Find("collision") != nullptr);
+        const bool boneMesh = node->mesh != nullptr && node->skin == nullptr &&
+                              node->children_count == 0 && gtasa == nullptr &&
+                              IsJoint(skin, node->parent);
+        if (IsJoint(skin, node) ||
+            (InSubtree(node, root) && !dataNode && node->skin == nullptr && !boneMesh)) {
             frames.insert(node);
         }
     }
@@ -226,16 +258,12 @@ bool BuildClumpGlbState(const gltf::LoadedGlb& glb, const std::filesystem::path&
         }
         const cgltf_node* owner = frames.count(node) != 0 ? node : FrameAncestor(node, frames);
         FrameState& frame = result.frames[frameIndex.at(owner)];
-        if (frame.geometry >= 0) {
-            problems.push_back("frame " + frame.name + " holds a second atomic");
-            continue;
-        }
         std::vector<int> boneOfJoint;
         for (size_t j = 0; node->skin != nullptr && j < node->skin->joints_count; ++j) {
             boneOfJoint.push_back(static_cast<int>(j));
         }
         JsonValue storage;
-        frame.geometry = static_cast<int>(result.geometries.size());
+        AddAtomic(frame, static_cast<int>(result.geometries.size()));
         result.geometries.push_back(ReadGeometry(
             node->mesh, ReadGtasaExtras(node->mesh->extras, storage), problems, boneOfJoint));
     }

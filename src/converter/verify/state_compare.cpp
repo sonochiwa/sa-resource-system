@@ -55,11 +55,19 @@ void CompareFrames(const ModelState& reference, const ModelState& converted,
             report.differences.push_back("frame " + frame.name + ": transform differs by " +
                                          std::to_string(drift));
         }
-        if ((frame.geometry >= 0) != (other.geometry >= 0)) {
-            report.differences.push_back("frame " + frame.name + ": atomic only on one side");
+        if ((frame.geometry >= 0) != (other.geometry >= 0) ||
+            frame.moreGeometries.size() != other.moreGeometries.size()) {
+            report.differences.push_back("frame " + frame.name +
+                                         ": the number of atomics differs");
         } else if (frame.geometry >= 0) {
             CompareGeometry(frame.name, reference.geometries[static_cast<size_t>(frame.geometry)],
                             converted.geometries[static_cast<size_t>(other.geometry)], report);
+            for (size_t a = 0; a < frame.moreGeometries.size(); ++a) {
+                CompareGeometry(
+                    frame.name + " atomic " + std::to_string(a + 2),
+                    reference.geometries[static_cast<size_t>(frame.moreGeometries[a])],
+                    converted.geometries[static_cast<size_t>(other.moreGeometries[a])], report);
+            }
         }
     }
     for (const auto& [name, frames] : byName) {

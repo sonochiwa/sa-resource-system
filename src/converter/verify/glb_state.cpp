@@ -48,8 +48,6 @@ public:
         entry.name = StripBlenderSuffix(node->name != nullptr ? node->name : "");
         entry.part = ReadPart(gtasa);
         entry.renderPath = gtasa != nullptr ? gtasa->StringOr("renderPath", "") : "";
-        entry.gtasa = gtasa != nullptr;
-        entry.nodeIndex = static_cast<int>(node - data->nodes);
         entry.root = root;
         entry.parent = parent;
         entry.local = local;

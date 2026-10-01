@@ -28,7 +28,10 @@ uint32_t GeometryFormat(const MeshData& mesh, const std::vector<MaterialSpec>& m
         flags |= game::kGeometryPrelit;
     }
     uint32_t texCoordSets = 0;
-    if (!mesh.uv1.empty()) {
+    if (!mesh.moreUvs.empty()) {
+        flags |= game::kGeometryTextured2;
+        texCoordSets = static_cast<uint32_t>(2 + mesh.moreUvs.size());
+    } else if (!mesh.uv1.empty()) {
         flags |= game::kGeometryTextured2;
         texCoordSets = 2;
     } else if (!mesh.uv0.empty()) {
@@ -54,11 +57,17 @@ void CopyVertices(const MeshData& mesh, game::RpGeometry* geometry) {
     if (geometry->preLitLum) {
         std::memcpy(geometry->preLitLum, mesh.colors.data(), count * sizeof(game::RwRGBA));
     }
-    const std::vector<float>* sets[2] = {&mesh.uv0, &mesh.uv1};
-    for (int set = 0; set < geometry->numTexCoordSets && set < 2; ++set) {
-        if (!sets[set]->empty()) {
-            std::memcpy(geometry->texCoords[set], sets[set]->data(),
-                        count * sizeof(game::RwTexCoords));
+    std::vector<const std::vector<float>*> sets = {&mesh.uv0, &mesh.uv1};
+    for (const std::vector<float>& uvs : mesh.moreUvs) {
+        sets.push_back(&uvs);
+    }
+    for (int set = 0; set < geometry->numTexCoordSets && static_cast<size_t>(set) < sets.size();
+         ++set) {
+        const std::vector<float>& uvs = *sets[static_cast<size_t>(set)];
+        if (uvs.empty()) {
+            std::memset(geometry->texCoords[set], 0, count * sizeof(game::RwTexCoords));
+        } else {
+            std::memcpy(geometry->texCoords[set], uvs.data(), count * sizeof(game::RwTexCoords));
         }
     }
     for (size_t i = 0; i < mesh.triangles.size(); ++i) {

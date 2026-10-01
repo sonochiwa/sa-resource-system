@@ -5,12 +5,14 @@
 namespace vehicle {
 namespace {
 
-// Frame names hold at most 23 characters in the game's 24-byte field.
-constexpr size_t kMaxFrameName = 23;
 constexpr char kDummySuffix[] = "_dummy";
 constexpr char kOkSuffix[] = "_ok";
 // The prefix the default and heli render callbacks test with strncmp.
 constexpr char kAlphaPrefix[] = "windscreen";
+// Put in front of a role-less name the engine would take for a table name or
+// a render prefix; it keeps the name its own and does not depend on the node's
+// place in the glb.
+constexpr char kDistinctPrefix[] = "~";
 
 bool EndsWith(const std::string& text, const char* suffix) {
     const size_t length = std::strlen(suffix);
@@ -47,6 +49,13 @@ bool IsTableName(const std::string& name, VehicleClass vehicleClass) {
            _strnicmp(name.c_str(), "extra", 5) == 0 && name[5] >= '1' && name[5] <= '6';
 }
 
+// CVehicleModelInfo::SetAtomicRendererCB_Heli gives atomics on frames named
+// toprotor... and rearrotor... the rotor render callbacks.
+bool HasRotorPrefix(const std::string& name, VehicleClass vehicleClass) {
+    const bool heli = vehicleClass == VehicleClass::kHeli || vehicleClass == VehicleClass::kRcHeli;
+    return heli && (StartsWith(name, "toprotor") || StartsWith(name, "rearrotor"));
+}
+
 std::string PivotStem(const PivotEntry& pivot) {
     std::string stem = pivot.frame;
     if (EndsWith(stem, kDummySuffix)) {
@@ -57,14 +66,8 @@ std::string PivotStem(const PivotEntry& pivot) {
     return stem;
 }
 
-std::string AlphaFrameName(const std::string& name, const std::string& suffix, size_t node) {
-    if (StartsWith(name, kAlphaPrefix)) {
-        return name;
-    }
-    const std::string prefixed = std::string(kAlphaPrefix) + "_" + name;
-    return prefixed.size() <= kMaxFrameName
-               ? prefixed
-               : std::string(kAlphaPrefix) + "_n" + std::to_string(node) + suffix;
+std::string AlphaFrameName(const std::string& name) {
+    return StartsWith(name, kAlphaPrefix) ? name : std::string(kAlphaPrefix) + "_" + name;
 }
 
 std::string StripBlenderSuffix(const char* name) {
@@ -117,10 +120,9 @@ std::string StateSuffix(const std::string& state, const std::string& lod) {
     return lod == "vlo" ? suffix + "_vlo" : suffix;
 }
 
-std::string MemberFrameName(const PivotEntry& pivot, const std::string& state,
-                            const std::string& lod, bool alpha, size_t pivotNode) {
+bool MemberFrameName(const PivotEntry& pivot, const std::string& state, const std::string& lod,
+                     bool alpha, std::string& name, std::string& error) {
     const std::string suffix = StateSuffix(state, lod);
-    std::string name;
     if (suffix.empty()) {
         name = pivot.meshFrame ? pivot.meshFrame : pivot.frame;
     } else if (state == "ok" && lod.empty() && EndsWith(pivot.frame, kOkSuffix)) {
@@ -128,29 +130,27 @@ std::string MemberFrameName(const PivotEntry& pivot, const std::string& state,
     } else {
         name = PivotStem(pivot) + suffix;
     }
-    return alpha ? AlphaFrameName(name, suffix, pivotNode) : name;
+    name = alpha ? AlphaFrameName(name) : name;
+    return model::CheckFrameName(name, error);
 }
 
-std::string RolelessFrameName(const char* gltfName, const std::string& state,
-                              const std::string& lod, bool alpha, size_t node,
-                              VehicleClass vehicleClass) {
-    static const char* const kReserved[] = {"_ok", "_dam", "_vlo", "_l0", "_L0", "_nt", "_dy"};
-    static const char* const kPrefixes[] = {"toprotor", "rearrotor", "remap"};
+bool RolelessFrameName(const char* gltfName, const std::string& state, const std::string& lod,
+                       bool alpha, VehicleClass vehicleClass, std::string& name,
+                       std::string& error) {
     const std::string base = StripBlenderSuffix(gltfName);
-    bool reserved = base.empty() || (!alpha && StartsWith(base, kAlphaPrefix));
-    for (const char* part : kReserved) {
-        reserved = reserved || base.find(part) != std::string::npos;
+    for (const char* convention : {"_ok", "_dam", "_vlo"}) {
+        if (base.find(convention) != std::string::npos) {
+            error = "frame name " + base + " holds " + convention +
+                    ", which the engine reads as a damage state or low detail; set state or "
+                    "lod on the node instead";
+            return false;
+        }
     }
-    for (const char* prefix : kPrefixes) {
-        reserved = reserved || StartsWith(base, prefix);
-    }
-    const std::string suffix = StateSuffix(state, lod);
-    const std::string numbered = "node" + std::to_string(node);
-    std::string name = (reserved ? numbered : base) + suffix;
-    if (name.size() > kMaxFrameName || IsTableName(name, vehicleClass)) {
-        name = numbered + suffix;
-    }
-    return alpha ? AlphaFrameName(name, suffix, node) : name;
+    name = base + StateSuffix(state, lod);
+    const bool misread = (!alpha && StartsWith(base, kAlphaPrefix)) ||
+                         HasRotorPrefix(base, vehicleClass) || IsTableName(name, vehicleClass);
+    name = alpha ? AlphaFrameName(name) : (misread ? kDistinctPrefix + name : name);
+    return model::CheckFrameName(name, error);
 }
 
 }  // namespace vehicle

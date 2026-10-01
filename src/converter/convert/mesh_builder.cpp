@@ -144,8 +144,9 @@ SourceGeometry SplitRepeatedTriangles(const SourceGeometry& source, size_t& copi
             CopyElement(geometry.positions, index);
             CopyElement(geometry.normals, index);
             CopyElement(geometry.prelight, index);
-            CopyElement(geometry.texCoords[0], index);
-            CopyElement(geometry.texCoords[1], index);
+            for (std::vector<formats::Vec2>& uvs : geometry.texCoords) {
+                CopyElement(uvs, index);
+            }
             CopyElement(geometry.night.colours, index);
             CopyElement(geometry.skin.indices, index);
             CopyElement(geometry.skin.weights, index);

@@ -85,6 +85,15 @@ void WriteMaterial(const MaterialSpec& spec, core::ByteWriter& writer) {
     WriteFlag(writer, spec.specular.present);
     writer.Value(spec.specular.factor);
     writer.String(spec.specular.texture);
+    WriteFlag(writer, spec.dualTexture.present);
+    writer.String(spec.dualTexture.texture);
+    writer.Value(spec.dualTexture.sourceBlend);
+    writer.Value(spec.dualTexture.destinationBlend);
+    WriteFlag(writer, spec.bumpMap.present);
+    writer.Value(spec.bumpMap.coefficient);
+    writer.String(spec.bumpMap.texture);
+    writer.String(spec.bumpMap.bumpedTexture);
+    WriteFlag(writer, spec.uvAnimations);
     WritePbr(spec.pbr, writer);
 }
 
@@ -95,7 +104,13 @@ bool ReadMaterial(core::ByteReader& reader, MaterialSpec& spec) {
            reader.Value(spec.reflection.transScale) &&
            reader.Value(spec.reflection.shininess) && reader.String(spec.envTexture) &&
            ReadFlag(reader, spec.specular.present) && reader.Value(spec.specular.factor) &&
-           reader.String(spec.specular.texture) && ReadPbr(reader, spec.pbr);
+           reader.String(spec.specular.texture) && ReadFlag(reader, spec.dualTexture.present) &&
+           reader.String(spec.dualTexture.texture) &&
+           reader.Value(spec.dualTexture.sourceBlend) &&
+           reader.Value(spec.dualTexture.destinationBlend) &&
+           ReadFlag(reader, spec.bumpMap.present) && reader.Value(spec.bumpMap.coefficient) &&
+           reader.String(spec.bumpMap.texture) && reader.String(spec.bumpMap.bumpedTexture) &&
+           ReadFlag(reader, spec.uvAnimations) && ReadPbr(reader, spec.pbr);
 }
 
 void WriteMesh(const MeshData& mesh, core::ByteWriter& writer) {
@@ -103,6 +118,10 @@ void WriteMesh(const MeshData& mesh, core::ByteWriter& writer) {
     writer.Array(mesh.normals);
     writer.Array(mesh.uv0);
     writer.Array(mesh.uv1);
+    writer.Value(static_cast<uint32_t>(mesh.moreUvs.size()));
+    for (const std::vector<float>& uvs : mesh.moreUvs) {
+        writer.Array(uvs);
+    }
     writer.Array(mesh.colors);
     writer.Array(mesh.nightColors);
     writer.Array(mesh.tangents);
@@ -111,9 +130,24 @@ void WriteMesh(const MeshData& mesh, core::ByteWriter& writer) {
     WriteFlag(writer, mesh.lit);
 }
 
+bool ReadMoreUvs(core::ByteReader& reader, MeshData& mesh) {
+    uint32_t sets = 0;
+    if (!reader.Value(sets) || sets > kMaxMoreUvSets) {
+        return false;
+    }
+    mesh.moreUvs.resize(sets);
+    for (std::vector<float>& uvs : mesh.moreUvs) {
+        if (!reader.Array(uvs)) {
+            return false;
+        }
+    }
+    return true;
+}
+
 bool ReadMesh(core::ByteReader& reader, MeshData& mesh) {
     return reader.Array(mesh.positions) && reader.Array(mesh.normals) &&
-           reader.Array(mesh.uv0) && reader.Array(mesh.uv1) && reader.Array(mesh.colors) &&
+           reader.Array(mesh.uv0) && reader.Array(mesh.uv1) && ReadMoreUvs(reader, mesh) &&
+           reader.Array(mesh.colors) &&
            reader.Array(mesh.nightColors) && reader.Array(mesh.tangents) &&
            reader.Array(mesh.triangles) &&
            ReadFlag(reader, mesh.normalsWanted) && ReadFlag(reader, mesh.lit);
