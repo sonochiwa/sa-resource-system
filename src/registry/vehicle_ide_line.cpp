@@ -32,6 +32,8 @@ constexpr size_t kExtrasPerRule = 3;
 // The engine's handling name table (VehicleNames[210][14]) holds 13
 // characters and the terminator; a longer name matches no line.
 constexpr size_t kMaxHandlingName = 13;
+// CVehicleModelInfo::m_szGameName holds 7 characters and the terminator.
+constexpr size_t kMaxGameName = 7;
 
 std::string LowerAscii(std::string text) {
     for (char& c : text) {
@@ -139,12 +141,9 @@ bool BuildVehicleTail(const core::JsonValue& manifest, const IdLookup& lookup, s
         error = "unknown vehicleClass " + vehicleClass;
         return false;
     }
-    if (gameName.empty() || gameName.size() > 7) {
-        error = "gameName must have 1-7 characters";
+    std::string gameColumn;
+    if (!IdeGameName(gameName, gameColumn, error)) {
         return false;
-    }
-    for (char& c : gameName) {
-        c = c == ' ' ? '_' : c;
     }
     uint32_t rules = 0;
     std::string wheels;
@@ -157,11 +156,28 @@ bool BuildVehicleTail(const core::JsonValue& manifest, const IdLookup& lookup, s
     }
     char ruleText[16];
     std::snprintf(ruleText, sizeof(ruleText), "%x", rules);
-    tail = type + " " + handlingName + " " + gameName + " " +
+    tail = type + " " + handlingName + " " + gameColumn + " " +
            AnimationBlockColumn(manifest, "animationBlock") + " " + LowerAscii(vehicleClass) +
            " " + std::to_string(static_cast<int>(frequency)) + " " +
            std::to_string(static_cast<uint32_t>(manifest.NumberOr("legacyFlags", 0.0))) + " " +
            ruleText + " " + wheels;
+    return true;
+}
+
+bool IdeGameName(const std::string& gameName, std::string& column, std::string& error) {
+    if (gameName.empty() || gameName.size() > kMaxGameName) {
+        error = "gameName must have 1-7 characters";
+        return false;
+    }
+    column = gameName;
+    for (char& c : column) {
+        if (static_cast<unsigned char>(c) < ' ' || c == ',') {
+            error = "gameName holds a comma or control character, which the IDE line cannot "
+                    "carry";
+            return false;
+        }
+        c = c == ' ' ? '_' : c;
+    }
     return true;
 }
 

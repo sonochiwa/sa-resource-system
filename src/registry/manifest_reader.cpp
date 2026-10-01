@@ -17,6 +17,12 @@ namespace {
 constexpr double kSupportedFormatVersion = 1.0;
 constexpr double kMaxModelId = 19999.0;
 constexpr size_t kMaxBlockName = 15;
+// carcols.dat gives a model pairs of palette indices (a car line) or
+// quadruples (a car4 line), and CVehicleModelInfo::LoadVehicleColours
+// (0x5B6890) stores each in a byte.
+constexpr size_t kPairWidth = 2;
+constexpr size_t kQuadWidth = 4;
+constexpr double kMaxColourIndex = 255.0;
 
 const vfs::FileEntry* FindFile(const vfs::AssetSource& source, const std::string& key) {
     for (const vfs::FileEntry& file : source.files) {
@@ -92,7 +98,21 @@ bool ReadVehicleFields(const core::JsonValue& manifest, Asset& asset, std::strin
         for (const core::JsonValue& combination : colors->Items()) {
             std::vector<int> indices;
             for (const core::JsonValue& index : combination.Items()) {
-                indices.push_back(static_cast<int>(index.AsNumber(0.0)));
+                const double value = index.AsNumber(-1.0);
+                if (!index.IsNumber() || std::floor(value) != value || value < 0.0 ||
+                    value > kMaxColourIndex) {
+                    indices.clear();
+                    break;
+                }
+                indices.push_back(static_cast<int>(value));
+            }
+            const size_t width = asset.colors.empty() ? indices.size()
+                                                      : asset.colors.front().size();
+            if ((indices.size() != kPairWidth && indices.size() != kQuadWidth) ||
+                indices.size() != width) {
+                error = "colors needs combinations of 2 or of 4 palette indices 0-255, all of "
+                        "one length";
+                return false;
             }
             asset.colors.push_back(std::move(indices));
         }

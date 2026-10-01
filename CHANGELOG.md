@@ -26,6 +26,8 @@
 - Changed vehicle handling: a partial handling group, a new vehicle without
   `basedOn` or `legacyName` and a vehicle past the 46 with handling of
   their own are errors validate reports, instead of taking another line.
+- Changed vehicle `colors` to pairs or quadruples of indices 0-255 and
+  `gameName` to refuse commas; other values are errors instead of rewrites.
 - Fixed vanilla textures being compressed again after `cache` was deleted:
   the converted content keeps them as DDS beside each PNG, and an edited PNG
   still wins. Run `convert` again to update `content\base`.

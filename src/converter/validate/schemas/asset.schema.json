@@ -382,7 +382,7 @@
           "description": "vehicles.ide column 4. car = automobile, mtruck = monsterTruck, f_heli = rcHeli, f_plane = rcPlane (rcHeli and rcPlane are not used by vanilla data). Selects the role table of the glb.",
           "enum": ["automobile", "monsterTruck", "quad", "heli", "plane", "boat", "train", "rcHeli", "rcPlane", "bike", "bmx", "trailer"]
         },
-        "gameName": { "description": "vehicles.ide column 6. GXT key of the display name (underscores become spaces as in the engine). At most 7 characters to be a valid GXT key.", "type": "string", "minLength": 1, "maxLength": 7 },
+        "gameName": { "description": "vehicles.ide column 6: the GXT key of the display name, at most 7 characters (CVehicleModelInfo keeps 7). The game turns every underscore of the column into a space, so a space is written into the IDE line as an underscore and reads back as a space; a comma or control character cannot be carried.", "type": "string", "minLength": 1, "maxLength": 7 },
         "textures": {
           "description": "Settings of the loose PNG files next to the glb (extra dictionary textures no material uses, such as vanilla TXD textures glTF cannot carry), keyed by texture name (file name without .png).",
           "type": "object",
@@ -401,15 +401,15 @@
         },
         "wheels": { "$ref": "#/$defs/vehicleWheels" },
         "colors": {
-          "description": "carcols.dat car (2 colours) or car4 (4 colours) line: colour combinations, each 2 or 4 palette indices (0-255, a byte as the engine stores it; the converter writes an index outside 0-255 as the low byte CVehicleModelInfo::LoadVehicleColours keeps of it) into the col table of data/carcols.dat, in the order primary, secondary, tertiary, quaternary. All entries have the same length. Any number is kept; the loader uses the first 8 (engine limit) and warns about the rest.",
+          "description": "carcols.dat car line (pairs) or car4 line (quadruples): colour combinations of palette indices into the col table of data/carcols.dat, in the order primary, secondary, tertiary, quaternary; each index is the byte the game stores (CVehicleModelInfo::LoadVehicleColours keeps the low 8 bits of a carcols.dat number). All entries have the same length, as one carcols.dat line gives them. Any number is kept; the game reads 8 combinations from a line, and the loader uses the first 8 (validate warns about the rest).",
           "type": "array",
           "items": {
             "type": "array",
-            "minItems": 2,
-            "maxItems": 4,
+            "anyOf": [{ "minItems": 2, "maxItems": 2 }, { "minItems": 4, "maxItems": 4 }],
             "items": { "type": "integer", "minimum": 0, "maximum": 255 }
           }
         },
+
         "upgrades": {
           "description": "carmods.dat mods line: asset paths of upgrade parts this vehicle takes, in order, besides the parts whose vehicles list names it. A path listed twice is taken twice, as the engine stores every carmods.dat entry (vanilla buffalo and jester list nto_b_s twice). At most 16 entries besides hydraulics and stereo, which every vehicle that takes a part is offered and which are not listed; the loader drops the rest.",
           "type": "array",

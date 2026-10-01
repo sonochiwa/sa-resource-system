@@ -26,10 +26,6 @@
 namespace vehicle {
 namespace {
 
-// Palette indices are bytes, stored as LoadVehicleColours (0x5B6890) stores
-// the carcols.dat value; the engine keeps eight combinations.
-constexpr int kMaxPaletteIndex = 0xFF;
-
 std::set<int32_t> g_loadedFromAsset;
 
 // The model info of an asset: a vehicle whose IDE type is the manifest's class.
@@ -47,7 +43,11 @@ void* SupportedModelInfo(const vfs::VehicleAsset& asset, VehicleClass& vehicleCl
     return modelInfo;
 }
 
-// Manifest colours replace carcols.dat; the engine keeps eight combinations.
+// Manifest colours replace carcols.dat, as CVehicleModelInfo::
+// LoadVehicleColours would set them from one car or car4 line: the first
+// eight combinations (it reads eight from a line), pairs with tertiary and
+// quaternary 0. The registry accepted only byte indices in pairs or
+// quadruples.
 void ApplyColours(const vfs::VehicleAsset& asset, void* modelInfo) {
     if (asset.colors.empty()) {
         return;
@@ -61,7 +61,7 @@ void ApplyColours(const vfs::VehicleAsset& asset, void* modelInfo) {
     for (size_t i = 0; i < count; ++i) {
         const std::vector<int>& colours = asset.colors[i];
         for (size_t slot = 0; slot < colours.size() && slot < 4; ++slot) {
-            combinations[i][slot] = static_cast<uint8_t>(colours[slot] & kMaxPaletteIndex);
+            combinations[i][slot] = static_cast<uint8_t>(colours[slot]);
         }
     }
     game::SetVehicleColours(modelInfo, combinations, count);

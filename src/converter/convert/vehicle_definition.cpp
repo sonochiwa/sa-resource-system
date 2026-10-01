@@ -45,29 +45,31 @@ void ReadIdeColumns(const std::vector<std::string>& fields, VehicleDefinition& d
     }
 }
 
+// CVehicleModelInfo::LoadVehicleColours (0x5B6890) reads carcols.dat from
+// top to bottom: a car line gives the model pairs, a car4 line quadruples,
+// and every line naming the model replaces what an earlier one set,
+// whichever section it is in.
 bool ReadColors(const GameFiles& files, VehicleDefinition& definition, std::string& error) {
     std::vector<std::string> lines;
     if (!files.ReadLooseLines(kCarColsDat, lines, error)) {
         return false;
     }
     const std::string model = ToLowerAscii(definition.model);
-    for (const char* section : {"car", "car4"}) {
-        const size_t width = std::string(section) == "car" ? 2 : 4;
-        ForEachSectionLine(lines, section, [&](const std::vector<std::string>& fields) {
-            if (ToLowerAscii(fields[0]) != model) {
-                return true;
+    ForEachDataLine(lines, [&](const std::string& section, const std::vector<std::string>& fields) {
+        const size_t width = section == "car" ? 2 : (section == "car4" ? 4 : 0);
+        if (width == 0 || ToLowerAscii(fields[0]) != model) {
+            return true;
+        }
+        definition.colors.clear();
+        for (size_t i = 1; i + width <= fields.size(); i += width) {
+            std::vector<int> combination;
+            for (size_t c = 0; c < width; ++c) {
+                combination.push_back(ToInt(fields[i + c]));
             }
-            definition.colors.clear();
-            for (size_t i = 1; i + width <= fields.size(); i += width) {
-                std::vector<int> combination;
-                for (size_t c = 0; c < width; ++c) {
-                    combination.push_back(ToInt(fields[i + c]));
-                }
-                definition.colors.push_back(combination);
-            }
-            return false;
-        });
-    }
+            definition.colors.push_back(combination);
+        }
+        return true;
+    });
     return true;
 }
 

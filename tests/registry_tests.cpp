@@ -6,6 +6,7 @@
 #include "registry/id_table.h"
 #include "registry/ide_lines.h"
 #include "registry/upgrade_tables.h"
+#include "registry/vehicle_ide_line.h"
 #include "test_support.h"
 #include "vfs/file_index.h"
 #include "vfs/index_cache.h"
@@ -420,6 +421,42 @@ void TestHandlingPlan() {
           "46 vehicles get records of their own, the next is absent");
 }
 
+// Colours as CVehicleModelInfo::LoadVehicleColours takes them from one
+// carcols.dat line, and game names the IDE line can carry.
+void TestVehicleColumns() {
+    const std::wstring game = TemporaryDirectory(L"colours");
+    const std::wstring mod = game + L"\\content\\base";
+    const auto withColours = [](const std::string& colours) {
+        std::string manifest = VehicleManifest("automobile", -1, "", R"("legacyName": "X")");
+        manifest.insert(manifest.find("\"handling\""), "\"colors\": " + colours + ", ");
+        return manifest;
+    };
+    WriteVehicle(mod, "pairs", withColours("[[1, 2], [3, 4]]"));
+    WriteVehicle(mod, "quads", withColours("[[1, 2, 3, 255]]"));
+    WriteVehicle(mod, "three", withColours("[[1, 2, 3]]"));
+    WriteVehicle(mod, "mixed", withColours("[[1, 2], [1, 2, 3, 4]]"));
+    WriteVehicle(mod, "byte", withColours("[[256, 1]]"));
+    std::vector<std::string> notes;
+    registry::AssetRegistry assets;
+    Build(game, assets, notes);
+    const registry::Asset* pairs = assets.FindByPath("vehicles/pairs");
+    Check(pairs && pairs->colors.size() == 2 && assets.FindByPath("vehicles/quads"),
+          "pairs and quadruples of byte indices are accepted");
+    Check(!assets.FindByPath("vehicles/three") && !assets.FindByPath("vehicles/mixed") &&
+              !assets.FindByPath("vehicles/byte") &&
+              HasNote(notes, "colors needs combinations of 2 or of 4 palette indices 0-255"),
+          "other colours reject the manifest");
+
+    std::string column;
+    std::string error;
+    Check(registry::IdeGameName("MY CAR", column, error) && column == "MY_CAR",
+          "a space of the game name is written as _");
+    Check(!registry::IdeGameName("A,B", column, error) &&
+              !registry::IdeGameName("TOOLONGX", column, error) &&
+              !registry::IdeGameName("", column, error),
+          "a comma, an empty or an over-long game name is rejected");
+}
+
 registry::Asset Vehicle(const std::string& name, int32_t id,
                         const std::vector<std::string>& upgrades) {
     registry::Asset asset;
@@ -556,6 +593,7 @@ void RunRegistryTests() {
     TestGlbFacts();
     TestRegistry();
     TestHandlingPlan();
+    TestVehicleColumns();
     TestUpgradeTables();
 }
 

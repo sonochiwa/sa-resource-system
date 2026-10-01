@@ -6,6 +6,8 @@
 #include "converter/validate/texture_checks.h"
 #include "core/file.h"
 #include "core/module.h"
+#include "game/addresses.h"
+#include "registry/vehicle_ide_line.h"
 #include "ui/texture_sets.h"
 #include "vfs/logical_path.h"
 
@@ -50,18 +52,24 @@ AssetFiles ListFiles(const vfs::AssetEntry& entry, const vfs::AssetSource& sourc
     return listing;
 }
 
-void CheckColors(const core::JsonValue& manifest, Report& report) {
+// The registry rejects colours that are no bytes in pairs or quadruples;
+// the loader keeps the first eight combinations (vehicle/vehicle_loader.cpp)
+// and writes a game name's spaces as _ (registry/vehicle_ide_line.h).
+void CheckVehicleManifest(const core::JsonValue& manifest, Report& report) {
     const core::JsonValue* colors = manifest.Find("colors");
-    if (!colors || !colors->IsArray() || colors->Items().empty()) {
-        return;
+    if (colors && colors->Items().size() > game::kVehicleColourSlots) {
+        report.Warning(kManifestName,
+                       "colors has " + std::to_string(colors->Items().size()) +
+                           " combinations; the game keeps the first " +
+                           std::to_string(game::kVehicleColourSlots),
+                       "remove the combinations after the eighth");
     }
-    const size_t length = colors->Items().front().Items().size();
-    for (const core::JsonValue& combination : colors->Items()) {
-        if (combination.Items().size() != length) {
-            report.Error(kManifestName, "colors mixes combinations of 2 and 4 colours",
-                         "give every combination the same number of colours");
-            return;
-        }
+    const std::string gameName = manifest.StringOr("gameName", "");
+    std::string column;
+    std::string error;
+    if (registry::IdeGameName(gameName, column, error) && column != gameName) {
+        report.Info(kManifestName, "gameName \"" + gameName + "\" goes into the IDE line as " +
+                                       column + ", which the game reads back with spaces");
     }
 }
 
@@ -202,8 +210,10 @@ void CheckAssetSource(const CheckContext& context, const vfs::AssetEntry& entry,
         return;
     }
     ReportSchemaIssues(context.schemas.asset, manifest, "#", "", kManifestName, true, report);
-    CheckColors(manifest, report);
     const std::string type = manifest.StringOr("type", "");
+    if (type == "vehicle") {
+        CheckVehicleManifest(manifest, report);
+    }
     CheckPngFiles(files, manifest, report);
     const std::string modelName(vfs::LastSegment(entry.path));
     const std::string model = manifest.StringOr("model", (modelName + ".glb").c_str());

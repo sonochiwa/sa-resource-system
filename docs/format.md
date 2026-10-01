@@ -768,10 +768,13 @@ ignored.
   Resource System add-on does it). A vanilla paintjob TXD gives its variant
   the one texture the game applies, the last of the file; the converter
   drops the others and paintjob TXDs past the fourth (note).
-- Colour combinations are `asset.json` `colors`: each entry 2 or 4 palette
-  indices (0-255) into the `col` table of `data/carcols.dat`; the game uses
-  the first 8. carcols.dat stores each index as a byte, so the converter
-  writes an index outside 0-255 as its low byte (note).
+- Colour combinations are `asset.json` `colors`: pairs (a carcols.dat `car`
+  line) or quadruples (a `car4` line) of palette indices 0-255 into the
+  `col` table of `data/carcols.dat`, all of one length; anything else is an
+  error. The game uses the first 8, as it reads 8 from a carcols.dat line
+  (validate warns about more). The converter takes the last carcols.dat
+  line that names the model, in either section, and writes an index outside
+  0-255 as the byte the game stores, its low 8 bits (note).
 
 ### 7.6 Vehicle rules the validator checks
 
@@ -781,6 +784,9 @@ ignored.
 - Bike and BMX: front and rear wheel.
 - Collision.
 - At most 6 extras, 4 paintjob variants; `colors` entries of one length.
+- `gameName`: 1-7 characters, no comma or control character. A space goes
+  into the IDE line as `_`, which the game turns back into a space (the IDE
+  line splits its columns at spaces).
 
 ### 7.7 Handling and new vehicles
 
