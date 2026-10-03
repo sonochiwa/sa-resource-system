@@ -7,6 +7,7 @@
 #include "core/pattern_hook.h"
 #include "game/audit_addresses.h"
 #include "game/loader_addresses.h"
+#include "vfs/stream_probe.h"
 
 #include <windows.h>
 
@@ -227,8 +228,10 @@ bool CreateFileAuditHooks() {
     }
     g_gamePrefix = core::GameDirectory() + L"\\";
     // CdStreamInit allocates the CdStream array right before it opens
-    // MODELS\GTA3.IMG to probe for overlapped reads.
-    g_startedLate = *reinterpret_cast<void* const*>(game::kCdStreams) != nullptr;
+    // MODELS\GTA3.IMG to probe for overlapped reads; a redirected probe
+    // waits for these hooks, so only an unredirected one can be missed.
+    g_startedLate = !vfs::StreamProbeWaits() &&
+                    *reinterpret_cast<void* const*>(game::kCdStreams) != nullptr;
     const bool system =
         core::CreateAddressHook("CreateFileA", SystemExport(L"kernelbase.dll", "CreateFileA"),
                                 reinterpret_cast<void*>(&CreateFileAHook),
@@ -246,9 +249,9 @@ bool CreateFileAuditHooks() {
         core::CreatePatternHook(game::kCdStreamOpen, reinterpret_cast<void*>(&CdStreamOpenHook),
                                 reinterpret_cast<void**>(&g_cdStreamOpen));
     g_active = true;
-    core::Log("file audit: %ls=%ls; %s; CdStreamInit %s", kVariable, value,
+    core::Log("file audit: %ls=%ls; %s; the CdStreamInit probe %s", kVariable, value,
               game ? "fopen and CdStreamOpen hooked" : "only CreateFile hooked",
-              g_startedLate ? "had already run" : "had not run yet");
+              g_startedLate ? "had already run" : "is audited");
     return true;
 }
 

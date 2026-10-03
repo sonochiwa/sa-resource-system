@@ -28,6 +28,10 @@ void ReleaseStreamProbe();
 // Logs what RedirectStreamProbe did, once the log is open.
 void LogStreamProbe();
 
+// True when the probe was redirected, so the game's probe open waits for the
+// hooks.
+bool StreamProbeWaits();
+
 // Undoes the effect of a probe that failed; call before any streaming image
 // is opened. Handles opened meanwhile without the flag still read, since
 // ReadFile accepts an OVERLAPPED position for them.

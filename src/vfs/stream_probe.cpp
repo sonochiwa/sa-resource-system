@@ -78,6 +78,10 @@ void ReleaseStreamProbe() {
     SetEvent(ReadyEvent());
 }
 
+bool StreamProbeWaits() {
+    return g_result == ProbeResult::kRedirected;
+}
+
 void LogStreamProbe() {
     const core::CodeSite& site = game::kStreamProbeOpen;
     switch (g_result) {
