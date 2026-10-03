@@ -81,8 +81,11 @@ void TestTextureSettings() {
           "nearest, clamp and mirror");
     core::JsonValue value;
     std::string error;
-    core::ParseJson("[7,\"mipLinear\"]", 13, value, error);
-    Check(texture::SettingText(&value.Items()[0], "linear") == "7" &&
+    const char kValues[] = "[7,\"mipLinear\"]";
+    const bool parsed = core::ParseJson(kValues, sizeof(kValues) - 1, value, error);
+    Check(parsed && value.Items().size() == 2, "setting values parse: " + error);
+    Check(value.Items().size() == 2 &&
+              texture::SettingText(&value.Items()[0], "linear") == "7" &&
               texture::SettingText(&value.Items()[1], "linear") == "mipLinear" &&
               texture::SettingText(nullptr, "linear") == "linear",
           "setting values as text");
