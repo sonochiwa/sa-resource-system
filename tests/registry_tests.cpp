@@ -368,6 +368,18 @@ void TestHandlingPlan() {
     WriteVehicle(mod, "admiral",
                  VehicleManifest("automobile", 445, "", R"("legacyName": "ZZLINE",)" +
                                                             CarGroup(1650)));
+    WriteVehicle(mod, "zzchild", VehicleManifest("automobile", -1, "vehicles/admiral", ""));
+    // Two vanilla vehicles that swap their lines.
+    WriteVehicle(base, "premier",
+                 VehicleManifest("automobile", 426, "", R"("legacyName": "PREMIER",)" +
+                                                            CarGroup(1600)));
+    WriteVehicle(base, "sentinel",
+                 VehicleManifest("automobile", 405, "", R"("legacyName": "SENTINEL",)" +
+                                                            CarGroup(1500)));
+    WriteVehicle(mod, "premier",
+                 VehicleManifest("automobile", 426, "", R"("legacyName": "SENTINEL")"));
+    WriteVehicle(mod, "sentinel",
+                 VehicleManifest("automobile", 405, "", R"("legacyName": "PREMIER")"));
     std::vector<std::string> notes;
     registry::AssetRegistry assets;
     Build(game, assets, notes);
@@ -398,6 +410,14 @@ void TestHandlingPlan() {
           "a legacyName naming no line of the content is rejected");
     Check(use("vehicles/admiral") == -1 && HasNote(notes, "ZZLINE is no handling.cfg line"),
           "a vanilla vehicle moved to a line no base copy names is rejected");
+    Check(use("vehicles/zzchild") == -1 &&
+              HasNote(notes, "its basedOn vehicle names no handling.cfg line"),
+          "a new vehicle over a rejected vehicle's unknown line is rejected");
+    const registry::Asset* premier = assets.FindByPath("vehicles/premier");
+    const registry::Asset* sentinel = assets.FindByPath("vehicles/sentinel");
+    Check(premier && sentinel && !premier->ids.empty() && !sentinel->ids.empty() &&
+              premier->handlingName == "SENTINEL" && sentinel->handlingName == "PREMIER",
+          "vanilla vehicles may swap lines that base copies name");
 
     const std::wstring many = game + L"\\mods\\many";
     for (int i = 0; i < 47; ++i) {

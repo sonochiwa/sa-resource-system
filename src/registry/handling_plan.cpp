@@ -131,6 +131,17 @@ private:
     // the line when no other vehicle uses it and the line has a record of
     // every group the manifest gives, else records of its own.
     void PlanVanilla() {
+        // The lines the base copies name, with their values; the registry
+        // knows no other line of handling.cfg.
+        for (const Asset& asset : assets_) {
+            if (IsVehicle(asset, false) && !asset.baseHandlingName.empty()) {
+                Line& line = lines_[asset.baseHandlingName];
+                if (!line.known) {
+                    line.known = true;
+                    line.values = asset.baseHandling;
+                }
+            }
+        }
         for (Asset& asset : assets_) {
             if (!IsVehicle(asset, false)) {
                 continue;
@@ -139,14 +150,7 @@ private:
                 Reject(asset, "a vehicle with a vanilla ID needs handling.legacyName");
                 continue;
             }
-            Line& line = lines_[asset.handlingName];
-            ++line.users;
-            // Only a base copy that names this line holds its values; the
-            // registry knows no other line of handling.cfg.
-            if (!line.known && asset.baseHandlingName == asset.handlingName) {
-                line.known = true;
-                line.values = asset.baseHandling;
-            }
+            ++lines_[asset.handlingName].users;
         }
         for (Asset& asset : assets_) {
             if (!IsVehicle(asset, false)) {
@@ -170,13 +174,18 @@ private:
         }
     }
 
+    // The name when it is a line the registry knows, else empty.
+    std::string KnownLine(const std::string& name) const {
+        const auto line = lines_.find(name);
+        return line != lines_.end() && line->second.known ? name : std::string();
+    }
+
     // The line a new vehicle builds on: its legacyName, else the line of
-    // its basedOn vehicle, followed through new vehicles; empty for none.
+    // its basedOn vehicle, followed through new vehicles; empty for none or
+    // an unknown one (a rejected vanilla parent keeps the line it named).
     std::string BaseLine(const Asset& asset, size_t depth) const {
         if (!asset.handlingName.empty()) {
-            const auto line = lines_.find(asset.handlingName);
-            return line != lines_.end() && line->second.known ? asset.handlingName
-                                                               : std::string();
+            return KnownLine(asset.handlingName);
         }
         const auto parent = byId_.find(asset.parentId);
         if (parent == byId_.end() || depth == assets_.size()) {
@@ -186,7 +195,7 @@ private:
         if (next.type != AssetType::kVehicle) {
             return {};
         }
-        return next.newId ? BaseLine(next, depth + 1) : next.handlingName;
+        return next.newId ? BaseLine(next, depth + 1) : KnownLine(next.handlingName);
     }
 
     void PlanNew() {
@@ -196,12 +205,15 @@ private:
             }
             const std::string line = BaseLine(asset, 0);
             if (line.empty()) {
-                Reject(asset, asset.handlingName.empty()
-                                  ? "a new vehicle needs handling.legacyName or a basedOn "
-                                    "vehicle to name its handling line"
-                                  : "handling.legacyName " + asset.handlingName +
-                                        " is no handling.cfg line the content's vehicles "
-                                        "name");
+                Reject(asset, !asset.handlingName.empty()
+                                  ? "handling.legacyName " + asset.handlingName +
+                                        " is no handling.cfg line the content's vehicles name"
+                              : asset.parentId >= 0
+                                  ? std::string("its basedOn vehicle names no handling.cfg line "
+                                                "the content's vehicles name; give "
+                                                "handling.legacyName")
+                                  : std::string("a new vehicle needs handling.legacyName or a "
+                                                "basedOn vehicle to name its handling line"));
                 continue;
             }
             const size_t start = asset.ideTail.find(' ') + 1;

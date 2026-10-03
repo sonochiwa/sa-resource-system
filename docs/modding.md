@@ -140,7 +140,8 @@ every image you do not change.
    the line `handling.legacyName` names). To change a value, write the
    whole group in `handling`: every car key, or the complete `bike`,
    `flying` or `boat` object. A partial group is an error, and so is a car
-   with neither `basedOn` nor `legacyName`. The game has room for 46
+   with neither `basedOn` nor `legacyName`, or one whose line is not a
+   line a vehicle of `content/base` names. The game has room for 46
    vehicles with handling of their own; validate reports any beyond that.
 5. The car's ID is in `mods/ids.json` once the game has started with the
    mod. Keep that file: the car keeps its ID while the mod path exists.
