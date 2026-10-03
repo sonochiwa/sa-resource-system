@@ -1,5 +1,6 @@
 #include "cook/cook_store.h"
 
+#include "cook/image_identity.h"
 #include "core/file.h"
 #include "core/log.h"
 #include "core/module.h"
@@ -15,6 +16,7 @@
 #include <map>
 #include <mutex>
 #include <thread>
+#include <vector>
 
 namespace cook {
 namespace {
@@ -62,15 +64,19 @@ std::map<int32_t, Targets> g_targets;
 constexpr char kFailedSuffix[] = ".failed";
 bool g_writerStarted = false;
 
+// The plugin build's identity (cook/image_identity.h), read once from the
+// plugin's file: the loaded image is relocated and its data changes. 0 when
+// the file cannot be read; the store then stays closed.
 uint64_t BuildIdentity() {
-    const auto* base = reinterpret_cast<const uint8_t*>(core::SelfModule());
-    if (!base) {
-        return 0;
-    }
-    const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
-    const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(base + dos->e_lfanew);
-    return static_cast<uint64_t>(nt->FileHeader.TimeDateStamp) << 32 |
-           nt->OptionalHeader.SizeOfImage;
+    static const uint64_t identity = [] {
+        wchar_t path[MAX_PATH] = {};
+        const DWORD length = GetModuleFileNameW(core::SelfModule(), path, MAX_PATH);
+        std::vector<uint8_t> bytes;
+        return length != 0 && length < MAX_PATH && core::ReadWholeFile(path, bytes)
+                   ? ImageIdentity(bytes.data(), bytes.size())
+                   : uint64_t{0};
+    }();
+    return identity;
 }
 
 std::wstring PathOf(const std::string& name, uint64_t stamp) {
@@ -203,6 +209,10 @@ Stamp& Stamp::Add(uint64_t value) {
 }
 
 void OpenStore(const std::wstring& cacheDirectory) {
+    if (BuildIdentity() == 0) {
+        core::Log("cook: the plugin's own file cannot be read; nothing is cooked");
+        return;
+    }
     std::lock_guard<std::mutex> lock(g_mutex);
     g_root = cacheDirectory + kFolder;
     g_entries.clear();

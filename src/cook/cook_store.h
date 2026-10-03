@@ -14,7 +14,8 @@
 namespace cook {
 
 // FNV-1a over everything a cooked file depends on, seeded with the plugin
-// build (its link time stamp) and the cooked format version.
+// build (the digest of its code and data, cook/image_identity.h) and the
+// cooked format version.
 class Stamp {
 public:
     explicit Stamp(std::string_view purpose);
@@ -27,7 +28,8 @@ private:
 };
 
 // Lists the store. Runs once on the initialization thread, before the game
-// binds its streamed resources.
+// binds its streamed resources. Without the plugin build's identity the
+// store stays closed: nothing is found or written.
 void OpenStore(const std::wstring& cacheDirectory);
 
 struct CookedFile {

@@ -631,6 +631,9 @@
     <ClCompile Include="cook\cook_store.cpp">
       <Filter>cook</Filter>
     </ClCompile>
+    <ClCompile Include="cook\image_identity.cpp">
+      <Filter>cook</Filter>
+    </ClCompile>
     <ClCompile Include="cook\cooked_file.cpp">
       <Filter>cook</Filter>
     </ClCompile>
@@ -1233,6 +1236,9 @@
       <Filter>cook</Filter>
     </ClInclude>
     <ClInclude Include="cook\cook_store.h">
+      <Filter>cook</Filter>
+    </ClInclude>
+    <ClInclude Include="cook\image_identity.h">
       <Filter>cook</Filter>
     </ClInclude>
     <ClInclude Include="cook\cooked_file.h">

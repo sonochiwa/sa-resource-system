@@ -8,17 +8,19 @@
 // tangents, the normal map swizzle), the COL entries of the collision cache,
 // the glb extras the model loaders read, the 2dfx entries from the
 // converter's extras through the object loader, the clump records of cooked
-// models, the frame matrices, frame rule, frame names and collision shapes of
-// every model type, the legacy files the file audit looks for, the level
-// files convert-data rewrites, the upgrade parts the converter's model
-// catalog takes from carmods.dat, the folders that may hold texture sets and
-// the DDS a PNG carries. Each test works in its own directory under %TEMP%;
-// the exit code is the failure count.
+// models, the build identity that names cooked files, the frame matrices,
+// frame rule, frame names and collision shapes of every model type, the
+// legacy files the file audit looks for, the level files convert-data
+// rewrites, the upgrade parts the converter's model catalog takes from
+// carmods.dat, the folders that may hold texture sets and the DDS a PNG
+// carries. Each test works in its own directory under %TEMP%; the exit code
+// is the failure count.
 
 #include "anim_tests.h"
 #include "audit_tests.h"
 #include "clothes_tests.h"
 #include "collision_tests.h"
+#include "cook_tests.h"
 #include "data_tests.h"
 #include "effect_tests.h"
 #include "frame_rule_tests.h"
@@ -47,6 +49,7 @@ int main() {
     tests::RunSchemaTests();
     tests::RunValidateTests();
     tests::RunCollisionTests();
+    tests::RunCookTests();
     tests::RunModelTests();
     tests::RunFrameTests();
     tests::RunEffectTests();

@@ -9,6 +9,8 @@ namespace {
 
 constexpr char kTexturesFolder[] = "textures";
 
+// The content is scanned once per process (registry::ScanContent), so the
+// first call's value holds for every later one.
 uint64_t TexturesStamp(const registry::Content& content) {
     static std::once_flag once;
     static uint64_t value = 0;
