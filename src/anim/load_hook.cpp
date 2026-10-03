@@ -146,7 +146,7 @@ bool LoadCookedCopy(const cook::Target& target, std::vector<uint8_t>& package) {
 }
 
 // The package of a library from its copies, from `first` down: the current
-// copy is 0, the lower layers' copies follow, highest first (format.md 2.3).
+// copy is 0, the lower layers' copies follow, highest first (format.md 2.2).
 // A copy reads its cooked file, or builds from its glb and cooks it under its
 // own name; a copy that fails is marked so that later starts skip it. With a
 // streaming ID the copies are that block's cook targets.

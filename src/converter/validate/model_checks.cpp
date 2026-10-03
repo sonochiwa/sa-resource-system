@@ -97,7 +97,7 @@ size_t MeshVertices(const cgltf_mesh* mesh) {
 }
 
 // Objects merge all render meshes into one atomic and the damaged meshes
-// into another (format.md 6.4); the loader's own walk decides which mesh
+// into another (format.md 9.2); the loader's own walk decides which mesh
 // goes where.
 void CheckObject(const GlbCheck& glb, bool worldObject) {
     CheckRoles(glb, {"breakable"});

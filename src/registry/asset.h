@@ -32,7 +32,7 @@ bool ParseType(std::string_view name, AssetType& type);
 // nullptr for types without a model ID.
 const char* IdeSection(AssetType type);
 
-// Model names are the engine's IDE names (format.md 2.4).
+// Model names are the engine's IDE names (format.md 2.3).
 constexpr size_t kMaxModelName = 23;
 
 // A lower layer's copy of an asset whose manifest reads: the model falls

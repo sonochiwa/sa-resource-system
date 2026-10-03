@@ -7,7 +7,7 @@
 
 namespace registry {
 
-// vehicles.ide cars columns 4-15 from a vehicle manifest (format.md 14.1).
+// vehicles.ide cars columns 4-15 from a vehicle manifest (format.md 4.2).
 // The handling column of a vehicle whose manifest names no handling.cfg line,
 // until the registry picks one.
 constexpr char kNoHandlingName[] = "-";

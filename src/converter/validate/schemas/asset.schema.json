@@ -489,7 +489,7 @@
       "unevaluatedProperties": false
     },
     "clump": {
-      "description": "Hierarchical model without type-specific data (IDE hier; cutscene models). A clump loaded by name keeps its DFF's frames, HAnim nodes and skin (format.md 6.5) and has no ID of its own.",
+      "description": "Hierarchical model without type-specific data (IDE hier; cutscene models). A clump loaded by name keeps its DFF's frames, HAnim nodes and skin (format.md 9.3) and has no ID of its own.",
       "type": "object",
       "allOf": [{ "$ref": "#/$defs/common" }],
       "if": { "properties": { "loadedByName": { "const": true } }, "required": ["loadedByName"] },
@@ -501,12 +501,12 @@
           "oneOf": [{ "$ref": "#/$defs/legacyId" }, { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/legacyId" } }]
         },
         "slot": { "description": "The asset reserves one or more IDs and has no glb; the engine loads models into it at runtime (cutobj01-20, clothes01). Default false.", "type": "boolean" },
-        "loadedByName": { "description": "Model without an ID that the game loads by name into a special slot: cutscene.img models for the cutscene manager, and gta3.img skinned models without an IDE line whose skeleton is not the 32-bone ped skeleton (format.md 6.5). Default false.", "type": "boolean" }
+        "loadedByName": { "description": "Model without an ID that the game loads by name into a special slot: cutscene.img models for the cutscene manager, and gta3.img skinned models without an IDE line whose skeleton is not the 32-bone ped skeleton (format.md 9.3). Default false.", "type": "boolean" }
       },
       "unevaluatedProperties": false
     },
     "clothing": {
-      "description": "Clothes item model (player.img DFF). No ID; the clothes builder loads it by name (the last path segment, as used in clothes.dat and shopping.dat). The manifest selects the clothing validation profile: three skinned mesh nodes marked bodyShape normal, fat and ripped sharing one skin, with identical vertex count, primitive layout and index buffers once reordered by _VERTEX_ID; untextured materials, which the builder replaces with the composited item textures (format.md 6.2). The item's textures are the folders clothes/textures/<txd>/ of PNG files named after their textures.",
+      "description": "Clothes item model (player.img DFF). No ID; the clothes builder loads it by name (the last path segment, as used in clothes.dat and shopping.dat). The manifest selects the clothing validation profile: three skinned mesh nodes marked bodyShape normal, fat and ripped sharing one skin, with identical vertex count, primitive layout and index buffers once reordered by _VERTEX_ID; untextured materials, which the builder replaces with the composited item textures (format.md 8.2). The item's textures are the folders clothes/textures/<txd>/ of PNG files named after their textures.",
       "type": "object",
       "allOf": [{ "$ref": "#/$defs/common" }],
       "properties": {
@@ -564,7 +564,7 @@
       }
     },
     "textureSet": {
-      "description": "Manifest of a model-less PNG folder (ui/hud, textures/particle, ui/radar/radar00, ...): legacyTxd names the vanilla dictionary the folder replaces, and the settings carry the sampling and cache hints a PNG file cannot store. Each file name (without .png) is a texture name. A mod replaces a folder whole (format.md 2.3).",
+      "description": "Manifest of a model-less PNG folder (ui/hud, textures/particle, ui/radar/radar00, ...): legacyTxd names the vanilla dictionary the folder replaces, and the settings carry the sampling and cache hints a PNG file cannot store. Each file name (without .png) is a texture name. A mod replaces a folder whole (format.md 13.4).",
       "type": "object",
       "allOf": [{ "$ref": "#/$defs/common" }],
       "required": ["legacyTxd"],
