@@ -11,7 +11,8 @@ namespace convert {
 namespace {
 
 constexpr int kFormatVersion = 1;
-// veh_mods.ide: the vehicle upgrade parts (format.md 2.2).
+// veh_mods.ide: its models that carmods.dat names are the vehicle upgrade
+// parts (format.md 7.4).
 constexpr const char* kUpgradeArea = "veh_mods";
 
 struct NamedFlag {
@@ -101,7 +102,7 @@ void WriteUpgrade(JsonWriter& json, const UpgradeInfo& upgrade) {
 
 bool IsUpgradePart(const ModelDefinition& definition) {
     return definition.area == kUpgradeArea && definition.kind == ObjectKind::Object &&
-           !UpgradeSlotOf(definition.lower).empty();
+           definition.vehicleUpgrade;
 }
 
 const char* ObjectManifestType(const ModelDefinition& definition) {
@@ -122,7 +123,7 @@ std::string ObjectAssetPath(const ModelDefinition& definition) {
     if (definition.kind == ObjectKind::Weapon) {
         return "weapons/" + AssetSegment(definition.name);
     }
-    if (definition.area == kUpgradeArea) {
+    if (IsUpgradePart(definition)) {
         return "vehicles/upgrades/" + AssetSegment(definition.name);
     }
     return "objects/" + definition.area + "/" + AssetSegment(definition.name);

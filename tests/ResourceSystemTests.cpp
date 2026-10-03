@@ -10,9 +10,10 @@
 // converter's extras through the object loader, the clump records of cooked
 // models, the frame matrices, frame rule, frame names and collision shapes of
 // every model type, the legacy files the file audit looks for, the level
-// files convert-data rewrites, the folders that may hold texture sets and the
-// DDS a PNG carries. Each test works in its own directory under %TEMP%; the
-// exit code is the failure count.
+// files convert-data rewrites, the upgrade parts the converter's model
+// catalog takes from carmods.dat, the folders that may hold texture sets and
+// the DDS a PNG carries. Each test works in its own directory under %TEMP%;
+// the exit code is the failure count.
 
 #include "anim_tests.h"
 #include "audit_tests.h"

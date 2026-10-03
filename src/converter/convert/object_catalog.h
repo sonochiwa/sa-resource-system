@@ -9,8 +9,9 @@
 // The model definitions of every IDE file the game loads (data\default.dat,
 // then data\gta.dat), replayed the way CFileLoader builds the model infos:
 // definitions in load order, the model info each ID ends up with, the
-// day/night pairs CTimeInfo::FindOtherTimeModel links, and the texture
-// dictionary parents of txdp sections.
+// day/night pairs CTimeInfo::FindOtherTimeModel links, the texture
+// dictionary parents of txdp sections and the upgrade parts of
+// data\carmods.dat.
 namespace convert {
 
 enum class ObjectKind {
@@ -46,6 +47,11 @@ struct ModelDefinition {
     std::string animFile;
     // tobj: the model the engine pairs with this one, or -1.
     int32_t otherTimeModel = -1;
+    // carmods.dat names the model and CAtomicModelInfo::SetupVehicleUpgradeFlags
+    // knows its name prefix, so the engine makes it a vehicle upgrade part
+    // (CarMod, common vehicle dictionary). CVehicleModelInfo::LoadVehicleUpgrades
+    // is the only caller: a model carmods.dat never names stays ordinary.
+    bool vehicleUpgrade = false;
     // Order of definition across all IDE files.
     size_t loadOrder = 0;
 };
@@ -68,8 +74,7 @@ public:
     std::vector<std::string> TxdChain(const std::string& txd) const;
     // The dictionaries a model's textures are looked up in: its TXD chain,
     // with vehicle.txd first for a vehicle upgrade part, whose model info
-    // carmods.dat marks to use the common vehicle dictionary
-    // (CAtomicModelInfo::SetupVehicleUpgradeFlags, CFileLoader::LoadAtomicFile).
+    // uses the common vehicle dictionary (CFileLoader::LoadAtomicFile).
     std::vector<std::string> TextureSearch(const ModelDefinition& definition) const;
     const std::vector<std::string>& IdeFiles() const { return ideFiles; }
     // IDE 2dfx lines per model ID; the engine adds them from the IDE.
@@ -78,6 +83,7 @@ public:
 private:
     void ParseFile(const std::string& file, const std::vector<std::string>& lines);
     void AddDefinition(ModelDefinition definition);
+    void MarkVehicleUpgrades(const std::vector<std::string>& carMods);
 
     std::vector<ModelDefinition> definitions;
     std::map<int32_t, size_t> byId;

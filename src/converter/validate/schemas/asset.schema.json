@@ -103,7 +103,7 @@
       "enum": ["transfender", "locoLowCo", "wheelArchAngels"]
     },
     "upgrade": {
-      "description": "Vehicle upgrade part (veh_mods.ide, with its carmods.dat link and wheel lines and its shopping.dat price). The glb holds the part's meshes as an object's, with the damaged meshes of parts that have the damageable flag; plate: true marks the number plate surface. Which vehicles take the part is the vehicles' upgrades list plus this part's vehicles.",
+      "description": "Vehicle upgrade part (a veh_mods.ide model that carmods.dat names, with its carmods.dat link and wheel lines and its shopping.dat price; a veh_mods.ide model carmods.dat never names is an object). The glb holds the part's meshes as an object's, with the damaged meshes of parts that have the damageable flag; plate: true marks the number plate surface. Which vehicles take the part is the vehicles' upgrades list plus this part's vehicles.",
       "type": "object",
       "allOf": [
         { "$ref": "#/$defs/common" },
@@ -419,9 +419,8 @@
           }
         },
         "upgrades": {
-          "description": "carmods.dat mods line: asset paths of upgrade parts this vehicle takes, each once (the converter removes duplicate vanilla entries), besides the parts whose vehicles list names it. At most 16 parts besides hydraulics and stereo, which every vehicle that takes a part is offered and which are not listed; the loader drops the rest.",
+          "description": "carmods.dat mods line: asset paths of upgrade parts this vehicle takes, in order, besides the parts whose vehicles list names it. A path listed twice is taken twice, as the engine stores every carmods.dat entry (vanilla buffalo and jester list nto_b_s twice). At most 16 entries besides hydraulics and stereo, which every vehicle that takes a part is offered and which are not listed; the loader drops the rest.",
           "type": "array",
-          "uniqueItems": true,
           "items": { "$ref": "#/$defs/assetPath" }
         },
         "handling": { "$ref": "#/$defs/handling" }

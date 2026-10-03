@@ -703,8 +703,13 @@ A mount belongs to its nearest ancestor part with a component ID, else to the
 chassis; the upgrade moves with that part. The nitro bottle is drawn only
 when a `nitro` mount exists. Meshes on a mount are ignored with a warning.
 
-Upgrade parts (veh_mods.ide) are `upgrade` assets under
-`vehicles/upgrades/<model>/`. Their glb is built as an object's (9.2): the
+Upgrade parts are `upgrade` assets under `vehicles/upgrades/<model>/`: the
+veh_mods.ide models that carmods.dat names. The game makes a model a part
+only through carmods.dat (its link, mods and wheel lines, plus `hydralics`
+and `stereo`), so a veh_mods.ide model it never names is an ordinary object;
+the converter writes the two vanilla ones, the Slamvan bonnets
+`bnt_lr_slv1` and `bnt_lr_slv2`, as `object` assets under
+`objects/veh_mods/`. A part's glb is built as an object's (9.2): the
 meshes merge into the part, the `state: damaged` ones into its damaged
 version (with the `damageable` flag); `plate: true` marks a plate surface.
 The manifest replaces carmods.dat and the car mod lines of shopping.dat:
@@ -718,14 +723,17 @@ The manifest replaces carmods.dat and the car mod lines of shopping.dat:
 | `shop` | The mod garage entry: `price` (dollars before the garage's area multiplier), `garages` (`transfender`, `locoLowCo`, `wheelArchAngels`), and the name the menu shows: `nameTag` (a GXT key) or `name` (plain text; default the model name). |
 
 A vehicle takes the parts its `upgrades` list names, in that order, then
-the parts whose `vehicles` names it, and every vehicle that takes a part is
-offered the `hydraulics` and `stereo` parts too. A garage lists a part for
-the player's vehicle when the vehicle takes it (wheels: when they are in
-the vehicle's wheel set) and the part's `shop.garages` names that garage.
+the parts whose `vehicles` names it and its list does not, and every vehicle
+that takes a part is offered the `hydraulics` and `stereo` parts too. A part
+the list names twice is taken twice, as the game stores every carmods.dat
+entry (vanilla Buffalo and Jester list `nto_b_s` twice). A garage lists a
+part for the player's vehicle when the vehicle takes it (wheels: when they
+are in the vehicle's wheel set) and the part's `shop.garages` names that
+garage.
 Upgrade parts use the vehicle's collision; collision nodes in their glb are
 ignored.
 
-- The engine's limits: a vehicle takes 16 parts besides hydraulics and
+- The engine's limits: a vehicle takes 16 entries besides hydraulics and
   stereo, a wheel set holds 15 wheels, 30 linked pairs exist. Entries past
   a limit are left out and validate reports them.
 - A new part gets a new ID like any new model; garage cars store the IDs

@@ -111,8 +111,10 @@ private:
                std::find(stereo_.begin(), stereo_.end(), part) != stereo_.end();
     }
 
-    // The vehicle's own list first, in its order, then the parts that name
-    // the vehicle, in asset order.
+    // The vehicle's own list first, in its order and with an entry named
+    // twice kept twice, as LoadVehicleUpgrades stores every carmods.dat
+    // entry; then the parts that name the vehicle and are not in its list,
+    // in asset order.
     void BuildVehicleLists() {
         for (const Asset& vehicle : assets_) {
             if (!IsVehicle(&vehicle)) {
@@ -120,10 +122,10 @@ private:
             }
             std::vector<const Asset*> list;
             bool takesParts = false;
-            const auto add = [&](const Asset* part, const Asset& source) {
+            const auto add = [&](const Asset* part, const Asset& source, bool repeat) {
                 takesParts = true;
                 if (IsUniversalPart(part) ||
-                    std::find(list.begin(), list.end(), part) != list.end()) {
+                    (!repeat && std::find(list.begin(), list.end(), part) != list.end())) {
                     return;
                 }
                 if (list.size() == kMaxVehicleUpgrades) {
@@ -142,12 +144,12 @@ private:
                                      path + ", which is no upgrade asset; ignored");
                     continue;
                 }
-                add(part, vehicle);
+                add(part, vehicle, true);
             }
             const auto fitted = fittedBy_.find(vehicle.Id());
             if (fitted != fittedBy_.end()) {
                 for (const Asset* part : fitted->second) {
-                    add(part, *part);
+                    add(part, *part, false);
                 }
             }
             if (!takesParts) {

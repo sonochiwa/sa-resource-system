@@ -360,6 +360,8 @@ std::vector<registry::Asset> UpgradeAssets() {
             part.wheelSets = {{0, 0}, {1, -1}};
         } else if (asset.modelName == "new_wheel") {
             part.wheelSets = {{0, -1}};
+        } else if (asset.modelName == "exh_a") {
+            part.vehicles = {"vehicles/elegy"};
         } else if (asset.modelName == "new_spoiler") {
             part.vehicles = {"vehicles/elegy", "vehicles/missing"};
             part.sold = true;
@@ -394,9 +396,9 @@ void TestUpgradeTables() {
         }
         return std::vector<int32_t>{-1};
     };
-    Check(list(562) == std::vector<int32_t>({1000, 1001, 11700, 1087, 1086}),
-          "a vehicle takes its own parts once, then the parts naming it, then hydraulics "
-          "and stereo");
+    Check(list(562) == std::vector<int32_t>({1000, 1001, 1000, 11700, 1087, 1086}),
+          "a vehicle takes its own parts as listed, twice when named twice, then the other "
+          "parts naming it, then hydraulics and stereo");
     Check(list(411) == std::vector<int32_t>({1009, 1087, 1086}),
           "hydraulics and stereo join every vehicle that takes a part");
     Check(list(400) == std::vector<int32_t>({-1}), "a vehicle without parts gets no list");

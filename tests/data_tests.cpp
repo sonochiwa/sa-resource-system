@@ -1,6 +1,7 @@
 #include "data_tests.h"
 
 #include "converter/convert/level_file.h"
+#include "converter/convert/object_catalog.h"
 #include "test_support.h"
 #include "vfs/streaming_order.h"
 
@@ -8,8 +9,61 @@
 #include <vector>
 
 namespace tests {
+namespace {
+
+// The game makes a model an upgrade part only through carmods.dat (link,
+// mods and wheel lines, hydralics and stereo after each mods line) and only
+// when its name has a part prefix; a veh_mods.ide model carmods.dat never
+// names (vanilla bnt_lr_slv1) keeps its own dictionary first.
+void TestUpgradeParts() {
+    const std::wstring game = TemporaryDirectory(L"catalog");
+    WriteFile(game + L"\\data\\default.dat", "");
+    WriteFile(game + L"\\data\\gta.dat", "IDE DATA\\MAPS\\veh_mods\\veh_mods.ide\r\n");
+    WriteFile(game + L"\\data\\maps\\veh_mods\\veh_mods.ide",
+              "objs\r\n"
+              "1009, nto_b_s, vehicle, 100, 0\r\n"
+              "1087, hydralics, vehicle, 100, 0\r\n"
+              "1086, stereo, vehicle, 100, 0\r\n"
+              "1109, bbb_lr_slv1, slamvan, 100, 0\r\n"
+              "1111, bnt_lr_slv1, slamvan, 100, 0\r\n"
+              "1118, wg_l_lr_slv1, slamvan, 100, 0\r\n"
+              "1120, wg_r_lr_slv1, slamvan, 100, 0\r\n"
+              "1083, wheel_lr2, vehicle, 100, 0\r\n"
+              "1200, chain_lr_slv1, slamvan, 100, 0\r\n"
+              "end\r\n"
+              "cars\r\n"
+              "535, slamvan, slamvan, car, SLAMVAN, SLAMVAN, null, richfamily, 5, 0, 1f10\r\n"
+              "end\r\n");
+    WriteFile(game + L"\\data\\carmods.dat",
+              "link\r\nwg_l_lr_slv1, wg_r_lr_slv1\r\nend\r\n"
+              "mods\r\nslamvan, BBB_LR_SLV1, nto_b_s, nto_b_s, chain_lr_slv1\r\nend\r\n"
+              "wheel\r\n2, wheel_lr2\r\nend\r\n");
+    convert::ModelCatalog catalog;
+    std::string error;
+    if (!catalog.Load(game, error)) {
+        Check(false, "upgrade parts: the catalog loads (" + error + ")");
+        return;
+    }
+    const auto part = [&catalog](const char* name) {
+        const convert::ModelDefinition* model = catalog.ByName(name);
+        return model != nullptr && model->vehicleUpgrade;
+    };
+    Check(part("bbb_lr_slv1") && part("nto_b_s") && part("hydralics") && part("stereo") &&
+              part("wg_l_lr_slv1") && part("wg_r_lr_slv1") && part("wheel_lr2"),
+          "upgrade parts: the models of link, mods and wheel lines, hydralics and stereo");
+    Check(!part("bnt_lr_slv1"), "upgrade parts: a model carmods.dat never names is no part");
+    Check(!part("chain_lr_slv1"), "upgrade parts: a name without a part prefix is no part");
+    Check(catalog.TextureSearch(*catalog.ByName("bnt_lr_slv1")) ==
+                  std::vector<std::string>({"slamvan", "vehicle"}) &&
+              catalog.TextureSearch(*catalog.ByName("bbb_lr_slv1")) ==
+                  std::vector<std::string>({"vehicle", "slamvan"}),
+          "upgrade parts: only a part looks in the common vehicle dictionary first");
+}
+
+}  // namespace
 
 void RunDataTests() {
+    TestUpgradeParts();
     const std::string text =
         "# comment IDE DATA\\X.IDE\r\n"
         "IDE DATA\\DEFAULT.IDE\r\n"

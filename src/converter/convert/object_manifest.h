@@ -27,8 +27,8 @@ std::string ObjectAssetPath(const ModelDefinition& definition);
 std::vector<std::string> ObjectFlagNames(const ModelDefinition& definition, uint32_t flags,
                                          uint32_t& unnamed);
 
-// True for the vehicle upgrade parts of veh_mods.ide, which are upgrade
-// assets rather than objects.
+// True for the vehicle upgrade parts of veh_mods.ide (the models carmods.dat
+// names), which are upgrade assets rather than objects.
 bool IsUpgradePart(const ModelDefinition& definition);
 
 // The asset.json type of a converted model.

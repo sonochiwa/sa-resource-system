@@ -203,7 +203,8 @@ spoiler):
   To give an existing part to another existing car, replace the part's
   asset (copy its folder) and add the car to `vehicles`.
 - A car takes 16 parts besides hydraulics and stereo, and a wheel set holds
-  15 wheels; validate reports parts past these limits.
+  15 wheels; validate reports parts past these limits. A part listed twice
+  in `upgrades` is taken, and counted, twice.
 - Garage cars keep their parts through saves. Keep `mods/ids.json`: it keeps
   the part's ID. When a part's mod is removed, cars come out of the garage
   without it.

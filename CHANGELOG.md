@@ -35,6 +35,9 @@
 - Fixed the mirrored right hand of the cutscenes (`cspl1_r`); run `convert`
   again to update `content\base`.
 - Fixed the Blender add-on failing to register in Blender 5.2.
+- Fixed tuning parts differing from `carmods.dat`: a part a car lists twice
+  stays listed twice, and the two Slamvan bonnets it never names are plain
+  objects. Run `convert` again to update `content\base`.
 
 ## 0.1.0
 

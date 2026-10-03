@@ -328,6 +328,12 @@
     <ClCompile Include="..\src\converter\convert\level_file.cpp">
       <Filter>src\converter\convert</Filter>
     </ClCompile>
+    <ClCompile Include="..\src\converter\convert\object_catalog.cpp">
+      <Filter>src\converter\convert</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\converter\file_io.cpp">
+      <Filter>src\converter</Filter>
+    </ClCompile>
     <ClCompile Include="..\src\core\file.cpp">
       <Filter>src\core</Filter>
     </ClCompile>
@@ -390,6 +396,12 @@
     </ClInclude>
     <ClInclude Include="..\src\converter\convert\level_file.h">
       <Filter>src\converter\convert</Filter>
+    </ClInclude>
+    <ClInclude Include="..\src\converter\convert\object_catalog.h">
+      <Filter>src\converter\convert</Filter>
+    </ClInclude>
+    <ClInclude Include="..\src\converter\file_io.h">
+      <Filter>src\converter</Filter>
     </ClInclude>
     <ClInclude Include="..\src\vfs\streaming_order.h">
       <Filter>src\vfs</Filter>

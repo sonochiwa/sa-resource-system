@@ -5,7 +5,6 @@
 #include "converter/convert/loose_textures.h"
 #include "converter/json_writer.h"
 
-#include <set>
 #include <utility>
 
 namespace convert {
@@ -143,14 +142,9 @@ void WriteColorsAndUpgrades(JsonWriter& json, const VehicleDefinition& vehicle,
         json.EndArray();
     }
     if (!vehicle.upgrades.empty()) {
-        std::set<std::string> written;
         json.BeginArrayField("upgrades");
         for (const std::string& upgrade : vehicle.upgrades) {
-            if (written.insert(ToLowerAscii(upgrade)).second) {
-                json.String(kUpgradePathPrefix + upgrade);
-            } else {
-                notes.push_back("carmods.dat lists " + upgrade + " twice; written once");
-            }
+            json.String(kUpgradePathPrefix + upgrade);
         }
         json.EndArray();
     }

@@ -1,10 +1,12 @@
 #include "converter/convert/object_catalog.h"
 
 #include "converter/ascii_text.h"
+#include "converter/convert/data_sections.h"
 #include "converter/file_io.h"
 
 #include <algorithm>
 #include <cstdlib>
+#include <iterator>
 #include <string_view>
 
 namespace convert {
@@ -18,8 +20,9 @@ constexpr const char* kDatFiles[] = {"data/default.dat", "data/gta.dat"};
 constexpr float kLegacyDrawDistance = 4.0f;
 // Reading a cars line parents the vehicle TXD to the shared vehicle.txd.
 constexpr const char* kVehicleTxd = "vehicle";
-// The upgrade parts of veh_mods.ide, every one named in carmods.dat.
-constexpr const char* kUpgradeArea = "veh_mods";
+constexpr const char* kCarModsDat = "data/carmods.dat";
+// LoadVehicleUpgrades sets up these two after the parts of every mods line.
+constexpr const char* kUniversalParts[] = {"hydralics", "stereo"};
 // The name prefixes CAtomicModelInfo::SetupVehicleUpgradeFlags knows; a
 // match marks the model to use the common vehicle dictionary.
 constexpr std::string_view kUpgradePrefixes[] = {
@@ -205,7 +208,39 @@ bool ModelCatalog::Load(const std::filesystem::path& gameDir, std::string& error
         }
         ParseFile(file, lines);
     }
+    std::vector<std::string> carMods;
+    if (!ReadFileLines(gameDir / std::filesystem::u8path(kCarModsDat), carMods, error)) {
+        return false;
+    }
+    MarkVehicleUpgrades(carMods);
     return true;
+}
+
+// CVehicleModelInfo::LoadVehicleUpgrades (0x5B65A0) holds every call of
+// SetupVehicleUpgradeFlags (0x4C4570): on both models of a link line, on
+// the parts of a mods line and then hydralics and stereo, and on the wheels
+// of a wheel line, each found as CModelInfo::GetModelInfo(name) finds it.
+void ModelCatalog::MarkVehicleUpgrades(const std::vector<std::string>& carMods) {
+    std::vector<std::string> names;
+    ForEachSectionLine(carMods, "link", [&names](const std::vector<std::string>& fields) {
+        names.insert(names.end(), fields.begin(), fields.begin() + 2);
+        return true;
+    });
+    ForEachSectionLine(carMods, "mods", [&names](const std::vector<std::string>& fields) {
+        names.insert(names.end(), fields.begin() + 1, fields.end());
+        names.insert(names.end(), std::begin(kUniversalParts), std::end(kUniversalParts));
+        return true;
+    });
+    ForEachSectionLine(carMods, "wheel", [&names](const std::vector<std::string>& fields) {
+        names.insert(names.end(), fields.begin() + 1, fields.end());
+        return true;
+    });
+    for (const std::string& name : names) {
+        const ModelDefinition* model = ByName(name);
+        if (model != nullptr && HasUpgradePrefix(model->lower)) {
+            definitions[byId.at(model->id)].vehicleUpgrade = true;
+        }
+    }
 }
 
 void ModelCatalog::ParseFile(const std::string& file, const std::vector<std::string>& lines) {
@@ -279,7 +314,7 @@ const ModelDefinition* ModelCatalog::ByName(const std::string& name) const {
 
 std::vector<std::string> ModelCatalog::TextureSearch(const ModelDefinition& definition) const {
     std::vector<std::string> chain = TxdChain(definition.txd);
-    if (definition.area != kUpgradeArea || !HasUpgradePrefix(definition.lower)) {
+    if (!definition.vehicleUpgrade) {
         return chain;
     }
     chain.erase(std::remove(chain.begin(), chain.end(), kVehicleTxd), chain.end());
