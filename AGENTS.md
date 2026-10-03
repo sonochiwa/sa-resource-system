@@ -29,10 +29,12 @@ named here follows the guide.
 ## Start-up
 
 - `DllMain` makes one patch besides starting the thread: the redirect of the
-  `CdStreamInit` probe read (`vfs::RedirectStreamProbe`), a byte-checked
+  `CdStreamInit` probe open (`vfs::RedirectStreamProbe`), a byte-checked
   4-byte store with no locks, loads or logging. Without archives the probe
   read never returns, and only `DllMain` runs before `CdStreamInit` for
-  certain. Nothing else is added there.
+  certain. The redirected open waits until the init thread has installed
+  every hook or given up, so the hooks are live before RenderWare starts.
+  Nothing else is added there.
 
 ## Layout
 
