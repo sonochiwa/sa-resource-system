@@ -86,6 +86,7 @@ HandlingDigests Merged(const HandlingDigests& line, const HandlingDigests& manif
 // them).
 struct Line {
     int users = 0;
+    bool known = false;
     HandlingDigests values;
 };
 
@@ -139,7 +140,11 @@ private:
                 continue;
             }
             Line& line = lines_[asset.handlingName];
-            if (line.users++ == 0) {
+            ++line.users;
+            // Only a base copy that names this line holds its values; the
+            // registry knows no other line of handling.cfg.
+            if (!line.known && asset.baseHandlingName == asset.handlingName) {
+                line.known = true;
                 line.values = asset.baseHandling;
             }
         }
@@ -148,6 +153,11 @@ private:
                 continue;
             }
             Line& line = lines_[asset.handlingName];
+            if (!line.known) {
+                Reject(asset, "handling.legacyName " + asset.handlingName +
+                                  " is no handling.cfg line the content's vehicles name");
+                continue;
+            }
             if (!HasBikeRecord(asset, line) || !Differs(asset.handling, line.values)) {
                 continue;
             }
@@ -164,7 +174,9 @@ private:
     // its basedOn vehicle, followed through new vehicles; empty for none.
     std::string BaseLine(const Asset& asset, size_t depth) const {
         if (!asset.handlingName.empty()) {
-            return lines_.count(asset.handlingName) != 0 ? asset.handlingName : std::string();
+            const auto line = lines_.find(asset.handlingName);
+            return line != lines_.end() && line->second.known ? asset.handlingName
+                                                               : std::string();
         }
         const auto parent = byId_.find(asset.parentId);
         if (parent == byId_.end() || depth == assets_.size()) {
@@ -188,8 +200,8 @@ private:
                                   ? "a new vehicle needs handling.legacyName or a basedOn "
                                     "vehicle to name its handling line"
                                   : "handling.legacyName " + asset.handlingName +
-                                        " is no handling.cfg line a vehicle of the content "
-                                        "uses");
+                                        " is no handling.cfg line the content's vehicles "
+                                        "name");
                 continue;
             }
             const size_t start = asset.ideTail.find(' ') + 1;

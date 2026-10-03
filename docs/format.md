@@ -798,8 +798,8 @@ RC Bandit's speeds and the reverse speed of two-wheelers).
 
 | Vehicle | Handling line |
 | --- | --- |
-| Vanilla ID (a mod at a vanilla path) | `handling.legacyName`, required (at most 13 characters). |
-| New path (new ID) | `handling.legacyName`, which must name a line a vehicle of the content uses; without it, the line of the `basedOn` vehicle, followed through new vehicles. A new vehicle without either is an error. |
+| Vanilla ID (a mod at a vanilla path) | `handling.legacyName`, required: a line (at most 13 characters) that a vehicle of `content/base` names, the only lines the plugin knows. |
+| New path (new ID) | `handling.legacyName`, which must name such a line; without it, the line of the `basedOn` vehicle, followed through new vehicles. A new vehicle without either is an error. |
 
 The manifest's `handling` holds up to four groups:
 

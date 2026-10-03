@@ -373,6 +373,12 @@ void TestHandlingPlan() {
     WriteVehicle(mod, "nobike", VehicleManifest("bike", -1, "vehicles/infernus", ""));
     WriteVehicle(mod, "bike", VehicleManifest("bike", -1, "", R"("legacyName": "PCJ600")"));
     WriteVehicle(mod, "badline", VehicleManifest("automobile", -1, "", R"("legacyName": "FOO")"));
+    WriteVehicle(base, "admiral",
+                 VehicleManifest("automobile", 445, "", R"("legacyName": "ADMIRAL",)" +
+                                                            CarGroup(1650)));
+    WriteVehicle(mod, "admiral",
+                 VehicleManifest("automobile", 445, "", R"("legacyName": "ZZLINE",)" +
+                                                            CarGroup(1650)));
     std::vector<std::string> notes;
     registry::AssetRegistry assets;
     Build(game, assets, notes);
@@ -401,6 +407,8 @@ void TestHandlingPlan() {
           "a two-wheeler over a bike line is accepted");
     Check(use("vehicles/badline") == -1 && HasNote(notes, "FOO is no handling.cfg line"),
           "a legacyName naming no line of the content is rejected");
+    Check(use("vehicles/admiral") == -1 && HasNote(notes, "ZZLINE is no handling.cfg line"),
+          "a vanilla vehicle moved to a line no base copy names is rejected");
 
     const std::wstring many = game + L"\\mods\\many";
     for (int i = 0; i < 47; ++i) {

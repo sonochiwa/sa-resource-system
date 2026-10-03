@@ -92,6 +92,7 @@ bool ReadVehicleFields(const core::JsonValue& manifest, Asset& asset, std::strin
         if (!ReadHandlingDigests(*handling, asset.handling, error)) {
             return false;
         }
+        asset.baseHandlingName = asset.handlingName;
         asset.baseHandling = asset.handling;
     }
     if (const core::JsonValue* colors = manifest.Find("colors")) {

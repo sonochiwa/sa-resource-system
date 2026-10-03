@@ -95,6 +95,7 @@ void AssetRegistry::SelectSources(vfs::FileIndex& index, vfs::IndexCache& cache,
             std::string error;
             bool ok = ReadAssetSource(entry, i, layers, cache, candidate.read, error);
             if (ok && hasBase && base.asset.type == AssetType::kVehicle) {
+                candidate.read.asset.baseHandlingName = base.asset.handlingName;
                 candidate.read.asset.baseHandling = base.asset.handling;
             }
             const std::vector<int32_t>& legacy = candidate.read.legacyIds;

@@ -131,7 +131,9 @@ struct Asset {
     std::string handlingName;
     HandlingDigests handling;
     // The base layer's copy of the same path, which holds the handling.cfg
-    // line as the converter read it; the selected copy's for other paths.
+    // line it names as the converter read it; the selected copy's for other
+    // paths.
+    std::string baseHandlingName;
     HandlingDigests baseHandling;
     HandlingUse handlingUse = HandlingUse::kLine;
     std::vector<std::vector<int>> colors;
