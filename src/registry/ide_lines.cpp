@@ -4,6 +4,7 @@
 #include "registry/ped_ide_line.h"
 #include "registry/vehicle_ide_line.h"
 
+#include <cstdio>
 #include <iterator>
 
 namespace registry {
@@ -53,13 +54,24 @@ bool DrawDistance(const core::JsonValue& manifest, double& distance, std::string
     return true;
 }
 
-// The named bits plus legacyFlags, the bits no name covers, as stored.
+// The named bits plus legacyFlags, the bits no name covers, as stored. A
+// named bit in legacyFlags fails: the checks of validate read the names.
 bool FlagColumn(const core::JsonValue& manifest, const NamedBit* table, size_t count,
                 uint32_t& flags, std::string& error) {
     if (!NamesToBits(manifest.Find("flags"), table, count, flags, error)) {
         return false;
     }
-    flags |= static_cast<uint32_t>(manifest.NumberOr("legacyFlags", 0.0));
+    const auto legacy = static_cast<uint32_t>(manifest.NumberOr("legacyFlags", 0.0));
+    for (size_t i = 0; i < count; ++i) {
+        if ((legacy & table[i].bit) != 0) {
+            char bit[16] = {};
+            std::snprintf(bit, sizeof(bit), "0x%X", table[i].bit);
+            error = std::string("legacyFlags holds bit ") + bit + ", which flags names " +
+                    table[i].name + "; give it in flags";
+            return false;
+        }
+    }
+    flags |= legacy;
     return true;
 }
 

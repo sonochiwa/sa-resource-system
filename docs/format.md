@@ -169,8 +169,9 @@ Informative keys the game does not use: `lod`, `timePair`, `animation`,
 `flags` names the IDE flag bits the model type reads; `legacyFlags` holds
 the other bits of the IDE flags column as one integer (a bit the type reads
 without a known meaning, such as 0x20 of animated objects, or one no loader
-reads), so the game gets the IDE value unchanged. `drawDistance` takes any
-value the IDE holds.
+reads), so the game gets the IDE value unchanged; a bit a name of `flags`
+covers for the type is an error there. `drawDistance` takes any value the
+IDE holds.
 
 Example (`vehicles/infernus/asset.json`, shortened):
 

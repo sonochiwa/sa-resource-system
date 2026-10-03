@@ -57,7 +57,7 @@
       "minimum": 0
     },
     "legacyFlags": {
-      "description": "IDE flag bits that no name of flags covers for the model type, as the raw integer; the loader ORs them into the flags column unchanged. Vanilla: 0x20 on animated objects (read by SetClumpModelInfoFlags, effect unknown) and bits without a reader. Default 0.",
+      "description": "IDE flag bits that no name of flags covers for the model type, as the raw integer; the loader ORs them into the flags column unchanged, and a bit a name covers is an error. Vanilla: 0x20 on animated objects (read by SetClumpModelInfoFlags, effect unknown) and bits without a reader. Default 0.",
       "type": "integer",
       "minimum": 0,
       "maximum": 4294967295

@@ -107,6 +107,9 @@ void TestIdeLines() {
     Check(Tail(R"({"drawDistance":70,"flags":["road"],"legacyFlags":65538})",
                AssetType::kObject) == "70 65539",
           "legacyFlags join the named bits unchanged");
+    Check(Tail(R"({"drawDistance":70,"legacyFlags":4096})", AssetType::kObject)
+                  .find("which flags names damageable") != std::string::npos,
+          "a named bit in legacyFlags is an error");
     Check(Tail(R"({"drawDistance":90,"flags":["drawLast"],"legacyFlags":32,
                   "animationBlock":"door"})",
                AssetType::kAnimatedObject) == "door 90 36",
