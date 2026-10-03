@@ -947,6 +947,9 @@
     <ClInclude Include="game\rw_types.h">
       <Filter>game</Filter>
     </ClInclude>
+    <ClInclude Include="game\texture_types.h">
+      <Filter>game</Filter>
+    </ClInclude>
     <ClInclude Include="game\ui_addresses.h">
       <Filter>game</Filter>
     </ClInclude>

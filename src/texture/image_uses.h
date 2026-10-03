@@ -1,6 +1,6 @@
 #pragma once
 
-#include "game/rw_types.h"
+#include "game/texture_types.h"
 #include "model/gltf_document.h"
 
 #include <cstdint>

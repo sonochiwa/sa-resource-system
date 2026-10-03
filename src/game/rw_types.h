@@ -283,18 +283,6 @@ constexpr uint32_t kGeometryTextured2 = 0x80;
 // rpGEOMETRYLOCKALL.
 constexpr int32_t kGeometryLockAll = 0xFFF;
 
-// RwTextureFilterMode and RwTextureAddressMode, packed into filterAddressing
-// as filter | addressU << 8 | addressV << 12.
-constexpr uint32_t kFilterNearest = 1;
-constexpr uint32_t kFilterLinear = 2;
-constexpr uint32_t kFilterMipNearest = 3;
-constexpr uint32_t kFilterMipLinear = 4;
-constexpr uint32_t kFilterLinearMipNearest = 5;
-constexpr uint32_t kFilterLinearMipLinear = 6;
-constexpr uint32_t kAddressWrap = 1;
-constexpr uint32_t kAddressMirror = 2;
-constexpr uint32_t kAddressClamp = 3;
-
 // rwSTREAMMEMORY, rwSTREAMREAD and the clump chunk ID the plugin looks for.
 constexpr int32_t kStreamMemory = 3;
 constexpr int32_t kStreamRead = 1;

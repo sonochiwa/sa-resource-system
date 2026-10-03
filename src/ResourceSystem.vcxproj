@@ -429,6 +429,7 @@
     <ClInclude Include="game\plugin_types.h" />
     <ClInclude Include="game\rw_api.h" />
     <ClInclude Include="game\rw_types.h" />
+    <ClInclude Include="game\texture_types.h" />
     <ClInclude Include="game\test_addresses.h" />
     <ClInclude Include="game\ui_addresses.h" />
     <ClInclude Include="game\vehicle_test_addresses.h" />

@@ -1,6 +1,6 @@
 #include "texture/texture_settings.h"
 
-#include "game/rw_types.h"
+#include "game/texture_types.h"
 
 #include <cctype>
 #include <cstdlib>

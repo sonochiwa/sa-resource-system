@@ -4,7 +4,7 @@
 #include "core/json.h"
 #include "core/log.h"
 #include "core/module.h"
-#include "game/rw_types.h"
+#include "game/texture_types.h"
 #include "registry/content_scan.h"
 #include "texture/image_uses.h"
 #include "texture/native_txd.h"
