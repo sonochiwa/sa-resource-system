@@ -23,6 +23,9 @@ namespace {
 
 constexpr int32_t kModelIdCount = 20000;
 constexpr int16_t kNoUpgrade = -1;
+// The CRT's own initial seed; any fixed value gives both passes the same
+// spawn rolls.
+constexpr uint32_t kSpawnSeed = 1;
 constexpr const char* kShops[] = {"carmod1", "carmod2", "carmod3"};
 
 struct Tuning {
@@ -45,6 +48,7 @@ const Tuning kTunings[] = {
     {"admiral", {"nto_b_tw", "wheel_or1", "hydralics"}},
 };
 
+using SeedFunction = void(__cdecl*)(uint32_t);
 using VehicleCheatFunction = uint8_t*(__cdecl*)(int32_t);
 using PlayerPedFunction = uint8_t*(__cdecl*)(int32_t);
 using RequestUpgradeFunction = void(__cdecl*)(int32_t, int32_t);
@@ -133,6 +137,9 @@ void LogWheelSetsAndLinks() {
 
 void TuneVehicle(const Tuning& tuning) {
     const int32_t id = ModelIdOf(tuning.vehicle);
+    // A spawned car's hydraulics (lowriders) and extras are random rolls;
+    // without a fixed seed the two passes compare different cars.
+    reinterpret_cast<SeedFunction>(game::kSeedRandom.address)(kSpawnSeed);
     uint8_t* vehicle =
         id >= 0 ? reinterpret_cast<VehicleCheatFunction>(game::kVehicleCheat.address)(id)
                 : nullptr;
@@ -171,9 +178,9 @@ void TuneVehicle(const Tuning& tuning) {
 
 bool PrepareUpgradeCalls() {
     for (const core::PatternSite* site :
-         {&game::kVehicleCheat, &game::kFindPlayerPed, &game::kRequestVehicleUpgrade,
-          &game::kAddVehicleUpgrade, &game::kShopLoadShop, &game::kShopGetPrice, &game::kShopBuy,
-          &game::kTextGet}) {
+         {&game::kSeedRandom, &game::kVehicleCheat, &game::kFindPlayerPed,
+          &game::kRequestVehicleUpgrade, &game::kAddVehicleUpgrade, &game::kShopLoadShop,
+          &game::kShopGetPrice, &game::kShopBuy, &game::kTextGet}) {
         if (!core::VerifyPattern(*site)) {
             core::Log("upgrade test: unexpected code, not started");
             return false;

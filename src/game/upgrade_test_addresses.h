@@ -19,6 +19,14 @@ inline constexpr core::PatternSite kRequestVehicleUpgrade = {
 // and its partner. push ebx; mov ebx,[esp+8]; push esi
 inline constexpr core::PatternSite kAddVehicleUpgrade = {
     "CVehicle::AddVehicleUpgrade", 0x6E3290, "53 8B 5C 24 08 56 8B 34 9D C8 B0 A9 00"};
+// srand(uint32 seed) of the game's CRT: sets the per-thread state rand()
+// (0x821B1E) advances. Spawning a car draws from it: CAutomobile::CAutomobile
+// fits hydraulics to a HYDRAULIC_GEOM car when rand() & 3 is 0 (0x6B0BB7),
+// and CVehicleModelInfo::ChooseComponent picks the extras through
+// CGeneral::GetRandomNumberInRange (0x4C7FB0, 0x407180). call _getptd;
+// mov ecx,[esp+4]; mov [eax+14h],ecx; ret
+inline constexpr core::PatternSite kSeedRandom = {"srand", 0x821B11,
+                                                  "E8 ?? ?? ?? ?? 8B 4C 24 04 89 48 14 C3"};
 // CShopping::Buy(uint32 key, int32 extra): what a garage menu's purchase
 // runs; for car mods it fits the part on the player's vehicle.
 // CShopping::GetPrice(uint32 key): the price with the area multiplier.
