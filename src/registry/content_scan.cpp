@@ -80,12 +80,8 @@ void ScanContent(const std::wstring& gameDirectory) {
     SetEvent(ReadyEvent());
 }
 
-const Content* ActivateContent(uint32_t timeoutMilliseconds) {
-    if (WaitForSingleObject(ReadyEvent(), timeoutMilliseconds) != WAIT_OBJECT_0) {
-        core::Log("registry: the content scan did not finish in time; the game loads its "
-                  "own files");
-        return nullptr;
-    }
+const Content* ActivateContent() {
+    WaitForSingleObject(ReadyEvent(), INFINITE);
     g_active = g_content.load();
     return g_active.load();
 }

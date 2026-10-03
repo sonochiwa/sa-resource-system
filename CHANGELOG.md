@@ -43,6 +43,8 @@
 - Fixed tuning parts differing from `carmods.dat`: a part a car lists twice
   stays listed twice, and the two Slamvan bonnets it never names are plain
   objects. Run `convert` again to update `content\base`.
+- Fixed a busy machine starting the game with the vanilla fonts, HUD or
+  models: the game now waits for the plugin before it starts RenderWare.
 - Fixed new bikes, BMX and quads without a bike handling record reading
   past the game's records; they now need one.
 

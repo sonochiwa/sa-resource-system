@@ -21,9 +21,6 @@ using NameFunction = int32_t(__cdecl*)(const char*);
 using AssignRemapFunction = void(__cdecl*)(const char*, int16_t);
 
 constexpr char kOrderFile[] = "maps/streaming.json";
-// The scan normally ends long before the player starts a game; this only
-// bounds a pathological wait (as the level hooks do).
-constexpr uint32_t kScanTimeoutMilliseconds = 120000;
 
 GameFunction g_initImageList = nullptr;
 
@@ -33,10 +30,7 @@ Function Call(const core::PatternSite& site) {
 }
 
 void __cdecl InitImageListHook() {
-    if (!registry::ActivateContent(kScanTimeoutMilliseconds)) {
-        g_initImageList();
-        return;
-    }
+    registry::ActivateContent();
     for (size_t i = 0; i < game::kStreamingFileCount; ++i) {
         std::memset(reinterpret_cast<void*>(game::kStreamingFiles + i * game::kStreamingFileSize),
                     0, game::kStreamingFileSize);

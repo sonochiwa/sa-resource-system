@@ -17,9 +17,6 @@
 namespace ui {
 namespace {
 
-// Longest wait of a dictionary load for the scan, which takes well under a
-// second unless a zip mod is being extracted.
-constexpr DWORD kScanTimeoutMilliseconds = 30000;
 constexpr size_t kMaxTextureName = 31;
 constexpr wchar_t kManifestName[] = L"asset.json";
 constexpr char kImgSuffix[] = ".img/";
@@ -117,15 +114,11 @@ bool FileFacts(const std::wstring& path, uint64_t& size, uint64_t& writeTime) {
     return true;
 }
 
+// The dictionary hooks call it, and the initialization thread scans right
+// after installing them, so the wait always ends; it is not bounded, because
+// a dictionary loaded without the scan would silently be the vanilla TXD.
 const Index* WaitForIndex() {
-    if (WaitForSingleObject(ReadyEvent(), kScanTimeoutMilliseconds) != WAIT_OBJECT_0) {
-        static std::atomic<bool> logged = false;
-        if (!logged.exchange(true)) {
-            core::Log("ui: the texture folder scan did not finish in time; dictionaries load "
-                      "from their TXD files");
-        }
-        return nullptr;
-    }
+    WaitForSingleObject(ReadyEvent(), INFINITE);
     return g_index.load();
 }
 

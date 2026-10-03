@@ -14,8 +14,6 @@ namespace game {
 // it: push 40h (_SH_DENYNO); push mode; push path; call _fsopen.
 inline constexpr core::PatternSite kCrtFopen = {"fopen", 0x8232D8,
                                                 "6A 40 FF 74 24 0C FF 74 24 0C|E9 ?? ?? ?? ??"};
-// CdStreamOpen(const char* path): a jump into the relocated Hoodlum body.
-inline constexpr core::PatternSite kCdStreamOpen = {"CdStreamOpen", 0x4067B0, "E9 ?? ?? ?? ??"};
 
 // CGame::currArea: the interior the world shows (0 outside).
 constexpr uintptr_t kCurrentArea = 0xB72914;

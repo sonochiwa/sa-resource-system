@@ -25,12 +25,13 @@ struct Content {
 void ScanContent(const std::wstring& gameDirectory);
 
 // Called once when the game starts loading its level: blocks until the scan
-// finished and makes the content active for every hook. nullptr when it did
-// not finish within the timeout; the game then loads as if the plugin had no
-// content, consistently for the whole session.
-const Content* ActivateContent(uint32_t timeoutMilliseconds);
+// finished and makes the content active for every hook. Only the hooks call
+// it, and the initialization thread scans right after installing them, so
+// the wait always ends; it is not bounded, because a game that went on
+// without the content would silently run the vanilla files instead.
+const Content* ActivateContent();
 
-// The active content, or nullptr before activation or after a timeout.
+// The active content, or nullptr before activation.
 const Content* ActiveContent();
 
 // The content when the scan has finished, active or not. Never blocks.

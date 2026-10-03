@@ -17,9 +17,6 @@ namespace {
 
 using PathFunction = void(__cdecl*)(const char*);
 
-// The scan starts when the plugin loads and normally ends long before the
-// player starts a game; this only bounds a pathological wait.
-constexpr uint32_t kScanTimeoutMilliseconds = 120000;
 // The level files CGame::Initialise loads; maps/<name> of the content
 // replaces each.
 constexpr const char* kLevelFiles[] = {"default.dat", "gta.dat"};
@@ -45,7 +42,7 @@ const char* LevelName(const char* path) {
 void __cdecl LoadLevelHook(const char* path) {
     if (!g_activated) {
         g_activated = true;
-        ActivateContent(kScanTimeoutMilliseconds);
+        ActivateContent();
     }
     const Content* content = ActiveContent();
     const char* level = LevelName(path);

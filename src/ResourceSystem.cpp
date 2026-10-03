@@ -70,7 +70,9 @@
 // come from the content as well: the grass models of CPlantMgr are built
 // from glb files, ped.ifp from the ped library, the version text the game
 // reads from models\coll\peds.col is set directly, and the CdStreamInit
-// probe reads the plugin's own file instead of models\gta3.img.
+// probe reads the plugin's own file instead of models\gta3.img. The game
+// waits in that probe until the initialization thread has installed every
+// hook, so all of them are live before RenderWare starts.
 //
 // Clothes items are glb files with a skinned mesh per body shape (normal,
 // fat, ripped), their textures PNG files. The clothes builder finds both by
@@ -173,9 +175,10 @@ constexpr registry::AssetType kObjectTypes[] = {
     registry::AssetType::kWeapon, registry::AssetType::kUpgrade};
 
 // The level hooks must be live before CGame::Initialise (game state 8) runs
-// LoadLevel; the hooks are installed before the content scan starts, so
-// only a thread starved until the player starts a game arrives too late.
-// streamed is set when the virtual image serves streaming resources.
+// LoadLevel. The game waits in CdStreamInit until every hook is installed
+// (vfs/stream_probe.h); only a loader that runs the plugin after the game
+// has started arrives too late. streamed is set when the virtual image
+// serves streaming resources.
 bool CreateContentHooks(bool& streamed) {
     const int32_t state = *reinterpret_cast<const int32_t*>(game::kGameState);
     if (state >= game::kGameStateLoadingStarted) {
@@ -198,15 +201,41 @@ bool CreateContentHooks(bool& streamed) {
     return true;
 }
 
-DWORD WINAPI Initialize(LPVOID) {
-    const bool vanilla = core::kDebugBuild && core::EnvironmentFlag(kVanillaSwitch);
-    core::OpenLog(LogName(vanilla).c_str());
-    vfs::LogStreamProbe();
-    if (!game::VerifyExecutable()) {
-        return 0;
+// The hooks that serve the content; true when any was queued.
+bool CreateServingHooks() {
+    bool streamed = false;
+    bool queued = CreateContentHooks(streamed);
+    queued = ui::CreateDictionaryHooks() || queued;
+    queued = vfs::CreateVersionHook() || queued;
+    object::RedirectPlantModels();
+    anim::RedirectPedPackage();
+    if (streaming::CreateStreamingHooks()) {
+        registry::SetServed(registry::AssetType::kVehicle);
+        registry::SetServed(registry::AssetType::kPed);
+        if (streamed) {
+            registry::SetNamedModelsServed();
+        }
+        if (clothes::CreateClothesHooks()) {
+            registry::SetServed(registry::AssetType::kClothing);
+        }
+        queued = true;
+        if (object::CreateObjectHooks()) {
+            for (const registry::AssetType type : kObjectTypes) {
+                registry::SetServed(type);
+            }
+            vehicle::CreateUpgradeHooks();
+        }
     }
-    if (!core::InitializeHooks()) {
-        return 0;
+    queued = render::CreateRenderHooks() || queued;
+    cutscene::CreateCutsceneFileHooks();
+    return queued;
+}
+
+// Verifies the executable and installs every hook; false when the plugin
+// stays inactive.
+bool InstallHooks(bool vanilla) {
+    if (!game::VerifyExecutable() || !core::InitializeHooks()) {
+        return false;
     }
     if constexpr (core::kDebugBuild) {
         // Live at once, so the audit sees as much of the start-up as it can.
@@ -214,36 +243,11 @@ DWORD WINAPI Initialize(LPVOID) {
             core::ApplyQueuedHooks();
         }
     }
-
     bool queued = false;
     if (vanilla) {
         core::Log("%ls is set: models load from the IMG archives", kVanillaSwitch);
     } else {
-        bool streamed = false;
-        queued = CreateContentHooks(streamed);
-        queued = ui::CreateDictionaryHooks() || queued;
-        queued = vfs::CreateVersionHook() || queued;
-        object::RedirectPlantModels();
-        anim::RedirectPedPackage();
-        if (streaming::CreateStreamingHooks()) {
-            registry::SetServed(registry::AssetType::kVehicle);
-            registry::SetServed(registry::AssetType::kPed);
-            if (streamed) {
-                registry::SetNamedModelsServed();
-            }
-            if (clothes::CreateClothesHooks()) {
-                registry::SetServed(registry::AssetType::kClothing);
-            }
-            queued = true;
-            if (object::CreateObjectHooks()) {
-                for (const registry::AssetType type : kObjectTypes) {
-                    registry::SetServed(type);
-                }
-                vehicle::CreateUpgradeHooks();
-            }
-        }
-        queued = render::CreateRenderHooks() || queued;
-        cutscene::CreateCutsceneFileHooks();
+        queued = CreateServingHooks();
     }
     // Without content (the vanilla pass) the hooks only report each block
     // that loads, for the autotest.
@@ -255,7 +259,17 @@ DWORD WINAPI Initialize(LPVOID) {
     if (queued) {
         core::ApplyQueuedHooks();
     }
-    if (!vanilla) {
+    return true;
+}
+
+DWORD WINAPI Initialize(LPVOID) {
+    const bool vanilla = core::kDebugBuild && core::EnvironmentFlag(kVanillaSwitch);
+    core::OpenLog(LogName(vanilla).c_str());
+    vfs::LogStreamProbe();
+    const bool active = InstallHooks(vanilla);
+    // The game's main thread waits in CdStreamInit until here.
+    vfs::ReleaseStreamProbe();
+    if (active && !vanilla) {
         cook::OpenStore(core::GameDirectory() + L"\\cache");
         ui::ScanTextureSets(core::GameDirectory());
         registry::ScanContent(core::GameDirectory());
@@ -269,12 +283,14 @@ BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID) {
     if (reason == DLL_PROCESS_ATTACH) {
         core::SetSelfModule(instance);
         DisableThreadLibraryCalls(instance);
-        // The one patch made under the loader lock: the main thread reaches
-        // CdStreamInit before a busy machine runs the initialization thread,
-        // and a probe of the missing archive hangs the game.
-        vfs::RedirectStreamProbe();
         const HANDLE thread = CreateThread(nullptr, 0, Initialize, nullptr, 0, nullptr);
         if (thread) {
+            // The one patch made under the loader lock: the main thread
+            // reaches CdStreamInit before a busy machine runs the
+            // initialization thread, and a probe of the missing archive hangs
+            // the game. The redirected probe waits for that thread, so it is
+            // made only when the thread exists.
+            vfs::RedirectStreamProbe();
             CloseHandle(thread);
         }
     }

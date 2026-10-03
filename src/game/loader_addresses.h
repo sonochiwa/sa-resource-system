@@ -197,12 +197,17 @@ constexpr size_t kCdStreamSectorsToRead = 0x04;
 constexpr size_t kCdStreamInUse = 0x0E;
 constexpr uint32_t kCdStreamFileShift = 24;
 constexpr uint32_t kSectorSize = 2048;
-// CdStreamInit, before RenderWare starts: push offset "MODELS\GTA3.IMG", the
-// file it opens and reads one sector of to decide whether streaming reads
-// overlapped; the pushed address is at +1.
-inline constexpr auto kStreamProbePath =
-    core::Site("CdStreamInit probe", 0x406C2A, "\x68\xF4\x8A\x85\x00");
-constexpr size_t kStreamProbePathOperand = 1;
+// CdStreamInit, called by CGame::InitialiseOnceBeforeRW before RenderWare
+// starts: push offset "MODELS\GTA3.IMG"; mov [gCdStreams],eax; call
+// CdStreamOpen, the file it then reads one sector of to decide whether
+// streaming reads overlapped. The call's rel32 is at +11.
+inline constexpr auto kStreamProbeOpen = core::Site(
+    "CdStreamInit probe", 0x406C2A,
+    "\x68\xF4\x8A\x85\x00\xA3\xFC\x3F\x8E\x00\xE8\x77\xFB\xFF\xFF");
+constexpr size_t kStreamProbeCallOperand = 11;
+// CdStreamOpen(const char* path), __cdecl: opens an image file for streaming
+// and returns its handle index; a jump into the relocated Hoodlum body.
+inline constexpr PatternSite kCdStreamOpen = {"CdStreamOpen", 0x4067B0, "E9 ?? ?? ?? ??"};
 // gOverlappedIO: 0 after a failed probe, which also clears FILE_FLAG_OVERLAPPED
 // in the CdStreamOpen flags.
 constexpr uintptr_t kOverlappedIo = 0x8E3FE8;
