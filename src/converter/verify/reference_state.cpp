@@ -111,7 +111,7 @@ void Explain(const convert::SourceModel& model, const std::vector<int>& treeInde
         } else if (parent >= 0 && !SameName(parents[ToLowerAscii(loader)], vanillaParent)) {
             explanations.push_back("vanilla frame " + vanilla + ": parent " + vanillaParent +
                                    " becomes " + parents[ToLowerAscii(loader)] +
-                                   " (format.md 3.3 and 5.1: parent rules)");
+                                   " (format.md 5.3 and 7.1: parent rules)");
         }
     }
 }

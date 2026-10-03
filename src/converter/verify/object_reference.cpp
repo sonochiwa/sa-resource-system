@@ -292,7 +292,7 @@ void DescribeAtomicModel(const convert::SourceModel& model,
     }
 }
 
-// The loader names a weapon's root frame after the model (format.md 3.4);
+// The loader names a weapon's root frame after the model (format.md 5.3);
 // animated objects and clumps keep their node names, which animations bind to.
 std::string RootName(const convert::SourceFrame& frame,
                      const convert::ModelDefinition& definition) {
@@ -315,7 +315,7 @@ void DescribeClumpModel(const convert::SourceModel& model,
                         : model.frames[static_cast<size_t>(source.parent)].name);
         if (root && !SameName(source.name, frame.name)) {
             explanations.push_back("vanilla root frame " + source.name +
-                                   " is named after the model (format.md 3.4)");
+                                   " is named after the model (format.md 5.3)");
         }
         if (!root) {
             frame.local = convert::FromRwFrame(source.matrix);
