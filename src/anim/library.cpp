@@ -58,16 +58,20 @@ struct NodeChannels {
     const cgltf_animation_sampler* translation = nullptr;
 };
 
-// True when every key of a scale sampler is exactly one.
+// True when a scale sampler holds exactly one throughout: every key one,
+// and for CUBICSPLINE, whose keys are an in-tangent, the value and an
+// out-tangent, every tangent zero.
 bool HoldsUnitScale(const cgltf_animation_sampler& sampler) {
     const cgltf_accessor* output = sampler.output;
     if (!output || cgltf_num_components(output->type) != 3) {
         return false;
     }
+    const bool cubic = sampler.interpolation == cgltf_interpolation_type_cubic_spline;
     for (cgltf_size i = 0; i < output->count; ++i) {
+        const float expected = !cubic || i % 3 == 1 ? 1.0f : 0.0f;
         float scale[3] = {};
         cgltf_accessor_read_float(output, i, scale, 3);
-        if (scale[0] != 1.0f || scale[1] != 1.0f || scale[2] != 1.0f) {
+        if (scale[0] != expected || scale[1] != expected || scale[2] != expected) {
             return false;
         }
     }

@@ -291,6 +291,49 @@ void TestRejectedLibraries() {
           "a scale channel other than one is rejected: " + error);
 }
 
+// One bone keyed at inputs 0 and 0.001 with rotation (0, 0, 0, 1) and a
+// CUBICSPLINE scale of one whose in- and out-tangents are the given value.
+std::string CubicScaleGlb(float tangent) {
+    const float t = tangent;
+    const std::vector<float> data = {0.0f, 0.001f,
+                                     0.0f, 0.0f, 0.0f, 1.0f,
+                                     0.0f, 0.0f, 0.0f, 1.0f,
+                                     t, t, t, 1.0f, 1.0f, 1.0f, t, t, t,
+                                     t, t, t, 1.0f, 1.0f, 1.0f, t, t, t};
+    const std::string json =
+        R"({"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0]}],)"
+        R"("nodes":[{"name":"lib","children":[1],)"
+        R"("extras":{"gtasa":{"role":"root","formatVersion":1}}},)"
+        R"({"name":"Bone","extras":{"gtasa":{"boneId":3}}}],)"
+        R"("buffers":[{"byteLength":112,"uri":"data:application/octet-stream;base64,)" +
+        Base64(data) +
+        R"("}],"bufferViews":[{"buffer":0,"byteLength":112}],"accessors":[)"
+        R"({"bufferView":0,"componentType":5126,"count":2,"type":"SCALAR","min":[0],)"
+        R"("max":[0.001]},)"
+        R"({"bufferView":0,"byteOffset":8,"componentType":5126,"count":2,"type":"VEC4"},)"
+        R"({"bufferView":0,"byteOffset":40,"componentType":5126,"count":6,"type":"VEC3"}],)"
+        R"("animations":[{"name":"clip","samplers":[{"input":0,"output":1},)"
+        R"({"input":0,"output":2,"interpolation":"CUBICSPLINE"}],)"
+        R"("channels":[{"sampler":0,"target":{"node":1,"path":"rotation"}},)"
+        R"({"sampler":1,"target":{"node":1,"path":"scale"}}]}]})";
+    return MakeGlb(json);
+}
+
+// A CUBICSPLINE scale holds one only with flat tangents; its tangents are
+// no scale values.
+void TestCubicScale() {
+    anim::Library flat;
+    std::string error;
+    const bool read = ReadGlb(CubicScaleGlb(0.0f), flat, error);
+    Check(read && flat.ignoredChannels == 1,
+          "a CUBICSPLINE scale of one with flat tangents is ignored: " + error);
+    anim::Library curved;
+    error.clear();
+    Check(!ReadGlb(CubicScaleGlb(0.5f), curved, error) &&
+              error.find("scale") != std::string::npos,
+          "a CUBICSPLINE scale whose tangents leave one is rejected");
+}
+
 // A compressed clip of one key whose values sit just off the grid, as an
 // editor's float math leaves them.
 anim::Library OffGridLibrary() {
@@ -355,6 +398,7 @@ void RunAnimationTests() {
     TestAnpk(library);
     TestStoredKeys();
     TestRejectedLibraries();
+    TestCubicScale();
     TestRounding();
 }
 
