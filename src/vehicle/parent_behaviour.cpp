@@ -8,6 +8,8 @@
 
 #include <windows.h>
 
+#include <tlhelp32.h>
+
 #include <cstring>
 #include <iterator>
 #include <vector>
@@ -152,13 +154,39 @@ const Hook kHooks[] = {
 };
 static_assert(std::size(kHooks) == kHookCount);
 
+using RegisterFunction = int32_t(__cdecl*)(int32_t, const char*);
+
+// SilentPatch's export in whichever loaded module has it, whatever the
+// plugin's file is called; nullptr without SilentPatch.
+RegisterFunction FindRegisterExport() {
+    const HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE, 0);
+    if (snapshot == INVALID_HANDLE_VALUE) {
+        core::Log("vehicle: modules cannot be listed (error %lu)", GetLastError());
+        return nullptr;
+    }
+    RegisterFunction found = nullptr;
+    MODULEENTRY32W entry = {};
+    entry.dwSize = sizeof(entry);
+    for (BOOL more = Module32FirstW(snapshot, &entry); more && !found;
+         more = Module32NextW(snapshot, &entry)) {
+        found = reinterpret_cast<RegisterFunction>(
+            GetProcAddress(entry.hModule, game::kRegisterSpecialVehicleFeature));
+        if (found) {
+            core::Log("vehicle: %s found in %ls", game::kRegisterSpecialVehicleFeature,
+                      entry.szModule);
+        }
+    }
+    CloseHandle(snapshot);
+    if (!found) {
+        core::Log("vehicle: no module exports %s; SilentPatch's special features stay with "
+                  "the vanilla models",
+                  game::kRegisterSpecialVehicleFeature);
+    }
+    return found;
+}
+
 void RegisterSpecialFeatures(int32_t modelId, int32_t parent) {
-    using RegisterFunction = int32_t(__cdecl*)(int32_t, const char*);
-    const HMODULE silentPatch = GetModuleHandleA(game::kSilentPatchModule);
-    const auto registerFeature = silentPatch ? reinterpret_cast<RegisterFunction>(GetProcAddress(
-                                                   silentPatch,
-                                                   game::kRegisterSpecialVehicleFeature))
-                                             : nullptr;
+    static const RegisterFunction registerFeature = FindRegisterExport();
     if (!registerFeature) {
         return;
     }

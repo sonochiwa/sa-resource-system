@@ -12,7 +12,9 @@ namespace core {
 void* CallTarget(uintptr_t address);
 
 // True when the site holds its vanilla call, or a call another plugin
-// redirected (logged, and chained through as the previous target).
+// redirected into the code of a loaded module (logged with the module, and
+// chained through as the previous target). A call into memory that is no
+// module's code is left alone.
 bool CallSiteUsable(const CodeSite& site);
 
 // Rewrites the call to target `replacement` and stores the function it

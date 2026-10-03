@@ -3,14 +3,39 @@
 #include "core/code_patch.h"
 #include "core/log.h"
 
+#include <windows.h>
+
 #include <cstdint>
 #include <cstring>
+#include <cwchar>
 
 namespace core {
 namespace {
 
 constexpr uint8_t kCall = 0xE8;
 constexpr size_t kCallSize = 5;
+constexpr DWORD kExecutable =
+    PAGE_EXECUTE | PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY;
+
+// The file name of the loaded module whose image holds executable code at
+// address; false for memory that is no module's code.
+bool CodeModule(uintptr_t address, wchar_t (&name)[MAX_PATH]) {
+    MEMORY_BASIC_INFORMATION info = {};
+    HMODULE module = nullptr;
+    wchar_t path[MAX_PATH] = {};
+    if (VirtualQuery(reinterpret_cast<const void*>(address), &info, sizeof(info)) !=
+            sizeof(info) ||
+        info.State != MEM_COMMIT || info.Type != MEM_IMAGE || (info.Protect & kExecutable) == 0 ||
+        !GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                                GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                            reinterpret_cast<LPCWSTR>(address), &module) ||
+        !GetModuleFileNameW(module, path, MAX_PATH)) {
+        return false;
+    }
+    const wchar_t* leaf = std::wcsrchr(path, L'\\');
+    wcsncpy_s(name, leaf ? leaf + 1 : path, _TRUNCATE);
+    return true;
+}
 
 }  // namespace
 
@@ -28,8 +53,15 @@ bool CallSiteUsable(const CodeSite& site) {
         *reinterpret_cast<const uint8_t*>(site.address) != kCall) {
         return false;
     }
-    Log("%s: already redirected to 0x%08X; chained", site.name,
-        static_cast<unsigned>(reinterpret_cast<uintptr_t>(CallTarget(site.address))));
+    const auto target = reinterpret_cast<uintptr_t>(CallTarget(site.address));
+    wchar_t module[MAX_PATH] = {};
+    if (!CodeModule(target, module)) {
+        Log("%s: a call to 0x%08X, which is no module's code; left alone", site.name,
+            static_cast<unsigned>(target));
+        return false;
+    }
+    Log("%s: already redirected to 0x%08X in %ls; chained", site.name,
+        static_cast<unsigned>(target), module);
     return true;
 }
 

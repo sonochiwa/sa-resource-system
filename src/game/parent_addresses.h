@@ -104,9 +104,11 @@ inline constexpr auto kBuoyancyBoatSwitch =
 inline constexpr auto kPreCalcSetupOtherSwitch =
     Site("cBuoyancy::PreCalcSetup switch", 0x6C2D33, "\x66\x8B\x47\x22\x66\x3D\xA1\x01");
 
-// SilentPatch's special vehicle features: the export and the stock
-// assignments of its SVF table (model ID, feature name).
-constexpr char kSilentPatchModule[] = "SilentPatchSA.asi";
+// SilentPatch's special vehicle features: the export that gives a model a
+// feature by name, and the stock assignments of its SVF table (model ID,
+// feature name), copied from the table SilentPatch builds in SVF.cpp,
+// because it exports no way to ask which features a model has (its other
+// exports register by model name, delete and disable stock entries).
 constexpr char kRegisterSpecialVehicleFeature[] = "RegisterSpecialVehicleFeature";
 struct SpecialFeature {
     int32_t model;
