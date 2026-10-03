@@ -106,6 +106,7 @@
     <ClCompile Include="test_support.cpp" />
     <ClCompile Include="texture_tests.cpp" />
     <ClCompile Include="ui_tests.cpp" />
+    <ClCompile Include="upgrade_tests.cpp" />
     <ClCompile Include="vfs_tests.cpp" />
     <ClCompile Include="..\src\anim\anp3_writer.cpp" />
     <ClCompile Include="..\src\anim\anpk_writer.cpp" />
@@ -260,6 +261,7 @@
     <ClInclude Include="test_support.h" />
     <ClInclude Include="texture_tests.h" />
     <ClInclude Include="ui_tests.h" />
+    <ClInclude Include="upgrade_tests.h" />
     <ClInclude Include="resource.h" />
     <ClInclude Include="validate_tests.h" />
     <ClInclude Include="vfs_tests.h" />

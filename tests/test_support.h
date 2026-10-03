@@ -12,6 +12,9 @@ namespace tests {
 void Check(bool ok, const std::string& what);
 int FailureCount();
 
+// Whether one of the notes contains the text.
+bool HasNote(const std::vector<std::string>& notes, const std::string& text);
+
 // A fresh directory under %TEMP%; RemoveTemporaryDirectories deletes all.
 std::wstring TemporaryDirectory(const wchar_t* name);
 void RemoveTemporaryDirectories();

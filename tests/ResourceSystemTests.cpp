@@ -33,6 +33,7 @@
 #include "test_support.h"
 #include "texture_tests.h"
 #include "ui_tests.h"
+#include "upgrade_tests.h"
 #include "validate_tests.h"
 #include "vfs_tests.h"
 
@@ -41,6 +42,7 @@
 int main() {
     tests::RunVfsTests();
     tests::RunRegistryTests();
+    tests::RunUpgradeTests();
     tests::RunAnimationTests();
     tests::RunRenderTests();
     tests::RunClothesTests();

@@ -28,6 +28,15 @@ int FailureCount() {
     return g_failures;
 }
 
+bool HasNote(const std::vector<std::string>& notes, const std::string& text) {
+    for (const std::string& note : notes) {
+        if (note.find(text) != std::string::npos) {
+            return true;
+        }
+    }
+    return false;
+}
+
 std::wstring TemporaryDirectory(const wchar_t* name) {
     wchar_t base[MAX_PATH] = {};
     GetTempPathW(MAX_PATH, base);
