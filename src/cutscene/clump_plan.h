@@ -31,20 +31,24 @@ struct ClumpPlan {
     // flag and pad words from the joints' extras.
     std::vector<model::Mat4> inverseBinds;
     std::vector<ped::MatrixWords> inverseBindWords;
+    // The mesh-only leaves below a joint, read as meshes of the joint's frame,
+    // and the role breakable nodes, which the clump ignores (format.md 5.3).
+    std::vector<const cgltf_node*> boneMeshes;
+    std::vector<const cgltf_node*> breakables;
 };
 
 // Frames are the root (role root), every node below it apart from effect,
-// corona and collision nodes, skinned meshes and mesh-only leaves below a
-// joint, and the joints of the skin (format.md 5.3); a frame node's name
-// without Blender's suffix is the frame name, at most 23 characters (5.4),
-// and its full transform relative to its parent frame (scale, shear and
-// mirroring included) is the frame matrix, as in a DFF. A mesh node that is
-// not a frame is an atomic of its nearest frame ancestor, its transform
-// relative to that frame baked into the geometry. The HAnim nodes
-// are the joints of the skinned mesh's skin, else of the first skin, with
-// their boneId (-1 when absent); the first joint's frame carries the node
-// table, whose push and pop flags follow the joint tree, which the joint
-// order must visit depth first.
+// corona, collision and breakable nodes, skinned meshes and mesh-only leaves
+// below a joint (no skin, children or extras.gtasa), and the joints of the
+// skin (format.md 5.3); a frame node's name without Blender's suffix is the
+// frame name, at most 23 characters (5.4), and its full transform relative to
+// its parent frame (scale, shear and mirroring included) is the frame matrix,
+// as in a DFF. A mesh node that is neither a frame nor a data node is an
+// atomic of its nearest frame ancestor, its transform relative to that frame
+// baked into the geometry. The HAnim nodes are the joints of the skinned
+// mesh's skin, else of the first skin, with their boneId (-1 when absent);
+// the first joint's frame carries the node table, whose push and pop flags
+// follow the joint tree, which the joint order must visit depth first.
 bool PlanClump(const model::GltfDocument& document, ClumpPlan& plan, std::string& error);
 
 }  // namespace cutscene

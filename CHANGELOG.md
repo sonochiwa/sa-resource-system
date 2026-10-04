@@ -65,6 +65,10 @@
   collision any more.
 - Fixed glTF samplers swapping RW filter modes 4 and 5, which point- and
   linear-sample the other way round; run `convert` again.
+- Fixed named clumps drawing their breakable and collision meshes; clumps
+  ignore breakable nodes, as the game does, and validate warns.
+- Fixed a converted clump frame below a bone that holds one mesh turning
+  into the bone's mesh; `validate --verbose` notes nodes read that way.
 
 ## 0.1.0
 

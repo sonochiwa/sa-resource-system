@@ -124,6 +124,45 @@ void TestClumpFrames() {
     }
 }
 
+// A mesh-only leaf below a joint with extras.gtasa stays a frame; breakable
+// and collision nodes are neither frames nor atomics (format.md 5.3, 9.2).
+void TestClumpDataNodes() {
+    const std::string json =
+        R"({"asset":{"version":"2.0"},"scenes":[{"nodes":[0]}],"nodes":[)"
+        R"({"name":"model","children":[1,3,4],)"
+        R"("extras":{"gtasa":{"role":"root","formatVersion":1}}},)"
+        R"({"name":"bone","children":[2,5],"extras":{"gtasa":{"boneId":1}}},)"
+        R"({"name":"kept","mesh":0,"extras":{"gtasa":{}}},)"
+        R"({"name":"glass","mesh":0,"extras":{"gtasa":{"role":"breakable"}}},)"
+        R"({"name":"hull","mesh":0,"extras":{"gtasa":{"collision":{"shape":"mesh"}}}},)"
+        R"({"name":"bone_mesh","mesh":0}],)"
+        R"("skins":[{"joints":[1],"inverseBindMatrices":5}],)" +
+        std::string(kTail) + "}";
+    model::GltfDocument document;
+    if (!LoadGlb(L"clump_data", MakeGlb(json, Binary()), document)) {
+        return;
+    }
+    cutscene::ClumpPlan plan;
+    std::string error;
+    const bool planned = cutscene::PlanClump(document, plan, error);
+    std::vector<std::string> names;
+    for (const model::FrameSpec& frame : plan.frames) {
+        names.push_back(frame.name);
+    }
+    Check(planned && names == std::vector<std::string>{"", "bone", "kept"},
+          "a leaf with extras.gtasa below a joint is a frame, data nodes are not: " + error);
+    std::vector<std::string> atomics;
+    for (const cutscene::AtomicPlan& atomic : plan.atomics) {
+        atomics.push_back(atomic.node->name);
+    }
+    Check(atomics == std::vector<std::string>{"kept", "bone_mesh"},
+          "breakable and collision meshes are no atomics of a clump");
+    Check(plan.breakables == std::vector<const cgltf_node*>{NodeNamed(document, "glass")} &&
+              plan.boneMeshes ==
+                  std::vector<const cgltf_node*>{NodeNamed(document, "bone_mesh")},
+          "the plan lists the ignored breakable node and the joint's mesh-only leaf");
+}
+
 // Clump objects and weapons: every node is a frame, its mesh the frame's
 // atomic; atomic objects have no frame names to check.
 void TestObjectFrames() {
@@ -232,6 +271,7 @@ void TestMoreUvSets() {
 void RunFrameRuleTests() {
     std::printf("frames\n");
     TestClumpFrames();
+    TestClumpDataNodes();
     TestObjectFrames();
     TestVehicleNames();
     TestClumpAtomics();

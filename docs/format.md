@@ -271,7 +271,14 @@ car handling key.
 | `collision`, `effect`, `corona`, `role: breakable` | Data, never a frame | same | same | same |
 
   The mesh-only node below a joint is how Blender stores a mesh parented to
-  a bone. Peds and clothes use only the root and the joints as frames.
+  a bone, and how the converter stores the atomics of a joint. Such a node
+  with `extras.gtasa`, even an empty object, is a frame of its own instead;
+  the converter writes the empty object on a DFF frame of that shape, and
+  validate notes (with `--verbose`) each node it reads as a joint's mesh.
+  Peds and clothes use only the root and the joints as frames.
+- A data node is never drawn. `role: breakable` works on `object` and
+  `timedObject` models only (9.2); on any clump the node is ignored, neither
+  frame nor mesh, and validate warns.
 - A frame holds the atomics of the meshes that land on it. A converted clump
   frame with two atomics in the DFF keeps the second on a child frame named
   `<frame>_mesh<n>` at identity, since a glTF node holds one mesh (a note
@@ -1001,7 +1008,8 @@ body per vertex, so an item is three meshes with the same vertices.
 - Breakable data (`role: breakable`) works on `object` and `timedObject`
   only: the game breaks a model only when it is a single atomic
   (`BreakObject_c::Init`, 0x59E750), so the converter drops the breakable
-  data of clump models with a note.
+  data of clump models with a note, and the loader ignores `role: breakable`
+  nodes of every clump, named clumps included (validate warns).
 - Texture dictionaries are shared: models whose manifests name the same
   `textureDictionary` share one dictionary built from all of them. When the
   name is a vehicle's or ped's model, the dictionary is that model's own,
@@ -1016,8 +1024,10 @@ skeleton) or a `clump`.
 
 - The model name is the name the script or the `.cut` file requests.
 - `clump`: the root, every node below it and the skin's joints are frames,
-  except data nodes, skinned meshes and mesh-only nodes below a joint, which
-  are meshes of their nearest frame (5.3). Frames, joints included, keep
+  except data nodes (effects, coronas, collision and `role: breakable`
+  nodes, none of them drawn), skinned meshes and mesh-only nodes below a
+  joint without `extras.gtasa`; the last two are meshes of their nearest
+  frame (5.3). Frames, joints included, keep
   their node's whole transform, a mirror as in the left and right cutscene
   hands included (5.2). Joints keep their own `boneId` values (-1 for a
   frame without tag) and their order, which must visit the joint tree depth

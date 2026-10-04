@@ -221,21 +221,26 @@ bool BuildClumpGlbState(const gltf::LoadedGlb& glb, const std::filesystem::path&
         return false;
     }
     // Every node of the root's subtree is a frame except data nodes, skinned
-    // meshes and mesh-only leaves below a joint (format.md 5.3).
+    // meshes and mesh-only leaves below a joint (format.md 5.3); a data node's
+    // mesh is no atomic.
     std::set<const cgltf_node*> frames = {root};
+    std::set<const cgltf_node*> dataNodes;
     for (size_t i = 0; i < data->nodes_count; ++i) {
         const cgltf_node* node = &data->nodes[i];
         JsonValue storage;
         const JsonValue* gtasa = ReadGtasaExtras(node->extras, storage);
         const bool dataNode = gtasa != nullptr && (gtasa->Find("effect") != nullptr ||
                                                    gtasa->Find("corona") != nullptr ||
-                                                   gtasa->Find("collision") != nullptr);
+                                                   gtasa->Find("collision") != nullptr ||
+                                                   gtasa->StringOr("role", "") == "breakable");
         const bool boneMesh = node->mesh != nullptr && node->skin == nullptr &&
                               node->children_count == 0 && gtasa == nullptr &&
                               IsJoint(skin, node->parent);
         if (IsJoint(skin, node) ||
             (InSubtree(node, root) && !dataNode && node->skin == nullptr && !boneMesh)) {
             frames.insert(node);
+        } else if (dataNode) {
+            dataNodes.insert(node);
         }
     }
     const convert::Matrix4 toRoot = convert::InverseAffine(WorldGta(root));
@@ -263,7 +268,7 @@ bool BuildClumpGlbState(const gltf::LoadedGlb& glb, const std::filesystem::path&
     }
     for (size_t i = 0; i < data->nodes_count; ++i) {
         const cgltf_node* node = &data->nodes[i];
-        if (node->mesh == nullptr || !InSubtree(node, root)) {
+        if (node->mesh == nullptr || !InSubtree(node, root) || dataNodes.count(node) != 0) {
             continue;
         }
         const cgltf_node* owner = frames.count(node) != 0 ? node : FrameAncestor(node, frames);

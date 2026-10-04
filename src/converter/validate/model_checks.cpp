@@ -222,7 +222,8 @@ void CheckAnimationLibrary(const GlbCheck& glb) {
 // Animated objects, IDE hier clumps and weapons: the loader's own walk lays
 // out the frames (format.md 5.3, 5.4); a skinned clump is laid out as a
 // clump loaded by name is. The frames of animated objects keep position and
-// rotation only (object_loader.cpp, format.md 5.2).
+// rotation only (object_loader.cpp, format.md 5.2); breakable nodes, which no
+// clump breaks, are reported.
 void CheckClumpObject(const GlbCheck& glb) {
     const bool weapon = glb.Subject().type == "weapon";
     if (!weapon && glb.Data().skins_count > 0) {
@@ -238,6 +239,12 @@ void CheckClumpObject(const GlbCheck& glb) {
                         "keep one root and frame names of at most 23 characters");
         return;
     }
+    // A weapon's role check already reports them.
+    std::vector<const cgltf_node*> breakables;
+    for (size_t i = 0; !weapon && i < tree.breakables.size(); ++i) {
+        breakables.push_back(tree.breakables[i].node);
+    }
+    WarnIgnoredBreakables(glb, breakables);
     if (glb.Subject().type == "animatedObject") {
         std::vector<model::FrameSpec> frames;
         std::vector<model::RigidNode> rigid;

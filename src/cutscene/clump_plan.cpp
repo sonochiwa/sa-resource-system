@@ -94,16 +94,22 @@ private:
                node->parent && IsJoint(plan_.skin, node->parent);
     }
 
+    // Effect, corona and collision nodes, and breakable fragments, which the
+    // game reads only on single-atomic objects (format.md 9.2).
+    static bool IsData(const model::NodeExtras& extras) {
+        return extras.effect || extras.corona || extras.collision || extras.role == "breakable";
+    }
+
     // Every node of the root's subtree is a frame except data nodes, skinned
     // meshes and bone meshes (format.md 5.3); joints are frames wherever they
     // are.
     bool IsFrameNode(const cgltf_node* node) const {
         const model::NodeExtras& extras = document_.Node(node);
-        const bool data = extras.effect || extras.corona || extras.collision;
         if (node == root_ || IsJoint(plan_.skin, node)) {
             return true;
         }
-        return InSubtree(node, root_) && !data && !node->skin && !IsBoneMesh(node, extras);
+        return InSubtree(node, root_) && !IsData(extras) && !node->skin &&
+               !IsBoneMesh(node, extras);
     }
 
     bool CollectFrames(std::string& error) {
@@ -234,10 +240,18 @@ private:
     void PlaceAtomics() {
         for (cgltf_size i = 0; i < data_.nodes_count; ++i) {
             const cgltf_node* node = &data_.nodes[i];
-            if (!node->mesh || (!node->skin && !InSubtree(node, root_))) {
+            const model::NodeExtras& extras = document_.Node(node);
+            const bool frame = frameOf_.count(node) != 0;
+            if (!frame && InSubtree(node, root_) && extras.role == "breakable") {
+                plan_.breakables.push_back(node);
+            }
+            if (!node->mesh || (!node->skin && !InSubtree(node, root_)) ||
+                (!frame && IsData(extras))) {
                 continue;
             }
-            const bool frame = frameOf_.count(node) != 0;
+            if (!frame && IsBoneMesh(node, extras)) {
+                plan_.boneMeshes.push_back(node);
+            }
             const cgltf_node* owner = frame ? node : Ancestor(node, candidates_);
             AtomicPlan atomic;
             atomic.node = node;

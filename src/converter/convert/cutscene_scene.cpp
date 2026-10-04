@@ -5,6 +5,7 @@
 #include "converter/convert/skeleton_extras.h"
 #include "converter/convert/skin_data.h"
 #include "converter/convert/transform.h"
+#include "converter/json_writer.h"
 
 namespace convert {
 
@@ -14,6 +15,15 @@ constexpr double kIdentityTolerance = 1e-6;
 
 std::string FrameLabel(const SourceModel& model, size_t frame) {
     return "frame " + std::to_string(frame) + " '" + model.frames[frame].name + "'";
+}
+
+std::string EmptyGtasaExtras() {
+    JsonWriter json(true);
+    json.BeginObject();
+    json.BeginObjectField("gtasa");
+    json.EndObject();
+    json.EndObject();
+    return json.Text();
 }
 
 bool FindHierarchy(const SourceModel& model, ClumpSkeleton& skeleton, std::string& error) {
@@ -125,8 +135,9 @@ public:
             gltf::Node node;
             node.name = source.name;
             // Every node is a frame (format.md 5.3); a frame without a bone
-            // has no GTA data. The clump's frames keep their whole matrix
-            // (5.2); no animation of this glb targets them.
+            // has no GTA data unless KeepLeafFrames marks it. The clump's
+            // frames keep their whole matrix (5.2); no animation of this glb
+            // targets them.
             node.extras = source.hasHAnim ? JointNodeExtras(source.hanim.id) : std::string();
             SetNodeTransform(GtaToGltf(FromRwFrame(source.matrix)), node);
             nodes.push_back(document.AddNode(std::move(node)));
@@ -211,6 +222,20 @@ public:
         return true;
     }
 
+    // A frame below a joint that is no joint, has no child and holds a mesh
+    // would read as a mesh of the joint's frame (format.md 5.3); an empty
+    // gtasa object keeps it a frame of its own.
+    void KeepLeafFrames(const std::vector<bool>& joints) {
+        for (size_t frame = 1; frame < model.frames.size(); ++frame) {
+            gltf::Node& node = document.nodes[static_cast<size_t>(nodes[frame])];
+            const size_t parent = static_cast<size_t>(model.frames[frame].parent);
+            if (!joints[frame] && joints[parent] && node.mesh >= 0 && node.children.empty() &&
+                node.extras.empty()) {
+                node.extras = EmptyGtasaExtras();
+            }
+        }
+    }
+
 private:
     const SourceModel& model;
     gltf::Document& document;
@@ -258,7 +283,12 @@ bool BuildClumpScene(const SourceModel& model, const std::string& modelName,
     ClumpSceneBuilder builder(model, document, notes);
     builder.AddNodes(modelName);
     builder.AddSkin(skeleton, modelName);
-    return builder.AddAtomics(materials, JointFrames(model, skeleton), modelName, error);
+    const std::vector<bool> joints = JointFrames(model, skeleton);
+    if (!builder.AddAtomics(materials, joints, modelName, error)) {
+        return false;
+    }
+    builder.KeepLeafFrames(joints);
+    return true;
 }
 
 }

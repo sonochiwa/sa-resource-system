@@ -192,6 +192,15 @@ size_t CheckCutsceneData(const CheckContext& context, const ValidationInput& inp
     return cutscenes.size();
 }
 
+void WarnIgnoredBreakables(const GlbCheck& glb, const std::vector<const cgltf_node*>& nodes) {
+    for (const cgltf_node* node : nodes) {
+        glb.Out().Warning(glb.Node(node),
+                          "role breakable is ignored on a clump: the game breaks only models of "
+                          "one atomic (format.md 9.2), and the node is neither a frame nor drawn",
+                          "remove the node, or make the model an object");
+    }
+}
+
 void CheckNamedClump(const GlbCheck& glb) {
     cutscene::ClumpPlan plan;
     std::string error;
@@ -200,6 +209,16 @@ void CheckNamedClump(const GlbCheck& glb) {
                         "keep one root, frame names of at most 23 characters and a skin "
                         "whose joints visit the joint tree depth first");
         return;
+    }
+    WarnIgnoredBreakables(glb, plan.breakables);
+    // Every atomic of a joint takes this form in a converted clump, the
+    // vanilla cutscene models included, so the reading is a note (printed with
+    // --verbose) rather than a warning.
+    for (const cgltf_node* node : plan.boneMeshes) {
+        glb.Out().Info(glb.Node(node),
+                       "a mesh-only node below a joint is a mesh of the joint's frame, not a "
+                       "frame of its own (format.md 5.3); give it extras.gtasa, even an empty "
+                       "object, to make it a frame");
     }
     for (const cutscene::AtomicPlan& atomic : plan.atomics) {
         model::MeshData mesh;

@@ -479,6 +479,30 @@ void TestObjectData() {
           "road sign text past the fourth slot is reported" + result.Dump());
 }
 
+// format.md 9.2: no clump breaks, so a breakable node of a named clump or an
+// IDE hier clump is reported.
+void TestClumpBreakables() {
+    const std::wstring mod = TemporaryDirectory(L"validate_clump_breakable");
+    const std::vector<std::string> nodes = {
+        R"({"name":"lid","mesh":0})",
+        R"({"name":"glass","mesh":0,"extras":{"gtasa":{"role":"breakable"}}})"};
+    WriteAsset(mod, "cutscene/models/box", R"({"formatVersion":1,"type":"clump",)"
+                                           R"("loadedByName":true})",
+               Glb(kRoot, nodes));
+    WriteAsset(mod, "objects/crate", R"({"formatVersion":1,"type":"clump","drawDistance":100})",
+               Glb(kRoot, nodes));
+    Result result;
+    Run(mod, result);
+    size_t warnings = 0;
+    for (const validate::Diagnostic& d : result.report.Diagnostics()) {
+        warnings += d.severity == Severity::kWarning &&
+                            d.message.find("role breakable is ignored") != std::string::npos
+                        ? 1
+                        : 0;
+    }
+    Check(warnings == 2, "a breakable node of a clump is reported" + result.Dump());
+}
+
 }  // namespace
 
 void RunValidateTests() {
@@ -495,6 +519,7 @@ void RunValidateTests() {
     TestFrameScale();
     TestDdsFiles();
     TestObjectData();
+    TestClumpBreakables();
 }
 
 }  // namespace tests
