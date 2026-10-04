@@ -17,7 +17,7 @@ struct UpgradeInfo {
     std::string slot;
     // The model the carmods.dat link section pairs the part with, lower case.
     std::string linked;
-    // Wheel line number and position in it.
+    // Wheel set and position in it, counted over every wheel line of the set.
     std::vector<std::pair<int, int>> wheelSets;
     bool priced = false;
     int price = 0;

@@ -30,6 +30,8 @@ struct VehicleDefinition {
     bool hasUpgradeClass = false;
     int upgradeClass = -1;
     std::vector<std::vector<int>> colors;
+    // The upgrade list the mods lines leave the vehicle, hydralics and stereo
+    // included (VehicleUpgradeLists); empty when no mods line names it.
     std::vector<std::string> upgrades;
 };
 

@@ -1,11 +1,15 @@
 #include "data_tests.h"
 
+#include "converter/convert/carmods_file.h"
 #include "converter/convert/level_file.h"
 #include "converter/convert/object_catalog.h"
+#include "converter/convert/upgrade_catalog.h"
 #include "test_support.h"
 #include "vfs/streaming_order.h"
 
+#include <initializer_list>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace tests {
@@ -60,10 +64,94 @@ void TestUpgradeParts() {
           "upgrade parts: only a part looks in the common vehicle dictionary first");
 }
 
+std::vector<std::string> Names(std::initializer_list<const char*> names) {
+    return std::vector<std::string>(names.begin(), names.end());
+}
+
+// CVehicleModelInfo::LoadVehicleUpgrades: section words count only outside a
+// section, end closes one, a lone vehicle name is a mods line without parts,
+// a second mods line writes over the first from entry 0, and every line ends
+// with hydralics and stereo.
+void TestCarModsLines() {
+    const std::vector<std::string> file = {
+        "# carmods\r",
+        "mods # the rest of a section line is not read\r",
+        "  elegy, spl_a exh_a, wg_l_a, wg_r_a\r",
+        "elegy, spl_b\r",
+        "plain\r",
+        "wheel 1 wheel_x\r",
+        "endless\r",
+        "Infernus nto_b_s\r",
+        "Mods\r",
+        "wheel\r",
+        "1 wheel_a wheel_b\r",
+        "x wheel_c\r",
+        "1 wheel_d\r",
+        "end",
+        "link\x1A\r",
+        "wg_l_a wg_r_a\r"};
+    const std::vector<convert::CarModsLine> lines = convert::ReadCarModsLines(file);
+    Check(lines.size() == 7 && lines[0].section == convert::CarModsSection::kMods &&
+              lines[0].number == 3 && lines[2].fields == Names({"plain"}) &&
+              lines[3].fields == Names({"wheel", "1", "wheel_x"}) &&
+              lines[4].section == convert::CarModsSection::kWheel && lines[4].number == 11 &&
+              lines[6].fields == Names({"1", "wheel_d"}),
+          "carmods.dat: section words count outside a section only, end closes one, and "
+          "Ctrl+Z ends the file");
+    const auto lists = convert::VehicleUpgradeLists(lines);
+    Check(lists.at("elegy") ==
+              Names({"spl_b", "hydralics", "stereo", "wg_r_a", "hydralics", "stereo"}),
+          "carmods.dat: a second mods line overwrites the list from entry 0 only");
+    Check(lists.at("plain") == Names({"hydralics", "stereo"}) && lists.count("wheel") == 1 &&
+              lists.count("infernus") == 0,
+          "carmods.dat: a lone vehicle name takes hydralics and stereo; lines outside a "
+          "section and the section word Mods are skipped");
+    bool exact = false;
+    Check(convert::AssetUpgradeList(lists.at("wheel"), exact) == Names({"1", "wheel_x"}) &&
+              exact,
+          "carmods.dat: one mods line maps to the asset list exactly");
+    Check(convert::AssetUpgradeList(lists.at("plain"), exact) ==
+                  Names({"hydralics", "stereo"}) &&
+              exact,
+          "carmods.dat: a vehicle without parts lists hydralics and stereo");
+    Check(convert::AssetUpgradeList(lists.at("elegy"), exact) == Names({"spl_b", "wg_r_a"}) &&
+              !exact,
+          "carmods.dat: hydralics and stereo left inside the list are not kept in place");
+    std::vector<std::string> overflow = {"mods", "big"};
+    for (int i = 0; i < 17; ++i) {
+        overflow.back() += " part" + std::to_string(i);
+    }
+    overflow.push_back("big2" + std::string(600, ' ') + "late");
+    const auto overflowLists =
+        convert::VehicleUpgradeLists(convert::ReadCarModsLines(overflow));
+    Check(overflowLists.at("big").size() == 19 &&
+              overflowLists.at("big2") == Names({"hydralics", "stereo"}) &&
+              overflowLists.count("late") == 1,
+          "carmods.dat: 17 parts write 19 entries, and a line past 511 characters goes on as "
+          "the next");
+
+    // AddWheelUpgrade appends to the set over every wheel line; a set that is
+    // no number is -1.
+    const std::wstring game = TemporaryDirectory(L"carmods_wheels");
+    WriteFile(game + L"\\data\\carmods.dat",
+              "wheel\r\n1 wheel_a wheel_b\r\nx wheel_c\r\n1 wheel_d\r\nend\r\n"
+              "link\r\nbnt_a\r\nwg_l_a wg_r_a\r\nend\r\n");
+    WriteFile(game + L"\\data\\shopping.dat", "");
+    convert::UpgradeCatalog catalog;
+    std::string error;
+    Check(catalog.Load(game, error), "carmods.dat: the upgrade catalog loads: " + error);
+    using Sets = std::vector<std::pair<int, int>>;
+    Check(catalog.Info("wheel_d").wheelSets == Sets{{1, 2}} &&
+              catalog.Info("wheel_c").wheelSets == Sets{{-1, 0}} &&
+              catalog.Info("wg_r_a").linked == "wg_l_a" && catalog.Info("bnt_a").linked.empty(),
+          "carmods.dat: wheel positions count over the set's lines, links need two names");
+}
+
 }  // namespace
 
 void RunDataTests() {
     TestUpgradeParts();
+    TestCarModsLines();
     const std::string text =
         "# comment IDE DATA\\X.IDE\r\n"
         "IDE DATA\\DEFAULT.IDE\r\n"

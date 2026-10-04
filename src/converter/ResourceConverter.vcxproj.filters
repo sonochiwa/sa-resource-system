@@ -66,6 +66,9 @@
     <ClCompile Include="convert\asset_options.cpp">
       <Filter>convert</Filter>
     </ClCompile>
+    <ClCompile Include="convert\carmods_file.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
     <ClCompile Include="convert\clothes_catalog.cpp">
       <Filter>convert</Filter>
     </ClCompile>
@@ -861,6 +864,9 @@
       <Filter>convert</Filter>
     </ClInclude>
     <ClInclude Include="convert\asset_options.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\carmods_file.h">
       <Filter>convert</Filter>
     </ClInclude>
     <ClInclude Include="convert\clothes_catalog.h">

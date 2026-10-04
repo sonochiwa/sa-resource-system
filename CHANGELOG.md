@@ -71,6 +71,8 @@
   into the bone's mesh; `validate --verbose` notes nodes read that way.
 - Fixed validate saying nothing about `compressed: false` in a library with
   `floatKeys` or a cutscene library, where the game compresses the clip.
+- Fixed the converter reading a modified `carmods.dat` differently from the
+  game: section words, vehicles without parts and repeated mods lines.
 
 ## 0.1.0
 

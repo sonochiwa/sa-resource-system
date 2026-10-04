@@ -767,7 +767,23 @@ the list names twice is taken twice, as the game stores every carmods.dat
 entry (vanilla Buffalo and Jester list `nto_b_s` twice). A garage lists a
 part for the player's vehicle when the vehicle takes it (wheels: when they
 are in the vehicle's wheel set) and the part's `shop.garages` names that
-garage.
+garage. A list that names only the `hydraulics` and `stereo` parts gives
+the vehicle just those two.
+
+The converter reads carmods.dat as `CVehicleModelInfo::LoadVehicleUpgrades`
+(0x5B65A0) does. A section word (`link`, `mods`, `wheel`, compared case
+sensitively with the start of the line) counts only outside a section, a
+line starting with `end` closes one, and `#` starts a comment only at the
+start of a line. A mods line with only a vehicle name gives it no part but
+hydralics and stereo. A second mods line for a vehicle writes its parts,
+hydralics and stereo over the list from the first entry and leaves the
+earlier line's entries past them; the converter lists the parts that remain,
+and the loader adds hydralics and stereo once, after them, where the game
+may hold them twice or mid-list (converter note; vanilla names every vehicle
+once). A line with more than 16 parts writes past the game's 18 entries
+(converter note); the converter keeps the parts, and the loader leaves out
+those past 16 and validate reports them. Wheel positions count over every
+line of a set.
 Upgrade parts use the vehicle's collision; collision nodes in their glb are
 ignored.
 

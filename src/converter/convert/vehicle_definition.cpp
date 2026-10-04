@@ -1,6 +1,7 @@
 #include "converter/convert/vehicle_definition.h"
 
 #include "converter/ascii_text.h"
+#include "converter/convert/carmods_file.h"
 #include "converter/convert/data_sections.h"
 
 #include <cstdlib>
@@ -78,14 +79,11 @@ bool ReadUpgrades(const GameFiles& files, VehicleDefinition& definition, std::st
     if (!files.ReadLooseLines(kCarModsDat, lines, error)) {
         return false;
     }
-    const std::string model = ToLowerAscii(definition.model);
-    ForEachSectionLine(lines, "mods", [&](const std::vector<std::string>& fields) {
-        if (ToLowerAscii(fields[0]) != model) {
-            return true;
-        }
-        definition.upgrades.assign(fields.begin() + 1, fields.end());
-        return false;
-    });
+    const auto lists = VehicleUpgradeLists(ReadCarModsLines(lines));
+    const auto found = lists.find(ToLowerAscii(definition.model));
+    if (found != lists.end()) {
+        definition.upgrades = found->second;
+    }
     return true;
 }
 

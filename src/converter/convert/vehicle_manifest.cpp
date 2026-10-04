@@ -1,6 +1,7 @@
 #include "converter/convert/vehicle_manifest.h"
 
 #include "converter/ascii_text.h"
+#include "converter/convert/carmods_file.h"
 #include "converter/convert/handling_manifest.h"
 #include "converter/convert/loose_textures.h"
 #include "converter/json_writer.h"
@@ -13,6 +14,8 @@ namespace {
 
 constexpr uint32_t kNoExtra = 0xF;
 constexpr const char* kUpgradePathPrefix = "vehicles/upgrades/";
+// CVehicleModelInfo::m_anUpgrades holds 18 entries.
+constexpr size_t kGameUpgradeList = 18;
 // carcols.dat colour indices are bytes; the palette holds 128 of them and
 // the engine reads eight combinations, but the format keeps them all.
 constexpr int kMaxColourIndex = 0xFF;
@@ -141,13 +144,30 @@ void WriteColorsAndUpgrades(JsonWriter& json, const VehicleDefinition& vehicle,
         }
         json.EndArray();
     }
-    if (!vehicle.upgrades.empty()) {
-        json.BeginArrayField("upgrades");
-        for (const std::string& upgrade : vehicle.upgrades) {
-            json.String(kUpgradePathPrefix + upgrade);
-        }
-        json.EndArray();
+    if (vehicle.upgrades.empty()) {
+        return;
     }
+    bool exact = true;
+    const std::vector<std::string> parts = AssetUpgradeList(vehicle.upgrades, exact);
+    std::string list;
+    for (const std::string& entry : vehicle.upgrades) {
+        list += (list.empty() ? "" : ", ") + entry;
+    }
+    if (!exact) {
+        notes.push_back("carmods.dat leaves the vehicle the upgrade list " + list +
+                        " (a later mods line overwrites an earlier one from its start); the "
+                        "loader takes hydralics and stereo once, after the other parts");
+    }
+    if (vehicle.upgrades.size() > kGameUpgradeList) {
+        notes.push_back("carmods.dat writes " + std::to_string(vehicle.upgrades.size()) +
+                        " upgrade entries, past the game's 18; the loader leaves out the "
+                        "parts past 16 and validate reports them");
+    }
+    json.BeginArrayField("upgrades");
+    for (const std::string& upgrade : parts) {
+        json.String(kUpgradePathPrefix + upgrade);
+    }
+    json.EndArray();
 }
 
 }

@@ -1,7 +1,7 @@
 #include "converter/convert/upgrade_catalog.h"
 
 #include "converter/ascii_text.h"
-#include "converter/convert/data_sections.h"
+#include "converter/convert/carmods_file.h"
 #include "converter/file_io.h"
 
 #include <cstdlib>
@@ -62,18 +62,23 @@ bool UpgradeCatalog::Load(const std::filesystem::path& gameDir, std::string& err
     if (!ReadFileLines(gameDir / std::filesystem::u8path(kCarModsDat), lines, error)) {
         return false;
     }
-    ForEachSectionLine(lines, "link", [this](const std::vector<std::string>& fields) {
-        links_[ToLowerAscii(fields[0])] = ToLowerAscii(fields[1]);
-        links_[ToLowerAscii(fields[1])] = ToLowerAscii(fields[0]);
-        return true;
-    });
-    ForEachSectionLine(lines, "wheel", [this](const std::vector<std::string>& fields) {
-        const int set = std::atoi(fields[0].c_str());
-        for (size_t i = 1; i < fields.size(); ++i) {
-            wheelSets_[ToLowerAscii(fields[i])].emplace_back(set, static_cast<int>(i - 1));
+    // AddWheelUpgrade appends a wheel to its set, whichever line names it.
+    std::map<int, int> wheelCounts;
+    for (const CarModsLine& line : ReadCarModsLines(lines)) {
+        const std::vector<std::string>& fields = line.fields;
+        if (line.section == CarModsSection::kLink && fields.size() >= 2) {
+            links_[ToLowerAscii(fields[0])] = ToLowerAscii(fields[1]);
+            links_[ToLowerAscii(fields[1])] = ToLowerAscii(fields[0]);
+        } else if (line.section == CarModsSection::kWheel) {
+            // sscanf "%d" of the line, which leaves the set -1 without a number.
+            char* end = nullptr;
+            const long number = std::strtol(fields[0].c_str(), &end, 10);
+            const int set = end == fields[0].c_str() ? -1 : static_cast<int>(number);
+            for (size_t i = 1; i < fields.size(); ++i) {
+                wheelSets_[ToLowerAscii(fields[i])].emplace_back(set, wheelCounts[set]++);
+            }
         }
-        return true;
-    });
+    }
     lines.clear();
     if (!ReadFileLines(gameDir / std::filesystem::u8path(kShoppingDat), lines, error)) {
         return false;

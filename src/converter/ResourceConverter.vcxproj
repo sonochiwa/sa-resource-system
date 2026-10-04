@@ -101,6 +101,7 @@
     <ClCompile Include="convert\anim_skeleton.cpp" />
     <ClCompile Include="convert\anim_sources.cpp" />
     <ClCompile Include="convert\asset_options.cpp" />
+    <ClCompile Include="convert\carmods_file.cpp" />
     <ClCompile Include="convert\clothes_catalog.cpp" />
     <ClCompile Include="convert\clothes_command.cpp" />
     <ClCompile Include="convert\clothes_converter.cpp" />
@@ -716,6 +717,7 @@
     <ClInclude Include="convert\anim_skeleton.h" />
     <ClInclude Include="convert\anim_sources.h" />
     <ClInclude Include="convert\asset_options.h" />
+    <ClInclude Include="convert\carmods_file.h" />
     <ClInclude Include="convert\clothes_catalog.h" />
     <ClInclude Include="convert\clothes_command.h" />
     <ClInclude Include="convert\clothes_converter.h" />

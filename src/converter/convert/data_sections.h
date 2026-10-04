@@ -8,9 +8,10 @@
 
 namespace convert {
 
-// Walks the non-comment lines of a sectioned data file (IDE, carcols.dat,
-// carmods.dat) in file order, handing visit the lower-case name of the
-// section each line is in and the line's fields. visit returns false to stop.
+// Walks the non-comment lines of a sectioned data file (IDE, carcols.dat) in
+// file order, handing visit the lower-case name of the section each line is
+// in and the line's fields. visit returns false to stop. carmods.dat has a
+// reader of its own (carmods_file.h).
 template <typename Visit>
 bool ForEachDataLine(const std::vector<std::string>& lines, Visit visit) {
     std::string section;

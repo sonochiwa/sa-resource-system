@@ -1,7 +1,7 @@
 #include "converter/convert/object_catalog.h"
 
 #include "converter/ascii_text.h"
-#include "converter/convert/data_sections.h"
+#include "converter/convert/carmods_file.h"
 #include "converter/file_io.h"
 
 #include <algorithm>
@@ -222,19 +222,18 @@ bool ModelCatalog::Load(const std::filesystem::path& gameDir, std::string& error
 // of a wheel line, each found as CModelInfo::GetModelInfo(name) finds it.
 void ModelCatalog::MarkVehicleUpgrades(const std::vector<std::string>& carMods) {
     std::vector<std::string> names;
-    ForEachSectionLine(carMods, "link", [&names](const std::vector<std::string>& fields) {
-        names.insert(names.end(), fields.begin(), fields.begin() + 2);
-        return true;
-    });
-    ForEachSectionLine(carMods, "mods", [&names](const std::vector<std::string>& fields) {
-        names.insert(names.end(), fields.begin() + 1, fields.end());
-        names.insert(names.end(), std::begin(kUniversalParts), std::end(kUniversalParts));
-        return true;
-    });
-    ForEachSectionLine(carMods, "wheel", [&names](const std::vector<std::string>& fields) {
-        names.insert(names.end(), fields.begin() + 1, fields.end());
-        return true;
-    });
+    for (const CarModsLine& line : ReadCarModsLines(carMods)) {
+        const std::vector<std::string>& fields = line.fields;
+        if (line.section == CarModsSection::kLink) {
+            names.insert(names.end(), fields.begin(), fields.begin() + std::min<size_t>(
+                                                                         2, fields.size()));
+        } else {
+            names.insert(names.end(), fields.begin() + 1, fields.end());
+        }
+        if (line.section == CarModsSection::kMods) {
+            names.insert(names.end(), std::begin(kUniversalParts), std::end(kUniversalParts));
+        }
+    }
     for (const std::string& name : names) {
         const ModelDefinition* model = ByName(name);
         if (model != nullptr && HasUpgradePrefix(model->lower)) {
