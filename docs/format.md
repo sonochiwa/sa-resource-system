@@ -348,8 +348,9 @@ are named by rules the engine reads:
   DFF's Bin Mesh PLG holds them, degenerate joints included. Otherwise every
   mesh is a triangle list: a strip becomes the list of its triangles in
   strip order with glTF's corner order and without its degenerate joints, a
-  fan the list of its triangles. The converter writes the DFF's meshes as
-  they are, so the engine draws the same triangles in the same order.
+  fan the list of its triangles. A primitive without a triangle gets no
+  mesh. The converter writes the DFF's meshes as they are, so the engine
+  draws the same triangles in the same order.
 - The geometry's triangle list (RpGeometry triangles, which no game code
   reads; the pipelines draw the meshes) is the triangles of the meshes in
   order. A DFF's own list may hold degenerate triangles or another order.
@@ -588,7 +589,11 @@ and the game finds no texture for them, as for the DFF.
   addition to the copy. Bikes and BMX draw each wheel's own meshes.
 - Extras: `role: extra`, `index` 1-6, at most 6; `extraRules` in
   `asset.json` refer to these indices. All meshes of one extra form one
-  model.
+  model. The game puts an extra on the chassis frame (frame ID 1), or the
+  root for boats, trains, trailers and RC helicopters and planes, with its
+  frame matrix (`CVehicleModelInfo::CreateInstance`); the loader gives it
+  its place relative to that frame, so a converted extra is a child of the
+  chassis node with its DFF matrix.
 - Dummies (7.3) are positions, not drawn. A dummy at exactly (0, 0, 0) counts
   as absent.
 - Door count, passenger count and component behaviour come from the roles;

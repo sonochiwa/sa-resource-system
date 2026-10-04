@@ -403,6 +403,11 @@ MeshHeaderPlan PlanMeshHeader(const MeshData& mesh) {
                   std::all_of(mesh.parts.begin(), mesh.parts.end(),
                               [](const MeshPart& part) { return part.strip; });
     for (const MeshPart& part : mesh.parts) {
+        // A mesh without a triangle's worth of indices draws nothing, and the
+        // instancing would take a strip of fewer than three as negative.
+        if (part.indices.size() < 3) {
+            continue;
+        }
         if (plan.strips || !part.strip) {
             plan.meshes.push_back(part);
             continue;
@@ -410,7 +415,9 @@ MeshHeaderPlan PlanMeshHeader(const MeshData& mesh) {
         MeshPart list;
         list.material = part.material;
         AppendList(PartTriangles(part), list.indices);
-        plan.meshes.push_back(std::move(list));
+        if (!list.indices.empty()) {
+            plan.meshes.push_back(std::move(list));
+        }
     }
     return plan;
 }
