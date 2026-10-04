@@ -13,13 +13,19 @@ constexpr double kSameSpaceTolerance = 1e-6;
 // Blender's glTF exporter skips vertex group weights at or below this.
 constexpr float kPrunedWeight = 1e-4f;
 
+// The frame of the model's only atomic, or -1; models with several atomics
+// keep each on its own named frame.
 int AtomicFrame(const ModelState& model) {
+    int found = -1;
     for (size_t i = 0; i < model.frames.size(); ++i) {
         if (model.frames[i].geometry >= 0) {
-            return static_cast<int>(i);
+            if (found >= 0) {
+                return -1;
+            }
+            found = static_cast<int>(i);
         }
     }
-    return -1;
+    return found;
 }
 
 std::string FrameLabel(const std::string& name) {

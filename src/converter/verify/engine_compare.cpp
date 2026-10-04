@@ -19,9 +19,13 @@ std::string FrameName(const EngineClump& clump, int frame) {
 
 // Joints pair by bone ID, which the engine finds them by (RpHAnimIDGetIndex);
 // other frames by name, as the engine's frame searches compare names.
+// The clump root pairs with the root: no frame search looks at its name.
 std::string FrameKey(const EngineClump& clump, int frame) {
     const bool valid = frame >= 0 && static_cast<size_t>(frame) < clump.frames.size();
     const int bone = valid ? clump.frames[static_cast<size_t>(frame)].boneId : -1;
+    if (valid && clump.frames[static_cast<size_t>(frame)].parent < 0) {
+        return "(root)";
+    }
     return bone >= 0 ? "bone " + std::to_string(bone) : FrameName(clump, frame);
 }
 
@@ -283,8 +287,10 @@ void CompareFrames(const EngineClump& a, const EngineClump& b, CompareReport& re
     }
 }
 
+// GetNameAndDamage reads a frame name ending in "_dam" as the damaged model.
 bool IsDamaged(const EngineClump& clump, const EngineAtomic& atomic) {
-    return FrameKey(clump, atomic.frame).find("_dam") != std::string::npos;
+    const std::string name = FrameName(clump, atomic.frame);
+    return name.size() >= 4 && name.compare(name.size() - 4, 4, "_dam") == 0;
 }
 
 // Atomic models: the engine keeps the model's atomic and the damaged one by
