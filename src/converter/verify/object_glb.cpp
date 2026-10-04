@@ -135,8 +135,8 @@ public:
 private:
     bool ReadDataNode(const cgltf_node* node, const JsonValue& gtasa,
                       const convert::Matrix4& toRoot, const std::string& owner) {
-        if (const JsonValue* collision = gtasa.Find("collision")) {
-            ReadCollisionNode(node, *collision, toRoot, state.model.collision, problems);
+        if (gtasa.Find("collision") != nullptr) {
+            state.model.collision.present = true;
             return true;
         }
         if (gtasa.Find("corona") != nullptr || gtasa.Find("effect") != nullptr) {
@@ -326,12 +326,18 @@ bool BuildObjectGlbState(const gltf::LoadedGlb& glb, const std::filesystem::path
         return false;
     }
     JsonValue storage;
-    if (const JsonValue* gtasa = ReadGtasaExtras(root->extras, storage)) {
-        ReadCollisionBounds(*gtasa, state.model.collision);
-    }
+    const JsonValue* gtasa = ReadGtasaExtras(root->extras, storage);
+    state.model.collision.present =
+        gtasa != nullptr && gtasa->Find("collisionBounds") != nullptr;
     Walker walker(definition, state, problems);
     walker.Visit(root, convert::Matrix4{}, true, "atomic", std::string(), convert::Matrix4{});
     walker.Finish();
+    std::string collisionError;
+    if (state.model.collision.present &&
+        !CompileGlbCollision(glbPath, CollisionPath::kArchive, state.model.collision,
+                             collisionError)) {
+        problems.push_back("the loader rejects the collision: " + collisionError);
+    }
     std::vector<GeometryState> all = state.model.geometries;
     all.insert(all.end(), walker.fragments.begin(), walker.fragments.end());
     ReadTextures(glb, glbPath, all, state.model.textures, problems);

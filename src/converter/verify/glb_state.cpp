@@ -67,8 +67,8 @@ public:
 private:
     bool ReadSpecialNode(const cgltf_node* node, const JsonValue& gtasa,
                          const convert::Matrix4& nodeToRoot) {
-        if (const JsonValue* collision = gtasa.Find("collision")) {
-            ReadCollisionNode(node, *collision, nodeToRoot, state.collision, problems);
+        if (gtasa.Find("collision") != nullptr) {
+            state.collision.present = true;
             return true;
         }
         if (gtasa.Find("corona") != nullptr) {
@@ -122,12 +122,16 @@ bool BuildGlbState(const gltf::LoadedGlb& glb, const std::filesystem::path& glbP
         return false;
     }
     JsonValue storage;
-    if (const JsonValue* gtasa = ReadGtasaExtras(root->extras, storage)) {
-        ReadCollisionBounds(*gtasa, state.collision);
-    }
+    const JsonValue* gtasa = ReadGtasaExtras(root->extras, storage);
+    state.collision.present = gtasa != nullptr && gtasa->Find("collisionBounds") != nullptr;
     std::vector<TreeNode> tree;
     std::vector<GeometryState> geometries;
     Walker(glb.Data(), state, tree, geometries, problems).Visit(root, -1, convert::Matrix4{}, true);
+    std::string collisionError;
+    if (state.collision.present &&
+        !CompileGlbCollision(glbPath, CollisionPath::kClumpChunk, state.collision, collisionError)) {
+        problems.push_back("the loader rejects the collision: " + collisionError);
+    }
     LoaderFrames frames = BuildLoaderFrames(tree, geometries, vehicleClass, modelName, problems);
     state.frames = std::move(frames.frames);
     state.geometries = std::move(frames.geometries);

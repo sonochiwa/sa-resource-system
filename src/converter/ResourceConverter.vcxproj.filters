@@ -400,6 +400,9 @@
     <ClCompile Include="verify\clump_state.cpp">
       <Filter>verify</Filter>
     </ClCompile>
+    <ClCompile Include="verify\collision_image.cpp">
+      <Filter>verify</Filter>
+    </ClCompile>
     <ClCompile Include="verify\cutscene_verifier.cpp">
       <Filter>verify</Filter>
     </ClCompile>
@@ -1188,6 +1191,9 @@
       <Filter>verify</Filter>
     </ClInclude>
     <ClInclude Include="verify\clump_state.h">
+      <Filter>verify</Filter>
+    </ClInclude>
+    <ClInclude Include="verify\collision_image.h">
       <Filter>verify</Filter>
     </ClInclude>
     <ClInclude Include="verify\cutscene_verifier.h">

@@ -16,57 +16,6 @@ std::array<float, 3> ToArray(const formats::Vec3& vector) {
     return {vector.x, vector.y, vector.z};
 }
 
-// The engine's COL1 loader copies material, piece and the last byte as the
-// lighting and leaves the fourth CColSurface byte unset.
-ShapeState DescribeShape(const formats::ColSurface& surface, uint32_t version) {
-    ShapeState shape;
-    shape.surface = surface.material;
-    shape.piece = surface.flag;
-    shape.lighting = version >= 2 ? surface.brightness : surface.light;
-    shape.light = version >= 2 ? surface.light : 0;
-    return shape;
-}
-
-void DescribeFaces(const std::vector<formats::Vec3>& vertices,
-                   const std::vector<formats::ColFace>& faces, std::vector<FaceState>& out) {
-    for (const formats::ColFace& face : faces) {
-        FaceState state;
-        for (size_t c = 0; c < 3; ++c) {
-            state.corners[c] = ToArray(vertices[face.vertices[c]]);
-        }
-        state.surface = face.surface.material;
-        state.lighting = face.surface.light;
-        out.push_back(state);
-    }
-}
-
-void DescribeCollision(const convert::SourceModel& model, CollisionState& collision) {
-    const formats::ColModel& col = model.collision;
-    collision.present = model.hasCollision;
-    if (!collision.present) {
-        return;
-    }
-    collision.boundsMin = ToArray(col.boundsMin);
-    collision.boundsMax = ToArray(col.boundsMax);
-    collision.sphereCentre = ToArray(col.sphereCentre);
-    collision.sphereRadius = col.sphereRadius;
-    for (const formats::ColSphere& sphere : col.spheres) {
-        ShapeState shape = DescribeShape(sphere.surface, col.version);
-        shape.centre = ToArray(sphere.centre);
-        shape.radius = sphere.radius;
-        collision.spheres.push_back(shape);
-    }
-    for (const formats::ColBox& box : col.boxes) {
-        ShapeState shape = DescribeShape(box.surface, col.version);
-        shape.centre = {(box.min.x + box.max.x) * 0.5f, (box.min.y + box.max.y) * 0.5f,
-                        (box.min.z + box.max.z) * 0.5f};
-        shape.size = {box.max.x - box.min.x, box.max.y - box.min.y, box.max.z - box.min.z};
-        collision.boxes.push_back(shape);
-    }
-    DescribeFaces(col.vertices, col.faces, collision.faces);
-    DescribeFaces(col.shadowVertices, col.shadowFaces, collision.shadowFaces);
-}
-
 // The engine reads the 2dfx of the last atomic in stream order that has any.
 void DescribeLights(const convert::SourceModel& model, std::vector<LightState>& lights) {
     for (size_t a = model.atomics.size(); a-- > 0;) {
@@ -175,7 +124,9 @@ void BuildReferenceState(const convert::SourceModel& model,
     state.geometries = std::move(frames.geometries);
     DescribeTextures(state.geometries, shared, modelTextures, state.textures);
     DescribeLooseTextures(state.textures, modelTextures, state.looseTextures);
-    DescribeCollision(model, state.collision);
+    if (model.hasCollision) {
+        state.collision = DescribeCollision(model.collision, CollisionPath::kClumpChunk);
+    }
     DescribeLights(model, state.lights);
 }
 

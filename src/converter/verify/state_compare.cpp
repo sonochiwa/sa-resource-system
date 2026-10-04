@@ -13,7 +13,6 @@ namespace verify {
 namespace {
 
 constexpr double kTransformTolerance = 1e-4;
-constexpr float kShapeTolerance = 1e-4f;
 
 std::string Fixed(float value) {
     char text[32];
@@ -173,41 +172,6 @@ void CompareTextures(const std::vector<TextureState>& reference,
                              ", names, filters, rasters, alpha and pixels");
 }
 
-std::vector<std::string> ShapeKeys(const std::vector<ShapeState>& shapes) {
-    std::vector<std::string> keys;
-    for (const ShapeState& shape : shapes) {
-        keys.push_back(PointKey(shape.centre) + " r" + Fixed(shape.radius) + " s" +
-                       PointKey(shape.size) + " " + std::to_string(shape.surface) + "/" +
-                       std::to_string(shape.piece) + "/" + std::to_string(shape.lighting) + "/" +
-                       std::to_string(shape.light));
-    }
-    std::sort(keys.begin(), keys.end());
-    return keys;
-}
-
-std::vector<std::string> FaceKeys(const std::vector<FaceState>& faces) {
-    std::vector<std::string> keys;
-    for (const FaceState& face : faces) {
-        std::array<std::string, 3> corners = {PointKey(face.corners[0]), PointKey(face.corners[1]),
-                                              PointKey(face.corners[2])};
-        std::rotate(corners.begin(), std::min_element(corners.begin(), corners.end()),
-                    corners.end());
-        keys.push_back(corners[0] + ";" + corners[1] + ";" + corners[2] + " " +
-                       std::to_string(face.surface) + "/" + std::to_string(face.lighting));
-    }
-    std::sort(keys.begin(), keys.end());
-    return keys;
-}
-
-bool CloseArrays(const std::array<float, 3>& a, const std::array<float, 3>& b) {
-    for (size_t i = 0; i < 3; ++i) {
-        if (std::fabs(a[i] - b[i]) > kShapeTolerance) {
-            return false;
-        }
-    }
-    return true;
-}
-
 void ComparePaintjobs(const ModelState& reference, const ModelState& converted,
                       CompareReport& report) {
     if (reference.paintjobs.size() != converted.paintjobs.size()) {
@@ -226,35 +190,6 @@ void ComparePaintjobs(const ModelState& reference, const ModelState& converted,
     }
     report.summary.push_back("paintjobs: " + std::to_string(reference.paintjobs.size()) + " -> " +
                              std::to_string(converted.paintjobs.size()));
-}
-
-void CompareCollision(const CollisionState& a, const CollisionState& b, CompareReport& report) {
-    if (a.present != b.present) {
-        report.differences.push_back("collision present only on one side");
-        return;
-    }
-    if (!CloseArrays(a.boundsMin, b.boundsMin) || !CloseArrays(a.boundsMax, b.boundsMax) ||
-        !CloseArrays(a.sphereCentre, b.sphereCentre) ||
-        std::fabs(a.sphereRadius - b.sphereRadius) > kShapeTolerance) {
-        report.differences.push_back("collision bounds differ");
-    }
-    const std::pair<const char*, bool> checks[] = {
-        {"spheres", ShapeKeys(a.spheres) == ShapeKeys(b.spheres)},
-        {"boxes", ShapeKeys(a.boxes) == ShapeKeys(b.boxes)},
-        {"faces", FaceKeys(a.faces) == FaceKeys(b.faces)},
-        {"shadow faces", FaceKeys(a.shadowFaces) == FaceKeys(b.shadowFaces)},
-    };
-    for (const auto& [what, same] : checks) {
-        if (!same) {
-            report.differences.push_back(std::string("collision ") + what + " differ");
-        }
-    }
-    report.summary.push_back(
-        "collision: spheres " + std::to_string(a.spheres.size()) + " -> " +
-        std::to_string(b.spheres.size()) + ", boxes " + std::to_string(a.boxes.size()) + " -> " +
-        std::to_string(b.boxes.size()) + ", faces " + std::to_string(a.faces.size()) + " -> " +
-        std::to_string(b.faces.size()) + ", shadow faces " + std::to_string(a.shadowFaces.size()) +
-        " -> " + std::to_string(b.shadowFaces.size()));
 }
 
 std::vector<std::string> LightKeys(const std::vector<LightState>& lights) {
@@ -288,7 +223,9 @@ void CompareStates(const ModelState& reference, const ModelState& converted,
     CompareTextures(reference.textures, converted.textures, "texture", report);
     CompareTextures(reference.looseTextures, converted.looseTextures, "loose texture", report);
     ComparePaintjobs(reference, converted, report);
-    CompareCollision(reference.collision, converted.collision, report);
+    CompareCollisionImages(reference.collision, converted.collision, report.differences,
+                           report.explained,
+                           report.summary);
     if (LightKeys(reference.lights) != LightKeys(converted.lights)) {
         report.differences.push_back("2dfx lights differ");
     }

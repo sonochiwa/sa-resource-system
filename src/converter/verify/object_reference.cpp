@@ -100,52 +100,6 @@ GeometryState DescribeGeometry(const convert::SourceGeometry& source,
     return geometry;
 }
 
-ShapeState DescribeShape(const formats::ColSurface& surface) {
-    ShapeState shape;
-    shape.surface = surface.material;
-    shape.piece = surface.flag;
-    shape.lighting = surface.brightness;
-    shape.light = surface.light;
-    return shape;
-}
-
-void DescribeFaces(const std::vector<formats::Vec3>& vertices,
-                   const std::vector<formats::ColFace>& faces, uint32_t version,
-                   std::vector<FaceState>& out) {
-    for (const formats::ColFace& face : faces) {
-        FaceState state;
-        for (size_t c = 0; c < 3; ++c) {
-            state.corners[c] = ToArray(vertices[face.vertices[c]]);
-        }
-        state.surface = face.surface.material;
-        state.lighting = version >= 2 ? face.surface.light : face.surface.brightness;
-        out.push_back(state);
-    }
-}
-
-void DescribeCollision(const formats::ColModel& col, CollisionState& collision) {
-    collision.present = true;
-    collision.boundsMin = ToArray(col.boundsMin);
-    collision.boundsMax = ToArray(col.boundsMax);
-    collision.sphereCentre = ToArray(col.sphereCentre);
-    collision.sphereRadius = col.sphereRadius;
-    for (const formats::ColSphere& sphere : col.spheres) {
-        ShapeState shape = DescribeShape(sphere.surface);
-        shape.centre = ToArray(sphere.centre);
-        shape.radius = sphere.radius;
-        collision.spheres.push_back(shape);
-    }
-    for (const formats::ColBox& box : col.boxes) {
-        ShapeState shape = DescribeShape(box.surface);
-        shape.centre = {(box.min.x + box.max.x) * 0.5f, (box.min.y + box.max.y) * 0.5f,
-                        (box.min.z + box.max.z) * 0.5f};
-        shape.size = {box.max.x - box.min.x, box.max.y - box.min.y, box.max.z - box.min.z};
-        collision.boxes.push_back(shape);
-    }
-    DescribeFaces(col.vertices, col.faces, col.version, collision.faces);
-    DescribeFaces(col.shadowVertices, col.shadowFaces, col.version, collision.shadowFaces);
-}
-
 void DescribeTextures(const std::vector<GeometryState>& geometries,
                       const convert::TextureDictionary& textures,
                       std::vector<TextureState>& out) {
@@ -403,7 +357,7 @@ void BuildObjectReference(const convert::SourceModel& model,
         texture.own = vehicleTextures.Find(texture.name) == nullptr;
     }
     if (collision != nullptr) {
-        DescribeCollision(*collision, state.model.collision);
+        state.model.collision = DescribeCollision(*collision, CollisionPath::kArchive);
     }
 }
 

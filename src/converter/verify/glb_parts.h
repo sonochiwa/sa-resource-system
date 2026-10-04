@@ -57,14 +57,16 @@ void ReadLooseTextures(const std::filesystem::path& directory,
 void ReadPaintjobs(const gltf::LoadedGlb& glb, const std::filesystem::path& glbPath,
                    std::vector<TextureState>& paintjobs, std::vector<std::string>& problems);
 
-// Collision shapes, collision meshes and lights, with their transforms
-// relative to the model root; a light is the entry the vehicle loader writes.
-void ReadCollisionNode(const cgltf_node* node, const JsonValue& collision,
-                       const convert::Matrix4& toRoot, CollisionState& state,
-                       std::vector<std::string>& problems);
+// A light node with its transform relative to the model root: the entry the
+// vehicle loader writes.
 void ReadLightNode(const cgltf_node* node, const convert::Matrix4& toRoot,
                    std::vector<LightState>& lights, std::vector<std::string>& problems);
-void ReadCollisionBounds(const JsonValue& root, CollisionState& state);
+
+// The image of the collision entry the loader compiles from the glb
+// (collision::BuildModel with the world object or vehicle rules, then
+// WriteCol3), as the engine keeps it.
+bool CompileGlbCollision(const std::filesystem::path& glbPath, CollisionPath path,
+                         CollisionImage& image, std::string& error);
 
 // Local transform of a node in GTA axes.
 convert::Matrix4 NodeLocalGta(const cgltf_node* node);

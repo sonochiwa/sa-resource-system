@@ -1,6 +1,7 @@
 #pragma once
 
 #include "converter/convert/transform.h"
+#include "converter/verify/collision_image.h"
 
 #include <array>
 #include <cstdint>
@@ -103,36 +104,6 @@ struct TextureState {
     std::vector<std::vector<uint8_t>> blocks;
 };
 
-struct ShapeState {
-    std::array<float, 3> centre{};
-    // Sphere radius, or box size in size.
-    float radius = 0.0f;
-    std::array<float, 3> size{};
-    int surface = 0;
-    int piece = 0;
-    int lighting = 0;
-    // Byte 3 of a sphere or box surface.
-    int light = 0;
-};
-
-struct FaceState {
-    std::array<std::array<float, 3>, 3> corners{};
-    int surface = 0;
-    int lighting = 0;
-};
-
-struct CollisionState {
-    bool present = false;
-    std::array<float, 3> boundsMin{};
-    std::array<float, 3> boundsMax{};
-    std::array<float, 3> sphereCentre{};
-    float sphereRadius = 0.0f;
-    std::vector<ShapeState> spheres;
-    std::vector<ShapeState> boxes;
-    std::vector<FaceState> faces;
-    std::vector<FaceState> shadowFaces;
-};
-
 // A 2dfx light: position, colour and the corona fields of extras.gtasa.
 struct LightState {
     std::array<float, 3> position{};
@@ -160,7 +131,7 @@ struct ModelState {
     std::vector<TextureState> textures;
     // Model dictionary textures no material names (loose PNG files in the glb).
     std::vector<TextureState> looseTextures;
-    CollisionState collision;
+    CollisionImage collision;
     std::vector<LightState> lights;
     // First textures of the paintjob dictionaries, in the engine's order.
     std::vector<TextureState> paintjobs;
