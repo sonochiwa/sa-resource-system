@@ -86,6 +86,7 @@
     <ClCompile Include="effect_tests.cpp" />
     <ClCompile Include="frame_rule_tests.cpp" />
     <ClCompile Include="clothes_tests.cpp" />
+    <ClCompile Include="mesh_tests.cpp" />
     <ClCompile Include="model_tests.cpp" />
     <ClCompile Include="ResourceSystemTests.cpp" />
     <ClCompile Include="ped_tests.cpp" />
@@ -448,6 +449,7 @@
     <ClInclude Include="clothes_tests.h" />
     <ClInclude Include="frame_tests.h" />
     <ClInclude Include="ped_tests.h" />
+    <ClInclude Include="mesh_tests.h" />
     <ClInclude Include="model_tests.h" />
     <ClInclude Include="registry_tests.h" />
     <ClInclude Include="record_tests.h" />

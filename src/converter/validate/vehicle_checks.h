@@ -15,7 +15,7 @@ namespace validate {
 void CheckVehicle(const GlbCheck& glb);
 
 // The loader's steps after the tree (vehicle_pipeline.cpp): frame plan,
-// frame names, atomics as the loader merges and welds them, collision file.
+// frame names, atomics as the loader merges them, collision file.
 void CheckVehiclePlan(const GlbCheck& glb, vehicle::VehicleClass vehicleClass,
                       const vehicle::VehicleTree& tree);
 

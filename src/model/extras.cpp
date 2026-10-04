@@ -5,6 +5,7 @@
 
 #include <cctype>
 #include <cstring>
+#include <vector>
 
 namespace model {
 namespace {
@@ -174,6 +175,20 @@ NodeExtras ParseNodeExtras(const char* json) {
     return extras;
 }
 
+bool IsSlotPermutation(const std::vector<int>& slots, size_t primitives) {
+    std::vector<bool> taken(primitives, false);
+    if (slots.size() != primitives) {
+        return false;
+    }
+    for (const int slot : slots) {
+        if (slot < 0 || static_cast<size_t>(slot) >= primitives || taken[slot]) {
+            return false;
+        }
+        taken[slot] = true;
+    }
+    return true;
+}
+
 MeshExtras ParseMeshExtras(const char* json) {
     MeshExtras extras;
     core::JsonValue document;
@@ -182,6 +197,11 @@ MeshExtras ParseMeshExtras(const char* json) {
         extras.normals = gtasa->BoolOr("normals", true);
         extras.lit = gtasa->BoolOr("lit", true);
         extras.pipeline = PipelineId(gtasa->StringOr("pipeline", ""));
+        if (const core::JsonValue* slots = gtasa->Find("materialSlots")) {
+            for (const core::JsonValue& slot : slots->Items()) {
+                extras.materialSlots.push_back(static_cast<int>(slot.AsNumber(-1.0)));
+            }
+        }
     }
     return extras;
 }

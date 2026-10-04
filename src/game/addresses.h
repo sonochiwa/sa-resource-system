@@ -126,6 +126,9 @@ inline constexpr core::CodeSite kGameFunctions[] = {
     Site("HAnim frame plugin stream reader", 0x7C4A00, "\x83\xEC\x0C\xA1\xC8\xB8\xC9\x00\x53"),
     // Geometry plugin 0x116 (skin) stream reader, registered by RpSkinPluginAttach.
     Site("Skin geometry plugin stream reader", 0x7C6D20, "\x81\xEC\x14\x02\x00\x00\x53\x55\x56"),
+    // Geometry plugin 0x50E (Bin Mesh PLG) stream reader: geometry->mesh =
+    // _rpMeshRead(stream, geometry, &geometry->matList) (0x758EC0).
+    Site("Bin Mesh PLG geometry stream reader", 0x750DB0, "\x56\x8B\x74\x24\x10\x57\x8B\x7C"),
 };
 
 // Indices into the tables above, in the same order.
@@ -153,7 +156,7 @@ enum GameFunction : size_t {
     kExtraVertColourStreamRead, kRequestModel, kLoadAllRequestedModels,
     kSetModelIsDeletable, kRemoveModel, kSetFrameNodeName, kGetAtomicId, kGetFrameHierarchyId,
     kGetFxEnvShininess, k2dEffectStreamRead, kGet2dFxCount, kFindVehicleTexture,
-    kHAnimFrameStreamRead, kSkinGeometryStreamRead, kGameFunctionCount,
+    kHAnimFrameStreamRead, kSkinGeometryStreamRead, kBinMeshStreamRead, kGameFunctionCount,
 };
 static_assert(kGameFunctionCount == sizeof(kGameFunctions) / sizeof(kGameFunctions[0]));
 
@@ -245,11 +248,14 @@ inline constexpr core::CodeSite kObjectFunctions[] = {
     Site("RpMaterialSetUVAnim", 0x7CC3B0, "\x53\x55\x56\x8B\x74\x24\x14\x8B\x5C\x24\x10"),
     Site("RpUVAnimDestroy", 0x7CC0C0, "\x56\x8B\x74\x24\x08\x8B\x46\x14\x8B\x48\x40"),
     Site("RpMaterialUVAnimExists", 0x7CC530, "\x8B\x4C\x24\x04\x8B\x15\xD0\xB8\xC9\x00\x33\xC0"),
+    // UV Animation PLG reader (0x7CBCD4) for a name the current dictionary lacks: an
+    // RpUVAnim of that name with two identity keys over 1 s.
+    Site("UV animation placeholder", 0x7CBE00, "\xA1\x84\xED\x8D\x00\x83\xEC\x40"),
 };
 enum ObjectFunction : size_t {
     kSetRelatedModelInfo, kBreakableStreamRead, kPipelineStreamRead, kGetPipelineId,
     kGetUppercaseKey, kAnimationStreamRead, kMaterialSetUvAnim, kUvAnimDestroy,
-    kMaterialUvAnimExists, kObjectFunctionCount,
+    kMaterialUvAnimExists, kUvAnimPlaceholder, kObjectFunctionCount,
 };
 static_assert(kObjectFunctionCount == sizeof(kObjectFunctions) / sizeof(kObjectFunctions[0]));
 // gAtomicModelId and the breakable and pipeline plugin offsets.

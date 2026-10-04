@@ -11,6 +11,7 @@
 #include "converter/gltf/glb_reader.h"
 #include "converter/json_reader.h"
 #include "converter/verify/dff_state.h"
+#include "converter/verify/engine_compare.h"
 #include "converter/verify/glb_state.h"
 #include "converter/verify/reference_state.h"
 #include "converter/verify/state_compare.h"
@@ -26,7 +27,7 @@ constexpr size_t kMaxPaintjobs = 4;
 
 // The class the loader reads: asset.json vehicleType.
 bool ReadManifestClass(const std::filesystem::path& manifest, convert::VehicleClass& vehicleClass,
-                       std::string& error) {
+                       std::string& type, std::string& error) {
     std::vector<uint8_t> bytes;
     if (!ReadFileBytes(manifest, bytes, error)) {
         return false;
@@ -36,7 +37,7 @@ bool ReadManifestClass(const std::filesystem::path& manifest, convert::VehicleCl
         error = PathToUtf8(manifest) + ": " + error;
         return false;
     }
-    const std::string type = json.StringOr("vehicleType", "");
+    type = json.StringOr("vehicleType", "");
     if (!convert::VehicleClassFromManifest(type, vehicleClass)) {
         error = PathToUtf8(manifest) + ": unknown vehicleType '" + type + "'";
         return false;
@@ -47,12 +48,12 @@ bool ReadManifestClass(const std::filesystem::path& manifest, convert::VehicleCl
 bool BuildReference(convert::GameFiles& files, LibrwSession& session,
                     const convert::TextureDictionary& shared,
                     const convert::VehicleDefinition& definition,
-                    convert::VehicleClass vehicleClass, ModelState& state,
-                    std::vector<std::string>& explanations, std::string& error) {
+                    convert::VehicleClass vehicleClass, convert::SourceModel& model,
+                    ModelState& state, std::vector<std::string>& explanations,
+                    std::string& error) {
     const std::string name = ToLowerAscii(definition.model);
     std::vector<uint8_t> dff;
     std::vector<uint8_t> txd;
-    convert::SourceModel model;
     convert::TextureDictionary modelTextures;
     if (!files.ReadImgEntry(name + ".dff", dff, error) ||
         !convert::LoadSourceModel(session, dff, model, error) ||
@@ -114,6 +115,8 @@ bool VerifyVehicle(convert::GameFiles& files, LibrwSession& session,
     std::printf("verify vehicles/%s: %s\n", model.c_str(), PathToUtf8(glbPath).c_str());
     convert::VehicleDefinition definition;
     convert::VehicleClass vehicleClass = convert::VehicleClass::Automobile;
+    std::string vehicleType;
+    convert::SourceModel source;
     ModelState reference;
     ModelState converted;
     CompareReport report;
@@ -122,8 +125,8 @@ bool VerifyVehicle(convert::GameFiles& files, LibrwSession& session,
     std::string error;
     const bool loaded =
         convert::LoadVehicleDefinition(files, model, definition, error) &&
-        ReadManifestClass(directory / "asset.json", vehicleClass, error) &&
-        BuildReference(files, session, shared, definition, vehicleClass, reference,
+        ReadManifestClass(directory / "asset.json", vehicleClass, vehicleType, error) &&
+        BuildReference(files, session, shared, definition, vehicleClass, source, reference,
                        report.explained, error) &&
         glb.Load(glbPath, error) &&
         BuildGlbState(glb, glbPath, vehicleClass, model, converted, problems, error);
@@ -132,6 +135,7 @@ bool VerifyVehicle(convert::GameFiles& files, LibrwSession& session,
         return false;
     }
     CompareStates(reference, converted, report);
+    CompareEngine(source, glbPath, LoaderLayout::kVehicle, model, vehicleType, report);
     std::string colourError;
     if (!convert::CheckColourRoundTrip(colourError)) {
         report.differences.push_back("colour space: " + colourError);

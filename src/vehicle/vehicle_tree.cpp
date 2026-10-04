@@ -34,7 +34,7 @@ public:
         if (!root) {
             return false;
         }
-        toRoot_ = model::InverseAffine(document_.World(root));
+        root_ = root;
         tree_.nodes.push_back({root, -1, NodeKind::kRoot, -1, "", "", model::Identity()});
         for (cgltf_size i = 0; i < root->children_count; ++i) {
             if (!Visit(root->children[i], 0, 1, error)) {
@@ -73,7 +73,7 @@ private:
     // Collision, corona and effect nodes are data: never frames. Collision
     // nodes are compiled by collision::BuildModel.
     bool ConsumeData(const cgltf_node* node, const model::NodeExtras& extras) {
-        const model::Mat4 world = model::GltfToGta(model::Multiply(toRoot_, document_.World(node)));
+        const model::Mat4 world = document_.Relative(root_, node);
         if (extras.collision) {
             return true;
         }
@@ -106,7 +106,7 @@ private:
             return false;
         }
         TreeNode entry = {node, parent, kind, -1, extras.state, extras.lod,
-                          model::GltfToGta(model::Multiply(toRoot_, document_.World(node)))};
+                          document_.Relative(root_, node)};
         const TreeNode& above = tree_.nodes[static_cast<size_t>(parent)];
         entry.owner = kind != NodeKind::kRoleless ? static_cast<int>(tree_.nodes.size())
                                                    : above.owner;
@@ -167,7 +167,7 @@ private:
     const model::GltfDocument& document_;
     VehicleClass class_;
     VehicleTree& tree_;
-    model::Mat4 toRoot_ = model::Identity();
+    const cgltf_node* root_ = nullptr;
 };
 
 }  // namespace

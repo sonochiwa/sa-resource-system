@@ -15,9 +15,12 @@ namespace {
 constexpr size_t kMaxVertices = 65535;
 // Night colour plugin stream: a non-zero word, then one RGBA per vertex.
 constexpr uint32_t kNightColourPresent = 1;
+// rpMESHHEADERTRISTRIP.
+constexpr uint32_t kBinMeshTriStrip = 1;
 
-uint32_t GeometryFormat(const MeshData& mesh, const std::vector<MaterialSpec>& materials) {
-    uint32_t flags = game::kGeometryPositions;
+uint32_t GeometryFormat(const MeshData& mesh, const std::vector<MaterialSpec>& materials,
+                        bool strips) {
+    uint32_t flags = game::kGeometryPositions | (strips ? game::kGeometryTriStrip : 0);
     if (!mesh.normals.empty() && mesh.normalsWanted) {
         flags |= game::kGeometryNormals;
     }
@@ -104,6 +107,34 @@ int NormalMapUvSet(const std::vector<MaterialSpec>& materials) {
     return -1;
 }
 
+template <typename T>
+void Append(std::vector<uint8_t>& out, T value) {
+    const auto* bytes = reinterpret_cast<const uint8_t*>(&value);
+    out.insert(out.end(), bytes, bytes + sizeof(T));
+}
+
+// The Bin Mesh PLG data of the planned meshes: flags (1 for strips), mesh
+// count and index count, then per mesh its index count, material index and
+// indices, all 32-bit, as a DFF stores them.
+std::vector<uint8_t> BinMeshStream(const MeshHeaderPlan& plan) {
+    uint32_t indices = 0;
+    for (const MeshPart& part : plan.meshes) {
+        indices += static_cast<uint32_t>(part.indices.size());
+    }
+    std::vector<uint8_t> stream;
+    Append(stream, plan.strips ? kBinMeshTriStrip : 0u);
+    Append(stream, static_cast<uint32_t>(plan.meshes.size()));
+    Append(stream, indices);
+    for (const MeshPart& part : plan.meshes) {
+        Append(stream, static_cast<uint32_t>(part.indices.size()));
+        Append(stream, part.material);
+        for (const uint32_t index : part.indices) {
+            Append(stream, index);
+        }
+    }
+    return stream;
+}
+
 void AttachNightColours(const MeshData& mesh, game::RpGeometry* geometry) {
     std::vector<uint8_t> stream(sizeof(uint32_t) + mesh.nightColors.size() * sizeof(Color));
     std::memcpy(stream.data(), &kNightColourPresent, sizeof(uint32_t));
@@ -125,9 +156,10 @@ game::RpGeometry* CreateGeometry(const MeshData& mesh, const std::vector<Materia
         return nullptr;
     }
 
+    const MeshHeaderPlan header = PlanMeshHeader(mesh);
     game::RpGeometry* geometry = game::RpGeometryCreate(
         static_cast<int32_t>(mesh.positions.size()), static_cast<int32_t>(mesh.triangles.size()),
-        GeometryFormat(mesh, materials));
+        GeometryFormat(mesh, materials, header.strips));
     if (!geometry) {
         error = "RpGeometryCreate failed";
         return nullptr;
@@ -138,6 +170,18 @@ game::RpGeometry* CreateGeometry(const MeshData& mesh, const std::vector<Materia
         game::RpGeometryDestroy(geometry);
         error = "material creation failed";
         return nullptr;
+    }
+    // The meshes go in as a DFF's Bin Mesh PLG data, read by the engine's own
+    // reader; RpGeometryUnlock (0x74C800) then keeps them, as it builds sorted
+    // meshes from the triangles only for a geometry without a mesh header.
+    if (!header.meshes.empty()) {
+        const std::vector<uint8_t> stream = BinMeshStream(header);
+        game::ReadBinMeshPlugin(geometry, stream.data(), static_cast<uint32_t>(stream.size()));
+        if (!geometry->mesh) {
+            game::RpGeometryDestroy(geometry);
+            error = "the Bin Mesh PLG reader rejected the meshes";
+            return nullptr;
+        }
     }
 
     game::RwSphere sphere = {};

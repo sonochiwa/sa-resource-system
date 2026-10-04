@@ -40,8 +40,10 @@ Matrix4 GltfToGta(const Matrix4& matrix);
 std::array<float, 3> GtaToGltf(float x, float y, float z);
 std::array<float, 3> GltfToGta(float x, float y, float z);
 
-// Writes the matrix as translation, rotation and scale when it has that
-// form, else as a matrix.
+// Writes the matrix as the node's matrix, every element as stored, so the
+// loader reads the vanilla frame matrix back bit for bit. glTF allows a
+// matrix on every node no animation of the file targets, which is every node
+// of a model file.
 void SetNodeTransform(const Matrix4& gltfMatrix, gltf::Node& node);
 
 // The matrix a node's translation, rotation and scale (or matrix) stand for.
@@ -65,5 +67,9 @@ Matrix4 RebuiltFrame(const Matrix4& matrix);
 // a matrix with shear or mirroring keeps just its rotation and translation;
 // false then, for the caller's note.
 bool SetJointTransform(const Matrix4& gtaLocal, gltf::Node& node);
+
+// The same rule for a joint of a model file, which no animation of the file
+// targets: written as a matrix (SetNodeTransform).
+bool SetModelJointTransform(const Matrix4& gtaLocal, gltf::Node& node);
 
 }

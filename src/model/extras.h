@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 // The extras.gtasa vocabulary of format version 1 that the loader reads.
 namespace model {
@@ -44,7 +45,13 @@ struct MeshExtras {
     // 0 for "default", which writes no plugin data so the engine chooses as
     // for a DFF atomic without the plugin (format.md 4.4).
     uint32_t pipeline = 0;
+    // The material list position of each primitive's material (format.md
+    // 6.2); empty for the primitive order.
+    std::vector<int> materialSlots;
 };
+
+// True when the slots give each of `primitives` primitives its own position.
+bool IsSlotPermutation(const std::vector<int>& slots, size_t primitives);
 
 struct EnvMapExtras {
     bool present = false;

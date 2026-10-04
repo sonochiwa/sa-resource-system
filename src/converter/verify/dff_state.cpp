@@ -105,7 +105,7 @@ GeometryState DescribeGeometry(const convert::SourceGeometry& source,
         }
         geometry.vertices.push_back(vertex);
     }
-    for (const convert::SourceTriangle& triangle : source.triangles) {
+    for (const convert::SourceTriangle& triangle : convert::DrawnTriangles(source)) {
         geometry.triangles.push_back({triangle.vertices[0], triangle.vertices[1],
                                       triangle.vertices[2]});
         geometry.triangleMaterials.push_back(triangle.material);

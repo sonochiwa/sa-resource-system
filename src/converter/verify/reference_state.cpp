@@ -102,7 +102,8 @@ void BuildReferenceState(const convert::SourceModel& model,
         node.part = plan.part;
         node.renderPath = plan.renderPath;
         node.root = plan.root;
-        const int parent = model.frames[static_cast<size_t>(i)].parent;
+        const int parent =
+            plan.nodeParent >= 0 ? plan.nodeParent : model.frames[static_cast<size_t>(i)].parent;
         node.parent = parent < 0 ? -1 : treeIndex[static_cast<size_t>(parent)];
         node.local = plan.local;
         if (atomics[static_cast<size_t>(i)] >= 0) {

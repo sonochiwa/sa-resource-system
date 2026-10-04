@@ -226,9 +226,8 @@ void CheckNamedClump(const GlbCheck& glb) {
             glb.Out().Error(glb.Node(atomic.node), "the loader rejects the mesh: " + error);
             continue;
         }
-        model::WeldVertices(mesh);
         if (mesh.positions.size() > kMaxVertices) {
-            glb.Out().Error(glb.Node(atomic.node), "more than 65535 vertices after welding");
+            glb.Out().Error(glb.Node(atomic.node), "more than 65535 vertices");
         }
         std::vector<uint8_t> boneOfJoint;
         for (size_t j = 0; j < plan.inverseBinds.size(); ++j) {

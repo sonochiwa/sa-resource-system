@@ -8,6 +8,7 @@
 #include "converter/file_io.h"
 #include "converter/gltf/glb_reader.h"
 #include "converter/verify/clump_state.h"
+#include "converter/verify/engine_compare.h"
 #include "converter/verify/ped_compare.h"
 
 #include <cstdio>
@@ -19,10 +20,10 @@ namespace {
 bool BuildReference(convert::GameFiles& archive, convert::GameFiles& parents,
                     LibrwSession& session, const convert::TextureDictionary& vehicleTextures,
                     const convert::NamedClumpSource& source,
-                    convert::TextureDictionary& textures, ClumpState& state,
-                    std::vector<std::string>& explanations, std::string& error) {
+                    convert::TextureDictionary& textures, convert::SourceModel& model,
+                    ClumpState& state, std::vector<std::string>& explanations,
+                    std::string& error) {
     std::vector<uint8_t> dff;
-    convert::SourceModel model;
     convert::ClumpSkeleton skeleton;
     size_t ownCount = 0;
     if (!archive.ReadImgEntry(source.model + ".dff", dff, error) ||
@@ -114,6 +115,7 @@ bool VerifyNamedClump(convert::GameFiles& archive, convert::GameFiles& parents,
                             : glbOverride;
     std::printf("verify %s/%s: %s\n", source.directory.c_str(), source.model.c_str(),
                 PathToUtf8(glbPath).c_str());
+    convert::SourceModel model;
     ClumpState reference;
     ClumpState converted;
     convert::TextureDictionary textures;
@@ -121,8 +123,8 @@ bool VerifyNamedClump(convert::GameFiles& archive, convert::GameFiles& parents,
     std::vector<std::string> problems;
     gltf::LoadedGlb glb;
     std::string error;
-    if (!BuildReference(archive, parents, session, vehicleTextures, source, textures, reference,
-                        explanations, error) ||
+    if (!BuildReference(archive, parents, session, vehicleTextures, source, textures, model,
+                        reference, explanations, error) ||
         !glb.Load(glbPath, error) ||
         !BuildClumpGlbState(glb, glbPath, converted, problems, error)) {
         std::printf("  FAILED: %s\n", error.c_str());
@@ -131,6 +133,7 @@ bool VerifyNamedClump(convert::GameFiles& archive, convert::GameFiles& parents,
     CompareReport report = ComparePeds(reference.skinned, converted.skinned);
     report.explained.insert(report.explained.begin(), explanations.begin(), explanations.end());
     CompareNodes(reference, converted, report);
+    CompareEngine(model, glbPath, LoaderLayout::kNamedClump, source.model, "", report);
     CompareManifest(LooseTextures(textures, reference), directory / "asset.json", report);
     std::string colourError;
     if (!convert::CheckColourRoundTrip(colourError)) {
@@ -159,6 +162,7 @@ bool CompareClumpGlb(const convert::SourceModel& model, const std::string& model
     report = ComparePeds(reference.skinned, converted.skinned);
     report.explained.insert(report.explained.begin(), explanations.begin(), explanations.end());
     CompareNodes(reference, converted, report);
+    CompareEngine(model, glbPath, LoaderLayout::kNamedClump, modelName, "", report);
     return true;
 }
 

@@ -116,7 +116,7 @@ void CheckClothingPipeline(const GlbCheck& glb) {
 
 
 // The loader's ped steps (ped_loader.cpp): skeleton plan, the skinned mesh
-// appended and welded, the Skin PLG data. Skipped messages the checks above
+// appended, the Skin PLG data. Skipped messages the checks above
 // already explained.
 void CheckPedPipeline(const GlbCheck& glb) {
     const bool quiet = glb.Out().AssetHasErrors();
@@ -137,7 +137,6 @@ void CheckPedPipeline(const GlbCheck& glb) {
         glb.Out().Error(glb.Node(plan.meshNode), "the loader rejects the mesh: " + error);
         return;
     }
-    model::WeldVertices(mesh);
     if (mesh.positions.size() > kMaxVertices) {
         glb.Out().Error(glb.Node(plan.meshNode),
                         std::to_string(mesh.positions.size()) +

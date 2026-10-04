@@ -12,8 +12,8 @@
 namespace object {
 
 // Plans one atomic's geometry from mesh nodes baked by `space` (the inverse
-// of the frame the atomic hangs on, root space for atomic models), with
-// vertices welded where every attribute agrees. Materials follow format.md
+// of the frame the atomic hangs on, root space for atomic models), vertices
+// as stored (model/mesh_data.h). Materials follow format.md
 // 3.6 and 4.5: the tag layer material moves to index 1, textures are looked
 // up in the current dictionary when the record is built, UV animations come
 // with their material. The 2dfx and breakable streams, when given, go to the

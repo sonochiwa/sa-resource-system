@@ -2,6 +2,7 @@
 
 #include "converter/convert/dff_plugins.h"
 #include "converter/formats/dff_structure.h"
+#include "model/mesh_data.h"
 
 #pragma warning(push, 3)
 #include <rw.h>
@@ -58,6 +59,26 @@ void CopyVertices(const rw::Geometry* geometry, SourceGeometry& target) {
     }
 }
 
+void CopyMeshes(const rw::Geometry* geometry, SourceGeometry& target) {
+    rw::MeshHeader* header = geometry->meshHeader;
+    if (header == nullptr) {
+        return;
+    }
+    target.stripMeshes = header->flags == rw::MeshHeader::TRISTRIP;
+    const rw::Mesh* meshes = header->getMeshes();
+    for (uint32_t m = 0; m < header->numMeshes; ++m) {
+        SourceMesh mesh;
+        for (int32_t slot = 0; slot < geometry->matList.numMaterials; ++slot) {
+            if (geometry->matList.materials[slot] == meshes[m].material) {
+                mesh.material = static_cast<uint16_t>(slot);
+                break;
+            }
+        }
+        mesh.indices.assign(meshes[m].indices, meshes[m].indices + meshes[m].numIndices);
+        target.meshes.push_back(std::move(mesh));
+    }
+}
+
 void CopyGeometry(const rw::Geometry* geometry, SourceGeometry& target) {
     target.texCoordSets = geometry->numTexCoordSets;
     target.morphTargets = geometry->numMorphTargets;
@@ -73,6 +94,7 @@ void CopyGeometry(const rw::Geometry* geometry, SourceGeometry& target) {
     for (size_t i = 0; i < target.materials.size(); ++i) {
         CopyMaterial(geometry->matList.materials[i], target.materials[i]);
     }
+    CopyMeshes(geometry, target);
 }
 
 // librw keeps atomics in stream order, the order the structure parser lists them.
@@ -185,6 +207,26 @@ bool LoadSourceModel(LibrwSession& session, std::vector<uint8_t>& bytes, SourceM
         return false;
     }
     return ReadObjectPlugins(clump, model, error);
+}
+
+std::vector<SourceTriangle> DrawnTriangles(const SourceGeometry& geometry) {
+    if (geometry.meshes.empty()) {
+        return geometry.triangles;
+    }
+    std::vector<SourceTriangle> triangles;
+    for (const SourceMesh& mesh : geometry.meshes) {
+        model::MeshPart part;
+        part.material = mesh.material;
+        part.strip = geometry.stripMeshes;
+        part.indices.assign(mesh.indices.begin(), mesh.indices.end());
+        for (const model::Triangle& triangle : model::PartTriangles(part)) {
+            triangles.push_back({{static_cast<uint16_t>(triangle.vertices[0]),
+                                  static_cast<uint16_t>(triangle.vertices[1]),
+                                  static_cast<uint16_t>(triangle.vertices[2])},
+                                 mesh.material});
+        }
+    }
+    return triangles;
 }
 
 void NoteClumpLights(const SourceModel& model, std::vector<std::string>& notes) {

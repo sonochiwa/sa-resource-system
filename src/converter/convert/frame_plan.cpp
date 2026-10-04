@@ -226,12 +226,22 @@ private:
         return -1;
     }
 
-    // Writes local transforms. Collapsed frames sit at identity. An extra is
-    // placed so that its world transform is what the engine renders: its
-    // vanilla matrix under frame ID 1 (or the root), as CreateInstance does.
+    int RootFrame() const {
+        for (size_t i = 0; i < plans.size(); ++i) {
+            if (plans[i].root) {
+                return static_cast<int>(i);
+            }
+        }
+        return 0;
+    }
+
+    // Writes local transforms. Collapsed frames sit at identity. An extra's
+    // node hangs from frame ID 1 (or the root) with its vanilla matrix, as
+    // CreateInstance places the extra, so its matrix stays as stored.
     void PlaceFrames(int frame, const Matrix4& parentWorld) {
         FramePlan& plan = Plan(frame);
         const Matrix4 vanilla = FromRwFrame(Frame(frame).matrix);
+        Matrix4 base = parentWorld;
         if (plan.root) {
             if (!IsIdentity(vanilla, kIdentityTolerance)) {
                 notes.push_back("root frame transform dropped; the loader ignores it");
@@ -244,8 +254,9 @@ private:
             plan.local = Matrix4{};
         } else if (plan.part.role == "extra") {
             const int chassis = ExtrasUnderRoot(vehicleClass) ? -1 : ChassisFrame();
-            const Matrix4 anchor = chassis >= 0 ? worlds[static_cast<size_t>(chassis)] : Matrix4{};
-            plan.local = Multiply(InverseAffine(parentWorld), Multiply(anchor, vanilla));
+            plan.nodeParent = chassis >= 0 ? chassis : RootFrame();
+            base = chassis >= 0 ? worlds[static_cast<size_t>(chassis)] : Matrix4{};
+            plan.local = vanilla;
         } else {
             plan.local = vanilla;
         }
@@ -254,7 +265,7 @@ private:
         gltf::Node written;
         SetNodeTransform(GtaToGltf(plan.local), written);
         plan.local = GltfToGta(NodeMatrix(written));
-        worlds[static_cast<size_t>(frame)] = Multiply(parentWorld, plan.local);
+        worlds[static_cast<size_t>(frame)] = Multiply(base, plan.local);
         // Extras last, so the chassis world is known when they are placed.
         std::vector<int> ordered = children[static_cast<size_t>(frame)];
         std::stable_partition(ordered.begin(), ordered.end(),
@@ -305,6 +316,16 @@ std::vector<std::vector<int>> NodeChildren(const SourceModel& model,
             std::rotate(list.begin(), list.end() - 1, list.end());
             frame = static_cast<size_t>(list.front());
         }
+    }
+    for (size_t frame = 0; frame < plans.size(); ++frame) {
+        const int holder = plans[frame].nodeParent;
+        const int parent = model.frames[frame].parent;
+        if (holder < 0 || parent < 0) {
+            continue;
+        }
+        std::vector<int>& list = children[static_cast<size_t>(parent)];
+        list.erase(std::remove(list.begin(), list.end(), static_cast<int>(frame)), list.end());
+        children[static_cast<size_t>(holder)].push_back(static_cast<int>(frame));
     }
     return children;
 }

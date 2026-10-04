@@ -2,7 +2,9 @@
 # data, and ResourceConverter validate on the result.
 
 import os
+import shutil
 import subprocess
+import tempfile
 
 import bpy
 from bpy_extras.io_utils import ExportHelper, ImportHelper
@@ -11,6 +13,7 @@ from . import checker
 from . import glb_file
 from . import gtasa_data
 from . import settings
+from . import shared_faces
 
 GLTF_ADDON = "io_scene_gltf2"
 REPORT_TEXT = "GTA SA validate"
@@ -88,12 +91,22 @@ class GTASA_OT_import_glb(bpy.types.Operator, ImportHelper):
             options["import_unused_materials"] = _has_materials(self.filepath)
         images_before = {i.name for i in bpy.data.images}
         meshes_before = {m.name for m in bpy.data.meshes}
-        result = bpy.ops.import_scene.gltf(filepath=self.filepath, **options)
+        folder = tempfile.mkdtemp(prefix="gtasa_import_")
+        try:
+            prepared = os.path.join(folder, os.path.basename(self.filepath))
+            split = shared_faces.prepare_import(self.filepath, prepared)
+            path = self.filepath if split is None else prepared
+            result = bpy.ops.import_scene.gltf(filepath=path, **options)
+            dropped = _dropped_faces(path, meshes_before) if "FINISHED" in result else []
+        finally:
+            shutil.rmtree(folder, ignore_errors=True)
         if "FINISHED" not in result:
             return result
         _remove_dds_images(images_before)
         noted, carried = _note_images(self.filepath, images_before)
-        dropped = _dropped_faces(self.filepath, meshes_before)
+        if split:
+            self.report({"INFO"}, "%d faces that repeat another face's vertices got vertices "
+                        "of their own, so Blender keeps them" % split)
         if dropped:
             self.report({"WARNING"}, "Blender dropped faces that reuse another face's "
                         "vertices: " + ", ".join(dropped))

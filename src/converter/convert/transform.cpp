@@ -13,19 +13,17 @@ namespace {
 constexpr double kOrthogonalTolerance = 1e-5;
 constexpr double kUnitScaleTolerance = 1e-6;
 
-// The axis change as a matrix: glTF = C * GTA, and C is a rotation, so its
-// inverse is its transpose.
-Matrix4 AxisChange() {
-    Matrix4 c;
-    c.m = {1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0, 0, 0, 0, 0, 1};
-    return c;
-}
-
-Matrix4 Transpose3(const Matrix4& matrix) {
-    Matrix4 result = matrix;
-    for (int row = 0; row < 3; ++row) {
-        for (int column = 0; column < 3; ++column) {
-            result.At(row, column) = matrix.At(column, row);
+// The axis change moves each row and column to the other axis set (Y and Z
+// swap) and negates the one marked, so every element is copied as stored,
+// signed zeros included: glTF Z is -GTA Y, GTA Y is -glTF Z.
+Matrix4 ChangeAxes(const Matrix4& matrix, int negated) {
+    constexpr int kAxis[4] = {0, 2, 1, 3};
+    Matrix4 result;
+    for (int row = 0; row < 4; ++row) {
+        for (int column = 0; column < 4; ++column) {
+            const double value = matrix.At(kAxis[row], kAxis[column]);
+            const bool flip = row < 3 && (row == negated) != (column == negated);
+            result.At(row, column) = flip ? -value : value;
         }
     }
     return result;
@@ -163,13 +161,11 @@ Vec3d TransformNormal(const Matrix4& normalMatrix, const Vec3d& normal) {
 }
 
 Matrix4 GtaToGltf(const Matrix4& matrix) {
-    const Matrix4 c = AxisChange();
-    return Multiply(Multiply(c, matrix), Transpose3(c));
+    return ChangeAxes(matrix, 2);
 }
 
 Matrix4 GltfToGta(const Matrix4& matrix) {
-    const Matrix4 c = AxisChange();
-    return Multiply(Multiply(Transpose3(c), matrix), c);
+    return ChangeAxes(matrix, 1);
 }
 
 std::array<float, 3> GtaToGltf(float x, float y, float z) {
@@ -180,7 +176,11 @@ std::array<float, 3> GltfToGta(float x, float y, float z) {
     return {x, -z, y};
 }
 
-void SetNodeTransform(const Matrix4& gltfMatrix, gltf::Node& node) {
+namespace {
+
+// Translation, rotation and scale when the matrix has that form, else the
+// matrix: animation targets take translation, rotation and scale only.
+void SetTrsTransform(const Matrix4& gltfMatrix, gltf::Node& node) {
     double axes[3][3];
     double scale[3];
     for (int column = 0; column < 3; ++column) {
@@ -219,6 +219,15 @@ void SetNodeTransform(const Matrix4& gltfMatrix, gltf::Node& node) {
                                   std::fabs(node.rotation[2]) < 1e-8f;
     if (identityRotation) {
         node.rotation = {0.0f, 0.0f, 0.0f, 1.0f};
+    }
+}
+
+}
+
+void SetNodeTransform(const Matrix4& gltfMatrix, gltf::Node& node) {
+    node.hasMatrix = true;
+    for (size_t i = 0; i < 16; ++i) {
+        node.matrix[i] = static_cast<float>(gltfMatrix.m[i]);
     }
 }
 
@@ -305,13 +314,20 @@ Matrix4 RebuiltFrame(const Matrix4& matrix) {
 }
 
 bool SetJointTransform(const Matrix4& gtaLocal, gltf::Node& node) {
-    SetNodeTransform(GtaToGltf(gtaLocal), node);
+    SetTrsTransform(GtaToGltf(gtaLocal), node);
     if (!node.hasMatrix) {
         return true;
     }
     node.hasMatrix = false;
-    SetNodeTransform(RigidPart(GtaToGltf(gtaLocal)), node);
+    SetTrsTransform(RigidPart(GtaToGltf(gtaLocal)), node);
     return false;
+}
+
+bool SetModelJointTransform(const Matrix4& gtaLocal, gltf::Node& node) {
+    gltf::Node trs;
+    const bool kept = SetJointTransform(gtaLocal, trs);
+    SetNodeTransform(GtaToGltf(kept ? gtaLocal : RigidPart(gtaLocal)), node);
+    return kept;
 }
 
 }

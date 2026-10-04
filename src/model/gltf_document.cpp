@@ -5,6 +5,7 @@
 #include "core/module.h"
 
 #include <cstring>
+#include <vector>
 
 namespace model {
 namespace {
@@ -171,6 +172,42 @@ Mat4 GltfDocument::World(const cgltf_node* node) const {
     Mat4 world = {};
     cgltf_node_transform_world(node, world.m);
     return world;
+}
+
+Mat4 GltfDocument::Relative(const cgltf_node* ancestor, const cgltf_node* node) const {
+    std::vector<const cgltf_node*> path;
+    const cgltf_node* step = node;
+    while (step && step != ancestor) {
+        path.push_back(step);
+        step = step->parent;
+    }
+    if (step != ancestor) {
+        const Mat4 base = ancestor ? InverseAffine(World(ancestor)) : Identity();
+        return GltfToGta(Multiply(base, World(node)));
+    }
+    Mat4 result = Identity();
+    for (size_t i = path.size(); i-- > 0;) {
+        Mat4 local = {};
+        cgltf_node_transform_local(path[i], local.m);
+        result = i + 1 == path.size() ? GltfToGta(local) : Multiply(result, GltfToGta(local));
+    }
+    return result;
+}
+
+Mat4 GltfDocument::Between(const cgltf_node* root, const cgltf_node* frameNode,
+                           const Mat4& frameWorld, const cgltf_node* node,
+                           const Mat4& world) const {
+    const auto own = [&](const cgltf_node* source, const Mat4& transform) {
+        if (!source) {
+            return false;
+        }
+        const Mat4 stored = Relative(root, source);
+        return std::memcmp(stored.m, transform.m, sizeof(stored.m)) == 0;
+    };
+    if (own(frameNode, frameWorld) && own(node, world)) {
+        return Relative(frameNode, node);
+    }
+    return BakeInto(frameWorld, world);
 }
 
 GlbView GlbInBuffer(const uint8_t* data, size_t size) {

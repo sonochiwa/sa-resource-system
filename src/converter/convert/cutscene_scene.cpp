@@ -184,6 +184,7 @@ public:
     bool AddAtomics(MaterialBuilder& materials, const std::vector<bool>& joints,
                     const std::string& modelName, std::string& error) {
         const std::vector<AtomicNode> placed = PlaceClumpAtomics(model, joints, modelName);
+        std::vector<int> meshNodes;
         for (size_t a = 0; a < model.atomics.size(); ++a) {
             const SourceAtomic& atomic = model.atomics[a];
             SourceGeometry geometry = model.geometries[static_cast<size_t>(atomic.geometry)];
@@ -205,6 +206,7 @@ public:
             }
             if (placed[a].onFrame) {
                 document.nodes[static_cast<size_t>(nodes[frame])].mesh = mesh;
+                meshNodes.push_back(nodes[frame]);
                 continue;
             }
             if (placed[a].newFrame) {
@@ -218,6 +220,11 @@ public:
             node.skin = geometry.hasSkin ? 0 : -1;
             const int index = document.AddNode(std::move(node));
             document.nodes[static_cast<size_t>(nodes[frame])].children.push_back(index);
+            meshNodes.push_back(index);
+        }
+        const std::vector<int> remap = OrderAtomicNodes(document, meshNodes);
+        for (int& node : nodes) {
+            node = node >= 0 ? remap[static_cast<size_t>(node)] : node;
         }
         return true;
     }

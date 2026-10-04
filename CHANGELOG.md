@@ -38,11 +38,20 @@
 - Changed skins with a key frame size other than 36, hierarchy flags 0x1 or
   0x2 or matrix flags RW does not define into errors; the engine cannot run
   them.
+- Changed meshes to load as stored: equal vertices stay apart and each
+  primitive is drawn in order, strips as strips; the Blender add-on's import
+  keeps faces that share another face's vertices. Run `convert` again.
+- Changed two UV animations in one material slot into a validation error.
 - Fixed vanilla textures being compressed again after `cache` was deleted:
   the converted content keeps them as DDS beside each PNG, and an edited PNG
   still wins. Run `convert` again to update `content\base`.
 - Fixed `state: ok` below a damaged node, which now keeps a mesh on the
   intact object.
+- Fixed converted models drawing their surfaces, see-through ones included,
+  in another order than the game's files, and their frames and vertices
+  moving by rounding; run `convert` again.
+- Fixed objects losing a UV animation their game file names but does not
+  hold.
 - Fixed garage cars whose stored part came from a removed mod; they come
   out without it.
 - Fixed converted animations, most of them cutscenes, whose key times and

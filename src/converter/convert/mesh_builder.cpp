@@ -5,7 +5,7 @@
 #include "converter/json_writer.h"
 
 #include <algorithm>
-#include <set>
+#include <cstddef>
 
 namespace convert {
 
@@ -93,7 +93,8 @@ std::vector<gltf::Attribute> BuildAttributes(gltf::Document& document,
 }
 
 std::string MeshExtras(const SourceGeometry& geometry, const SourceAtomic& atomic,
-                       std::vector<std::string>& notes, const std::string& name) {
+                       const std::vector<int>& slots, std::vector<std::string>& notes,
+                       const std::string& name) {
     JsonWriter json(true);
     json.BeginObject();
     json.BeginObjectField("gtasa");
@@ -112,48 +113,64 @@ std::string MeshExtras(const SourceGeometry& geometry, const SourceAtomic& atomi
                             " has no mesh.pipeline value; dropped");
         }
     }
+    if (!std::is_sorted(slots.begin(), slots.end())) {
+        json.BeginArrayField("materialSlots");
+        for (const int slot : slots) {
+            json.Int(slot);
+        }
+        json.EndArray();
+    }
     json.EndObject();
     json.EndObject();
     // Everything at its default: no extras at all.
     return json.Text() == R"({"gtasa":{}})" ? std::string() : json.Text();
 }
 
-template <typename T>
-void CopyElement(std::vector<T>& values, size_t index) {
-    if (index < values.size()) {
-        values.push_back(values[index]);
+// One primitive per engine mesh, in the order the engine draws them, with
+// the indices as the Bin Mesh PLG holds them: strips stay strips. A geometry
+// without meshes (none in the game) gets one list per material.
+struct PlannedPrimitive {
+    size_t material = 0;
+    bool strip = false;
+    std::vector<uint32_t> indices;
+};
+
+std::vector<PlannedPrimitive> PlanPrimitives(const SourceGeometry& geometry) {
+    std::vector<PlannedPrimitive> primitives;
+    for (const SourceMesh& mesh : geometry.meshes) {
+        primitives.push_back(
+            {mesh.material, geometry.stripMeshes, {mesh.indices.begin(), mesh.indices.end()}});
     }
+    if (!geometry.meshes.empty()) {
+        return primitives;
+    }
+    for (size_t slot = 0; slot < geometry.materials.size(); ++slot) {
+        PlannedPrimitive primitive{slot, false, {}};
+        for (const SourceTriangle& triangle : geometry.triangles) {
+            if (triangle.material == slot) {
+                primitive.indices.insert(primitive.indices.end(), triangle.vertices.begin(),
+                                         triangle.vertices.end());
+            }
+        }
+        primitives.push_back(std::move(primitive));
+    }
+    return primitives;
 }
 
-// Blender keeps one face per set of vertices, so the second triangle of a
-// double-sided pair that shares its vertices would be lost on import. Such
-// triangles get their own copies of the vertices; the copies are identical,
-// so a welding loader still builds the vanilla geometry.
-SourceGeometry SplitRepeatedTriangles(const SourceGeometry& source, size_t& copies) {
-    SourceGeometry geometry = source;
-    std::set<std::array<uint16_t, 3>> seen;
-    for (SourceTriangle& triangle : geometry.triangles) {
-        std::array<uint16_t, 3> corners = triangle.vertices;
-        std::sort(corners.begin(), corners.end());
-        if (seen.insert(corners).second) {
-            continue;
+// Each kept primitive's material list position: the rank of its slot among
+// the slots kept, so materials without triangles leave no gap.
+std::vector<int> MaterialSlots(const std::vector<PlannedPrimitive>& primitives) {
+    std::vector<int> slots;
+    for (size_t p = 0; p < primitives.size(); ++p) {
+        int rank = 0;
+        for (size_t other = 0; other < primitives.size(); ++other) {
+            const size_t a = primitives[other].material;
+            const size_t b = primitives[p].material;
+            rank += a < b || (a == b && other < p) ? 1 : 0;
         }
-        for (uint16_t& vertex : triangle.vertices) {
-            const size_t index = vertex;
-            vertex = static_cast<uint16_t>(geometry.positions.size());
-            CopyElement(geometry.positions, index);
-            CopyElement(geometry.normals, index);
-            CopyElement(geometry.prelight, index);
-            for (std::vector<formats::Vec2>& uvs : geometry.texCoords) {
-                CopyElement(uvs, index);
-            }
-            CopyElement(geometry.night.colours, index);
-            CopyElement(geometry.skin.indices, index);
-            CopyElement(geometry.skin.weights, index);
-            ++copies;
-        }
+        slots.push_back(rank);
     }
-    return geometry;
+    return slots;
 }
 
 }
@@ -189,36 +206,37 @@ bool BuildGeometryMesh(gltf::Document& document, MaterialBuilder& materials,
             }
         }
     }
-    size_t copies = 0;
-    const SourceGeometry geometry = SplitRepeatedTriangles(source, copies);
-    if (copies > 0) {
-        notes.push_back("mesh " + name + ": " + std::to_string(copies / 3) +
-                        " triangles repeat the vertices of another; their vertices are copied");
+    for (const SourceMesh& part : source.meshes) {
+        for (uint16_t vertex : part.indices) {
+            if (vertex >= source.positions.size()) {
+                error = "mesh " + name + " has an index " + std::to_string(vertex) + " of " +
+                        std::to_string(source.positions.size()) + " vertices";
+                return false;
+            }
+        }
     }
-    if (geometry.positions.size() > 0xFFFF) {
-        error = "mesh " + name + " has more than 65535 vertices after copying";
-        return false;
-    }
+    const SourceGeometry& geometry = source;
     gltf::Mesh result;
     result.name = name;
     const std::vector<gltf::Attribute> attributes = BuildAttributes(document, geometry);
-    for (size_t slot = 0; slot < geometry.materials.size(); ++slot) {
-        std::vector<uint32_t> indices;
-        for (const SourceTriangle& triangle : geometry.triangles) {
-            if (triangle.material == slot) {
-                indices.insert(indices.end(), triangle.vertices.begin(), triangle.vertices.end());
-            }
-        }
-        if (indices.empty()) {
-            notes.push_back("mesh " + name + ": material " + std::to_string(slot) +
-                            " has no triangles; dropped");
+    std::vector<PlannedPrimitive> planned = PlanPrimitives(geometry);
+    for (size_t i = 0; i < planned.size();) {
+        if (planned[i].indices.size() >= 3) {
+            ++i;
             continue;
         }
+        notes.push_back("mesh " + name + ": material " + std::to_string(planned[i].material) +
+                        " has no triangles; dropped");
+        planned.erase(planned.begin() + static_cast<ptrdiff_t>(i));
+    }
+    for (const PlannedPrimitive& part : planned) {
         gltf::Primitive primitive;
         primitive.attributes = attributes;
-        primitive.indices = document.AddIndexAccessor(indices, geometry.positions.size());
-        const std::string where = "mesh " + name + " material " + std::to_string(slot);
-        if (!materials.MaterialFor(geometry.materials[slot], where, primitive.material, error)) {
+        primitive.strip = part.strip;
+        primitive.indices = document.AddIndexAccessor(part.indices, geometry.positions.size());
+        const std::string where = "mesh " + name + " material " + std::to_string(part.material);
+        if (!materials.MaterialFor(geometry.materials[part.material], where, primitive.material,
+                                   error)) {
             return false;
         }
         result.primitives.push_back(primitive);
@@ -227,7 +245,7 @@ bool BuildGeometryMesh(gltf::Document& document, MaterialBuilder& materials,
         error = "mesh " + name + " has no triangles";
         return false;
     }
-    result.extras = MeshExtras(geometry, atomic, notes, name);
+    result.extras = MeshExtras(geometry, atomic, MaterialSlots(planned), notes, name);
     document.meshes.push_back(result);
     mesh = static_cast<int>(document.meshes.size() - 1);
     return true;

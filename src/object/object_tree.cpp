@@ -2,6 +2,8 @@
 
 #include "core/log.h"
 
+#include <algorithm>
+
 namespace object {
 namespace {
 
@@ -28,7 +30,7 @@ public:
     // False, with the reason, when a frame name does not fit the engine's
     // name field (format.md 5.4).
     bool Walk(const cgltf_node* root, std::string& error) {
-        toRoot_ = model::InverseAffine(document_.World(root));
+        root_ = root;
         Visit(root, true, 0, -1);
         error = error_;
         return error_.empty();
@@ -36,7 +38,7 @@ public:
 
 private:
     model::Mat4 World(const cgltf_node* node) const {
-        return model::GltfToGta(model::Multiply(toRoot_, document_.World(node)));
+        return document_.Relative(root_, node);
     }
 
     bool IsData(const cgltf_node* node, const model::NodeExtras& extras, int owner) {
@@ -112,7 +114,7 @@ private:
     ModelKind kind_;
     const std::string& modelName_;
     ObjectTree& tree_;
-    model::Mat4 toRoot_ = model::Identity();
+    const cgltf_node* root_ = nullptr;
     std::string error_;
 };
 
@@ -140,10 +142,21 @@ bool BuildObjectTree(const model::GltfDocument& document, ModelKind kind,
         error = "the root node has no formatVersion 1";
         return false;
     }
-    return Walker(document, kind, modelName, tree).Walk(root, error);
+    if (!Walker(document, kind, modelName, tree).Walk(root, error)) {
+        return false;
+    }
+    // Atomics go into the clump in the order of their mesh nodes in the nodes
+    // array (format.md 5.3).
+    std::stable_sort(tree.meshes.begin(), tree.meshes.end(),
+                     [&](const MeshNode& a, const MeshNode& b) {
+                         return cgltf_node_index(&document.data(), a.node) <
+                                cgltf_node_index(&document.data(), b.node);
+                     });
+    return true;
 }
 
-std::vector<model::Mat4> PlanClumpFrames(const ObjectTree& tree, bool animated,
+std::vector<model::Mat4> PlanClumpFrames(const model::GltfDocument& document,
+                                         const ObjectTree& tree, bool animated,
                                          std::vector<model::FrameSpec>& frames,
                                          std::vector<model::RigidNode>& rigid) {
     std::vector<model::Mat4> worlds;
@@ -154,11 +167,11 @@ std::vector<model::Mat4> PlanClumpFrames(const ObjectTree& tree, bool animated,
                                                  model::RigidReason::kAnimatedObject, rigid)
                              : frame.world;
         }
+        const size_t parent = static_cast<size_t>(frame.parent);
         const model::Mat4 local =
-            frame.parent < 0
-                ? model::Identity()
-                : model::Multiply(model::InverseAffine(worlds[static_cast<size_t>(frame.parent)]),
-                                  world);
+            frame.parent < 0 ? model::Identity()
+                             : document.Between(tree.frames.front().node, tree.frames[parent].node,
+                                                worlds[parent], frame.node, world);
         frames.push_back({frame.name, frame.parent, local});
         worlds.push_back(world);
     }

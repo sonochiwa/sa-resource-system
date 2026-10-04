@@ -1,6 +1,11 @@
 #include "converter/validate/extras_checks.h"
 
+#include "model/extras.h"
+#include "model/uv_animations.h"
+
 #include <cstring>
+#include <string>
+#include <vector>
 
 namespace validate {
 namespace {
@@ -72,6 +77,46 @@ void CheckRoadsign(const GlbCheck& glb, const core::JsonValue* gtasa, const std:
     }
 }
 
+// A material plays one UV animation per slot, as the UV Animation PLG stores
+// one name per slot; the loader keeps the first animation of a slot.
+void CheckUvAnimationSlots(const GlbCheck& glb, const core::JsonValue* gtasa,
+                           const std::string& subject) {
+    const core::JsonValue* animations =
+        gtasa && gtasa->IsObject() ? gtasa->Find("uvAnimations") : nullptr;
+    std::vector<std::string> taken(model::kUvAnimationSlots);
+    for (size_t i = 0; animations && i < animations->Items().size(); ++i) {
+        const core::JsonValue& animation = animations->Items()[i];
+        const double slot = animation.NumberOr("slot", static_cast<double>(i));
+        if (slot < 0.0 || slot >= static_cast<double>(model::kUvAnimationSlots)) {
+            continue;
+        }
+        std::string& owner = taken[static_cast<size_t>(slot)];
+        const std::string name = animation.StringOr("name", ("#" + std::to_string(i)).c_str());
+        if (!owner.empty()) {
+            glb.Out().Error(subject,
+                            "UV animations " + owner + " and " + name + " share slot " +
+                                std::to_string(static_cast<int>(slot)) +
+                                "; a slot plays one animation and the loader keeps " + owner,
+                            "give each UV animation of the material its own slot");
+        }
+        owner = owner.empty() ? name : owner;
+    }
+}
+
+// materialSlots gives each primitive its own material list position.
+void CheckMaterialSlots(const GlbCheck& glb, const cgltf_mesh& mesh) {
+    const model::MeshExtras extras = model::ParseMeshExtras(mesh.extras.data);
+    if (!extras.materialSlots.empty() &&
+        !model::IsSlotPermutation(extras.materialSlots, mesh.primitives_count)) {
+        glb.Out().Error(glb.Mesh(&mesh),
+                        "materialSlots does not give each of the " +
+                            std::to_string(mesh.primitives_count) +
+                            " primitives its own position; the loader rejects the mesh",
+                        "list each position from 0 once, one per primitive, or remove "
+                        "materialSlots");
+    }
+}
+
 // Extras on these objects never reach the loader: Blender drops them.
 void WarnUnread(const GlbCheck& glb, const char* extras, const std::string& subject) {
     const core::JsonValue value = Parse(extras);
@@ -113,10 +158,13 @@ void CheckExtras(const GlbCheck& glb) {
     for (cgltf_size i = 0; i < data.meshes_count; ++i) {
         const core::JsonValue extras = Parse(data.meshes[i].extras.data);
         CheckObject(glb, GtasaOf(extras), "#/$defs/mesh", glb.Mesh(&data.meshes[i]));
+        CheckMaterialSlots(glb, data.meshes[i]);
     }
     for (cgltf_size i = 0; i < data.materials_count; ++i) {
         CheckObject(glb, glb.MaterialGtasa(&data.materials[i]), "#/$defs/material",
                     glb.Material(&data.materials[i]));
+        CheckUvAnimationSlots(glb, glb.MaterialGtasa(&data.materials[i]),
+                              glb.Material(&data.materials[i]));
     }
     for (cgltf_size i = 0; i < data.scenes_count; ++i) {
         const core::JsonValue extras = Parse(data.scenes[i].extras.data);

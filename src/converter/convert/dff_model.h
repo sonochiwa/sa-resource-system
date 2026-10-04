@@ -59,6 +59,13 @@ struct SourceTriangle {
     uint16_t material = 0;
 };
 
+// One mesh of the Bin Mesh PLG, the order the engine draws: its material
+// slot (the first slot holding the mesh's material) and its indices.
+struct SourceMesh {
+    uint16_t material = 0;
+    std::vector<uint16_t> indices;
+};
+
 struct SourceGeometry {
     // The Geometry struct's format word: flags, texture coordinate set count.
     uint32_t format = 0;
@@ -70,6 +77,9 @@ struct SourceGeometry {
     // Every UV set the geometry stores (rpMAXTEXCOORDS 8).
     std::array<std::vector<formats::Vec2>, 8> texCoords;
     std::vector<SourceTriangle> triangles;
+    // The Bin Mesh PLG: triangle strips or lists.
+    bool stripMeshes = false;
+    std::vector<SourceMesh> meshes;
     std::vector<SourceMaterial> materials;
     formats::NightVertexColours night;
     std::vector<formats::Effect2d> effects;
@@ -107,6 +117,10 @@ constexpr uint32_t kGeometryModulate = 0x40;
 
 bool LoadSourceModel(LibrwSession& session, std::vector<uint8_t>& bytes, SourceModel& model,
                      std::string& error);
+
+// The triangles the engine draws: those of the meshes in order, strips
+// without their degenerate joints; the triangle list when there are none.
+std::vector<SourceTriangle> DrawnTriangles(const SourceGeometry& geometry);
 
 // Notes the clump's lights, which the conversion drops: a light acts only in
 // a world, and gta_sa.exe adds a clump to a world and walks its lights only

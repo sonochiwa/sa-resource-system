@@ -33,12 +33,18 @@ void PlaceTagLayer(model::MeshData& mesh) {
             continue;
         }
         std::swap(mesh.materials[i], mesh.materials[kTagLayerIndex]);
-        for (model::Triangle& triangle : mesh.triangles) {
-            if (triangle.material == i) {
-                triangle.material = kTagLayerIndex;
-            } else if (triangle.material == kTagLayerIndex) {
-                triangle.material = static_cast<uint32_t>(i);
+        const auto swapped = [i](uint32_t& material) {
+            if (material == i) {
+                material = kTagLayerIndex;
+            } else if (material == kTagLayerIndex) {
+                material = static_cast<uint32_t>(i);
             }
+        };
+        for (model::Triangle& triangle : mesh.triangles) {
+            swapped(triangle.material);
+        }
+        for (model::MeshPart& part : mesh.parts) {
+            swapped(part.material);
         }
         return;
     }
@@ -58,7 +64,6 @@ bool PlanObjectGeometry(const model::GltfDocument& document, const std::vector<M
             return false;
         }
     }
-    model::WeldVertices(mesh);
     PlaceTagLayer(mesh);
     for (size_t i = 0; i < mesh.materials.size(); ++i) {
         geometry.materials.push_back(model::DescribeMaterial(document, mesh.materials[i]));

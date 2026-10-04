@@ -48,6 +48,9 @@ void ReadVehicleCollision(void* modelInfo, const void* data, uint32_t length);
 void ReadReflectionPlugin(RpMaterial* material, const void* data, uint32_t length);
 void ReadSpecularPlugin(RpMaterial* material, const void* data, uint32_t length);
 void ReadNightColourPlugin(RpGeometry* geometry, const void* data, uint32_t length);
+// Builds geometry->mesh from Bin Mesh PLG data as the DFF reader does; the
+// geometry must have no mesh header yet (RpGeometryLock with the polygons).
+void ReadBinMeshPlugin(RpGeometry* geometry, const void* data, uint32_t length);
 void Read2dEffectPlugin(RpGeometry* geometry, const void* data, uint32_t length);
 uint32_t Geometry2dfxCount(const RpGeometry* geometry);
 

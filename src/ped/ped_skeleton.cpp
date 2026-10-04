@@ -124,18 +124,13 @@ std::vector<size_t> CreationOrder(const Joints& joints) {
 // The hierarchy sits on the frame of its first node.
 void AddFrames(const model::GltfDocument& document, const Joints& joints,
                const std::vector<HAnimNode>& hierarchy, SkeletonPlan& plan) {
-    const model::Mat4 toRoot = model::InverseAffine(document.World(joints.root));
-    const auto relative = [&](int bone) {
-        return bone < 0 ? model::Identity()
-                        : model::Multiply(toRoot,
-                                          document.World(joints.nodes[static_cast<size_t>(bone)]));
-    };
     std::array<int, kStockBoneCount> frameOfBone{};
     plan.frames.push_back(model::FrameSpec{"", -1, model::Identity()});
     for (const size_t bone : CreationOrder(joints)) {
         const int parent = joints.parents[bone];
-        const model::Mat4 local = model::GltfToGta(model::Multiply(
-            model::InverseAffine(relative(parent)), relative(static_cast<int>(bone))));
+        const model::Mat4 local = document.Relative(
+            parent < 0 ? joints.root : joints.nodes[static_cast<size_t>(parent)],
+            joints.nodes[bone]);
         model::FrameSpec frame{
             kStockBones[bone].name, parent < 0 ? 0 : frameOfBone[static_cast<size_t>(parent)],
             model::RigidFrame(joints.nodes[bone], local, model::RigidReason::kJoint, plan.rigid)};

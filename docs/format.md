@@ -246,6 +246,13 @@ car handling key.
   scale, as it does with the DFF.
 - RenderWare marks a frame matrix orthonormal only when it is, as it does
   when it reads a DFF.
+- Transforms are taken as stored. A frame whose parent frame is its node's
+  parent gets the node's local transform bit for bit (the axis change only
+  moves and negates elements), and a mesh on its own frame keeps its
+  vertices bit for bit; transforms between nodes further apart are the
+  products of the local transforms between them. The converter writes every
+  node of a model file as a `matrix`, which glTF allows on nodes no animation
+  of the file targets, so vanilla frame matrices come back exactly.
 
 ### 5.3 Root and hierarchy
 
@@ -285,6 +292,14 @@ car handling key.
   says so; no vanilla model has one).
 - `state` and `lod` are inherited: a node without them takes the value of
   its nearest ancestor that sets them, up to the nearest role node.
+- Frames are created depth first in child order. RwFrameAddChild puts each
+  frame first among its siblings, as the DFF reader does with its frame
+  list, so the frames of a parent keep the order its node lists them in.
+- Atomics are added to the clump in the order of their mesh nodes in the
+  glTF `nodes` array, the order RpClumpRender and RpClumpForAllAtomics
+  follow; the converter writes the mesh nodes in the DFF's atomic order.
+  Atomic models (objects, timed objects, upgrade parts) merge their mesh
+  nodes into one geometry in the same order.
 
 ### 5.4 Names
 
@@ -323,11 +338,27 @@ are named by rules the engine reads:
 | `_VERTEX_ID` | Clothing only: the vanilla vertex index (8.2). |
 | Morph targets | Ignored (warning). |
 
-- One mesh is one engine geometry, at most 65535 vertices; its primitives are
-  the material split. Triangles, strips or fans only.
-- Blender keeps only one face per set of vertices: a double-sided face pair
-  that shares its vertices loses one face on import. Converted content gives
-  such faces their own vertices; keep them when editing.
+- One mesh is one engine geometry, at most 65535 vertices: one vertex per
+  glTF vertex, as stored, equal ones included; primitives that read the same
+  accessors share their vertices. Triangles, strips or fans only.
+- Each primitive is one engine mesh (RpMesh) with its material, in primitive
+  order, which is the order the engine draws them in; its indices are kept
+  as stored. When every primitive of the mesh is a `TRIANGLE_STRIP`, the
+  geometry is a triangle strip geometry and its meshes are the strips, as a
+  DFF's Bin Mesh PLG holds them, degenerate joints included. Otherwise every
+  mesh is a triangle list: a strip becomes the list of its triangles in
+  strip order with glTF's corner order and without its degenerate joints, a
+  fan the list of its triangles. The converter writes the DFF's meshes as
+  they are, so the engine draws the same triangles in the same order.
+- The geometry's triangle list (RpGeometry triangles, which no game code
+  reads; the pipelines draw the meshes) is the triangles of the meshes in
+  order. A DFF's own list may hold degenerate triangles or another order.
+- The material list holds one material per primitive, in primitive order,
+  or in the order `materialSlots` gives (6.2); a converted mesh whose DFF
+  draws its materials in another order than it lists them sets it.
+- A double-sided face pair that shares its vertices is two triangles on the
+  same vertices. Blender keeps only one face per set of vertices, so the
+  add-on's import gives the second face copies of the vertices (15.3).
 
 ### 5.6 Materials
 
@@ -438,6 +469,7 @@ keys are ignored with a warning. Keys starting with `gltf2_` are Blender's.
 | `normals` | true | false: drop `NORMAL` (prelit-only geometry). |
 | `lit` | true | false: dynamic lights do not light the geometry. |
 | `pipeline` | `default` | `building`, `buildingDayNight` or `vehicle` render pipeline; `default` lets the game decide as for a model without pipeline data (vehicles: vehicle pipeline; other models: the plain pipeline, lit like dynamic objects). Peds and clothes ignore it. |
+| `materialSlots` | primitive order | The material list position of each primitive's material, one entry per primitive, each position once (5.5); anything else rejects the mesh. |
 
 ### 6.3 Joints
 
@@ -493,7 +525,7 @@ The loader rejects values the engine cannot run, and validate reports them:
 | `specular` | `{factor, texture}` | Vehicle specular highlight, as stored: a factor of 0 or no texture included. |
 | `dualTexture` | `{texture, sourceBlend, destinationBlend}` | MatFX dual texture: a second texture drawn with UV set 1, RW blend functions as numbers. |
 | `bumpMap` | `{coefficient, texture, bumpedTexture}` | MatFX bump map; with `envMap` the MatFX bump environment map. |
-| `uvAnimations` | up to 8 `{name, slot, duration, keys[{time, uv[6]}]}` | UV animations of the material; `slot` (0-7) is the plugin slot, default the position. |
+| `uvAnimations` | up to 8 `{name, slot, duration, keys[{time, uv[6]}]}` | UV animations of the material; `slot` (0-7) is the plugin slot, default the position. A slot plays one animation, as the UV Animation PLG names one per slot: a second entry for a slot is an error, and the loader keeps the first. An entry without `keys` is a name only, as a DFF that names an animation its dictionary does not hold: the engine's reader then makes a placeholder of that name with two identity keys over one second (0x7CBE00), and the loader asks it for the same. |
 | `textureHints` | per slot `{compression, rasterFormat, mipmaps, filterMode, addressU, addressV}` | Runtime texture format and sampling (13.2); slots `baseColor`, `envMap`, `specular`, `dualTexture`, `bumpMap`, `bumpedTexture`, `metallicRoughness`, `normal`, `occlusion`, `emissive`. |
 | `legacyColor` | `[r, g, b]` bytes | Informative: the colour a vanilla paint or lamp material stored. |
 | `breakableColor` | `[r, g, b]` floats | Breakable fragment colour as stored, when it is not a whole byte / 255. |
@@ -1453,7 +1485,9 @@ hidden. "Add GTA SA data" gives an object an empty `gtasa` to fill in.
 | --- | --- |
 | Adds an armature node above the scene | Nothing; the root is found by its role. |
 | Splits a mesh on a bone into a bone and a mesh object below it | Nothing; the mesh-only node below a joint is a mesh of the joint's frame (5.3). |
-| Drops a face that uses the same vertices as another face | Keep the separate vertices converted files have; Check Scene warns. |
+| Drops a face that uses the same vertices as another face | Nothing; the add-on's import gives such a face copies of the vertices, which the exported file keeps as vertices of their own. |
+| Writes strips and fans as triangle lists | Nothing; the engine draws the same triangles as lists (5.5). |
+| Writes the primitives of a mesh in material slot order | Keep `materialSlots` (6.2) in step when material slots change, or remove it. |
 | Swaps the corner UVs of faces lying on the same positions | Check such faces after a round trip. |
 | Stores 8-bit ("Byte Color") vertex colours | Use float "Color" attributes (5.7). |
 | Exports the active colour attribute as day colours | Keep the day colours active, not `_NIGHT_COLOR`. |

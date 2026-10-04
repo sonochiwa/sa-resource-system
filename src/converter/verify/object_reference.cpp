@@ -8,6 +8,7 @@
 #include "converter/verify/dff_state.h"
 #include "converter/verify/object_effect_keys.h"
 
+#include <algorithm>
 #include <cmath>
 #include <map>
 #include <set>
@@ -83,7 +84,7 @@ GeometryState DescribeGeometry(const convert::SourceGeometry& source,
         }
         geometry.vertices.push_back(vertex);
     }
-    for (const convert::SourceTriangle& triangle : source.triangles) {
+    for (const convert::SourceTriangle& triangle : convert::DrawnTriangles(source)) {
         geometry.triangles.push_back({triangle.vertices[0], triangle.vertices[1],
                                       triangle.vertices[2]});
         geometry.triangleMaterials.push_back(triangle.material);
@@ -177,6 +178,16 @@ void DescribeUvAnimations(const std::string& owner, const convert::SourceGeometr
     for (size_t m = 0; m < geometry.materials.size(); ++m) {
         const convert::SourceMaterial& material = geometry.materials[m];
         for (const formats::UvAnimSlot& reference : material.uvAnimations) {
+            const std::string prefix = owner + "/" + MaterialKey(described.materials[m]) +
+                                       ": slot " + std::to_string(reference.slot) + " ";
+            // A name the dictionary lacks gets the engine's placeholder.
+            if (std::none_of(dictionary.begin(), dictionary.end(),
+                             [&](const formats::UvAnimation& animation) {
+                                 return ToLowerAscii(animation.name) ==
+                                        ToLowerAscii(reference.name);
+                             })) {
+                lines.push_back(prefix + reference.name + " placeholder");
+            }
             for (const formats::UvAnimation& animation : dictionary) {
                 if (ToLowerAscii(animation.name) != ToLowerAscii(reference.name)) {
                     continue;

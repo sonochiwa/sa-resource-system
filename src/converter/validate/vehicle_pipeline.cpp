@@ -56,7 +56,6 @@ void CheckAtomics(const GlbCheck& glb, const vehicle::VehiclePlan& plan, bool qu
             }
             continue;
         }
-        model::WeldVertices(mesh);
         if (mesh.positions.empty() || mesh.triangles.empty()) {
             glb.Out().Error(glb.Node(first), "the mesh of frame " + frame +
                                                  " has no triangles; the loader rejects the "

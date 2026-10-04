@@ -5,6 +5,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 namespace model {
@@ -12,14 +13,21 @@ namespace model {
 // RpUVAnim slots of a material.
 constexpr size_t kUvAnimationSlots = 8;
 
-// The RtAnimAnimation stream of each slot; an empty stream leaves its slot
-// unset.
-using UvAnimationSlots = std::vector<std::vector<uint8_t>>;
+// The animation of one slot: the RtAnimAnimation stream, or for an entry
+// with a name and no keys (format.md 6.4) that name, which gets the engine's
+// placeholder as a DFF's name its dictionary lacks does. Both empty leave the
+// slot unset.
+struct UvAnimationSlot {
+    std::vector<uint8_t> stream;
+    std::string placeholder;
+};
+using UvAnimationSlots = std::vector<UvAnimationSlot>;
 
-// The uvAnimations of a glTF material (format.md 4.5) as the streams the
+// The uvAnimations of a glTF material (format.md 6.4) as the streams the
 // game's reader takes: each entry becomes an animation with parameter key
 // frames (the six stored values of each key, as vanilla dictionaries hold
-// them) for its slot, the stored one or else its position. The node count
+// them) for its slot, the stored one or else its position; a slot keeps its
+// first animation, as the plugin plays one per slot. The node count
 // is the number of opening keys at time 0; each later key follows the key
 // one node count earlier. Empty for a material without animations.
 UvAnimationSlots UvAnimationStreams(const cgltf_material* material);

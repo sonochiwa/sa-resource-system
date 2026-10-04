@@ -528,6 +528,25 @@ void TestFloatKeysCompression() {
           "compressed false in a library with floatKeys is reported" + result.Dump());
 }
 
+// A material list position past the primitives, two UV animations in a slot.
+void TestSlots() {
+    std::string json = std::string(R"({"asset":{"version":"2.0"},"scenes":[{"nodes":[0]}],)") +
+                       R"("nodes":[{"name":"model","children":[1],"extras":{"gtasa":)" + kRoot +
+                       R"(}},{"name":"board","mesh":0}],)" + kGlbTail + "}";
+    json.insert(json.find(R"("primitives")"), R"("extras":{"gtasa":{"materialSlots":[1]}},)");
+    json.insert(json.find(R"("name":"body")") + 13,
+                R"(,"extras":{"gtasa":{"uvAnimations":[{"name":"a","slot":2},)"
+                R"({"name":"b","slot":2}]}})");
+    const std::wstring mod = TemporaryDirectory(L"validate_slots");
+    WriteAsset(mod, "objects/board", R"({"formatVersion":1,"type":"object"})",
+               MakeGlb(json, Binary()));
+    Result result;
+    Run(mod, result);
+    Check(result.Has(Severity::kError, "materialSlots does not give each") &&
+              result.Has(Severity::kError, "share slot 2"),
+          "a position past the primitives and a slot given twice are errors" + result.Dump());
+}
+
 }  // namespace
 
 void RunValidateTests() {
@@ -546,6 +565,7 @@ void RunValidateTests() {
     TestObjectData();
     TestClumpBreakables();
     TestFloatKeysCompression();
+    TestSlots();
 }
 
 }  // namespace tests

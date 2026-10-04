@@ -139,19 +139,32 @@ void AppendSkin(const PrimitiveInputs& inputs, size_t base, MeshData& out) {
     }
 }
 
+// By value: an axis change of the identity holds negative zeros.
+bool IsIdentity(const Mat4& a) {
+    const Mat4 identity = Identity();
+    return std::equal(std::begin(a.m), std::end(a.m), std::begin(identity.m));
+}
+
+// Vertices of a mesh on its own frame keep their stored values bit for bit,
+// normals included; arithmetic with an identity matrix would still turn
+// -0 into +0. A bake moves positions, and normals by its inverse transpose,
+// made unit length again.
 void AppendVertices(const PrimitiveInputs& inputs, const Mat4& bake, size_t base, MeshData& out) {
+    const bool moved = !IsIdentity(bake);
     const Mat4 normalMatrix = NormalMatrix(bake);
     for (cgltf_size i = 0; i < inputs.position->count; ++i) {
         Vec3 position = {};
         cgltf_accessor_read_float(inputs.position, i, &position.x, 3);
-        out.positions.push_back(TransformPoint(bake, GltfToGta(position)));
+        const Vec3 gta = GltfToGta(position);
+        out.positions.push_back(moved ? TransformPoint(bake, gta) : gta);
     }
     if (inputs.normal) {
         PadTo(out.normals, base, Vec3{0.0f, 0.0f, 1.0f});
         for (cgltf_size i = 0; i < inputs.normal->count; ++i) {
             Vec3 normal = {};
             cgltf_accessor_read_float(inputs.normal, i, &normal.x, 3);
-            out.normals.push_back(TransformNormal(normalMatrix, GltfToGta(normal)));
+            const Vec3 gta = GltfToGta(normal);
+            out.normals.push_back(moved ? TransformNormal(normalMatrix, gta) : gta);
         }
     }
     if (inputs.uv0) {
@@ -188,51 +201,105 @@ uint32_t MaterialSlot(const cgltf_material* material, MeshData& out) {
     return static_cast<uint32_t>(out.materials.size() - 1);
 }
 
-// Converts list, strip and fan index sequences into triangles. A mirrored
-// bake transform turns the faces inside out, so their winding is reversed.
-void AppendTriangles(const cgltf_primitive& primitive, size_t base, size_t vertexCount,
-                     bool mirrored, uint32_t material, MeshData& out) {
-    std::vector<uint32_t> indices;
-    if (primitive.indices) {
-        indices.resize(primitive.indices->count);
-        for (cgltf_size i = 0; i < primitive.indices->count; ++i) {
-            indices[i] = static_cast<uint32_t>(cgltf_accessor_read_index(primitive.indices, i));
-        }
-    } else {
-        indices.resize(vertexCount);
-        for (size_t i = 0; i < vertexCount; ++i) {
-            indices[i] = static_cast<uint32_t>(i);
-        }
+// Attributes a later primitive lacks get their defaults up to the vertex count.
+void PadAttributes(MeshData& out) {
+    const size_t count = out.positions.size();
+    if (!out.normals.empty()) {
+        PadTo(out.normals, count, Vec3{0.0f, 0.0f, 1.0f});
     }
+    if (!out.uv0.empty()) {
+        PadTo(out.uv0, count * 2, 0.0f);
+    }
+    if (!out.uv1.empty()) {
+        PadTo(out.uv1, count * 2, 0.0f);
+    }
+    for (std::vector<float>& uvs : out.moreUvs) {
+        PadTo(uvs, count * 2, 0.0f);
+    }
+    if (!out.colors.empty()) {
+        PadTo(out.colors, count, kWhite);
+    }
+    if (!out.nightColors.empty()) {
+        PadTo(out.nightColors, count, kWhite);
+    }
+    if (!out.tangents.empty()) {
+        PadTo(out.tangents, count, kNoTangent);
+    }
+    if (!out.joints.empty()) {
+        PadTo(out.joints, count, kNoJoints);
+        PadTo(out.weights, count, kFirstJointOnly);
+    }
+}
 
-    auto emit = [&](uint32_t a, uint32_t b, uint32_t c) {
-        if (a >= vertexCount || b >= vertexCount || c >= vertexCount) {
-            return;
-        }
-        if (mirrored) {
-            std::swap(b, c);
-        }
-        const uint32_t offset = static_cast<uint32_t>(base);
-        out.triangles.push_back({{a + offset, b + offset, c + offset}, material});
+// Moves the materials of the mesh's primitives, appended from `first` in
+// primitive order, to the material list positions materialSlots gives them;
+// the primitives keep their order.
+void PlaceMaterials(const std::vector<int>& slots, size_t first, size_t firstPart,
+                    size_t firstTriangle, MeshData& out) {
+    std::vector<const cgltf_material*> placed(slots.size());
+    for (size_t p = 0; p < slots.size(); ++p) {
+        placed[static_cast<size_t>(slots[p])] = out.materials[first + p];
+    }
+    std::copy(placed.begin(), placed.end(), out.materials.begin() + first);
+    const auto moved = [&](uint32_t material) {
+        return static_cast<uint32_t>(first + slots[material - first]);
     };
+    for (size_t i = firstPart; i < out.parts.size(); ++i) {
+        out.parts[i].material = moved(out.parts[i].material);
+    }
+    for (size_t i = firstTriangle; i < out.triangles.size(); ++i) {
+        out.triangles[i].material = moved(out.triangles[i].material);
+    }
+}
 
+void AppendList(const std::vector<Triangle>& triangles, std::vector<uint32_t>& indices) {
+    for (const Triangle& triangle : triangles) {
+        indices.insert(indices.end(), std::begin(triangle.vertices), std::end(triangle.vertices));
+    }
+}
+
+// The primitive becomes one engine mesh with its indices as stored: a list
+// stays a list and a strip a strip, as the engine draws them (format.md 5.5);
+// a fan becomes the list of its triangles. A mirrored bake turns the faces
+// inside out, so their winding is reversed, which leaves a strip a list.
+bool AppendPart(const cgltf_primitive& primitive, size_t base, size_t vertexCount, bool mirrored,
+                uint32_t material, MeshData& out, std::string& error) {
+    std::vector<uint32_t> indices(primitive.indices ? primitive.indices->count : vertexCount);
+    for (size_t i = 0; i < indices.size(); ++i) {
+        indices[i] = primitive.indices
+                         ? static_cast<uint32_t>(cgltf_accessor_read_index(primitive.indices, i))
+                         : static_cast<uint32_t>(i);
+        if (indices[i] >= vertexCount) {
+            error = "an index past the vertices of its primitive";
+            return false;
+        }
+        indices[i] += static_cast<uint32_t>(base);
+    }
+    MeshPart part;
+    part.material = material;
     if (primitive.type == cgltf_primitive_type_triangles) {
-        for (size_t i = 0; i + 2 < indices.size(); i += 3) {
-            emit(indices[i], indices[i + 1], indices[i + 2]);
-        }
+        part.indices.assign(indices.begin(), indices.begin() + indices.size() / 3 * 3);
     } else if (primitive.type == cgltf_primitive_type_triangle_strip) {
-        for (size_t i = 0; i + 2 < indices.size(); ++i) {
-            if (i % 2 == 0) {
-                emit(indices[i], indices[i + 1], indices[i + 2]);
-            } else {
-                emit(indices[i + 1], indices[i], indices[i + 2]);
-            }
-        }
+        part.strip = true;
+        part.indices = std::move(indices);
     } else {
         for (size_t i = 1; i + 1 < indices.size(); ++i) {
-            emit(indices[0], indices[i], indices[i + 1]);
+            part.indices.insert(part.indices.end(), {indices[0], indices[i], indices[i + 1]});
         }
     }
+    if (mirrored) {
+        std::vector<Triangle> triangles = PartTriangles(part);
+        for (Triangle& triangle : triangles) {
+            std::swap(triangle.vertices[1], triangle.vertices[2]);
+        }
+        part.strip = false;
+        part.indices.clear();
+        AppendList(triangles, part.indices);
+    }
+    const std::vector<Triangle> triangles = PartTriangles(part);
+    out.triangles.insert(out.triangles.end(), triangles.begin(), triangles.end());
+    out.parts.push_back(std::move(part));
+    return true;
 }
 
 }  // namespace
@@ -243,6 +310,15 @@ bool AppendMesh(const GltfDocument& document, const cgltf_mesh* mesh, const Mat4
     out.normalsWanted = out.normalsWanted && extras.normals;
     out.lit = out.lit && extras.lit;
     const bool mirrored = Determinant3(bake) < 0.0f;
+    if (!extras.materialSlots.empty() &&
+        !IsSlotPermutation(extras.materialSlots, mesh->primitives_count)) {
+        error = "mesh " + std::string(mesh->name ? mesh->name : "") +
+                ": materialSlots does not give each primitive its own slot";
+        return false;
+    }
+    const size_t firstMaterial = out.materials.size();
+    const size_t firstPart = out.parts.size();
+    const size_t firstTriangle = out.triangles.size();
     // Primitives that read the same accessors share one copy of the vertices.
     std::map<std::vector<const cgltf_accessor*>, size_t> shared;
 
@@ -279,105 +355,64 @@ bool AppendMesh(const GltfDocument& document, const cgltf_mesh* mesh, const Mat4
             shared.emplace(key, base);
             AppendVertices(inputs, bake, base, out);
         }
-        AppendTriangles(primitive, base, inputs.position->count, mirrored,
-                        MaterialSlot(primitive.material, out), out);
+        if (!AppendPart(primitive, base, inputs.position->count, mirrored,
+                        MaterialSlot(primitive.material, out), out, error)) {
+            error = "mesh " + std::string(mesh->name ? mesh->name : "") + ": " + error;
+            return false;
+        }
+    }
+    if (!extras.materialSlots.empty()) {
+        PlaceMaterials(extras.materialSlots, firstMaterial, firstPart, firstTriangle, out);
     }
 
-    const size_t count = out.positions.size();
-    if (!out.normals.empty()) {
-        PadTo(out.normals, count, Vec3{0.0f, 0.0f, 1.0f});
-    }
-    if (!out.uv0.empty()) {
-        PadTo(out.uv0, count * 2, 0.0f);
-    }
-    if (!out.uv1.empty()) {
-        PadTo(out.uv1, count * 2, 0.0f);
-    }
-    for (std::vector<float>& uvs : out.moreUvs) {
-        PadTo(uvs, count * 2, 0.0f);
-    }
-    if (!out.colors.empty()) {
-        PadTo(out.colors, count, kWhite);
-    }
-    if (!out.nightColors.empty()) {
-        PadTo(out.nightColors, count, kWhite);
-    }
-    if (!out.tangents.empty()) {
-        PadTo(out.tangents, count, kNoTangent);
-    }
-    if (!out.joints.empty()) {
-        PadTo(out.joints, count, kNoJoints);
-        PadTo(out.weights, count, kFirstJointOnly);
-    }
+    PadAttributes(out);
     return true;
 }
 
-namespace {
-
-template <typename T>
-void AppendBytes(std::string& key, const std::vector<T>& values, size_t index, size_t width) {
-    if (!values.empty()) {
-        key.append(reinterpret_cast<const char*>(&values[index * width]), sizeof(T) * width);
+std::vector<Triangle> PartTriangles(const MeshPart& part) {
+    std::vector<Triangle> triangles;
+    const std::vector<uint32_t>& v = part.indices;
+    if (!part.strip) {
+        for (size_t i = 0; i + 2 < v.size(); i += 3) {
+            triangles.push_back({{v[i], v[i + 1], v[i + 2]}, part.material});
+        }
+        return triangles;
     }
+    for (size_t i = 0; i + 2 < v.size(); ++i) {
+        if (v[i] == v[i + 1] || v[i + 1] == v[i + 2] || v[i] == v[i + 2]) {
+            continue;
+        }
+        const size_t odd = i % 2;
+        triangles.push_back({{v[i], v[i + 1 + odd], v[i + 2 - odd]}, part.material});
+    }
+    return triangles;
 }
 
-template <typename T>
-void Compact(std::vector<T>& values, const std::vector<uint32_t>& kept, size_t width) {
-    if (values.empty()) {
-        return;
+std::vector<Triangle> TrianglesOfParts(const std::vector<MeshPart>& parts) {
+    std::vector<Triangle> triangles;
+    for (const MeshPart& part : parts) {
+        const std::vector<Triangle> more = PartTriangles(part);
+        triangles.insert(triangles.end(), more.begin(), more.end());
     }
-    std::vector<T> result;
-    result.reserve(kept.size() * width);
-    for (const uint32_t index : kept) {
-        result.insert(result.end(), values.begin() + index * width,
-                      values.begin() + (index + 1) * width);
-    }
-    values.swap(result);
+    return triangles;
 }
 
-}  // namespace
-
-void WeldVertices(MeshData& mesh) {
-    std::map<std::string, uint32_t> seen;
-    std::vector<uint32_t> remap(mesh.positions.size());
-    std::vector<uint32_t> kept;
-    for (size_t i = 0; i < mesh.positions.size(); ++i) {
-        std::string key;
-        AppendBytes(key, mesh.positions, i, 1);
-        AppendBytes(key, mesh.normals, i, 1);
-        AppendBytes(key, mesh.uv0, i, 2);
-        AppendBytes(key, mesh.uv1, i, 2);
-        for (const std::vector<float>& uvs : mesh.moreUvs) {
-            AppendBytes(key, uvs, i, 2);
+MeshHeaderPlan PlanMeshHeader(const MeshData& mesh) {
+    MeshHeaderPlan plan;
+    plan.strips = !mesh.parts.empty() &&
+                  std::all_of(mesh.parts.begin(), mesh.parts.end(),
+                              [](const MeshPart& part) { return part.strip; });
+    for (const MeshPart& part : mesh.parts) {
+        if (plan.strips || !part.strip) {
+            plan.meshes.push_back(part);
+            continue;
         }
-        AppendBytes(key, mesh.colors, i, 1);
-        AppendBytes(key, mesh.nightColors, i, 1);
-        AppendBytes(key, mesh.tangents, i, 1);
-        AppendBytes(key, mesh.joints, i, 1);
-        AppendBytes(key, mesh.weights, i, 1);
-        const auto inserted = seen.emplace(key, static_cast<uint32_t>(kept.size()));
-        if (inserted.second) {
-            kept.push_back(static_cast<uint32_t>(i));
-        }
-        remap[i] = inserted.first->second;
+        MeshPart list;
+        list.material = part.material;
+        AppendList(PartTriangles(part), list.indices);
+        plan.meshes.push_back(std::move(list));
     }
-    for (Triangle& triangle : mesh.triangles) {
-        for (uint32_t& vertex : triangle.vertices) {
-            vertex = remap[vertex];
-        }
-    }
-    Compact(mesh.positions, kept, 1);
-    Compact(mesh.normals, kept, 1);
-    Compact(mesh.uv0, kept, 2);
-    Compact(mesh.uv1, kept, 2);
-    for (std::vector<float>& uvs : mesh.moreUvs) {
-        Compact(uvs, kept, 2);
-    }
-    Compact(mesh.colors, kept, 1);
-    Compact(mesh.nightColors, kept, 1);
-    Compact(mesh.tangents, kept, 1);
-    Compact(mesh.joints, kept, 1);
-    Compact(mesh.weights, kept, 1);
+    return plan;
 }
 
 }  // namespace model

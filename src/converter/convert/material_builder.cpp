@@ -281,15 +281,19 @@ void MaterialBuilder::WriteUvAnimations(JsonWriter& json, const SourceMaterial& 
                 break;
             }
         }
-        if (animation == nullptr) {
-            notes.push_back(where + ": UV animation " + slot.name +
-                            " is not in the dictionary; dropped");
-            continue;
-        }
         json.BeginObject();
-        json.StringField("name", animation->name);
+        json.StringField("name", animation != nullptr ? animation->name : slot.name);
         if (slot.slot != written++) {
             json.UIntField("slot", slot.slot);
+        }
+        // The engine plays its placeholder for a name the dictionary lacks
+        // (format.md 6.4); the entry keeps the name only.
+        if (animation == nullptr) {
+            notes.push_back(where + ": UV animation " + slot.name +
+                            " is not in the dictionary; the engine plays an identity "
+                            "placeholder, kept as the name without keys");
+            json.EndObject();
+            continue;
         }
         json.FloatField("duration", animation->duration);
         json.BeginArrayField("keys");

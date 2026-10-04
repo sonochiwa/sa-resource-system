@@ -80,7 +80,6 @@ private:
     std::vector<core::JsonValue> materialExtras_;
     std::vector<bool> inModel_;
     const cgltf_node* root_ = nullptr;
-    model::Mat4 toRoot_ = model::Identity();
 };
 
 // The gtasa object inside a parsed extras document, or nullptr.

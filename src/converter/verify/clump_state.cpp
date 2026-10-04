@@ -51,6 +51,31 @@ bool IsJoint(const cgltf_skin* skin, const cgltf_node* node) {
                skin->joints + skin->joints_count;
 }
 
+// Frames depth first in child order from the root, as the loader creates
+// them (cutscene/clump_plan.cpp); the nodes array orders atomics, not frames.
+std::vector<const cgltf_node*> FrameOrder(const cgltf_data* data, const cgltf_node* root,
+                                          const std::set<const cgltf_node*>& frames) {
+    std::vector<const cgltf_node*> order;
+    std::vector<const cgltf_node*> pending = {root};
+    while (!pending.empty()) {
+        const cgltf_node* node = pending.back();
+        pending.pop_back();
+        if (frames.count(node) != 0) {
+            order.push_back(node);
+        }
+        for (size_t i = node->children_count; i-- > 0;) {
+            pending.push_back(node->children[i]);
+        }
+    }
+    for (size_t i = 0; i < data->nodes_count; ++i) {
+        const cgltf_node* node = &data->nodes[i];
+        if (frames.count(node) != 0 && std::find(order.begin(), order.end(), node) == order.end()) {
+            order.push_back(node);
+        }
+    }
+    return order;
+}
+
 const cgltf_node* FrameAncestor(const cgltf_node* node, const std::set<const cgltf_node*>& frames) {
     for (const cgltf_node* parent = node->parent; parent != nullptr; parent = parent->parent) {
         if (frames.count(parent) != 0) {
@@ -246,11 +271,7 @@ bool BuildClumpGlbState(const gltf::LoadedGlb& glb, const std::filesystem::path&
     const convert::Matrix4 toRoot = convert::InverseAffine(WorldGta(root));
     ModelState& result = state.skinned.model;
     std::map<const cgltf_node*, size_t> frameIndex;
-    for (size_t i = 0; i < data->nodes_count; ++i) {
-        const cgltf_node* node = &data->nodes[i];
-        if (frames.count(node) == 0) {
-            continue;
-        }
+    for (const cgltf_node* node : FrameOrder(data, root, frames)) {
         FrameState frame;
         frame.name = FrameName(node, root);
         const cgltf_node* parent = node == root ? nullptr : FrameAncestor(node, frames);

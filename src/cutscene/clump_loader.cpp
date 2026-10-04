@@ -28,7 +28,6 @@ bool PlanAtomic(const model::GltfDocument& document, const ClumpPlan& plan,
     if (!model::AppendMesh(document, source.node->mesh, source.bake, mesh, error)) {
         return false;
     }
-    model::WeldVertices(mesh);
     for (const cgltf_material* material : mesh.materials) {
         model::MaterialSpec spec = model::DescribeMaterial(document, material);
         if (material) {

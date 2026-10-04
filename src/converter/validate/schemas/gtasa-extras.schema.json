@@ -371,7 +371,8 @@
       "properties": {
         "normals": { "description": "false: the geometry is prelit only; the loader discards NORMAL (Blender always exports normals). Written by the converter for DFF geometry without normals. Default true.", "type": "boolean" },
         "lit": { "description": "false: clear rpGEOMETRYLIGHT so dynamic lights do not affect the geometry. Default true.", "type": "boolean" },
-        "pipeline": { "description": "Render pipeline (Pipeline Set plugin 0x253F2F3); the first mesh of an atomic decides. default writes no plugin data, so the engine chooses as for a DFF atomic without the plugin: vehicles get the vehicle pipeline, peds and clothes the skin pipeline, other models the RenderWare default pipeline and dynamic lighting. The converter writes the value whenever the DFF atomic had the plugin. Peds and clothes ignore the key (format.md 4.4). Default default.", "enum": ["default", "building", "buildingDayNight", "vehicle"] }
+        "pipeline": { "description": "Render pipeline (Pipeline Set plugin 0x253F2F3); the first mesh of an atomic decides. default writes no plugin data, so the engine chooses as for a DFF atomic without the plugin: vehicles get the vehicle pipeline, peds and clothes the skin pipeline, other models the RenderWare default pipeline and dynamic lighting. The converter writes the value whenever the DFF atomic had the plugin. Peds and clothes ignore the key (format.md 4.4). Default default.", "enum": ["default", "building", "buildingDayNight", "vehicle"] },
+        "materialSlots": { "description": "The material list position of each primitive's material, one entry per primitive, each position once; the primitives keep their order, which is the draw order. Written by the converter when the DFF draws its meshes in another order than its material list. Default: the primitive order.", "type": "array", "items": { "type": "integer", "minimum": 0 } }
       }
     },
     "envMap": {
@@ -393,13 +394,13 @@
       "description": "One RW UV animation (UV Animation Dictionary 0x2B, referenced by UV Animation PLG 0x135) applied to the material's texture coordinates.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["name", "keys"],
+      "required": ["name"],
       "properties": {
         "name": { "description": "Animation name, at most 31 characters.", "type": "string", "maxLength": 31 },
         "slot": { "description": "The UV Animation PLG slot (0-7) the animation plays in, as stored; the slots of one material differ. Default: its position in uvAnimations.", "type": "integer", "minimum": 0, "maximum": 7 },
         "duration": { "description": "Loop length in seconds. Default: time of the last key.", "type": "number", "minimum": 0 },
         "keys": {
-          "description": "Keyframes in time order; linear interpolation.",
+          "description": "Keyframes in time order; linear interpolation. Without keys the entry is a name only, as a DFF that names an animation its dictionary does not hold: the engine plays its placeholder, two identity keys over one second.",
           "type": "array",
           "minItems": 1,
           "items": {

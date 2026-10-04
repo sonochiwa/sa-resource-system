@@ -1,5 +1,6 @@
 #include "converter/convert/vehicle_scene.h"
 
+#include "converter/convert/clump_atomics.h"
 #include "converter/convert/collision_builder.h"
 #include "converter/convert/effect_builder.h"
 #include "converter/convert/frame_plan.h"
@@ -139,6 +140,12 @@ private:
                 notes.push_back("mesh " + name + ": breakable fragment mesh is not converted");
             }
         }
+        std::vector<int> meshNodes;
+        for (const SourceAtomic& atomic : model.atomics) {
+            meshNodes.push_back(nodes[static_cast<size_t>(atomic.frame)]);
+        }
+        const std::vector<int> remap = OrderAtomicNodes(document, meshNodes);
+        root = remap[static_cast<size_t>(root)];
         return true;
     }
 

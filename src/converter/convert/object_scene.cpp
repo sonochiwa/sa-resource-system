@@ -324,6 +324,7 @@ private:
         const std::vector<AtomicNode> placed =
             PlaceClumpAtomics(model, std::vector<bool>(model.frames.size(), false),
                               definition.name);
+        std::vector<int> meshNodes;
         for (size_t a = 0; a < model.atomics.size(); ++a) {
             const size_t frame = static_cast<size_t>(model.atomics[a].frame);
             const SourceGeometry& geometry =
@@ -337,6 +338,7 @@ private:
             }
             if (placed[a].onFrame) {
                 document.nodes[static_cast<size_t>(nodes[frame])].mesh = mesh;
+                meshNodes.push_back(nodes[frame]);
             } else {
                 notes.push_back("frame " + model.frames[frame].name + ": atomic " +
                                 std::to_string(a) + " goes on child frame " + name +
@@ -346,6 +348,7 @@ private:
                 node.mesh = mesh;
                 const int index = document.AddNode(std::move(node));
                 document.nodes[static_cast<size_t>(nodes[frame])].children.push_back(index);
+                meshNodes.push_back(index);
             }
             if (static_cast<int>(a) == effectAtomic) {
                 BuildObjectEffects(document, geometry.effects, root, "mesh " + name, notes);
@@ -358,6 +361,11 @@ private:
                 notes.push_back("mesh " + name + ": breakable data of a clump model "
                                 "dropped; the game breaks atomic models only");
             }
+        }
+        const std::vector<int> remap = OrderAtomicNodes(document, meshNodes);
+        root = remap[static_cast<size_t>(root)];
+        for (int& node : nodes) {
+            node = node >= 0 ? remap[static_cast<size_t>(node)] : node;
         }
         return true;
     }

@@ -9,6 +9,7 @@
 #include "converter/gltf/glb_reader.h"
 #include "converter/json_reader.h"
 #include "converter/verify/cutscene_verifier.h"
+#include "converter/verify/engine_compare.h"
 #include "converter/verify/object_glb.h"
 #include "converter/verify/object_reference.h"
 #include "converter/verify/state_compare.h"
@@ -131,6 +132,20 @@ void CheckManifest(const convert::ObjectContext& context,
               lod, report);
 }
 
+// The loader's layout for the IDE section of the model (format.md 9).
+LoaderLayout EngineLayout(convert::ObjectKind kind) {
+    switch (kind) {
+    case convert::ObjectKind::AnimatedObject:
+        return LoaderLayout::kAnimatedObject;
+    case convert::ObjectKind::Clump:
+        return LoaderLayout::kClumpObject;
+    case convert::ObjectKind::Weapon:
+        return LoaderLayout::kWeapon;
+    default:
+        return LoaderLayout::kAtomicObject;
+    }
+}
+
 bool LoadManifest(const std::filesystem::path& path, JsonValue& manifest, std::string& error) {
     std::vector<uint8_t> bytes;
     return ReadFileBytes(path, bytes, error) &&
@@ -211,6 +226,7 @@ bool VerifyObject(convert::ObjectContext& context, const convert::ModelDefinitio
     BuildObjectReference(model, definition, collision, textures, vehicleTextures, reference,
                          report.explained);
     CompareStates(reference.model, converted.model, report);
+    CompareEngine(model, glbPath, EngineLayout(definition.kind), definition.name, "", report);
     CompareLines("2dfx", reference.effects, converted.effects, true, report);
     CompareLines("breakable", reference.breakables, converted.breakables, false, report);
     CompareLines("UV animation", reference.uvAnimations, converted.uvAnimations, false, report);

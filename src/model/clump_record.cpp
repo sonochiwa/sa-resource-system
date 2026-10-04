@@ -3,6 +3,9 @@
 namespace model {
 namespace {
 
+// RpMeshHeader::numMeshes is 16-bit.
+constexpr uint32_t kMaxParts = 0xFFFF;
+
 void WriteFlag(core::ByteWriter& writer, bool value) {
     writer.Value(static_cast<uint8_t>(value ? 1 : 0));
 }
@@ -126,8 +129,29 @@ void WriteMesh(const MeshData& mesh, core::ByteWriter& writer) {
     writer.Array(mesh.nightColors);
     writer.Array(mesh.tangents);
     writer.Array(mesh.triangles);
+    writer.Value(static_cast<uint32_t>(mesh.parts.size()));
+    for (const MeshPart& part : mesh.parts) {
+        writer.Value(part.material);
+        WriteFlag(writer, part.strip);
+        writer.Array(part.indices);
+    }
     WriteFlag(writer, mesh.normalsWanted);
     WriteFlag(writer, mesh.lit);
+}
+
+bool ReadParts(core::ByteReader& reader, MeshData& mesh) {
+    uint32_t parts = 0;
+    if (!reader.Value(parts) || parts > kMaxParts) {
+        return false;
+    }
+    mesh.parts.resize(parts);
+    for (MeshPart& part : mesh.parts) {
+        if (!reader.Value(part.material) || !ReadFlag(reader, part.strip) ||
+            !reader.Array(part.indices)) {
+            return false;
+        }
+    }
+    return true;
 }
 
 bool ReadMoreUvs(core::ByteReader& reader, MeshData& mesh) {
@@ -149,7 +173,7 @@ bool ReadMesh(core::ByteReader& reader, MeshData& mesh) {
            reader.Array(mesh.uv0) && reader.Array(mesh.uv1) && ReadMoreUvs(reader, mesh) &&
            reader.Array(mesh.colors) &&
            reader.Array(mesh.nightColors) && reader.Array(mesh.tangents) &&
-           reader.Array(mesh.triangles) &&
+           reader.Array(mesh.triangles) && ReadParts(reader, mesh) &&
            ReadFlag(reader, mesh.normalsWanted) && ReadFlag(reader, mesh.lit);
 }
 
@@ -169,8 +193,9 @@ void WriteAtomic(const AtomicRecord& atomic, core::ByteWriter& writer) {
     writer.Value(static_cast<uint32_t>(atomic.geometry.uvAnimations.size()));
     for (const UvAnimationSlots& slots : atomic.geometry.uvAnimations) {
         writer.Value(static_cast<uint32_t>(slots.size()));
-        for (const std::vector<uint8_t>& stream : slots) {
-            writer.Array(stream);
+        for (const UvAnimationSlot& slot : slots) {
+            writer.Array(slot.stream);
+            writer.String(slot.placeholder);
         }
     }
 }
@@ -203,8 +228,8 @@ bool ReadAtomic(core::ByteReader& reader, AtomicRecord& atomic) {
             return false;
         }
         slots.resize(count);
-        for (std::vector<uint8_t>& stream : slots) {
-            if (!reader.Array(stream)) {
+        for (UvAnimationSlot& slot : slots) {
+            if (!reader.Array(slot.stream) || !reader.String(slot.placeholder)) {
                 return false;
             }
         }

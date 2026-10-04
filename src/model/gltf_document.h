@@ -42,6 +42,18 @@ public:
 
     // The node's world transform in glTF axes.
     Mat4 World(const cgltf_node* node) const;
+    // The node's transform in the space of `ancestor`, GTA axes: the product
+    // of the local transforms between them, so a child gets its own local
+    // transform as stored, bit for bit; identity for the node itself. For a
+    // node outside the ancestor's subtree, the quotient of the world
+    // transforms.
+    Mat4 Relative(const cgltf_node* ancestor, const cgltf_node* node) const;
+    // A transform in the space of a frame, both given with the node they come
+    // from (nullptr for none) and their transform relative to `root`: the
+    // transforms between the nodes as stored (Relative) when both are their
+    // nodes' own, else BakeInto of the two.
+    Mat4 Between(const cgltf_node* root, const cgltf_node* frameNode, const Mat4& frameWorld,
+                 const cgltf_node* node, const Mat4& world) const;
 
     // The DDS image a texture names for the image (DdsImages), or nullptr.
     const cgltf_image* Dds(const cgltf_image* image) const;

@@ -55,7 +55,6 @@ void GlbCheck::FindRoot() {
         root_ = nullptr;
         return;
     }
-    toRoot_ = model::InverseAffine(document_.World(root_));
     for (cgltf_size i = 0; i < data.nodes_count; ++i) {
         const cgltf_node& node = data.nodes[i];
         for (const cgltf_node* n = &node; n && !inModel_[i]; n = n->parent) {
@@ -101,7 +100,7 @@ bool GlbCheck::InModel(const cgltf_node* node) const {
 }
 
 model::Mat4 GlbCheck::World(const cgltf_node* node) const {
-    return model::GltfToGta(model::Multiply(toRoot_, document_.World(node)));
+    return document_.Relative(root_, node);
 }
 
 const cgltf_node* GlbCheck::RoleAncestor(const cgltf_node* node) const {

@@ -98,6 +98,8 @@ struct Primitive {
     std::vector<Attribute> attributes;
     int indices = -1;
     int material = -1;
+    // TRIANGLE_STRIP instead of TRIANGLES.
+    bool strip = false;
     std::vector<VariantMapping> variants;
 };
 

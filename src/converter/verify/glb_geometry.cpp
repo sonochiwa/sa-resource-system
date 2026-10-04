@@ -3,6 +3,7 @@
 #include "converter/convert/colour_space.h"
 #include "converter/convert/material_semantics.h"
 #include "converter/gltf/glb_reader.h"
+#include "model/mesh_data.h"
 
 #pragma warning(push, 3)
 #include <cgltf.h>
@@ -228,8 +229,9 @@ GeometryState ReadGeometry(const cgltf_mesh* mesh, const JsonValue* gtasa,
     for (size_t p = 0; p < mesh->primitives_count; ++p) {
         const cgltf_primitive& primitive = mesh->primitives[p];
         const cgltf_attribute* position = FindAttribute(primitive, "POSITION");
-        if (position == nullptr || primitive.type != cgltf_primitive_type_triangles ||
-            primitive.indices == nullptr) {
+        const bool strip = primitive.type == cgltf_primitive_type_triangle_strip;
+        if (position == nullptr || primitive.indices == nullptr ||
+            (primitive.type != cgltf_primitive_type_triangles && !strip)) {
             problems.push_back(std::string("mesh ") + (mesh->name ? mesh->name : "") +
                                ": primitive without POSITION, indices or triangles");
             continue;
@@ -249,13 +251,16 @@ GeometryState ReadGeometry(const cgltf_mesh* mesh, const JsonValue* gtasa,
             found = bases.emplace(position->data, geometry.vertices.size()).first;
             ReadVertices(primitive, found->second, boneOfJoint, geometry.vertices, problems);
         }
-        const std::vector<uint32_t> indices = gltf::ReadIndices(primitive.indices);
         const int material = static_cast<int>(geometry.materials.size());
         geometry.materials.push_back(ReadMaterial(primitive.material));
-        for (size_t i = 0; i + 2 < indices.size(); i += 3) {
-            geometry.triangles.push_back({static_cast<uint32_t>(found->second + indices[i]),
-                                          static_cast<uint32_t>(found->second + indices[i + 1]),
-                                          static_cast<uint32_t>(found->second + indices[i + 2])});
+        model::MeshPart part;
+        part.strip = strip;
+        part.indices = gltf::ReadIndices(primitive.indices);
+        for (const model::Triangle& triangle : model::PartTriangles(part)) {
+            geometry.triangles.push_back(
+                {static_cast<uint32_t>(found->second + triangle.vertices[0]),
+                 static_cast<uint32_t>(found->second + triangle.vertices[1]),
+                 static_cast<uint32_t>(found->second + triangle.vertices[2])});
             geometry.triangleMaterials.push_back(material);
         }
     }

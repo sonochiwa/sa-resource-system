@@ -1,6 +1,7 @@
 #pragma once
 
 #include "converter/convert/dff_model.h"
+#include "converter/gltf/gltf_document.h"
 
 #include <string>
 #include <vector>
@@ -27,5 +28,11 @@ struct AtomicNode {
 // joints; `modelName` stands in for an unnamed frame.
 std::vector<AtomicNode> PlaceClumpAtomics(const SourceModel& model, const std::vector<bool>& joints,
                                           const std::string& modelName);
+
+// Moves the mesh nodes of the atomics, given in atomic stream order, into
+// that order within the nodes array, the order the loader adds atomics to
+// the clump in (format.md 5.3); the other nodes and the node tree stay as
+// they are. Returns the new index of every node.
+std::vector<int> OrderAtomicNodes(gltf::Document& document, const std::vector<int>& meshNodes);
 
 }

@@ -78,7 +78,6 @@ public:
                 return false;
             }
         }
-        toRoot_ = model::InverseAffine(document_.World(root_));
         AddFrames();
         PlaceAtomics();
         ReadInverseBinds();
@@ -183,28 +182,20 @@ private:
         return true;
     }
 
-    // Relative to the root, GTA axes; the root's own transform is ignored.
-    model::Mat4 Relative(const cgltf_node* node) const {
-        return node == root_ ? model::Identity()
-                             : model::GltfToGta(model::Multiply(toRoot_, document_.World(node)));
-    }
-
-    // Frames in node order, each moved after its parent.
+    // Frames depth first in child order, so RwFrameAddChild gives the frames
+    // of a parent in the order its node lists them (format.md 5.3); the
+    // atomics follow the order of the nodes array instead.
     std::vector<const cgltf_node*> CreationOrder() const {
         std::vector<const cgltf_node*> order;
-        while (order.size() < candidates_.size()) {
-            const size_t before = order.size();
-            for (const cgltf_node* node : candidates_) {
-                const cgltf_node* parent = node == root_ ? nullptr : Ancestor(node, candidates_);
-                const bool placed = std::find(order.begin(), order.end(), node) != order.end();
-                const bool ready =
-                    !parent || std::find(order.begin(), order.end(), parent) != order.end();
-                if (!placed && ready) {
-                    order.push_back(node);
-                }
+        std::vector<const cgltf_node*> pending = {root_};
+        while (!pending.empty()) {
+            const cgltf_node* node = pending.back();
+            pending.pop_back();
+            if (std::find(candidates_.begin(), candidates_.end(), node) != candidates_.end()) {
+                order.push_back(node);
             }
-            if (order.size() == before) {
-                break;
+            for (cgltf_size i = node->children_count; i-- > 0;) {
+                pending.push_back(node->children[i]);
             }
         }
         return order;
@@ -215,7 +206,7 @@ private:
             const cgltf_node* parent = node == root_ ? nullptr : Ancestor(node, candidates_);
             const int parentFrame = parent ? frameOf_.at(parent) : -1;
             const model::Mat4 local =
-                parent ? model::Multiply(model::InverseAffine(Relative(parent)), Relative(node))
+                parent ? document_.Relative(parent, node)
                        : model::Identity();
             const bool named = node != root_ && node->name;
             const std::string name = named ? model::StripBlenderSuffix(node->name) : std::string();
@@ -258,8 +249,7 @@ private:
             atomic.frame = owner ? frameOf_.at(owner) : 0;
             atomic.skinned = node->skin != nullptr;
             if (!atomic.skinned) {
-                const model::Mat4 frameWorld = owner ? Relative(owner) : model::Identity();
-                atomic.bake = model::BakeInto(frameWorld, Relative(node));
+                atomic.bake = document_.Relative(owner ? owner : root_, node);
             }
             plan_.atomics.push_back(atomic);
         }
@@ -285,7 +275,6 @@ private:
     const cgltf_data& data_;
     ClumpPlan& plan_;
     const cgltf_node* root_ = nullptr;
-    model::Mat4 toRoot_ = model::Identity();
     std::vector<const cgltf_node*> candidates_;
     std::vector<ped::HAnimNode> nodes_;
     std::map<const cgltf_node*, int> frameOf_;

@@ -111,6 +111,10 @@ void* ReadUvAnimation(const void* data, uint32_t length) {
     return animation;
 }
 
+void* CreateUvAnimationPlaceholder(const char* name) {
+    return At<void*(const char*)>(kUvAnimPlaceholder)(name);
+}
+
 void SetMaterialUvAnimation(RpMaterial* material, void* animation, uint32_t slot) {
     At<RpMaterial*(RpMaterial*, void*, uint32_t)>(kMaterialSetUvAnim)(material, animation, slot);
 }

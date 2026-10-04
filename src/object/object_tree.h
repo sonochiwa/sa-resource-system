@@ -66,7 +66,8 @@ bool BuildObjectTree(const model::GltfDocument& document, ModelKind kind,
 // aside; the frames of animated objects keep position and rotation only, as
 // the animation rebuilds them. Returns each frame's transform relative to the
 // root, the space its meshes are baked into.
-std::vector<model::Mat4> PlanClumpFrames(const ObjectTree& tree, bool animated,
+std::vector<model::Mat4> PlanClumpFrames(const model::GltfDocument& document,
+                                         const ObjectTree& tree, bool animated,
                                          std::vector<model::FrameSpec>& frames,
                                          std::vector<model::RigidNode>& rigid);
 

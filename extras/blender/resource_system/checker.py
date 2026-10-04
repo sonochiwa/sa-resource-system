@@ -51,9 +51,9 @@ def _check_mesh(obj, findings):
     duplicates, repeated = _shared_vertex_sets(mesh)
     if duplicates or repeated:
         findings.append(("WARNING", obj.name,
-                         "%d faces reuse another face's vertices and %d repeat a vertex; "
-                         "Blender drops such faces on the next import (give them their own "
-                         "vertices, e.g. Mesh > Split > Faces by Edges)" % (duplicates, repeated)))
+                         "%d faces reuse another face's vertices, which only the add-on's "
+                         "import keeps, and %d repeat a vertex, which no import keeps"
+                         % (duplicates, repeated)))
     _check_colours(obj, mesh, findings)
     if len(mesh.uv_layers) > MAX_UV_SETS:
         findings.append(("WARNING", obj.name, "%d UV maps; a geometry holds eight"

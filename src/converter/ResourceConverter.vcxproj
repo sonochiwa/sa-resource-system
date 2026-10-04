@@ -248,6 +248,8 @@
     <ClCompile Include="verify\collision_image.cpp" />
     <ClCompile Include="verify\cutscene_verifier.cpp" />
     <ClCompile Include="verify\dff_state.cpp" />
+    <ClCompile Include="verify\engine_compare.cpp" />
+    <ClCompile Include="verify\engine_state.cpp" />
     <ClCompile Include="verify\ped_compare.cpp" />
     <ClCompile Include="verify\ped_state.cpp" />
     <ClCompile Include="verify\ped_verifier.cpp" />
@@ -847,6 +849,8 @@
     <ClInclude Include="verify\collision_image.h" />
     <ClInclude Include="verify\cutscene_verifier.h" />
     <ClInclude Include="verify\dff_state.h" />
+    <ClInclude Include="verify\engine_compare.h" />
+    <ClInclude Include="verify\engine_state.h" />
     <ClInclude Include="verify\ped_compare.h" />
     <ClInclude Include="verify\ped_state.h" />
     <ClInclude Include="verify\ped_verifier.h" />

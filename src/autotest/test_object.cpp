@@ -62,7 +62,6 @@ bool BuildAtomics(const model::GltfDocument& document, std::vector<model::Atomic
                                mesh, error)) {
             return false;
         }
-        model::WeldVertices(mesh);
         std::vector<model::MaterialSpec> materials;
         for (const cgltf_material* material : mesh.materials) {
             materials.push_back(model::DescribeMaterial(document, material));

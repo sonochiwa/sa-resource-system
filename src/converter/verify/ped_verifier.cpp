@@ -9,6 +9,7 @@
 #include "converter/convert/vehicle_converter.h"
 #include "converter/file_io.h"
 #include "converter/gltf/glb_reader.h"
+#include "converter/verify/engine_compare.h"
 #include "converter/verify/ped_compare.h"
 #include "converter/verify/ped_state.h"
 
@@ -20,11 +21,10 @@ namespace {
 
 bool BuildReference(convert::GameFiles& files, LibrwSession& session,
                     const convert::PedSource& source, convert::TextureDictionary& textures,
-                    PedState& state, std::vector<std::string>& explanations,
-                    std::string& error) {
+                    convert::SourceModel& model, PedState& state,
+                    std::vector<std::string>& explanations, std::string& error) {
     std::vector<uint8_t> dff;
     std::vector<uint8_t> txd;
-    convert::SourceModel model;
     convert::PedSkeletonFrames skeleton;
     if (!files.ReadImgEntry(source.model + ".dff", dff, error) ||
         !convert::LoadSourceModel(session, dff, model, error) ||
@@ -99,6 +99,7 @@ bool VerifyPed(convert::GameFiles& files, LibrwSession& session, const convert::
                             : glbOverride;
     std::printf("verify %s/%s: %s\n", convert::kPedsDir, source.model.c_str(),
                 PathToUtf8(glbPath).c_str());
+    convert::SourceModel model;
     PedState reference;
     convert::TextureDictionary textures;
     PedState converted;
@@ -106,13 +107,15 @@ bool VerifyPed(convert::GameFiles& files, LibrwSession& session, const convert::
     std::vector<std::string> problems;
     gltf::LoadedGlb glb;
     std::string error;
-    if (!BuildReference(files, session, source, textures, reference, explanations, error) ||
+    if (!BuildReference(files, session, source, textures, model, reference, explanations,
+                        error) ||
         !glb.Load(glbPath, error) ||
         !BuildPedGlbState(glb, glbPath, converted, problems, error)) {
         std::printf("  FAILED: %s\n", error.c_str());
         return false;
     }
     CompareReport report = ComparePeds(reference, converted);
+    CompareEngine(model, glbPath, LoaderLayout::kPed, source.model, "", report);
     report.explained.insert(report.explained.begin(), explanations.begin(), explanations.end());
     CompareManifest(source, LooseTextures(textures, reference), directory / "asset.json", report);
     std::string colourError;

@@ -255,7 +255,8 @@ private:
             meshes[m].extras = Extras(source.extras);
             for (const Primitive& primitive : source.primitives) {
                 cgltf_primitive& target = primitives[nextPrimitive++];
-                target.type = cgltf_primitive_type_triangles;
+                target.type = primitive.strip ? cgltf_primitive_type_triangle_strip
+                                              : cgltf_primitive_type_triangles;
                 target.indices = &accessors[static_cast<size_t>(primitive.indices)];
                 target.material = primitive.material >= 0
                                       ? &materials[static_cast<size_t>(primitive.material)]

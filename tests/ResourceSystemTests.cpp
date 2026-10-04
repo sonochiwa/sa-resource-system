@@ -6,9 +6,10 @@
 // tree, the clothes keys and the clothing glb plan, ResourceConverter validate
 // with its JSON Schema subset, the PBR data path (material description,
 // tangents, the normal map swizzle), the COL entries of the collision cache,
-// the glb extras the model loaders read, the 2dfx entries from the
-// converter's extras through the object loader, the clump records of cooked
-// models, the build identity that names cooked files, the frame matrices,
+// the glb extras the model loaders read, the engine meshes of glTF
+// primitives, the 2dfx entries from the converter's extras through the
+// object loader, the clump records of cooked models, the build identity that
+// names cooked files, the frame matrices,
 // frame rule, frame names and collision shapes of every model type, the
 // legacy files the file audit looks for, the level files convert-data
 // rewrites, the upgrade parts the converter's model catalog takes from
@@ -25,6 +26,7 @@
 #include "effect_tests.h"
 #include "frame_rule_tests.h"
 #include "frame_tests.h"
+#include "mesh_tests.h"
 #include "model_tests.h"
 #include "ped_tests.h"
 #include "record_tests.h"
@@ -53,6 +55,7 @@ int main() {
     tests::RunCollisionTests();
     tests::RunCookTests();
     tests::RunModelTests();
+    tests::RunMeshTests();
     tests::RunFrameTests();
     tests::RunEffectTests();
     tests::RunFrameRuleTests();

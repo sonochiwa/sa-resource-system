@@ -184,6 +184,10 @@ void ReadNightColourPlugin(RpGeometry* geometry, const void* data, uint32_t leng
     ReadPlugin(kExtraVertColourStreamRead, geometry, kNightColourPluginOffset, data, length);
 }
 
+void ReadBinMeshPlugin(RpGeometry* geometry, const void* data, uint32_t length) {
+    ReadPlugin(kBinMeshStreamRead, geometry, 0, data, length);
+}
+
 void Read2dEffectPlugin(RpGeometry* geometry, const void* data, uint32_t length) {
     ReadPlugin(k2dEffectStreamRead, geometry, k2dEffectPluginOffset, data, length);
 }

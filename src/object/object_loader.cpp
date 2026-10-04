@@ -103,7 +103,8 @@ bool PlanClumpParts(const model::GltfDocument& document, const ObjectTree& tree,
                     const std::string& modelName, model::ClumpRecord& record,
                     std::string& error) {
     std::vector<model::RigidNode> rigid;
-    const std::vector<model::Mat4> worlds = PlanClumpFrames(tree, animated, record.frames, rigid);
+    const std::vector<model::Mat4> worlds =
+        PlanClumpFrames(document, tree, animated, record.frames, rigid);
     model::LogRigid(modelName, rigid);
     std::vector<uint8_t> effects = BuildEffectStream(tree.effects);
     for (const MeshNode& mesh : tree.meshes) {

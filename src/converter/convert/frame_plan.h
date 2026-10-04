@@ -31,6 +31,10 @@ struct FramePlan {
     std::string nodeName;
     // Local transform written for the node, GTA axes.
     Matrix4 local;
+    // The frame whose node holds this frame's node, when it is not the
+    // frame's parent: an extra hangs from frame ID 1 or the root, where the
+    // engine puts it (CVehicleModelInfo::CreateInstance); -1 otherwise.
+    int nodeParent = -1;
 };
 
 // Plans every frame of a vehicle DFF (format.md 5.1). Notes collect
@@ -45,7 +49,8 @@ std::vector<std::vector<int>> FrameChildren(const SourceModel& model);
 // Child frame indices in the order the converter writes their nodes: stream
 // order, except that below the main wheel pivot the branch that leads to the
 // atomic the engine clones comes first, so it is the part's first mesh in
-// node order (the loader's wheel template, format.md 5.1).
+// node order (the loader's wheel template, format.md 5.1), and extras hang
+// from their node parent (FramePlan::nodeParent).
 std::vector<std::vector<int>> NodeChildren(const SourceModel& model,
                                            const std::vector<FramePlan>& plans);
 

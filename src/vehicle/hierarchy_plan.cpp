@@ -3,6 +3,7 @@
 #include "core/log.h"
 #include "vehicle/frame_names.h"
 
+#include <algorithm>
 #include <map>
 
 namespace vehicle {
@@ -20,14 +21,19 @@ public:
 
     void Run(const std::string& modelName) {
         FindTemplates();
-        // Mounts and extras hang from part frames that may come later in node order.
-        for (const bool late : {false, true}) {
-            for (size_t i = 0; i < tree_.nodes.size(); ++i) {
-                const NodeKind kind = tree_.nodes[i].kind;
-                if ((kind == NodeKind::kMount || kind == NodeKind::kExtra) == late) {
-                    EmitFrame(static_cast<int>(i), modelName);
-                }
+        // Frames go in node order, so siblings keep the order of their nodes;
+        // a mount or extra whose part frame comes later in node order waits
+        // for it.
+        std::vector<int> late;
+        for (size_t i = 0; i < tree_.nodes.size(); ++i) {
+            if (HangsFromLaterFrame(static_cast<int>(i))) {
+                late.push_back(static_cast<int>(i));
+            } else {
+                EmitFrame(static_cast<int>(i), modelName);
             }
+        }
+        for (const int node : late) {
+            EmitFrame(node, modelName);
         }
         // The frames of the pivot meshes come last, so RwFrameAddChild puts
         // them first among their siblings, where the engine's main wheel
@@ -149,12 +155,38 @@ private:
         return ChassisFrame();
     }
 
-    int AddFrame(const std::string& name, int parent, const model::Mat4& world) {
-        const model::Mat4 parentWorld =
-            parent < 0 ? model::Identity() : worlds_[static_cast<size_t>(parent)];
-        plan_.frames.push_back(
-            {name, parent, model::Multiply(model::InverseAffine(parentWorld), world)});
+    // In the space of a frame: as stored when both keep their nodes' own
+    // transforms (model::GltfDocument::Between).
+    model::Mat4 InFrame(int frame, const cgltf_node* node, const model::Mat4& world) const {
+        return document_.Between(Node(0).node, frameNodes_[static_cast<size_t>(frame)],
+                                 worlds_[static_cast<size_t>(frame)], node, world);
+    }
+
+    // `node` is the node the frame takes its transform from, nullptr for a
+    // frame at its parent's place.
+    // A mount or extra whose part frame (EmitFrame) is not planned yet.
+    bool HangsFromLaterFrame(int node) const {
+        const NodeKind kind = Node(node).kind;
+        if (kind == NodeKind::kExtra) {
+            return !ExtrasUnderRoot(class_) && ChassisFrame() < 0;
+        }
+        if (kind != NodeKind::kMount) {
+            return false;
+        }
+        for (int a = Node(node).parent; a >= 0; a = Node(a).parent) {
+            const PivotEntry* entry = Node(a).kind == NodeKind::kPart ? EntryOf(a) : nullptr;
+            if (entry && entry->id > 0) {
+                return StandInFrame(a) < 0;
+            }
+        }
+        return ChassisFrame() < 0;
+    }
+
+    int AddFrame(const std::string& name, int parent, const model::Mat4& world,
+                 const cgltf_node* node = nullptr) {
+        plan_.frames.push_back({name, parent, parent < 0 ? world : InFrame(parent, node, world)});
         worlds_.push_back(world);
+        frameNodes_.push_back(node);
         return static_cast<int>(plan_.frames.size() - 1);
     }
 
@@ -167,9 +199,11 @@ private:
             model::NoteRigid(Node(node).node, Node(node).world,
                              model::RigidReason::kCollapsedMember, plan_.rigid);
             const int pivotFrame = frameOf_[static_cast<size_t>(pivot)];
-            return AddFrame(name, pivotFrame, worlds_[static_cast<size_t>(pivotFrame)]);
+            const int frame = AddFrame(name, pivotFrame, worlds_[static_cast<size_t>(pivotFrame)]);
+            plan_.collapsedFrames.push_back(frame);
+            return frame;
         }
-        return AddFrame(name, ParentFrame(node), Node(node).world);
+        return AddFrame(name, ParentFrame(node), Node(node).world, Node(node).node);
     }
 
     // Part frames and upgrade mounts keep position and rotation: the engine
@@ -220,7 +254,7 @@ private:
         const TreeNode& source = Node(node);
         const size_t i = static_cast<size_t>(node);
         if (source.kind == NodeKind::kRoot) {
-            frameOf_[i] = AddFrame(modelName, -1, model::Identity());
+            frameOf_[i] = AddFrame(modelName, -1, model::Identity(), source.node);
             return;
         }
         if (IsTemplate(node) && PivotOf(node) != node) {
@@ -253,7 +287,10 @@ private:
                 parent = ExtrasUnderRoot(class_) ? 0 : ChassisFrame();
             }
         }
-        frameOf_[i] = AddFrame(name, parent, FrameWorld(node));
+        frameOf_[i] = AddFrame(name, parent, FrameWorld(node), source.node);
+        if (source.kind == NodeKind::kExtra) {
+            plan_.extraFrames.push_back(frameOf_[i]);
+        }
         if (source.kind == NodeKind::kRoleless || source.kind == NodeKind::kExtra) {
             meshFrame_[i] = frameOf_[i];
         }
@@ -271,10 +308,15 @@ private:
         }
         const int pivotFrame = frameOf_[static_cast<size_t>(pivot)];
         const std::string name = CanonicalName(mesh, pivot);
-        meshFrame_[static_cast<size_t>(mesh)] =
-            name == plan_.frames[static_cast<size_t>(pivotFrame)].name
-                ? pivotFrame
-                : AddFrame(name, pivotFrame, worlds_[static_cast<size_t>(pivotFrame)]);
+        if (name == plan_.frames[static_cast<size_t>(pivotFrame)].name) {
+            meshFrame_[static_cast<size_t>(mesh)] = pivotFrame;
+            return;
+        }
+        const int frame = AddFrame(name, pivotFrame, worlds_[static_cast<size_t>(pivotFrame)]);
+        meshFrame_[static_cast<size_t>(mesh)] = frame;
+        if (Collapsed(pivot)) {
+            plan_.collapsedFrames.push_back(frame);
+        }
     }
 
     // Meshes below an extra merge into the extra's atomic; below a dummy or
@@ -302,7 +344,7 @@ private:
             return;
         }
         const model::Mat4 bake =
-            model::BakeInto(worlds_[static_cast<size_t>(frame)], Node(node).world);
+            InFrame(frame, Node(node).node, Node(node).world);
         const auto found = atomicOf_.find(frame);
         if (found != atomicOf_.end()) {
             plan_.atomics[static_cast<size_t>(found->second)].sources.push_back(
@@ -328,10 +370,36 @@ private:
     std::vector<int> frameOf_;
     std::vector<int> meshFrame_;
     std::vector<model::Mat4> worlds_;
+    std::vector<const cgltf_node*> frameNodes_;
     std::map<int, int> templateOf_;
     std::map<int, int> atomicOf_;
     std::string error_;
 };
+
+// Atomics go into the clump in the order of their first mesh node in the
+// nodes array (format.md 5.3).
+void OrderAtomics(const model::GltfDocument& document, VehiclePlan& plan) {
+    const auto first = [&](const AtomicPlan& atomic) {
+        return cgltf_node_index(&document.data(), atomic.sources.front().node);
+    };
+    std::vector<size_t> order(plan.atomics.size());
+    for (size_t i = 0; i < order.size(); ++i) {
+        order[i] = i;
+    }
+    std::stable_sort(order.begin(), order.end(), [&](size_t a, size_t b) {
+        return first(plan.atomics[a]) < first(plan.atomics[b]);
+    });
+    std::vector<AtomicPlan> atomics;
+    int effectAtomic = -1;
+    for (const size_t i : order) {
+        effectAtomic = static_cast<int>(i) == plan.effectAtomic
+                           ? static_cast<int>(atomics.size())
+                           : effectAtomic;
+        atomics.push_back(std::move(plan.atomics[i]));
+    }
+    plan.atomics = std::move(atomics);
+    plan.effectAtomic = effectAtomic;
+}
 
 }  // namespace
 
@@ -344,6 +412,7 @@ bool PlanVehicle(const model::GltfDocument& document, const VehicleTree& tree,
         error = planner.Error();
         return false;
     }
+    OrderAtomics(document, plan);
     if (plan.frames.size() < 2) {
         error = "the model has no frames below its root";
         return false;

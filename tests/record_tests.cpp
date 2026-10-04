@@ -68,13 +68,14 @@ model::ClumpRecord SampleRecord() {
     mesh.nightColors = mesh.colors;
     mesh.tangents = {{1, 0, 0, 1}, {1, 0, 0, -1}, {0, 1, 0, 1}};
     mesh.triangles = {{{0, 1, 2}, 0}};
+    mesh.parts = {{1, true, {0, 1, 2, 2}}};
     mesh.normalsWanted = false;
     mesh.lit = false;
     atomic.geometry.materials = {PbrMaterial(), model::MaterialSpec{}};
     atomic.geometry.effects = {7, 8, 9};
     atomic.geometry.skin = {10, 11};
     atomic.geometry.breakable = {12, 13, 14, 15};
-    atomic.geometry.uvAnimations = {{}, {{}, {16, 17}}};
+    atomic.geometry.uvAnimations = {{}, {{}, {{16, 17}, ""}, {{}, "placeholder"}}};
     record.atomics.push_back(atomic);
     return record;
 }
@@ -138,10 +139,17 @@ void TestRoundTrip() {
               geometry.skin.size() == 2 &&
               geometry.effects.size() == 3 && geometry.breakable.size() == 4,
           "record: atomic flags and plugin streams survive");
+    const model::UvAnimationSlots& slots =
+        geometry.uvAnimations.size() == 2 ? geometry.uvAnimations[1] : model::UvAnimationSlots{};
     Check(geometry.uvAnimations.size() == 2 && geometry.uvAnimations[0].empty() &&
-              geometry.uvAnimations[1].size() == 2 && geometry.uvAnimations[1][0].empty() &&
-              geometry.uvAnimations[1][1] == std::vector<uint8_t>({16, 17}),
-          "record: UV animation slots survive");
+              slots.size() == 3 &&
+              slots[0].stream.empty() && slots[0].placeholder.empty() &&
+              slots[1].stream == std::vector<uint8_t>({16, 17}) &&
+              slots[2].stream.empty() && slots[2].placeholder == "placeholder",
+          "record: UV animation slots and placeholders survive");
+    Check(mesh.parts.size() == 1 && mesh.parts[0].material == 1 && mesh.parts[0].strip &&
+              mesh.parts[0].indices == std::vector<uint32_t>({0, 1, 2, 2}),
+          "record: mesh parts survive");
 }
 
 // A record may not name UV animations of more materials than it has.

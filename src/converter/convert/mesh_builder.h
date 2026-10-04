@@ -18,7 +18,9 @@ constexpr uint32_t kPipelineBuilding = 0x53F2009C;
 const char* PipelineName(uint32_t pipelineId);
 
 // Adds one atomic's geometry as a glTF mesh in its frame's space (glTF
-// axes): one primitive per material with triangles, attributes shared.
+// axes): its vertices as stored, one primitive per engine mesh in draw order
+// with the indices as stored (strips stay strips), attributes shared, and
+// materialSlots when the material list has another order.
 bool BuildGeometryMesh(gltf::Document& document, MaterialBuilder& materials,
                        const SourceGeometry& geometry, const SourceAtomic& atomic,
                        const std::string& name, std::vector<std::string>& notes, int& mesh,

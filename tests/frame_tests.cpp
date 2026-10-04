@@ -155,12 +155,13 @@ void TestObjectFrames() {
     }
     std::vector<model::FrameSpec> frames;
     std::vector<model::RigidNode> rigid;
-    std::vector<model::Mat4> worlds = object::PlanClumpFrames(tree, false, frames, rigid);
+    std::vector<model::Mat4> worlds =
+        object::PlanClumpFrames(document, tree, false, frames, rigid);
     Check(frames.size() == 3 && Near(model::AxisLengths(frames[1].local).x, 2.0f) &&
               Near(frames[2].local.m[12], 1.0f) && rigid.empty(),
           "a clump frame keeps its node's scale; its child's local is its own");
     frames.clear();
-    worlds = object::PlanClumpFrames(tree, true, frames, rigid);
+    worlds = object::PlanClumpFrames(document, tree, true, frames, rigid);
     const model::Mat4 bake =
         model::Multiply(model::InverseAffine(worlds[2]), tree.meshes[1].world);
     Check(model::IsRigid(frames[1].local) && model::IsRigid(frames[2].local) &&

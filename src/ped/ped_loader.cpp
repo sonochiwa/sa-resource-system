@@ -42,7 +42,6 @@ bool PlanPedRecord(const model::GltfDocument& document, const std::string& model
     if (!model::AppendMesh(document, plan.meshNode->mesh, model::Identity(), mesh, error)) {
         return false;
     }
-    model::WeldVertices(mesh);
     if (!SkinStream(mesh, plan.boneOfJoint, plan.inverseBinds, plan.inverseBindWords,
                     atomic.geometry.skin, error)) {
         return false;

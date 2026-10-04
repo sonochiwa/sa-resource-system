@@ -412,6 +412,12 @@
     <ClCompile Include="verify\dff_state.cpp">
       <Filter>verify</Filter>
     </ClCompile>
+    <ClCompile Include="verify\engine_compare.cpp">
+      <Filter>verify</Filter>
+    </ClCompile>
+    <ClCompile Include="verify\engine_state.cpp">
+      <Filter>verify</Filter>
+    </ClCompile>
     <ClCompile Include="verify\ped_compare.cpp">
       <Filter>verify</Filter>
     </ClCompile>
@@ -1206,6 +1212,12 @@
       <Filter>verify</Filter>
     </ClInclude>
     <ClInclude Include="verify\dff_state.h">
+      <Filter>verify</Filter>
+    </ClInclude>
+    <ClInclude Include="verify\engine_compare.h">
+      <Filter>verify</Filter>
+    </ClInclude>
+    <ClInclude Include="verify\engine_state.h">
       <Filter>verify</Filter>
     </ClInclude>
     <ClInclude Include="verify\ped_compare.h">

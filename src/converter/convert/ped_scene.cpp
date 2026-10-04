@@ -67,7 +67,7 @@ public:
             gltf::Node node;
             node.name = source.name;
             node.extras = JointNodeExtras(source.hanim.id);
-            if (!SetJointTransform(FromRwFrame(source.matrix), node)) {
+            if (!SetModelJointTransform(FromRwFrame(source.matrix), node)) {
                 notes.push_back(JointTransformNote(source.name));
             }
             nodes.push_back(document.AddNode(std::move(node)));

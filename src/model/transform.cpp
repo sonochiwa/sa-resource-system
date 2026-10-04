@@ -53,16 +53,6 @@ Vec3 Normalized(const Vec3& a, const Vec3& fallback) {
     return length > 1e-12f ? Scaled(a, 1.0f / length) : fallback;
 }
 
-// The glTF-to-GTA axis change as a matrix.
-Mat4 AxisChange() {
-    Mat4 c = {};
-    At(c, 0, 0) = 1.0f;
-    At(c, 1, 2) = -1.0f;
-    At(c, 2, 1) = 1.0f;
-    At(c, 3, 3) = 1.0f;
-    return c;
-}
-
 }  // namespace
 
 Mat4 Identity() {
@@ -109,9 +99,20 @@ Mat4 InverseAffine(const Mat4& a) {
     return result;
 }
 
+// Each row and column moves to its GTA axis and changes sign with it, so
+// every element is copied as stored, signed zeros included.
 Mat4 GltfToGta(const Mat4& gltf) {
-    const Mat4 change = AxisChange();
-    return Multiply(Multiply(change, gltf), InverseAffine(change));
+    constexpr int kAxis[4] = {0, 2, 1, 3};
+    constexpr bool kNegated[4] = {false, true, false, false};
+    Mat4 gta = {};
+    for (int row = 0; row < 4; ++row) {
+        for (int column = 0; column < 4; ++column) {
+            const float value = At(gltf, kAxis[row], kAxis[column]);
+            const bool flip = row < 3 && kNegated[row] != kNegated[column];
+            At(gta, row, column) = flip ? -value : value;
+        }
+    }
+    return gta;
 }
 
 Vec3 GltfToGta(const Vec3& gltf) {

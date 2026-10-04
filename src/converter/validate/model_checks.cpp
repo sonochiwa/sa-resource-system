@@ -265,7 +265,7 @@ void CheckClumpObject(const GlbCheck& glb) {
     if (glb.Subject().type == "animatedObject") {
         std::vector<model::FrameSpec> frames;
         std::vector<model::RigidNode> rigid;
-        object::PlanClumpFrames(tree, true, frames, rigid);
+        object::PlanClumpFrames(glb.Document(), tree, true, frames, rigid);
         ReportRigidFrames(glb, rigid);
     }
 }

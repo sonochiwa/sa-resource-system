@@ -276,6 +276,7 @@ constexpr uint32_t kMatrixInternalIdentity = 0x20000;
 constexpr float kMatrixOptimizeTolerance = 0.01f;
 
 // rpGEOMETRY* format flags.
+constexpr uint32_t kGeometryTriStrip = 0x01;
 constexpr uint32_t kGeometryPositions = 0x02;
 constexpr uint32_t kGeometryTextured = 0x04;
 constexpr uint32_t kGeometryPrelit = 0x08;

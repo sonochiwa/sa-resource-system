@@ -38,6 +38,9 @@ uint32_t AtomicPipelineId(RpAtomic* atomic);
 // An RpUVAnim from the payload of an Anim Animation chunk, with one
 // reference held by the caller; nullptr when the stream is rejected.
 void* ReadUvAnimation(const void* data, uint32_t length);
+// The RpUVAnim the UV Animation PLG reader makes for a name its dictionary
+// lacks, with one reference held by the caller.
+void* CreateUvAnimationPlaceholder(const char* name);
 // Plays the animation on the material in a UV animation slot; the material
 // takes its own reference.
 void SetMaterialUvAnimation(RpMaterial* material, void* animation, uint32_t slot);

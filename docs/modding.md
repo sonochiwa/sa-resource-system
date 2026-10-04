@@ -316,7 +316,9 @@ changes: textures that came from a shared file and were not edited are
 referenced by their `uri` again, texture samplers get back their original
 filter, every texture whose image you did not change gets its DDS back, and
 32-bit values Blender can only hold as negative numbers (skin matrix words)
-are written back as stored.
+are written back as stored. On import, a face that uses the same vertices as
+another face (the back of a double-sided surface) gets copies of them, since
+Blender keeps one face per set of vertices.
 
 ## The GTA SA sidebar
 
@@ -347,8 +349,8 @@ wm.gtasa_material.paint = "primary"
 Before each export the add-on looks for data Blender or the exporter would
 lose:
 
-- faces that reuse another face's vertices (Blender drops them on the next
-  import; split them);
+- faces that reuse another face's vertices (the plain glTF importer drops
+  them; the add-on's import keeps them);
 - 8-bit colour attributes (Byte Color), which lose precision; convert them
   to Color (float);
 - `_NIGHT_COLOR` as the active colour attribute (the day colours would be
@@ -391,6 +393,7 @@ The plugin writes no log; `validate` is the place to look.
 - **Colours are slightly off.** A colour attribute is Byte Color; convert it
   to Color (float).
 - **Faces missing after re-import.** Faces that share their vertices with
-  another face; split them before export.
+  another face, imported with the plain glTF importer; import with the
+  add-on.
 - **Something else looks stale.** Close the game and delete `cache`; it is
   rebuilt at the next start. Never delete `mods/ids.json`.

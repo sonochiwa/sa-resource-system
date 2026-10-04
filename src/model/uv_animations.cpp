@@ -86,7 +86,18 @@ UvAnimationSlots UvAnimationStreams(const cgltf_material* material) {
             continue;
         }
         slots.resize(std::max(slots.size(), slot + 1));
-        slots[slot] = AnimationStream(animation);
+        // The UV Animation PLG holds one animation per slot.
+        UvAnimationSlot& target = slots[slot];
+        if (!target.stream.empty() || !target.placeholder.empty()) {
+            core::Log("UV animation %s: slot %u already plays another animation; dropped",
+                      animation.StringOr("name", "").c_str(), static_cast<unsigned>(slot));
+            continue;
+        }
+        if (animation.Find("keys")) {
+            target.stream = AnimationStream(animation);
+        } else {
+            target.placeholder = animation.StringOr("name", "");
+        }
     }
     return slots;
 }
@@ -94,12 +105,15 @@ UvAnimationSlots UvAnimationStreams(const cgltf_material* material) {
 bool AttachUvAnimations(const UvAnimationSlots& slots, game::RpMaterial* target) {
     bool attached = false;
     for (size_t slot = 0; slot < slots.size() && slot < kUvAnimationSlots; ++slot) {
-        const std::vector<uint8_t>& stream = slots[slot];
-        if (stream.empty()) {
+        const UvAnimationSlot& entry = slots[slot];
+        if (entry.stream.empty() && entry.placeholder.empty()) {
             continue;
         }
         void* animation =
-            game::ReadUvAnimation(stream.data(), static_cast<uint32_t>(stream.size()));
+            entry.stream.empty()
+                ? game::CreateUvAnimationPlaceholder(entry.placeholder.c_str())
+                : game::ReadUvAnimation(entry.stream.data(),
+                                        static_cast<uint32_t>(entry.stream.size()));
         if (!animation) {
             core::Log("UV animation %u of a material cannot be read",
                       static_cast<unsigned>(slot));
