@@ -8,6 +8,7 @@
 #include <cgltf_write.h>
 #pragma warning(pop)
 
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <deque>
@@ -336,7 +337,10 @@ private:
         const auto& t = source.translation;
         const auto& r = source.rotation;
         const auto& s = source.scale;
-        target.has_translation = t[0] != 0.0f || t[1] != 0.0f || t[2] != 0.0f;
+        // A -0 is written: the axis change negates a component, and the reader
+        // takes an absent translation as +0, which would come back as -0.
+        const auto set = [](float value) { return value != 0.0f || std::signbit(value); };
+        target.has_translation = set(t[0]) || set(t[1]) || set(t[2]);
         target.has_rotation = r[0] != 0.0f || r[1] != 0.0f || r[2] != 0.0f || r[3] != 1.0f;
         target.has_scale = s[0] != 1.0f || s[1] != 1.0f || s[2] != 1.0f;
         std::memcpy(target.translation, t.data(), sizeof(float) * 3);

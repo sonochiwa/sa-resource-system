@@ -41,15 +41,14 @@ const cgltf_node* FindRoot(const model::GltfDocument& document, std::string& err
 
 // Collision nodes below the root, depth first with children in order; the
 // children of a collision node are not shapes of the model.
-void CollectShapes(const model::GltfDocument& document, const cgltf_node& node,
-                   const model::Mat4& toRoot, std::vector<ShapeNode>& shapes) {
+void CollectShapes(const model::GltfDocument& document, const cgltf_node& root,
+                   const cgltf_node& node, std::vector<ShapeNode>& shapes) {
     for (cgltf_size i = 0; i < node.children_count; ++i) {
         const cgltf_node* child = node.children[i];
         if (document.Node(child).collision) {
-            shapes.push_back(
-                {child, model::GltfToGta(model::Multiply(toRoot, document.World(child)))});
+            shapes.push_back({child, document.Relative(&root, child)});
         } else {
-            CollectShapes(document, *child, toRoot, shapes);
+            CollectShapes(document, root, *child, shapes);
         }
     }
 }
@@ -189,7 +188,7 @@ bool BuildModel(const model::GltfDocument& document, const Rules& rules, Model& 
         return false;
     }
     std::vector<ShapeNode> shapes;
-    CollectShapes(document, *root, model::InverseAffine(document.World(root)), shapes);
+    CollectShapes(document, *root, *root, shapes);
     FaceMeshBuilder faces(model.faces);
     FaceMeshBuilder shadow(model.shadow);
     for (const ShapeNode& shape : shapes) {
