@@ -122,13 +122,15 @@ void TestCarModsLines() {
         overflow.back() += " part" + std::to_string(i);
     }
     overflow.push_back("big2" + std::string(600, ' ') + "late");
+    overflow.push_back(std::string("nul\0 part_x", 11));
     const auto overflowLists =
         convert::VehicleUpgradeLists(convert::ReadCarModsLines(overflow));
     Check(overflowLists.at("big").size() == 19 &&
               overflowLists.at("big2") == Names({"hydralics", "stereo"}) &&
-              overflowLists.count("late") == 1,
-          "carmods.dat: 17 parts write 19 entries, and a line past 511 characters goes on as "
-          "the next");
+              overflowLists.count("late") == 1 &&
+              overflowLists.at("nul") == Names({"hydralics", "stereo"}),
+          "carmods.dat: 17 parts write 19 entries, a line past 511 characters goes on as the "
+          "next, and a NUL ends a line");
 
     // AddWheelUpgrade appends to the set over every wheel line; a set that is
     // no number is -1.

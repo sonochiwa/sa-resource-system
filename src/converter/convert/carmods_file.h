@@ -21,11 +21,12 @@ struct CarModsLine {
 // The data lines of carmods.dat in file order, from the file's lines split at
 // '\n'. The game reads the file in text mode with fgets into a 512-byte
 // buffer, so a longer line goes on as the next one; CFileLoader::LoadLine
-// (0x536F80) turns control characters and commas into spaces and skips
-// leading blanks; an empty line or one starting with # is skipped. Outside a
-// section a line starting with link, mods or wheel (case sensitive) opens
-// that section and any other line is skipped; inside one, a line starting
-// with end closes it and every other line is data, a single field included.
+// (0x536F80) ends the line at a NUL, turns control characters and commas
+// into spaces and skips leading blanks; an empty line or one starting with #
+// is skipped. Outside a section a line starting with link, mods or wheel
+// (case sensitive) opens that section and any other line is skipped; inside
+// one, a line starting with end closes it and every other line is data, a
+// single field included.
 std::vector<CarModsLine> ReadCarModsLines(const std::vector<std::string>& fileLines);
 
 // The upgrade list (CVehicleModelInfo::m_anUpgrades) each mods line leaves its

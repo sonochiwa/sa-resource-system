@@ -23,10 +23,10 @@ constexpr std::pair<const char*, CarModsSection> kSections[] = {
     {"wheel", CarModsSection::kWheel},
 };
 
-// LoadLine: characters below a space and commas become spaces, and the
-// line starts at its first character above a space.
+// LoadLine: the line ends at a NUL, characters below a space and commas
+// become spaces, and the line starts at its first character above a space.
 std::string Sanitize(const std::string& read) {
-    std::string line = read;
+    std::string line = read.substr(0, read.find('\0'));
     for (char& c : line) {
         c = static_cast<unsigned char>(c) < ' ' || c == ',' ? ' ' : c;
     }
