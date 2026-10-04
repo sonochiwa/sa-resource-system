@@ -43,7 +43,8 @@ named here follows the guide.
   size limit. No address, pattern or offset is defined outside `game\`.
 - `docs\format.md` is the public format specification and
   `docs\modding.md` the modding guide. A change to the format or to what the
-  loader accepts updates them in the same commit.
+  loader accepts updates `format.md` in the same commit, and `modding.md`
+  there too wherever it describes the changed behaviour.
 - The JSON schemas are in `src\converter\validate\schemas`; the add-on's
   copy of `gtasa-extras.schema.json` is identical, and a test checks it.
 - `tests\` holds the unit test project; `build.yml` runs it after each
