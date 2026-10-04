@@ -2,7 +2,11 @@
 # writes as extras.gtasa. Objects (nodes), meshes and materials are the
 # owners; a path is a tuple of keys below "gtasa".
 
+import ast
+
 import bpy
+
+from . import schema
 
 KEY = "gtasa"
 
@@ -85,6 +89,38 @@ def remove(datablock, path):
             return
     node.pop(path[-1], None)
     write(datablock, data)
+
+
+def _extras_owners():
+    """Every datablock and bone the glTF importer gives extras."""
+    for collection in (bpy.data.objects, bpy.data.meshes, bpy.data.materials,
+                       bpy.data.scenes, bpy.data.cameras, bpy.data.lights):
+        yield from collection
+    for armature in bpy.data.armatures:
+        yield from armature.bones
+    for obj in bpy.data.objects:
+        if obj.pose is not None:
+            yield from obj.pose.bones
+
+
+def repair_words():
+    """Blender holds signed 32-bit integers, so the glTF importer keeps gtasa
+    data with an unsigned value from 2^31 up (inverse bind matrix pad words)
+    as the text of the whole object. Turns each such text back into data,
+    those values as the signed integers of the same bits (schema.to_blender),
+    which the export turns back. Returns the counts repaired and left as
+    text."""
+    repaired = failed = 0
+    for owner in _extras_owners():
+        text = owner.get(KEY)
+        if not isinstance(text, str):
+            continue
+        try:
+            owner[KEY] = schema.to_blender(ast.literal_eval(text))
+            repaired += 1
+        except (ValueError, SyntaxError, TypeError, OverflowError):
+            failed += 1
+    return repaired, failed
 
 
 def update(datablock, path, change):

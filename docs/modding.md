@@ -314,7 +314,9 @@ and custom attributes, lights, tangents, skins, material variants and one
 animation per action. After export the add-on restores what Blender
 changes: textures that came from a shared file and were not edited are
 referenced by their `uri` again, texture samplers get back their original
-filter, and every texture whose image you did not change gets its DDS back.
+filter, every texture whose image you did not change gets its DDS back, and
+32-bit values Blender can only hold as negative numbers (skin matrix words)
+are written back as stored.
 
 ## The GTA SA sidebar
 

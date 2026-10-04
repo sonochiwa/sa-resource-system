@@ -95,6 +95,82 @@ def kind(node):
     return "unsupported"
 
 
+UINT32_MAX = 2 ** 32 - 1
+
+
+def is_uint32(node):
+    """Whether a property, or the items of an array property, hold unsigned
+    32-bit integers (the schema's 0 to 4294967295)."""
+    node = resolve(node)
+    if node.get("type") == "array":
+        node = resolve(node.get("items", {}))
+    return (node.get("type") == "integer" and node.get("minimum", -1) >= 0
+            and node.get("maximum") == UINT32_MAX)
+
+
+def _integer_keys(node, found):
+    """Adds to `found` each property name in `node` and below it with whether
+    its integers are unsigned 32-bit."""
+    if isinstance(node, dict):
+        properties = node.get("properties")
+        for key, child in (properties.items() if isinstance(properties, dict) else ()):
+            target = resolve(child)
+            items = resolve(target.get("items", {})) if target.get("type") == "array" else {}
+            if target.get("type") == "integer" or items.get("type") == "integer":
+                found.setdefault(key, set()).add(is_uint32(child))
+        for child in node.values():
+            _integer_keys(child, found)
+    elif isinstance(node, list):
+        for child in node:
+            _integer_keys(child, found)
+
+
+_uint32_keys = None
+
+
+def uint32_keys():
+    """Names of the gtasa keys whose integers are unsigned 32-bit wherever the
+    schema uses the name. Blender's integers are signed 32-bit, so the add-on
+    keeps such a value from 2^31 up as the signed integer with the same bits."""
+    global _uint32_keys
+    if _uint32_keys is None:
+        found = {}
+        _integer_keys(schema(), found)
+        _uint32_keys = frozenset(k for k, kinds in found.items() if kinds == {True})
+    return _uint32_keys
+
+
+def _convert_words(value, word):
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, int):
+        return word(value)
+    if isinstance(value, list):
+        return [_convert_words(v, word) for v in value]
+    return value
+
+
+def _convert_gtasa(data, word):
+    if isinstance(data, dict):
+        return {k: (_convert_words(v, word) if k in uint32_keys() else _convert_gtasa(v, word))
+                for k, v in data.items()}
+    if isinstance(data, list):
+        return [_convert_gtasa(v, word) for v in data]
+    return data
+
+
+def to_blender(data):
+    """gtasa data with each unsigned 32-bit value from 2^31 up as the signed
+    32-bit integer of the same bits, which a Blender property can hold."""
+    return _convert_gtasa(data, lambda v: v - 2 ** 32 if 2 ** 31 <= v <= UINT32_MAX else v)
+
+
+def from_blender(data):
+    """The inverse of to_blender: negative unsigned 32-bit values back as
+    their bits."""
+    return _convert_gtasa(data, lambda v: v + 2 ** 32 if -2 ** 31 <= v < 0 else v)
+
+
 def default_value(node):
     """A value that satisfies the property's schema, for required keys."""
     node = resolve(node)

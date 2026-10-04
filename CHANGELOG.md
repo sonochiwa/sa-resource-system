@@ -52,6 +52,8 @@
 - Fixed the Blender add-on failing to register in Blender 5.2.
 - Fixed the Blender add-on showing unset numbers such as `keyFrameSize` as 0
   instead of their default.
+- Fixed the Blender add-on losing the GTA data of joints whose skin matrix
+  words reach 2^31, which Blender stored as text; they now round-trip.
 - Fixed tuning parts differing from `carmods.dat`: a part a car lists twice
   stays listed twice, and the two Slamvan bonnets it never names are plain
   objects. Run `convert` again to update `content\base`.

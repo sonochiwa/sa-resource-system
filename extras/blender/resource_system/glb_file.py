@@ -5,19 +5,24 @@
 # referenced by that uri again instead of being embedded, samplers get their
 # original filter mode when the image's interpolation was not changed
 # (Blender writes minFilter LINEAR_MIPMAP_LINEAR or NEAREST_MIPMAP_NEAREST
-# for every texture), and each image whose PNG is still the one its DDS was
-# made from gets that DDS back (Blender drops MSFT_texture_dds).
+# for every texture), each image whose PNG is still the one its DDS was
+# made from gets that DDS back (Blender drops MSFT_texture_dds), and the
+# unsigned 32-bit gtasa values kept as signed integers get their bits back.
 
 import hashlib
 import json
 import os
 import struct
 
+from . import schema
+
 MAGIC = 0x46546C67
 JSON_CHUNK = 0x4E4F534A
 BIN_CHUNK = 0x004E4942
 REPEAT = 10497
 
+# The extras key of the format's data.
+KEY = "gtasa"
 # Custom properties on Blender images; the exporter never writes image extras.
 URI = "gtasa_uri"
 SHA256 = "gtasa_sha256"
@@ -294,17 +299,37 @@ def _attach_dds(document, binary, images):
     return bytes(packed), attached
 
 
+def _restore_words(document):
+    """Puts back the unsigned 32-bit gtasa values the add-on keeps as signed
+    integers in Blender (schema.to_blender). Returns the count of extras
+    changed."""
+    changed = 0
+    for kind in ("nodes", "meshes", "materials"):
+        for item in document.get(kind, []):
+            extras = item.get("extras")
+            gtasa = extras.get(KEY) if isinstance(extras, dict) else None
+            if not isinstance(gtasa, dict):
+                continue
+            restored = schema.from_blender(gtasa)
+            if restored != gtasa:
+                extras[KEY] = restored
+                changed += 1
+    return changed
+
+
 def restore(path, images):
-    """Rewrites an exported glb with the image origins noted at import.
-    `images` maps a texture name to its noted properties. Returns the names
-    of the images put back as uris, the count of restored samplers and the
-    names of the images that got their DDS back."""
+    """Rewrites an exported glb with the image origins noted at import and
+    the gtasa values Blender cannot hold as stored. `images` maps a texture
+    name to its noted properties. Returns the names of the images put back as
+    uris, the count of restored samplers and the names of the images that got
+    their DDS back."""
     document, binary = read(path)
     dropped, restored = _restore_uris(document, binary, images)
     samplers = _restore_samplers(document, images)
     if dropped:
         binary = _drop_views(document, binary, dropped)
     binary, attached = _attach_dds(document, binary, images)
-    if dropped or samplers or attached:
+    words = _restore_words(document)
+    if dropped or samplers or attached or words:
         write(path, document, binary)
     return restored, samplers, attached

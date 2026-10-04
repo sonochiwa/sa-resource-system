@@ -9,6 +9,7 @@ from bpy_extras.io_utils import ExportHelper, ImportHelper
 
 from . import checker
 from . import glb_file
+from . import gtasa_data
 from . import settings
 
 GLTF_ADDON = "io_scene_gltf2"
@@ -96,6 +97,10 @@ class GTASA_OT_import_glb(bpy.types.Operator, ImportHelper):
         if dropped:
             self.report({"WARNING"}, "Blender dropped faces that reuse another face's "
                         "vertices: " + ", ".join(dropped))
+        _, unreadable = gtasa_data.repair_words()
+        if unreadable:
+            self.report({"WARNING"}, "%d gtasa objects Blender could not store stay as text"
+                        % unreadable)
         self.report({"INFO"}, "imported; %d shared textures will be referenced by uri again, "
                     "%d textures keep their DDS while their PNG is unchanged"
                     % (noted, carried))
@@ -144,6 +149,9 @@ class GTASA_OT_export_glb(bpy.types.Operator, ExportHelper):
     validate: bpy.props.BoolProperty(name="Validate after export", default=True)
 
     def execute(self, context):
+        # A glb imported with Blender's own importer keeps the gtasa data
+        # that importer could not store as text (repair_words).
+        gtasa_data.repair_words()
         if self.check_first:
             for level, subject, message in checker.check_scene(context.scene):
                 self.report({"WARNING"}, level.lower() + ": " + subject + ": " + message)

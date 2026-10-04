@@ -88,6 +88,10 @@ def _flags_property(kind, path, definition, key, node):
 
 
 def _limits(node, integer):
+    # An unsigned 32-bit value from 2^31 up is held as the signed integer of
+    # the same bits (schema.to_blender), so such a key takes every int.
+    if integer and schema.is_uint32(node):
+        return {"min": INT_MIN, "max": INT_MAX}
     limits = {}
     if "minimum" in node:
         limits["min"] = node["minimum"]
@@ -95,10 +99,17 @@ def _limits(node, integer):
         limits["min"] = node["exclusiveMinimum"]
     if "maximum" in node:
         limits["max"] = node["maximum"]
-    # An unsigned 32-bit key such as positionRule would fail to register.
+    # A limit past the signed 32-bit range would fail to register.
     if integer:
         limits = {k: max(INT_MIN, min(INT_MAX, v)) for k, v in limits.items()}
     return limits
+
+
+def _uint32_note(node, description):
+    if not schema.is_uint32(node):
+        return description
+    return (description + " Values from 2147483648 up show as negative numbers with the "
+            "same 32 bits, which the export writes back.")
 
 
 def _scalar_property(kind, path, definition, key, node, value_kind):
@@ -138,7 +149,8 @@ def _scalar_property(kind, path, definition, key, node, value_kind):
     extra = _limits(node, value_kind == "int") if value_kind in ("int", "float") else {}
     if value_kind == "string" and "maxLength" in node:
         extra["maxlen"] = node["maxLength"] + 1
-    return make(name=key, description=description, get=get, set=set_, **extra)
+    return make(name=key, description=_uint32_note(node, description), get=get, set=set_,
+                **extra)
 
 
 def _vector_property(kind, path, definition, key, node, integer):
@@ -157,8 +169,8 @@ def _vector_property(kind, path, definition, key, node, integer):
 
     make = bpy.props.IntVectorProperty if integer else bpy.props.FloatVectorProperty
     extra = _limits(items, integer)
-    return make(name=key, description=node.get("description", ""), size=size, get=get,
-                set=set_, **extra)
+    return make(name=key, description=_uint32_note(node, node.get("description", "")),
+                size=size, get=get, set=set_, **extra)
 
 
 def _lines_property(kind, path, definition, key, node):

@@ -1466,6 +1466,7 @@ hidden. "Add GTA SA data" gives an object an empty `gtasa` to fill in.
 | Drops texture-level extras, glTF light range, texture and animation sampler extras | Keep GTA data on nodes, meshes and materials; an animation then loses its stored keys (12.3). |
 | Adds `.001` to duplicate names | Stripped by the loader. |
 | Applies no modifiers on export | Apply them yourself (except armatures). |
+| Holds signed 32-bit integers only; its importer keeps a `gtasa` object with an unsigned value from 2^31 up (`inverseBindWords` pad words, `hierarchyFlags`, `positionRule`) as text | Nothing; the add-on's import and export turn such text back into data, keep the value as the negative number with the same 32 bits (the sidebar shows it so), and write it back unsigned. |
 
 ## 16. Validation
 
