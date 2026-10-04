@@ -1,6 +1,9 @@
 #include "ped/skin_stream.h"
 
+#include "game/rw_types.h"
+
 #include <algorithm>
+#include <cstdio>
 #include <cstring>
 #include <set>
 
@@ -10,6 +13,15 @@ namespace {
 // Version word of the HAnim PLG.
 constexpr int32_t kHAnimVersion = 0x100;
 constexpr size_t kInfluences = 4;
+// The RwMatrix flag bits RW defines.
+constexpr uint32_t kMatrixFlagBits =
+    game::kMatrixTypeNormal | game::kMatrixTypeOrthogonal | game::kMatrixInternalIdentity;
+
+std::string Hex(uint32_t value) {
+    char text[16];
+    std::snprintf(text, sizeof(text), "0x%X", value);
+    return text;
+}
 
 template <typename T>
 void Append(std::vector<uint8_t>& stream, const T& value) {
@@ -29,6 +41,21 @@ void AppendMatrix(std::vector<uint8_t>& stream, const model::Mat4& matrix,
 }
 
 }  // namespace
+
+bool CheckHAnimHeader(const HAnimHeader& header, std::string& error) {
+    if (header.keyFrameSize != game::kHAnimKeyFrameSize) {
+        error = "keyFrameSize " + std::to_string(header.keyFrameSize) +
+                ": the engine's HAnim key frames are 36 bytes";
+        return false;
+    }
+    if ((header.flags & ~game::kHAnimHierarchyFlags) != 0) {
+        error = "hierarchyFlags " + Hex(header.flags) +
+                ": the engine takes only 0x1000, 0x2000 and 0x4000 (0x2 leaves the hierarchy "
+                "without bone matrices, 0x1 marks a hierarchy sharing another's)";
+        return false;
+    }
+    return true;
+}
 
 std::vector<uint8_t> HAnimStream(int32_t boneId, const std::vector<HAnimNode>& nodes,
                                  const HAnimHeader& header) {
@@ -69,6 +96,13 @@ bool SkinStream(const model::MeshData& mesh, const std::vector<uint8_t>& boneOfJ
         error = "the skin has " + std::to_string(words.size()) + " matrix word sets for " +
                 std::to_string(inverseBinds.size()) + " bones";
         return false;
+    }
+    for (size_t b = 0; b < words.size(); ++b) {
+        if ((words[b][0] & ~kMatrixFlagBits) != 0) {
+            error = "inverseBindWords flag word " + Hex(words[b][0]) + " of bone " +
+                    std::to_string(b) + ": RwMatrix flags hold only 0x1, 0x2 and 0x20000";
+            return false;
+        }
     }
     if (mesh.joints.size() != mesh.positions.size()) {
         error = "the skinned mesh has no JOINTS_0 and WEIGHTS_0";

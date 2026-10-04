@@ -445,9 +445,22 @@ Joints also keep what the DFF stores beside the matrices glTF holds:
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `inverseBindWords` | [0, 0, 0, 0] | The flag word and the three pad words of the joint's inverse bind matrix (peds, named and skinned clumps). The engine reads the flag word when it inverts the matrix (`RwMatrixInvert` in the bone position table, 0x735360); the pad words hold whatever the exporter left there. |
-| `hierarchyFlags` | 0 | On the skin's first joint: the HAnim hierarchy's flags. |
-| `keyFrameSize` | 36 | On the skin's first joint: the HAnim hierarchy's key frame size. |
+| `inverseBindWords` | [0, 0, 0, 0] | The flag word and the three pad words of the joint's inverse bind matrix (peds, named and skinned clumps). The engine reads the flag word when it inverts the matrix (`RwMatrixInvert` in the bone position table, 0x735360): 0x20000 makes it take the matrix as identity, 0x3 as orthonormal; the pad words hold whatever the exporter left there. |
+| `hierarchyFlags` | 0 | On the joint that carries the HAnim hierarchy: its flags. |
+| `keyFrameSize` | 36 | On the joint that carries the HAnim hierarchy: its key frame size. |
+
+The loader rejects values the engine cannot run, and validate reports them:
+
+- `keyFrameSize` other than 36: the HAnim plugin's only key frames are 36
+  bytes, and the engine sizes and steps through the hierarchy's frames by
+  the stored value, which the game's animation code fills.
+- `hierarchyFlags` with a bit other than 0x1000, 0x2000 and 0x4000: 0x2
+  leaves the hierarchy without bone matrices, which the engine then writes
+  through a null pointer; 0x1 marks a hierarchy that shares another's arrays,
+  which the engine then never frees; RW defines no other bit. The game sets
+  the flags of a skinned clump to 0x3000 when it registers the model.
+- An `inverseBindWords` flag word with a bit other than 0x1, 0x2 and 0x20000,
+  the RwMatrix flags RW defines.
 
 - glTF allows one non-zero weight per joint and vertex, so a vertex that
   lists one bone twice in a DFF is stored with the sum of the two weights,

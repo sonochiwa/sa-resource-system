@@ -35,6 +35,9 @@
   entry stores.
 - Changed a world object whose collision cannot be built to take the next
   lower layer's collision instead of the game's.
+- Changed skins with a key frame size other than 36, hierarchy flags 0x1 or
+  0x2 or matrix flags RW does not define into errors; the engine cannot run
+  them.
 - Fixed vanilla textures being compressed again after `cache` was deleted:
   the converted content keeps them as DDS beside each PNG, and an edited PNG
   still wins. Run `convert` again to update `content\base`.
@@ -47,6 +50,8 @@
 - Fixed the mirrored right hand of the cutscenes (`cspl1_r`); run `convert`
   again to update `content\base`.
 - Fixed the Blender add-on failing to register in Blender 5.2.
+- Fixed the Blender add-on showing unset numbers such as `keyFrameSize` as 0
+  instead of their default.
 - Fixed tuning parts differing from `carmods.dat`: a part a car lists twice
   stays listed twice, and the two Slamvan bonnets it never names are plain
   objects. Run `convert` again to update `content\base`.

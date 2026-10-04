@@ -223,6 +223,13 @@ bool PlanSkeleton(const model::GltfDocument& document, const std::string& modelN
         !HierarchyOfTree(joints.parents, hierarchy, error)) {
         return false;
     }
+    for (size_t bone = 0; bone < kStockBoneCount; ++bone) {
+        const model::NodeExtras& extras = document.Node(joints.nodes[bone]);
+        if (kStockBones[bone].boneId == hierarchy.front().boneId &&
+            !CheckHAnimHeader({extras.hierarchyFlags, extras.keyFrameSize}, error)) {
+            return false;
+        }
+    }
     LogStockParents(joints, modelName);
     AddFrames(document, joints, hierarchy, plan);
     MapSkin(document, *plan.meshNode->skin, stockOfJoint, hierarchy, plan);

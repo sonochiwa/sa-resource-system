@@ -269,6 +269,9 @@ struct RwChunkHeaderInfo {
 // rwMATRIXTYPEORTHONORMAL.
 constexpr uint32_t kMatrixTypeNormal = 0x1;
 constexpr uint32_t kMatrixTypeOrthogonal = 0x2;
+// rwMATRIXINTERNALIDENTITY, the only other flag bit RW defines. RwMatrixInvert
+// (0x7F2070) copies a matrix with it as it is and transposes an orthonormal one.
+constexpr uint32_t kMatrixInternalIdentity = 0x20000;
 // RwMatrixOptimize's default tolerance for both, a squared error.
 constexpr float kMatrixOptimizeTolerance = 0.01f;
 

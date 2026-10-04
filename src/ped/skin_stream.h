@@ -1,5 +1,6 @@
 #pragma once
 
+#include "game/plugin_types.h"
 #include "model/mesh_data.h"
 #include "model/transform.h"
 #include "ped/ped_bones.h"
@@ -25,13 +26,17 @@ struct HAnimNode {
 // The hierarchy flags and key frame size of a node table (format.md 6.3).
 struct HAnimHeader {
     uint32_t flags = 0;
-    // rpHANIMSTDKEYFRAMESIZE.
-    int32_t keyFrameSize = 36;
+    int32_t keyFrameSize = game::kHAnimKeyFrameSize;
 };
 
 // The flag word and the three pad words of an RwMatrix as a DFF stores them
 // (format.md 6.3); RwMatrixInvert reads the flag word.
 using MatrixWords = std::array<uint32_t, 4>;
+
+// False, with the reason, for a header the engine cannot use: a key frame
+// size other than the HAnim plugin's 36 or a flag RW does not define for a
+// hierarchy with its own matrices (game::kHAnimHierarchyFlags).
+bool CheckHAnimHeader(const HAnimHeader& header, std::string& error);
 
 // HAnim PLG of a frame: its bone ID, and on the frame that carries the
 // hierarchy the header and the node table.
@@ -42,7 +47,8 @@ std::vector<uint8_t> HAnimStream(int32_t boneId, const std::vector<HAnimNode>& n
 // most influences per vertex as the vanilla files store them (every bone and
 // count with a non-zero weight), the vertices' bone indices through
 // boneOfJoint and weights, and the inverse bind matrices with their words;
-// no split data.
+// no split data. A flag word may hold only the bits RW defines
+// (rwMATRIXTYPEMASK and rwMATRIXINTERNALIDENTITY).
 bool SkinStream(const model::MeshData& mesh, const std::vector<uint8_t>& boneOfJoint,
                 const std::array<model::Mat4, kStockBoneCount>& inverseBinds,
                 const std::array<MatrixWords, kStockBoneCount>& words,

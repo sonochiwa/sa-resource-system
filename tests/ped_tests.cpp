@@ -144,6 +144,29 @@ void TestStoredWords() {
           "the inverse bind matrix keeps its flag and pad words: " + error);
 }
 
+// format.md 6.3: the engine's key frames are 36 bytes, a hierarchy needs its
+// own matrices, and RwMatrix flags hold only the bits RW defines.
+void TestEngineValues() {
+    std::string error;
+    Check(ped::CheckHAnimHeader({}, error) && ped::CheckHAnimHeader({0x7000, 36}, error),
+          "a header with the 36-byte key frames and RW's matrix flags is taken: " + error);
+    Check(!ped::CheckHAnimHeader({0, 32}, error) && !ped::CheckHAnimHeader({0, 40}, error),
+          "a key frame size other than 36 is refused");
+    Check(!ped::CheckHAnimHeader({0x2, 36}, error) && !ped::CheckHAnimHeader({0x1, 36}, error) &&
+              !ped::CheckHAnimHeader({0x80000000, 36}, error),
+          "no matrices, a sub-hierarchy and undefined hierarchy flags are refused");
+    model::MeshData mesh;
+    mesh.positions = {{0, 0, 0}};
+    mesh.joints = {{0, 0, 0, 0}};
+    mesh.weights = {{1, 0, 0, 0}};
+    const std::vector<model::Mat4> matrices = {model::Identity()};
+    std::vector<uint8_t> skin;
+    Check(ped::SkinStream(mesh, {0}, matrices, {{0x20003, 0xFFFFFFFF, 0, 0}}, skin, error),
+          "an identity and orthonormal flag word is taken: " + error);
+    Check(!ped::SkinStream(mesh, {0}, matrices, {{0x4, 0, 0, 0}}, skin, error),
+          "a flag word with a bit RW does not define is refused");
+}
+
 }  // namespace
 
 void RunPedTests() {
@@ -151,6 +174,7 @@ void RunPedTests() {
     TestSwappedSpine();
     TestTwoTopJoints();
     TestStoredWords();
+    TestEngineValues();
 }
 
 }  // namespace tests

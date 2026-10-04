@@ -72,6 +72,12 @@ public:
         if (!error.empty() || !CollectFrames(error) || !CheckJoints(error)) {
             return false;
         }
+        if (plan_.skin && plan_.skin->joints_count > 0) {
+            const model::NodeExtras& first = document_.Node(plan_.skin->joints[0]);
+            if (!ped::CheckHAnimHeader({first.hierarchyFlags, first.keyFrameSize}, error)) {
+                return false;
+            }
+        }
         toRoot_ = model::InverseAffine(document_.World(root_));
         AddFrames();
         PlaceAtomics();

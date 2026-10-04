@@ -8,6 +8,8 @@
 #   wm.gtasa_object.role = "door"; wm.gtasa_object.side = "rr"
 #   wm.gtasa_material.paint = "primary"
 
+import re
+
 import bpy
 
 from . import gtasa_data
@@ -102,10 +104,14 @@ def _limits(node, integer):
 def _scalar_property(kind, path, definition, key, node, value_kind):
     description = node.get("description", "")
     fallback = schema.default_value(node)
-    # The schema states boolean defaults in prose; show the unset key as the
-    # loader reads it.
+    # The schema states defaults in prose; show the unset key as the loader
+    # reads it. A default that depends on the model type ("Default 15 for
+    # vehicles") is left to the schema's range.
+    stated = re.search(r"\bDefault (-?\d+)\b(?! for)(?!\.\d)", description)
     if value_kind == "bool" and "Default true" in description:
         fallback = True
+    elif value_kind == "int" and stated:
+        fallback = int(stated.group(1))
     if value_kind == "bool":
         make, convert = bpy.props.BoolProperty, bool
     elif value_kind == "int":
