@@ -3,6 +3,9 @@
 #include "converter/convert/surface_names.h"
 #include "converter/convert/transform.h"
 
+#include <cmath>
+#include <cstdlib>
+#include <limits>
 #include <map>
 #include <utility>
 
@@ -83,14 +86,58 @@ bool AddSpheres(gltf::Document& document, const formats::ColModel& collision,
     return true;
 }
 
+// The centre and half extent along one axis from which the loader's float
+// arithmetic (collision::PlaceBox: centre minus and plus half the size)
+// gives back the stored min and max exactly; the nearest pair to the
+// midpoint and half difference, which themselves miss by a float step at
+// times.
+float Steps(float value, int steps) {
+    const float toward = steps < 0 ? -std::numeric_limits<float>::infinity()
+                                   : std::numeric_limits<float>::infinity();
+    for (int i = 0; i < std::abs(steps); ++i) {
+        value = std::nextafter(value, toward);
+    }
+    return value;
+}
+
+void BoxAxis(float min, float max, float& centre, float& half) {
+    const float midpoint = static_cast<float>((static_cast<double>(min) + max) * 0.5);
+    const float extent = static_cast<float>((static_cast<double>(max) - min) * 0.5);
+    centre = midpoint;
+    half = extent;
+    // Pairs by their distance in float steps from the starting pair.
+    constexpr int kSteps = 4;
+    for (int distance = 0; distance <= 2 * kSteps; ++distance) {
+        for (int ci = -kSteps; ci <= kSteps; ++ci) {
+            const int hi = distance - std::abs(ci);
+            if (hi < 0 || hi > kSteps) {
+                continue;
+            }
+            for (const int h : {hi, -hi}) {
+                const float c = Steps(midpoint, ci);
+                const float e = Steps(extent, h);
+                const volatile float low = c - e;
+                const volatile float high = c + e;
+                if (low == min && high == max) {
+                    centre = c;
+                    half = e;
+                    return;
+                }
+            }
+        }
+    }
+}
+
 bool AddBoxes(gltf::Document& document, const formats::ColModel& collision,
               std::vector<int>& nodes, std::string& error) {
     for (size_t i = 0; i < collision.boxes.size(); ++i) {
         const formats::ColBox& box = collision.boxes[i];
-        const formats::Vec3 centre{(box.min.x + box.max.x) * 0.5f, (box.min.y + box.max.y) * 0.5f,
-                                   (box.min.z + box.max.z) * 0.5f};
-        const formats::Vec3 size{box.max.x - box.min.x, box.max.y - box.min.y,
-                                 box.max.z - box.min.z};
+        formats::Vec3 centre;
+        formats::Vec3 half;
+        BoxAxis(box.min.x, box.max.x, centre.x, half.x);
+        BoxAxis(box.min.y, box.max.y, centre.y, half.y);
+        BoxAxis(box.min.z, box.max.z, centre.z, half.z);
+        const formats::Vec3 size{half.x * 2.0f, half.y * 2.0f, half.z * 2.0f};
         JsonWriter json(true);
         json.BeginObject();
         json.BeginObjectField("gtasa");
@@ -149,46 +196,92 @@ private:
     std::map<std::pair<uint8_t, uint8_t>, int> materials;
 };
 
+// The position the game keeps for a vertex: COL2 and later store 1/128 m
+// steps already; the COL1 loader (CFileLoader::LoadCollisionModel 0x537580)
+// multiplies by 128 and cuts toward zero (_ftol 0x821B40) into an int16.
+formats::Vec3 KeptVertex(const formats::Vec3& vertex, uint32_t version) {
+    if (version >= 2) {
+        return vertex;
+    }
+    const auto keep = [](float value) {
+        const auto steps = static_cast<int16_t>(static_cast<int32_t>(value * 128.0f));
+        return steps / 128.0f;
+    };
+    return {keep(vertex.x), keep(vertex.y), keep(vertex.z)};
+}
+
+struct MeshSpec {
+    const char* name;
+    // Extras before the faceOrder key, without the closing braces.
+    const char* extras;
+};
+
+// One primitive per collision material, numbered in the order the faces
+// first use them, and, when the faces of a material do not follow each
+// other, the faceOrder runs that put them back in the game's order.
 bool AddFaceMesh(gltf::Document& document, CollisionMaterials& materials,
                  const std::vector<formats::Vec3>& vertices,
-                 const std::vector<formats::ColFace>& faces, const std::string& name,
-                 const std::string& extras, int& node, std::string& error) {
+                 const std::vector<formats::ColFace>& faces, uint32_t version,
+                 const MeshSpec& spec, int& node, std::string& error) {
     std::vector<float> positions;
     for (const formats::Vec3& vertex : vertices) {
-        const std::array<float, 3> converted = GtaToGltf(vertex.x, vertex.y, vertex.z);
+        const formats::Vec3 kept = KeptVertex(vertex, version);
+        const std::array<float, 3> converted = GtaToGltf(kept.x, kept.y, kept.z);
         positions.insert(positions.end(), converted.begin(), converted.end());
     }
     const int position = document.AddFloatAccessor(positions, gltf::AccessorType::Vec3, true);
-    std::map<int, std::vector<uint32_t>> byMaterial;
+    std::map<int, size_t> primitiveOf;
+    std::vector<int> primitiveMaterials;
+    std::vector<std::vector<uint32_t>> indices;
+    std::vector<std::pair<size_t, size_t>> runs;
     for (const formats::ColFace& face : faces) {
         for (uint32_t vertex : face.vertices) {
             if (vertex >= vertices.size()) {
-                error = name + ": face vertex " + std::to_string(vertex) + " out of range";
+                error = std::string(spec.name) + ": face vertex " + std::to_string(vertex) +
+                        " out of range";
                 return false;
             }
         }
-
         const int material = materials.For(face.surface, error);
         if (material < 0) {
             return false;
         }
-        std::vector<uint32_t>& indices = byMaterial[material];
-        indices.insert(indices.end(), face.vertices.begin(), face.vertices.end());
+        const auto [found, added] = primitiveOf.emplace(material, primitiveMaterials.size());
+        if (added) {
+            primitiveMaterials.push_back(material);
+            indices.emplace_back();
+        }
+        const size_t primitive = found->second;
+        indices[primitive].insert(indices[primitive].end(), face.vertices.begin(),
+                                  face.vertices.end());
+        if (runs.empty() || runs.back().first != primitive) {
+            runs.push_back({primitive, 0});
+        }
+        ++runs.back().second;
     }
     gltf::Mesh mesh;
-    mesh.name = name;
-    for (const auto& [material, indices] : byMaterial) {
+    mesh.name = spec.name;
+    for (size_t p = 0; p < primitiveMaterials.size(); ++p) {
         gltf::Primitive primitive;
         primitive.attributes.push_back({"POSITION", position});
-        primitive.indices = document.AddIndexAccessor(indices, vertices.size());
-        primitive.material = material;
+        primitive.indices = document.AddIndexAccessor(indices[p], vertices.size());
+        primitive.material = primitiveMaterials[p];
         mesh.primitives.push_back(primitive);
     }
     document.meshes.push_back(mesh);
+    std::string extras = spec.extras;
+    if (runs.size() > primitiveMaterials.size()) {
+        extras += ",\"faceOrder\":[";
+        for (size_t i = 0; i < runs.size(); ++i) {
+            extras += (i ? ",[" : "[") + std::to_string(runs[i].first) + "," +
+                      std::to_string(runs[i].second) + "]";
+        }
+        extras += "]";
+    }
     gltf::Node meshNode;
-    meshNode.name = name;
+    meshNode.name = spec.name;
     meshNode.mesh = static_cast<int>(document.meshes.size() - 1);
-    meshNode.extras = extras;
+    meshNode.extras = extras + "}}}";
     node = document.AddNode(std::move(meshNode));
     return true;
 }
@@ -215,7 +308,8 @@ bool BuildCollision(gltf::Document& document, const formats::ColModel& collision
     int node = -1;
     if (!collision.faces.empty()) {
         if (!AddFaceMesh(document, materials, collision.vertices, collision.faces,
-                         "collision mesh", R"({"gtasa":{"collision":{"shape":"mesh"}}})", node,
+                         collision.version,
+                         {"collision mesh", R"({"gtasa":{"collision":{"shape":"mesh")"}, node,
                          error)) {
             return false;
         }
@@ -223,9 +317,10 @@ bool BuildCollision(gltf::Document& document, const formats::ColModel& collision
     }
     if (!collision.shadowFaces.empty()) {
         if (!AddFaceMesh(document, materials, collision.shadowVertices, collision.shadowFaces,
-                         "shadow mesh",
-                         R"({"gtasa":{"collision":{"shape":"mesh","role":"shadow"}}})", node,
-                         error)) {
+                         collision.version,
+                         {"shadow mesh",
+                          R"({"gtasa":{"collision":{"shape":"mesh","role":"shadow")"},
+                         node, error)) {
             return false;
         }
         nodes.push_back(node);

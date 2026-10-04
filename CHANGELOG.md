@@ -54,6 +54,8 @@
   models: the game now waits for the plugin before it starts RenderWare.
 - Fixed new bikes, BMX and quads without a bike handling record reading
   past the game's records; they now need one.
+- Fixed converted collision differing from the game's: boxes off by a float
+  step and faces in another order; run `convert` again.
 - Removed the `collision` selection of `convert`; `cache` holds no vanilla
   collision any more.
 
