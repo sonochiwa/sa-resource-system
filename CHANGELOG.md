@@ -69,6 +69,8 @@
   ignore breakable nodes, as the game does, and validate warns.
 - Fixed a converted clump frame below a bone that holds one mesh turning
   into the bone's mesh; `validate --verbose` notes nodes read that way.
+- Fixed validate saying nothing about `compressed: false` in a library with
+  `floatKeys` or a cutscene library, where the game compresses the clip.
 
 ## 0.1.0
 

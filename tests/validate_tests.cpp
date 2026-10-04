@@ -503,6 +503,31 @@ void TestClumpBreakables() {
     Check(warnings == 2, "a breakable node of a clump is reported" + result.Dump());
 }
 
+// format.md 12.4: the game compresses every clip of an ANPK package outside
+// a cutscene, so compressed false next to floatKeys is reported.
+void TestFloatKeysCompression() {
+    const std::string json =
+        R"({"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0]}],"nodes":[)"
+        R"({"name":"lib","children":[1],)"
+        R"("extras":{"gtasa":{"role":"root","formatVersion":1,"floatKeys":true}}},)"
+        R"({"name":"Spine","extras":{"gtasa":{"boneId":3}}}],)"
+        R"("buffers":[{"byteLength":20,"uri":"data:application/octet-stream;base64,)"
+        R"(AAAAAAAAAAAAAAAAAAAAAAAAgD8="}],"bufferViews":[{"buffer":0,"byteLength":20}],)"
+        R"("accessors":[{"bufferView":0,"componentType":5126,"count":1,"type":"SCALAR",)"
+        R"("min":[0],"max":[0]},)"
+        R"({"bufferView":0,"byteOffset":4,"componentType":5126,"count":1,"type":"VEC4"}],)"
+        R"("animations":[{"name":"idle","extras":{"gtasa":{"compressed":false}},)"
+        R"("samplers":[{"input":0,"output":1}],)"
+        R"("channels":[{"sampler":0,"target":{"node":1,"path":"rotation"}}]}]})";
+    const std::wstring mod = TemporaryDirectory(L"validate_float_keys");
+    WriteAsset(mod, "anims/block", R"({"formatVersion":1,"type":"animationLibrary"})",
+               MakeGlb(json));
+    Result result;
+    Run(mod, result);
+    Check(result.Has(Severity::kWarning, "compressed false has no effect with floatKeys"),
+          "compressed false in a library with floatKeys is reported" + result.Dump());
+}
+
 }  // namespace
 
 void RunValidateTests() {
@@ -520,6 +545,7 @@ void RunValidateTests() {
     TestDdsFiles();
     TestObjectData();
     TestClumpBreakables();
+    TestFloatKeysCompression();
 }
 
 }  // namespace tests

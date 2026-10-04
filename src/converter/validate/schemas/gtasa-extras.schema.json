@@ -538,7 +538,7 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "compressed": { "description": "false: the clip is an ANP3 clip the game keeps in float frames instead of the 16-bit ones (two vanilla clips). Default true.", "type": "boolean" }
+        "compressed": { "description": "false: the clip is an ANP3 clip the game keeps in float frames instead of the 16-bit ones (two vanilla clips). No effect in a library with floatKeys or a cutscene library, whose ANPK clips the game compresses unless the cutscene's uncompress section lists them (format.md 12.4). Default true.", "type": "boolean" }
       }
     },
     "animationSampler": {

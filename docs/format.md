@@ -1249,6 +1249,12 @@ outputs.
   the vanilla file, truncating rotations and translations and rounding
   times. Cutscene libraries always reach the game this way; the cutscene
   decides which clips stay in floats.
+- `compressed: false` has no effect with `floatKeys` or in a cutscene
+  library (validate warns): the game's ANPK loader compresses every clip
+  its caller does not list (`CAnimManager::LoadAnimFile`, 0x4D47F0), and
+  only the cutscene manager passes a list, the `uncompress` section of the
+  `.cut` file; streamed blocks and `anim/ped.ifp` pass none. Remove
+  `floatKeys` to keep a clip in floats.
 
 ### 12.5 Converted libraries
 

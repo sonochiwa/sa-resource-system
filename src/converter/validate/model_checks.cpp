@@ -175,7 +175,24 @@ void CheckLibraryPackage(const GlbCheck& glb) {
                                        "ignored");
     }
     const core::JsonValue* manifest = glb.Subject().manifest;
-    if ((manifest && manifest->BoolOr("cutscene", false)) || library.floatKeys) {
+    const bool cutscene = manifest && manifest->BoolOr("cutscene", false);
+    if (cutscene || library.floatKeys) {
+        // The game's ANPK loader compresses every clip unless its caller lists
+        // the clip, and only the cutscene manager passes a list (format.md
+        // 12.4).
+        for (const anim::Clip& clip : library.clips) {
+            if (!clip.uncompressed) {
+                continue;
+            }
+            glb.Out().Warning(
+                glb.File() + " animation \"" + clip.name + "\"",
+                cutscene ? "compressed false has no effect in a cutscene library; the cutscene's "
+                           "uncompress section decides which clips stay in floats"
+                         : "compressed false has no effect with floatKeys; the game compresses "
+                           "every clip of the package",
+                cutscene ? "list the clip in the uncompress section of the .cut file"
+                         : "remove floatKeys from the root to keep the clip in floats");
+        }
         return;
     }
     for (const std::string& clip : anim::ClipsBeyondCompressedRange(library)) {
