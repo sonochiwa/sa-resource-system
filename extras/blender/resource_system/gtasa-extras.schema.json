@@ -82,7 +82,7 @@
           "maxItems": 4
         },
         "hierarchyFlags": {
-          "description": "The joint that carries the HAnim hierarchy (the first joint of the skin): the hierarchy's flags as the DFF stores them. The loader takes only 0x1000, 0x2000 and 0x4000 and rejects other bits: 0x2 leaves the hierarchy without bone matrices, 0x1 marks one that shares another's. Default 0 (format.md 6.3).",
+          "description": "The joint that carries the HAnim hierarchy (the first joint of the skin): the hierarchy's flags as the DFF stores them. The loader takes only 0x1000, 0x2000 and 0x4000 and rejects other bits: 0x2 leaves the hierarchy without bone matrices, 0x1 marks a sub-hierarchy, whose arrays are never freed. Default 0 (format.md 6.3).",
           "type": "integer",
           "minimum": 0,
           "maximum": 4294967295

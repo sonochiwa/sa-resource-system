@@ -463,9 +463,9 @@ The loader rejects values the engine cannot run, and validate reports them:
   the stored value, which the game's animation code fills.
 - `hierarchyFlags` with a bit other than 0x1000, 0x2000 and 0x4000: 0x2
   leaves the hierarchy without bone matrices, which the engine then writes
-  through a null pointer; 0x1 marks a hierarchy that shares another's arrays,
-  which the engine then never frees; RW defines no other bit. The game sets
-  the flags of a skinned clump to 0x3000 when it registers the model.
+  through a null pointer; 0x1 marks a sub-hierarchy, whose arrays the engine
+  never frees; RW defines no other bit. The game sets the flags of a skinned
+  clump to 0x3000 when it registers the model.
 - An `inverseBindWords` flag word with a bit other than 0x1, 0x2 and 0x20000,
   the RwMatrix flags RW defines.
 

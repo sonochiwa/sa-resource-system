@@ -51,7 +51,8 @@ bool CheckHAnimHeader(const HAnimHeader& header, std::string& error) {
     if ((header.flags & ~game::kHAnimHierarchyFlags) != 0) {
         error = "hierarchyFlags " + Hex(header.flags) +
                 ": the engine takes only 0x1000, 0x2000 and 0x4000 (0x2 leaves the hierarchy "
-                "without bone matrices, 0x1 marks a hierarchy sharing another's)";
+                "without bone matrices, 0x1 marks a sub-hierarchy, whose arrays are never "
+                "freed)";
         return false;
     }
     return true;
