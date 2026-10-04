@@ -1,15 +1,22 @@
 #include "converter/validate/collision_checks.h"
 
+#include "collision/col_entry.h"
+#include "collision/glb_collision.h"
 #include "collision/shape_placement.h"
 #include "converter/validate/mesh_checks.h"
 
 #include <cmath>
+#include <cstdint>
+#include <string>
+#include <vector>
 
 namespace validate {
 namespace {
 
-// The engine stores collision vertices as int16 / 128.
-constexpr float kMaxCollisionCoordinate = 255.99f;
+// The loader stores collision vertices in int16 steps of 1/128 m, the nearest
+// step of each (collision::FaceMeshBuilder).
+constexpr float kVertexScale = 128.0f;
+constexpr float kVertexLimit = 32767.0f;
 constexpr float kIdentityTolerance = 1e-4f;
 
 bool IsIdentityBasis(const model::Mat4& m) {
@@ -22,6 +29,10 @@ bool IsIdentityBasis(const model::Mat4& m) {
         }
     }
     return true;
+}
+
+bool OutOfRange(float coordinate) {
+    return std::fabs(std::round(coordinate * kVertexScale)) > kVertexLimit;
 }
 
 bool CollisionMaterial(const GlbCheck& glb, const cgltf_material* material) {
@@ -59,9 +70,7 @@ void CheckCollisionMesh(const GlbCheck& glb, const cgltf_node* node) {
                 model::Vec3 p3 = {};
                 cgltf_accessor_read_float(positions, i, &p3.x, 3);
                 const model::Vec3 v = model::TransformPoint(world, model::GltfToGta(p3));
-                if (std::fabs(v.x) > kMaxCollisionCoordinate ||
-                    std::fabs(v.y) > kMaxCollisionCoordinate ||
-                    std::fabs(v.z) > kMaxCollisionCoordinate) {
+                if (OutOfRange(v.x) || OutOfRange(v.y) || OutOfRange(v.z)) {
                     glb.Out().Error(glb.Node(node), "collision vertex beyond 255.99 m of the "
                                                     "model origin",
                                     "keep collision within 255 m of the root or split the model");
@@ -113,6 +122,21 @@ void CheckCollision(const GlbCheck& glb) {
         if (collision && collision->IsObject() && glb.InModel(node)) {
             CheckShape(glb, node, *collision);
         }
+    }
+}
+
+void CheckWorldObjectCollision(const GlbCheck& glb) {
+    if (glb.Out().AssetHasErrors()) {
+        return;
+    }
+    ::collision::Model model;
+    std::vector<uint8_t> bytes;
+    std::string error;
+    // The entry's name is checked with the manifest (21 characters).
+    if (!::collision::BuildModel(glb.Document(), ::collision::kWorldObjectRules, model, error) ||
+        !::collision::WriteCol3(std::string(), 0, model, bytes, error)) {
+        glb.Out().Error(glb.File(), "the loader rejects the collision: " + error,
+                        "keep the collision within the limits of format.md section 11");
     }
 }
 

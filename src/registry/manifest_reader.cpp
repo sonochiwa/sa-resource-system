@@ -167,8 +167,12 @@ bool ReadUpgradeFields(const core::JsonValue& manifest, Asset& asset, std::strin
 }
 
 bool CheckName(const Asset& asset, std::string& error) {
+    const bool worldObject = asset.type == AssetType::kObject ||
+                             asset.type == AssetType::kTimedObject ||
+                             asset.type == AssetType::kAnimatedObject;
     const size_t limit = asset.type == AssetType::kAnimationLibrary ? kMaxBlockName
-                                                                     : kMaxModelName;
+                         : worldObject                              ? kMaxWorldObjectName
+                                                                    : kMaxModelName;
     if (asset.modelName.size() > limit) {
         error = "name " + asset.modelName + " is longer than " + std::to_string(limit) +
                 " characters";

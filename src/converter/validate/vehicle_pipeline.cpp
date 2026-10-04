@@ -87,7 +87,7 @@ void CheckVehiclePlan(const GlbCheck& glb, vehicle::VehicleClass vehicleClass,
     ReportRigidFrames(glb, plan.rigid);
     CheckAtomics(glb, plan, quiet);
     std::vector<uint8_t> collision;
-    if (!vehicle::BuildCollisionFile(tree, glb.Subject().modelName, collision, error) && !quiet) {
+    if (!vehicle::BuildCollisionFile(glb.Document(), collision, error) && !quiet) {
         glb.Out().Error(glb.File(), "the loader rejects the collision: " + error,
                         error.find("exceeds") != std::string::npos
                             ? "simplify the collision mesh or use spheres and boxes"

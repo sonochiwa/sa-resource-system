@@ -37,6 +37,14 @@ struct Face {
     uint8_t lighting = 0;
 };
 
+// ColHelpers::TFaceGroup: the box around the faces first..last, inclusive.
+struct FaceGroup {
+    std::array<float, 3> min{};
+    std::array<float, 3> max{};
+    uint16_t first = 0;
+    uint16_t last = 0;
+};
+
 // Vertices are fixed point with 7 fraction bits, as COL2 and later store them.
 struct FaceMesh {
     std::vector<std::array<int16_t, 3>> vertices;
@@ -51,6 +59,7 @@ struct Model {
     std::vector<Sphere> spheres;
     std::vector<Box> boxes;
     FaceMesh faces;
+    std::vector<FaceGroup> groups;
     FaceMesh shadow;
 };
 
@@ -61,12 +70,18 @@ struct Entry {
     std::vector<uint8_t> bytes;
 };
 
+// The header's name field holds 22 bytes with the terminating zero: the
+// loaders key the name with CKeyGen::GetUppercaseKey, which reads up to it.
+constexpr size_t kMaxEntryName = 21;
+
 // Splits a COL file into its entries; zero bytes after the last one are
 // padding. False with a reason for anything else.
 bool SplitArchive(const std::vector<uint8_t>& file, std::vector<Entry>& entries,
                   std::string& error);
 
-// A COL3 entry under the name and model ID of the entry it replaces.
-std::vector<uint8_t> WriteCol3(const std::string& name, uint16_t modelId, const Model& model);
+// A COL3 entry under the name and model ID of the entry it replaces. False
+// with a reason when the name or a count does not fit its header field.
+bool WriteCol3(const std::string& name, uint16_t modelId, const Model& model,
+               std::vector<uint8_t>& bytes, std::string& error);
 
 }  // namespace collision

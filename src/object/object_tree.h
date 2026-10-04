@@ -36,7 +36,7 @@ struct MeshNode {
     int owner;
 };
 
-// A collision, corona or effect node, or a breakable fragment mesh.
+// A corona or effect node, or a breakable fragment mesh.
 struct DataNode {
     const cgltf_node* node;
     model::Mat4 world;
@@ -49,7 +49,6 @@ struct ObjectTree {
     std::vector<MeshNode> meshes;
     std::vector<DataNode> effects;
     std::vector<DataNode> breakables;
-    std::vector<DataNode> collisions;
 };
 
 // Walks the subtree of the node with role "root" (format.md 5.3, 9, 10, 11).

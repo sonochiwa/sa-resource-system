@@ -109,7 +109,6 @@
     <ClCompile Include="convert\clump_atomics.cpp" />
     <ClCompile Include="convert\collision_builder.cpp" />
     <ClCompile Include="convert\collision_library.cpp" />
-    <ClCompile Include="convert\collision_seed.cpp" />
     <ClCompile Include="convert\colour_space.cpp" />
     <ClCompile Include="convert\convert_command.cpp" />
     <ClCompile Include="convert\cutscene_command.cpp" />
@@ -172,6 +171,15 @@
     <ClCompile Include="file_io.cpp" />
     <ClCompile Include="format_stats.cpp" />
     <ClCompile Include="..\collision\col_entry.cpp">
+      <ObjectFileName>$(IntDir)collision_%(Filename).obj</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\collision\face_groups.cpp">
+      <ObjectFileName>$(IntDir)collision_%(Filename).obj</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\collision\glb_collision.cpp">
+      <ObjectFileName>$(IntDir)collision_%(Filename).obj</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\collision\glb_faces.cpp">
       <ObjectFileName>$(IntDir)collision_%(Filename).obj</ObjectFileName>
     </ClCompile>
     <ClCompile Include="..\collision\shape_placement.cpp">
@@ -715,7 +723,6 @@
     <ClInclude Include="convert\clump_atomics.h" />
     <ClInclude Include="convert\collision_builder.h" />
     <ClInclude Include="convert\collision_library.h" />
-    <ClInclude Include="convert\collision_seed.h" />
     <ClInclude Include="convert\colour_space.h" />
     <ClInclude Include="convert\convert_command.h" />
     <ClInclude Include="convert\cutscene_command.h" />
@@ -778,6 +785,9 @@
     <ClInclude Include="file_io.h" />
     <ClInclude Include="format_stats.h" />
     <ClInclude Include="..\collision\col_entry.h" />
+    <ClInclude Include="..\collision\face_groups.h" />
+    <ClInclude Include="..\collision\glb_collision.h" />
+    <ClInclude Include="..\collision\glb_faces.h" />
     <ClInclude Include="..\collision\shape_placement.h" />
     <ClInclude Include="..\limits\handling_values.h" />
     <ClInclude Include="..\anim\anp3_writer.h" />

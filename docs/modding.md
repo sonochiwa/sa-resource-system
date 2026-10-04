@@ -253,6 +253,13 @@ cover, one collision slot per asset folder, so keep one map area per
 folder. Two mods that both change `maps/gta.dat` replace each other's copy;
 merge their `IPL` lines into one mod.
 
+World object names hold at most 21 characters, the most a collision entry
+stores. The game tests a large collision mesh in groups of neighbouring
+faces taken from the face list, so keep faces that lie together together
+in the mesh. A converted collision mesh may carry `faceOrder`, the vanilla
+face order; delete it from the collision section after editing the mesh
+(format section 11).
+
 ## Retexture the UI
 
 The HUD, fonts, menus, radar tiles, particles and loading screens are

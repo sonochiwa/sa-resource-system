@@ -27,7 +27,7 @@ struct TreeNode {
     model::Mat4 world;
 };
 
-// A collision, corona or effect node, consumed as data.
+// A corona or effect node, consumed as data.
 struct DataNode {
     const cgltf_node* node;
     model::Mat4 world;
@@ -38,7 +38,6 @@ struct VehicleTree {
     std::vector<TreeNode> nodes;
     // Pivot of every part key (format.md 5.1), as a tree index.
     std::map<std::string, int> pivots;
-    std::vector<DataNode> collision;
     std::vector<DataNode> lights;
 };
 

@@ -1,14 +1,11 @@
 #include "collision/new_objects.h"
 
-#include "collision/col_entry.h"
 #include "collision/collision_cache.h"
-#include "collision/glb_collision.h"
 #include "cook/cook_store.h"
 #include "core/log.h"
 #include "core/pattern_hook.h"
 #include "game/game_api.h"
 #include "game/loader_addresses.h"
-#include "model/gltf_document.h"
 #include "registry/content_scan.h"
 #include "vfs/data_binding.h"
 #include "vfs/logical_path.h"
@@ -76,21 +73,12 @@ size_t FreeColSlots() {
     return free;
 }
 
-// COL3 entries under each model's name and ID; a glb whose collision cannot
-// be read gives its model an empty collision model.
-std::vector<uint8_t> Compile(const Group& group, const std::string& slot) {
+// COL3 entries under each model's name and ID (CompileEntry).
+std::vector<uint8_t> Compile(const Group& group) {
     std::vector<uint8_t> file;
     for (const registry::Asset* asset : group.members) {
-        model::GltfDocument document;
-        Model model;
-        std::string error;
-        if (!document.Load(asset->glbPath, error) || !ReadGlbCollision(document, model, error)) {
-            core::Log("collision %s: %s: %s; the object gets an empty collision model",
-                      slot.c_str(), asset->path.c_str(), error.c_str());
-            model = Model();
-        }
         const std::vector<uint8_t> entry =
-            WriteCol3(asset->modelName, static_cast<uint16_t>(asset->Id()), model);
+            CompileEntry(*asset, asset->modelName, static_cast<uint16_t>(asset->Id()));
         file.insert(file.end(), entry.begin(), entry.end());
     }
     return file;
@@ -109,7 +97,7 @@ bool ArchiveOf(const registry::Content& content, const Group& group, const std::
     if (cook::Find(name, stamp.Value(), file)) {
         return true;
     }
-    if (!cook::SaveNow(name, stamp.Value(), Compile(group, slot), file)) {
+    if (!cook::SaveNow(name, stamp.Value(), Compile(group), file)) {
         core::Log("collision %s: the archive cannot be written", slot.c_str());
         return false;
     }

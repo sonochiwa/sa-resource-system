@@ -197,6 +197,9 @@
     </ClCompile>
     <ClCompile Include="..\src\core\patch.cpp" />
     <ClCompile Include="..\src\collision\col_entry.cpp" />
+    <ClCompile Include="..\src\collision\face_groups.cpp" />
+    <ClCompile Include="..\src\collision\glb_collision.cpp" />
+    <ClCompile Include="..\src\collision\glb_faces.cpp" />
     <ClCompile Include="..\src\converter\ascii_text.cpp" />
     <ClCompile Include="..\src\converter\gltf\texture_array.cpp" />
     <ClCompile Include="..\src\converter\json_writer.cpp" />

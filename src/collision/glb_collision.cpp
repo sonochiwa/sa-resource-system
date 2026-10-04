@@ -1,31 +1,57 @@
 #include "collision/glb_collision.h"
 
+#include "collision/face_groups.h"
+#include "collision/glb_faces.h"
 #include "collision/shape_placement.h"
 #include "core/json.h"
-#include "object/object_tree.h"
-#include "vehicle/surface_names.h"
 
 #include <algorithm>
 #include <cmath>
-#include <cstring>
-#include <map>
+#include <vector>
 
 namespace collision {
 namespace {
 
-// COL2 and later store vertices as int16 with 7 fraction bits.
 constexpr float kVertexScale = 128.0f;
-constexpr float kVertexLimit = 32767.0f;
-// Lighting defaults of world objects (format.md 8): day 15, night 0.
-constexpr uint8_t kDefaultDay = 15;
-constexpr uint8_t kDefaultNight = 0;
+constexpr double kMaxByte = 255.0;
 
-const core::JsonValue* GtasaOf(const cgltf_extras& extras, core::JsonValue& storage) {
-    std::string error;
-    if (!extras.data || !core::ParseJson(extras.data, std::strlen(extras.data), storage, error)) {
-        return nullptr;
+struct ShapeNode {
+    const cgltf_node* node;
+    model::Mat4 world;
+};
+
+const cgltf_node* FindRoot(const model::GltfDocument& document, std::string& error) {
+    const cgltf_data& data = document.data();
+    const cgltf_node* root = nullptr;
+    for (cgltf_size i = 0; i < data.nodes_count; ++i) {
+        if (document.Node(&data.nodes[i]).role != "root") {
+            continue;
+        }
+        if (root) {
+            error = "more than one node has role root";
+            return nullptr;
+        }
+        root = &data.nodes[i];
     }
-    return storage.Find("gtasa");
+    if (!root) {
+        error = "no node has role root";
+    }
+    return root;
+}
+
+// Collision nodes below the root, depth first with children in order; the
+// children of a collision node are not shapes of the model.
+void CollectShapes(const model::GltfDocument& document, const cgltf_node& node,
+                   const model::Mat4& toRoot, std::vector<ShapeNode>& shapes) {
+    for (cgltf_size i = 0; i < node.children_count; ++i) {
+        const cgltf_node* child = node.children[i];
+        if (document.Node(child).collision) {
+            shapes.push_back(
+                {child, model::GltfToGta(model::Multiply(toRoot, document.World(child)))});
+        } else {
+            CollectShapes(document, *child, toRoot, shapes);
+        }
+    }
 }
 
 bool ReadVec3(const core::JsonValue* value, std::array<float, 3>& out) {
@@ -33,96 +59,64 @@ bool ReadVec3(const core::JsonValue* value, std::array<float, 3>& out) {
         return false;
     }
     for (size_t i = 0; i < 3; ++i) {
+        if (!value->Items()[i].IsNumber()) {
+            return false;
+        }
         out[i] = static_cast<float>(value->Items()[i].AsNumber(0.0));
     }
     return true;
 }
 
-uint8_t Lighting(const core::JsonValue& owner) {
-    const core::JsonValue* lighting = owner.Find("lighting");
-    const double day = lighting ? lighting->NumberOr("day", kDefaultDay) : kDefaultDay;
-    const double night = lighting ? lighting->NumberOr("night", kDefaultNight) : kDefaultNight;
-    const int packed = (static_cast<int>(day) & 0xF) | (static_cast<int>(night) & 0xF) << 4;
-    return static_cast<uint8_t>(packed);
-}
-
-bool Material(const core::JsonValue& owner, uint8_t& material, std::string& error) {
-    const std::string name = owner.StringOr("surface", "DEFAULT");
-    const int index = vehicle::SurfaceIndex(name);
-    if (index < 0) {
-        error = "unknown collision surface " + name;
+bool ByteKey(const core::JsonValue& shape, const char* key, uint8_t& value, std::string& error) {
+    const double number = shape.NumberOr(key, 0.0);
+    if (number < 0 || number > kMaxByte || number != std::floor(number)) {
+        error = std::string("collision ") + key + " is not a whole number from 0 to 255";
         return false;
     }
-    material = static_cast<uint8_t>(index);
+    value = static_cast<uint8_t>(number);
     return true;
 }
 
-bool ShapeSurface(const core::JsonValue& shape, Surface& surface, std::string& error) {
-    surface.lighting = Lighting(shape);
-    surface.piece = static_cast<uint8_t>(shape.NumberOr("piece", 0.0));
-    surface.light = static_cast<uint8_t>(shape.NumberOr("light", 0.0));
-    return Material(shape, surface.material, error);
+bool ShapeSurface(const core::JsonValue& shape, const Rules& rules, Surface& surface,
+                  std::string& error) {
+    return ReadSurface(shape, rules.lighting, surface.material, surface.lighting, error) &&
+           ByteKey(shape, "piece", surface.piece, error) &&
+           ByteKey(shape, "light", surface.light, error);
 }
 
-std::array<float, 3> ToArray(const model::Vec3& v) {
-    return {v.x, v.y, v.z};
-}
-
-bool FixedPoint(const model::Vec3& v, std::array<int16_t, 3>& out) {
-    const float components[] = {v.x, v.y, v.z};
-    for (size_t i = 0; i < 3; ++i) {
-        const float scaled = std::round(components[i] * kVertexScale);
-        if (std::fabs(scaled) > kVertexLimit) {
+bool AddShape(const ShapeNode& shape, const Rules& rules, Model& model, FaceMeshBuilder& faces,
+              FaceMeshBuilder& shadow, std::string& error) {
+    core::JsonValue storage;
+    const core::JsonValue* gtasa = GtasaOf(shape.node->extras, storage);
+    const core::JsonValue* collision = gtasa ? gtasa->Find("collision") : nullptr;
+    const std::string kind = collision ? collision->StringOr("shape", "") : "";
+    if (kind == "sphere") {
+        Sphere sphere;
+        model::Vec3 centre{};
+        PlaceSphere(shape.world, static_cast<float>(collision->NumberOr("radius", 0.0)), centre,
+                    sphere.radius);
+        sphere.centre = {centre.x, centre.y, centre.z};
+        model.spheres.push_back(sphere);
+        return ShapeSurface(*collision, rules, model.spheres.back().surface, error);
+    }
+    if (kind == "box") {
+        std::array<float, 3> size{};
+        if (!ReadVec3(collision->Find("size"), size)) {
+            error = "collision box without size";
             return false;
         }
-        out[i] = static_cast<int16_t>(scaled);
+        model::Vec3 min{};
+        model::Vec3 max{};
+        PlaceBox(shape.world, {size[0], size[1], size[2]}, min, max);
+        model.boxes.push_back({{min.x, min.y, min.z}, {max.x, max.y, max.z}, {}});
+        return ShapeSurface(*collision, rules, model.boxes.back().surface, error);
     }
-    return true;
-}
-
-bool AddPrimitive(const cgltf_primitive& primitive, const model::Mat4& world, FaceMesh& mesh,
-                  std::map<const cgltf_accessor*, size_t>& bases, std::string& error) {
-    const cgltf_accessor* positions = nullptr;
-    for (cgltf_size i = 0; i < primitive.attributes_count; ++i) {
-        if (primitive.attributes[i].type == cgltf_attribute_type_position) {
-            positions = primitive.attributes[i].data;
-        }
+    if (kind == "mesh") {
+        FaceMeshBuilder& mesh = collision->StringOr("role", "") == "shadow" ? shadow : faces;
+        return mesh.AddNode(*shape.node, shape.world, *collision, rules.lighting, error);
     }
-    if (!positions || !primitive.indices || primitive.type != cgltf_primitive_type_triangles) {
-        error = "collision mesh primitive without positions, indices or triangles";
-        return false;
-    }
-    auto [base, added] = bases.emplace(positions, mesh.vertices.size());
-    if (added) {
-        for (cgltf_size i = 0; i < positions->count; ++i) {
-            model::Vec3 point{};
-            cgltf_accessor_read_float(positions, i, &point.x, 3);
-            std::array<int16_t, 3> vertex{};
-            if (!FixedPoint(model::TransformPoint(world, model::GltfToGta(point)), vertex)) {
-                error = "collision vertex beyond 255.99 m of the model origin";
-                return false;
-            }
-            mesh.vertices.push_back(vertex);
-        }
-    }
-    Face face;
-    core::JsonValue storage;
-    const core::JsonValue* gtasa =
-        primitive.material ? GtasaOf(primitive.material->extras, storage) : nullptr;
-    const core::JsonValue empty;
-    face.lighting = Lighting(gtasa ? *gtasa : empty);
-    if (!Material(gtasa ? *gtasa : empty, face.material, error)) {
-        return false;
-    }
-    for (cgltf_size i = 0; i + 2 < primitive.indices->count; i += 3) {
-        for (size_t corner = 0; corner < 3; ++corner) {
-            const size_t index =
-                base->second + cgltf_accessor_read_index(primitive.indices, i + corner);
-            face.corners[corner] = static_cast<uint16_t>(index);
-        }
-        mesh.faces.push_back(face);
-    }
-    return true;
+    error = "collision shape '" + kind + "' is not a sphere, box or mesh";
+    return false;
 }
 
 void Extend(std::array<float, 3>& min, std::array<float, 3>& max, const std::array<float, 3>& p,
@@ -133,7 +127,8 @@ void Extend(std::array<float, 3>& min, std::array<float, 3>& max, const std::arr
     }
 }
 
-// Bounds around every shape when the root carries no collisionBounds.
+// The box around every sphere, box and vertex, the shadow mesh's included,
+// and the sphere around that box.
 void ComputeBounds(Model& model) {
     std::array<float, 3> min = {1e30f, 1e30f, 1e30f};
     std::array<float, 3> max = {-1e30f, -1e30f, -1e30f};
@@ -144,8 +139,11 @@ void ComputeBounds(Model& model) {
         Extend(min, max, box.min, 0.0f);
         Extend(min, max, box.max, 0.0f);
     }
-    for (const std::array<int16_t, 3>& v : model.faces.vertices) {
-        Extend(min, max, {v[0] / kVertexScale, v[1] / kVertexScale, v[2] / kVertexScale}, 0.0f);
+    for (const FaceMesh* mesh : {&model.faces, &model.shadow}) {
+        for (const std::array<int16_t, 3>& v : mesh->vertices) {
+            Extend(min, max, {v[0] / kVertexScale, v[1] / kVertexScale, v[2] / kVertexScale},
+                   0.0f);
+        }
     }
     if (min[0] > max[0]) {
         min = max = {0.0f, 0.0f, 0.0f};
@@ -161,92 +159,55 @@ void ComputeBounds(Model& model) {
     model.sphereRadius = std::sqrt(squared);
 }
 
-bool ReadBounds(const model::GltfDocument& document, Model& model) {
-    const cgltf_data& data = document.data();
-    for (cgltf_size i = 0; i < data.nodes_count; ++i) {
-        if (document.Node(&data.nodes[i]).role != "root") {
-            continue;
-        }
-        core::JsonValue storage;
-        const core::JsonValue* gtasa = GtasaOf(data.nodes[i].extras, storage);
-        const core::JsonValue* bounds = gtasa ? gtasa->Find("collisionBounds") : nullptr;
-        if (!bounds || !ReadVec3(bounds->Find("min"), model.boundsMin) ||
-            !ReadVec3(bounds->Find("max"), model.boundsMax) ||
-            !ReadVec3(bounds->Find("center"), model.sphereCentre)) {
-            return false;
-        }
-        model.sphereRadius = static_cast<float>(bounds->NumberOr("radius", 0.0));
-        return true;
-    }
-    return false;
-}
-
-bool AddNode(const object::DataNode& node, Model& model,
-             std::map<const cgltf_accessor*, size_t>& bases, std::string& error) {
+// The root's collisionBounds, which give all four values or none.
+bool ReadBounds(const cgltf_node& root, Model& model, bool& given, std::string& error) {
     core::JsonValue storage;
-    const core::JsonValue* gtasa = GtasaOf(node.node->extras, storage);
-    const core::JsonValue* shape = gtasa ? gtasa->Find("collision") : nullptr;
-    if (!shape) {
+    const core::JsonValue* gtasa = GtasaOf(root.extras, storage);
+    const core::JsonValue* bounds = gtasa ? gtasa->Find("collisionBounds") : nullptr;
+    given = bounds != nullptr;
+    if (!given) {
         return true;
     }
-    const std::string kind = shape->StringOr("shape", "");
-    if (kind == "sphere") {
-        Sphere sphere;
-        model::Vec3 centre = {};
-        PlaceSphere(node.world, static_cast<float>(shape->NumberOr("radius", 0.0)), centre,
-                    sphere.radius);
-        sphere.centre = ToArray(centre);
-        model.spheres.push_back(sphere);
-        return ShapeSurface(*shape, model.spheres.back().surface, error);
+    const core::JsonValue* radius = bounds->Find("radius");
+    if (!ReadVec3(bounds->Find("min"), model.boundsMin) ||
+        !ReadVec3(bounds->Find("max"), model.boundsMax) ||
+        !ReadVec3(bounds->Find("center"), model.sphereCentre) || !radius ||
+        !radius->IsNumber()) {
+        error = "collisionBounds needs min, max, center and radius";
+        return false;
     }
-    if (kind == "box") {
-        Box box;
-        std::array<float, 3> size{};
-        if (!ReadVec3(shape->Find("size"), size)) {
-            error = "collision box without size";
-            return false;
-        }
-        model::Vec3 min = {};
-        model::Vec3 max = {};
-        PlaceBox(node.world, {size[0], size[1], size[2]}, min, max);
-        box.min = ToArray(min);
-        box.max = ToArray(max);
-        model.boxes.push_back(box);
-        return ShapeSurface(*shape, model.boxes.back().surface, error);
-    }
-    if (kind == "mesh" && node.node->mesh) {
-        FaceMesh& mesh = shape->StringOr("role", "") == "shadow" ? model.shadow : model.faces;
-        for (cgltf_size i = 0; i < node.node->mesh->primitives_count; ++i) {
-            if (!AddPrimitive(node.node->mesh->primitives[i], node.world, mesh, bases, error)) {
-                return false;
-            }
-        }
-        return true;
-    }
-    error = "collision shape '" + kind + "' is not a sphere, box or mesh";
-    return false;
+    model.sphereRadius = static_cast<float>(radius->AsNumber(0.0));
+    return true;
 }
 
 }  // namespace
 
-bool ReadGlbCollision(const model::GltfDocument& document, Model& model, std::string& error) {
-    object::ObjectTree tree;
-    if (!object::BuildObjectTree(document, object::ModelKind::kAtomic, std::string(), tree,
-                                 error)) {
+bool BuildModel(const model::GltfDocument& document, const Rules& rules, Model& model,
+                std::string& error) {
+    const cgltf_node* root = FindRoot(document, error);
+    if (!root) {
         return false;
     }
-    std::map<const cgltf_accessor*, size_t> faceBases;
-    std::map<const cgltf_accessor*, size_t> shadowBases;
-    for (const object::DataNode& node : tree.collisions) {
-        core::JsonValue storage;
-        const core::JsonValue* gtasa = GtasaOf(node.node->extras, storage);
-        const core::JsonValue* shape = gtasa ? gtasa->Find("collision") : nullptr;
-        const bool shadow = shape && shape->StringOr("role", "") == "shadow";
-        if (!AddNode(node, model, shadow ? shadowBases : faceBases, error)) {
+    std::vector<ShapeNode> shapes;
+    CollectShapes(document, *root, model::InverseAffine(document.World(root)), shapes);
+    FaceMeshBuilder faces(model.faces);
+    FaceMeshBuilder shadow(model.shadow);
+    for (const ShapeNode& shape : shapes) {
+        if (!AddShape(shape, rules, model, faces, shadow, error)) {
             return false;
         }
     }
-    if (!ReadBounds(document, model)) {
+    if (rules.required && model.spheres.empty() && model.boxes.empty() &&
+        model.faces.faces.empty()) {
+        error = "no collision spheres, boxes or faces";
+        return false;
+    }
+    model.groups = GroupFaces(model.faces);
+    bool given = false;
+    if (!ReadBounds(*root, model, given, error)) {
+        return false;
+    }
+    if (!given) {
         ComputeBounds(model);
     }
     return true;

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <utility>
 
 namespace collision {
 namespace {
@@ -23,7 +24,12 @@ constexpr size_t kShadowFacesField = 116;
 // Area offsets count from the byte after the FourCC.
 constexpr size_t kOffsetBase = 4;
 constexpr uint32_t kFlagNotEmpty = 2;
+constexpr uint32_t kFlagFaceGroups = 8;
 constexpr uint32_t kFlagShadow = 16;
+// Header counts of spheres, boxes and faces are 16-bit, and faces name
+// their corners with 16-bit indices.
+constexpr size_t kMaxCount = 0xFFFF;
+constexpr size_t kMaxVertices = 0x10000;
 
 class Writer {
 public:
@@ -75,6 +81,21 @@ uint32_t WriteVertices(Writer& out, const FaceMesh& mesh) {
     return offset;
 }
 
+// The groups sit right before the faces with their count last; the loader
+// finds them backwards from the face pointer (CCollisionData::GetFaceGroups).
+void WriteFaceGroups(Writer& out, const std::vector<FaceGroup>& groups) {
+    if (groups.empty()) {
+        return;
+    }
+    for (const FaceGroup& group : groups) {
+        out.Vec3(group.min);
+        out.Vec3(group.max);
+        out.U16(group.first);
+        out.U16(group.last);
+    }
+    out.U32(static_cast<uint32_t>(groups.size()));
+}
+
 uint32_t WriteFaces(Writer& out, const FaceMesh& mesh) {
     const uint32_t offset = out.AreaOffset(mesh.faces.empty());
     for (const Face& face : mesh.faces) {
@@ -111,6 +132,10 @@ bool SplitArchive(const std::vector<uint8_t>& file, std::vector<Entry>& entries,
         Entry parsed;
         const char* name = reinterpret_cast<const char*>(entry + kNameOffset);
         parsed.name.assign(name, strnlen(name, kNameSize));
+        if (parsed.name.size() > kMaxEntryName) {
+            error = "the entry at byte " + std::to_string(offset) + " has no name terminator";
+            return false;
+        }
         std::memcpy(&parsed.modelId, entry + kModelIdOffset, sizeof(parsed.modelId));
         parsed.bytes.assign(entry, entry + total);
         entries.push_back(std::move(parsed));
@@ -123,12 +148,38 @@ bool SplitArchive(const std::vector<uint8_t>& file, std::vector<Entry>& entries,
     return true;
 }
 
-std::vector<uint8_t> WriteCol3(const std::string& name, uint16_t modelId, const Model& model) {
+bool WriteCol3(const std::string& name, uint16_t modelId, const Model& model,
+               std::vector<uint8_t>& bytes, std::string& error) {
+    if (name.size() > kMaxEntryName) {
+        error = "the name " + name + " is longer than the " + std::to_string(kMaxEntryName) +
+                " characters a collision entry stores";
+        return false;
+    }
+    const std::pair<const char*, size_t> counts[] = {
+        {"spheres", model.spheres.size()},
+        {"boxes", model.boxes.size()},
+        {"faces", model.faces.faces.size()},
+        {"shadow faces", model.shadow.faces.size()},
+    };
+    for (const auto& [what, count] : counts) {
+        if (count > kMaxCount) {
+            error = std::to_string(count) + " collision " + what + "; the game stores at most " +
+                    std::to_string(kMaxCount);
+            return false;
+        }
+    }
+    for (const FaceMesh* mesh : {&model.faces, &model.shadow}) {
+        if (mesh->vertices.size() > kMaxVertices) {
+            error = std::to_string(mesh->vertices.size()) +
+                    " collision vertices; faces name at most " + std::to_string(kMaxVertices);
+            return false;
+        }
+    }
     Writer out;
     out.Raw("COL3", 4);
     out.U32(0);
     char stored[kNameSize] = {};
-    std::memcpy(stored, name.data(), std::min(name.size(), kNameSize - 1));
+    std::memcpy(stored, name.data(), name.size());
     out.Raw(stored, sizeof(stored));
     out.U16(modelId);
     out.Vec3(model.boundsMin);
@@ -142,7 +193,8 @@ std::vector<uint8_t> WriteCol3(const std::string& name, uint16_t modelId, const 
     out.U8(0);
     const bool notEmpty =
         !model.spheres.empty() || !model.boxes.empty() || !model.faces.faces.empty();
-    out.U32((notEmpty ? kFlagNotEmpty : 0) | (model.shadow.faces.empty() ? 0 : kFlagShadow));
+    out.U32((notEmpty ? kFlagNotEmpty : 0) | (model.groups.empty() ? 0 : kFlagFaceGroups) |
+            (model.shadow.faces.empty() ? 0 : kFlagShadow));
     out.bytes.resize(kCol3HeaderSize);
     out.PatchU32(kShadowCountField, static_cast<uint32_t>(model.shadow.faces.size()));
 
@@ -159,12 +211,14 @@ std::vector<uint8_t> WriteCol3(const std::string& name, uint16_t modelId, const 
         WriteSurface(out, box.surface);
     }
     out.PatchU32(kVerticesField, WriteVertices(out, model.faces));
+    WriteFaceGroups(out, model.groups);
     out.PatchU32(kFacesField, WriteFaces(out, model.faces));
     out.PatchU32(kShadowVerticesField, WriteVertices(out, model.shadow));
     out.PatchU32(kShadowFacesField, WriteFaces(out, model.shadow));
     out.Align();
     out.PatchU32(4, static_cast<uint32_t>(out.bytes.size() - kEntryHeaderSize));
-    return out.bytes;
+    bytes = std::move(out.bytes);
+    return true;
 }
 
 }  // namespace collision

@@ -156,7 +156,9 @@
     <ClCompile Include="clothes\clothes_texture.cpp" />
     <ClCompile Include="collision\col_entry.cpp" />
     <ClCompile Include="collision\collision_cache.cpp" />
+    <ClCompile Include="collision\face_groups.cpp" />
     <ClCompile Include="collision\glb_collision.cpp" />
+    <ClCompile Include="collision\glb_faces.cpp" />
     <ClCompile Include="collision\new_objects.cpp" />
     <ClCompile Include="collision\shape_placement.cpp" />
     <ClCompile Include="core\byte_stream.cpp" />
@@ -339,7 +341,9 @@
     <ClInclude Include="autotest\screenshot.h" />
     <ClInclude Include="collision\col_entry.h" />
     <ClInclude Include="collision\collision_cache.h" />
+    <ClInclude Include="collision\face_groups.h" />
     <ClInclude Include="collision\glb_collision.h" />
+    <ClInclude Include="collision\glb_faces.h" />
     <ClInclude Include="collision\new_objects.h" />
     <ClInclude Include="collision\shape_placement.h" />
     <ClInclude Include="core\call_redirect.h" />

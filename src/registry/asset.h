@@ -34,6 +34,9 @@ const char* IdeSection(AssetType type);
 
 // Model names are the engine's IDE names (format.md 2.3).
 constexpr size_t kMaxModelName = 23;
+// World objects bind their collision entry by name, and an entry stores at
+// most 21 characters (collision::kMaxEntryName).
+constexpr size_t kMaxWorldObjectName = 21;
 
 // A lower layer's copy of an asset whose manifest reads: the model falls
 // back to its glb when the selected copy's glb cannot be built (format.md

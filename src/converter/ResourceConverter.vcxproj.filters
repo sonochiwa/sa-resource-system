@@ -90,9 +90,6 @@
     <ClCompile Include="convert\collision_library.cpp">
       <Filter>convert</Filter>
     </ClCompile>
-    <ClCompile Include="convert\collision_seed.cpp">
-      <Filter>convert</Filter>
-    </ClCompile>
     <ClCompile Include="convert\colour_space.cpp">
       <Filter>convert</Filter>
     </ClCompile>
@@ -350,6 +347,15 @@
     <ClCompile Include="rw_scan.cpp" />
     <ClCompile Include="texture_usage.cpp" />
     <ClCompile Include="..\collision\col_entry.cpp">
+      <Filter>collision</Filter>
+    </ClCompile>
+    <ClCompile Include="..\collision\face_groups.cpp">
+      <Filter>collision</Filter>
+    </ClCompile>
+    <ClCompile Include="..\collision\glb_collision.cpp">
+      <Filter>collision</Filter>
+    </ClCompile>
+    <ClCompile Include="..\collision\glb_faces.cpp">
       <Filter>collision</Filter>
     </ClCompile>
     <ClCompile Include="..\collision\shape_placement.cpp">
@@ -878,9 +884,6 @@
     <ClInclude Include="convert\collision_library.h">
       <Filter>convert</Filter>
     </ClInclude>
-    <ClInclude Include="convert\collision_seed.h">
-      <Filter>convert</Filter>
-    </ClInclude>
     <ClInclude Include="convert\colour_space.h">
       <Filter>convert</Filter>
     </ClInclude>
@@ -1134,6 +1137,15 @@
     <ClInclude Include="rw_scan.h" />
     <ClInclude Include="texture_usage.h" />
     <ClInclude Include="..\collision\col_entry.h">
+      <Filter>collision</Filter>
+    </ClInclude>
+    <ClInclude Include="..\collision\face_groups.h">
+      <Filter>collision</Filter>
+    </ClInclude>
+    <ClInclude Include="..\collision\glb_collision.h">
+      <Filter>collision</Filter>
+    </ClInclude>
+    <ClInclude Include="..\collision\glb_faces.h">
       <Filter>collision</Filter>
     </ClInclude>
     <ClInclude Include="..\collision\shape_placement.h">

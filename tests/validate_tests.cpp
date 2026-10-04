@@ -230,6 +230,26 @@ void TestMeshAndCollision() {
                                                                     result.Dump());
 }
 
+// The loader's collision compiler runs on world objects: a faceOrder that
+// does not cover the mesh is rejected as the game would reject it.
+void TestWorldObjectCollision() {
+    const std::wstring mod = TemporaryDirectory(L"validate_collision");
+    WriteAsset(mod, "objects/covered", kObjectManifest,
+               Glb(kRoot, {R"({"name":"body","mesh":0})",
+                           R"({"name":"colmesh","mesh":2,"extras":{"gtasa":{"collision":)"
+                           R"({"shape":"mesh","faceOrder":[[0,1]]}}}})"}));
+    WriteAsset(mod, "objects/misordered", kObjectManifest,
+               Glb(kRoot, {R"({"name":"body","mesh":0})",
+                           R"({"name":"colmesh","mesh":2,"extras":{"gtasa":{"collision":)"
+                           R"({"shape":"mesh","faceOrder":[[0,2]]}}}})"}));
+    Result result;
+    Run(mod, result);
+    Check(!result.Has(Severity::kError, "covered.glb"),
+          "a faceOrder that covers the mesh passes" + result.Dump());
+    Check(result.Has(Severity::kError, "the loader rejects the collision: faceOrder"),
+          "a faceOrder that does not cover the mesh" + result.Dump());
+}
+
 void TestManifestAndNames() {
     const std::wstring mod = TemporaryDirectory(L"validate_manifest");
     WriteAsset(mod, "objects/broken", "{\n  \"formatVersion\": 1,\n  \"type\": \"object\"\n  x\n}",
@@ -239,8 +259,8 @@ void TestManifestAndNames() {
     Run(mod, result);
     Check(result.Has(Severity::kError, "invalid JSON at line 4"), "JSON syntax with the line" +
                                                                      result.Dump());
-    Check(result.Has(Severity::kError, "longer than 23 characters"),
-          "the registry's name limit" + result.Dump());
+    Check(result.Has(Severity::kError, "longer than 21 characters"),
+          "the registry's name limit for world objects" + result.Dump());
 }
 
 void TestPedAndTextures() {
@@ -466,6 +486,7 @@ void RunValidateTests() {
     TestValidVehicle();
     TestVehicleRules();
     TestMeshAndCollision();
+    TestWorldObjectCollision();
     TestManifestAndNames();
     TestPedAndTextures();
     TestInputs();

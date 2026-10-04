@@ -28,6 +28,13 @@
   their own are errors validate reports, instead of taking another line.
 - Changed vehicle `colors` to pairs or quadruples of indices 0-255 and
   `gameName` to refuse commas; other values are errors instead of rewrites.
+- Changed world object collision to always come from the glb, with the
+  game's face order and face groups; run `convert` again to update
+  `content\base`.
+- Changed world object names to at most 21 characters, the most a collision
+  entry stores.
+- Changed a world object whose collision cannot be built to take the next
+  lower layer's collision instead of the game's.
 - Fixed vanilla textures being compressed again after `cache` was deleted:
   the converted content keeps them as DDS beside each PNG, and an edited PNG
   still wins. Run `convert` again to update `content\base`.
@@ -47,6 +54,8 @@
   models: the game now waits for the plugin before it starts RenderWare.
 - Fixed new bikes, BMX and quads without a bike handling record reading
   past the game's records; they now need one.
+- Removed the `collision` selection of `convert`; `cache` holds no vanilla
+  collision any more.
 
 ## 0.1.0
 

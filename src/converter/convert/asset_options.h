@@ -32,10 +32,6 @@ struct AssetOptions {
     // upgrades: every upgrade part of veh_mods.ide.
     std::vector<std::string> upgrades;
     bool allUpgrades = false;
-    // COL archive names from --asset collision/<name>; --asset collision: every
-    // archive. Selects the collision cache seed (collision_seed.h).
-    std::vector<std::string> collisionArchives;
-    bool allCollision = false;
     // --shard <i>/<n>: objects and weapons of every n-th texture dictionary,
     // starting at the i-th, so n processes can share the work.
     uint32_t shard = 0;
@@ -83,8 +79,6 @@ bool SelectsTextureSets(const AssetOptions& options);
 bool SelectsClothes(const AssetOptions& options);
 // True when the options select any world object, weapon or upgrade part.
 bool SelectsObjects(const AssetOptions& options);
-// True when the options select the collision cache seed.
-bool SelectsCollision(const AssetOptions& options);
 // True when the options select any grass model.
 bool SelectsPlants(const AssetOptions& options);
 // True when the options select any cutscene model or cutscene.

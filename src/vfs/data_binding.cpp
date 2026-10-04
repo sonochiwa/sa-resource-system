@@ -45,7 +45,7 @@ std::string Stem(const std::string& path) {
 class Binder {
 public:
     Binder(DataBindingCounts& counts, const registry::Content& content)
-        : counts_(counts), content_(content) {}
+        : counts_(counts), resolver_(content) {}
 
     void Bind(const FileEntry& file) {
         const std::string extension = Extension(file.path);
@@ -70,7 +70,7 @@ public:
                 found != g_colSlots.end() ? found->second : AddColSlotHook(stem.c_str());
             id = slot >= 0 ? game::kColBase + slot : -1;
             counter = &counts_.collisions;
-            const collision::ArchiveFile archive = collision::ResolveArchive(content_, file);
+            const collision::ArchiveFile archive = resolver_.Resolve(file);
             physical = archive.path;
             size = archive.size;
         } else if (extension == "rrr") {
@@ -98,7 +98,7 @@ private:
     }
 
     DataBindingCounts& counts_;
-    const registry::Content& content_;
+    collision::ArchiveResolver resolver_;
 };
 
 }  // namespace

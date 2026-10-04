@@ -4,18 +4,16 @@
 #include "vfs/file_index.h"
 
 #include <cstdint>
+#include <map>
 #include <string>
+#include <vector>
 
-// Map collision of world objects that come from glb assets (format.md 8).
-// Each streamed COL archive of the content is recompiled with the entries of
-// served objects taken from their glb collision; the other entries keep
-// their bytes. The converter seeds <cache>\collision\<archive>.col with the
-// vanilla archive beside a key naming the source archive and the member glbs
-// by size, write time and SHA-256, so unchanged content binds the vanilla
-// bytes, face groups included. An archive whose members changed is compiled
-// into the cook store, named by the source archive and each member's asset
-// stamp (cook/asset_stamps.h); an entry compiled from a glb has no face
-// groups, which the engine then tests face by face.
+// Map collision of world objects that come from glb assets (format.md 11).
+// Each streamed COL archive of the content streams with the entries of
+// served world objects compiled from their glb; the other entries keep the
+// archive's bytes. A compiled archive is kept in the cook store under the
+// source archive and the stamps of its members' copies, so it is rebuilt
+// from the content alone whenever it is missing.
 namespace collision {
 
 struct ArchiveFile {
@@ -27,15 +25,30 @@ struct ArchiveFile {
 // models (hier clumps and weapons keep the engine's).
 bool IsWorldObject(registry::AssetType type);
 
-// The stamp of the collision compiled from the asset's current copy.
+// The stamp of every copy of the asset that its collision may come from.
 uint64_t AssetCollisionStamp(const registry::Content& content, const registry::Asset& asset);
 
-// The file to stream for a collision archive of the content: the seeded
-// archive while its key matches, else the compiled archive (compiled now when
-// the cook store lacks it), or the source file itself when no served object
-// has an entry in it or compiling fails. The answer is kept in the cook
-// store with the member asset stamps it depended on, so a later start reads
-// neither the archive nor the seed's key while nothing changed.
-ArchiveFile ResolveArchive(const registry::Content& content, const vfs::FileEntry& source);
+// The COL3 entry of a world object under the given name (at most
+// kMaxEntryName characters, which SplitArchive and the manifest reader
+// ensure) and model ID, compiled from the glb of the asset's current copy,
+// else of the first lower layer's copy that compiles (format.md 2.2); a
+// model without collision when no copy compiles.
+std::vector<uint8_t> CompileEntry(const registry::Asset& asset, const std::string& name,
+                                  uint16_t modelId);
+
+class ArchiveResolver {
+public:
+    explicit ArchiveResolver(const registry::Content& content);
+
+    // The file to stream for a collision archive of the content: the
+    // compiled archive (compiled now when the cook store lacks it), or the
+    // source file itself when no served world object has an entry in it.
+    ArchiveFile Resolve(const vfs::FileEntry& source) const;
+
+private:
+    const registry::Content& content_;
+    // Served world objects with a glb by model name key.
+    std::map<std::string, const registry::Asset*> members_;
+};
 
 }  // namespace collision

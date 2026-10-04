@@ -70,12 +70,14 @@ private:
         return root;
     }
 
-    // Collision, corona and effect nodes are data: never frames.
+    // Collision, corona and effect nodes are data: never frames. Collision
+    // nodes are compiled by collision::BuildModel.
     bool ConsumeData(const cgltf_node* node, const model::NodeExtras& extras) {
         const model::Mat4 world = model::GltfToGta(model::Multiply(toRoot_, document_.World(node)));
         if (extras.collision) {
-            tree_.collision.push_back({node, world});
-        } else if (extras.corona && node->light) {
+            return true;
+        }
+        if (extras.corona && node->light) {
             tree_.lights.push_back({node, world});
         } else if (extras.corona || extras.effect) {
             core::Log("node %s: 2dfx other than lights are not loaded yet",

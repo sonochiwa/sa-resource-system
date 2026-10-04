@@ -33,8 +33,9 @@
 // engine binds from the COL archives, an asset.json from the IDE line and the
 // IPL LOD links, and shared PNGs for every texture two or more models use;
 // --shard splits that work between processes by texture dictionary. The
-// collision cache is seeded with the vanilla COL archives. The grass models
-// of models\grass become loose glb files under plants.
+// collision keeps the vanilla face order, from which the loader compiles the
+// COL entries the engine loads. The grass models of models\grass become
+// loose glb files under plants.
 // Models the game loads only by name (cutscene.img, and the gta3.img specials
 // without the stock ped skeleton) become clumps whose frames keep their names
 // and bone IDs, and the cutscene definition and camera path files of cuts.img
@@ -109,7 +110,7 @@ void PrintUsage() {
                  "| game or mods folder> [--game <gameDir>] [--base <contentBaseDir>] "
                  "[--verbose]\n"
                  "  <selection>: vehicles | anims | peds | texturesets | clothes | objects | "
-                 "weapons | upgrades | collision | cutscenes | plants, or "
+                 "weapons | upgrades | cutscenes | plants, or "
                  "<category>/<name>\n");
 }
 

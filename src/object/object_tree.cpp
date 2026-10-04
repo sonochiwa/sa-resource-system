@@ -40,8 +40,8 @@ private:
     }
 
     bool IsData(const cgltf_node* node, const model::NodeExtras& extras, int owner) {
+        // Collision nodes are compiled by collision::BuildModel.
         if (extras.collision) {
-            tree_.collisions.push_back({node, World(node), owner});
             return true;
         }
         if (extras.effect || extras.corona) {

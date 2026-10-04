@@ -81,7 +81,8 @@ none of its IMG archives, DFF, TXD, IFP, COL, IDE or IPL files:
 ### 2.3 Names and IDs
 
 - The model name is the last path segment (or `modelName`), at most 23
-  characters (15 for animation libraries), unique across all mods. Engine
+  characters (21 for world objects, the most a collision entry stores; 15
+  for animation libraries), unique across all mods. Engine
   behaviour tied to names keeps working when you keep vanilla names (traffic
   lights and other special models, `_dy`/`_nt` night pairs, weapon icons).
 - A mod at a vanilla path keeps the vanilla model ID.
@@ -1059,8 +1060,14 @@ position, and the node's own rotation and scale do not turn or scale them
 | --- | --- | --- |
 | sphere | empty node, `collision.shape: sphere` | centre = node origin; `radius` times the node's scale; `surface`, `piece`, `lighting`, `light` |
 | box | empty node, `collision.shape: box` | centre = node origin; `size` (full extents along the node's axes, times its scale); `surface`, `piece`, `lighting`, `light` |
-| mesh | mesh node, `collision.shape: mesh` | triangles, placed by every transform above them; surface and lighting from each primitive's collision material (`surface`, `lighting`) |
-| shadow mesh | mesh node, `collision.shape: mesh`, `role: shadow` | the shadow mesh |
+| mesh | mesh node, `collision.shape: mesh` | triangles, placed by every transform above them; surface and lighting from each primitive's collision material (`surface`, `lighting`); `faceOrder` |
+| shadow mesh | mesh node, `collision.shape: mesh`, `role: shadow` | the shadow mesh, as a mesh |
+
+The loader compiles the collision of a glb the same way for every model:
+spheres, boxes and meshes in node order (depth first below the root), and the
+model is what the game keeps of a COL3 entry. Shapes and faces keep their
+order, which the game uses: it decides which contacts fill the game's
+contact limits and which faces its plants grow on first.
 
 - The game's spheres have one radius and its boxes follow the model axes. A
   sphere's node must scale it the same along every axis, and a box's node may
@@ -1068,16 +1075,47 @@ position, and the node's own rotation and scale do not turn or scale them
   (the loader then takes the sphere or the axis-aligned box around the
   shape). Use a collision mesh for other shapes.
 - Collision nodes are never drawn; the base colour of a collision material is
-  a preview.
-- Mesh vertices lie within 255.99 m of the model origin (the game stores them
-  in 1/128 m steps).
+  a preview. Every primitive of a collision mesh needs a collision material.
+- The faces of a mesh come primitive by primitive, each primitive's triangles
+  in order. `faceOrder`, a list of `[primitive, count]` runs that each take
+  the next triangles of that primitive, gives another order; it must take
+  every triangle once. The converter writes it where vanilla faces of
+  different surfaces alternate. Blender keeps it while the mesh is unchanged;
+  after editing the mesh, delete it (`validate` reports one that no longer
+  fits).
+- The game stores mesh vertices in steps of 1/128 m; each corner takes the
+  nearest step, which must lie within 255.99 m of the model origin. Corners
+  on the same step share one stored vertex.
+- A model with more than 80 faces gets face groups, boxes the game tests
+  before the faces in them. The face list is cut, without reordering it,
+  where the face count times the horizontal area of the box around the face
+  centres, summed over both sides, is least, until no group holds more than
+  50 faces; each group's box holds its faces' corners. Faces that lie
+  together in the list make tight groups. Vanilla models have groups exactly
+  above 80 faces, but the game's tool cut them by a rule the files do not
+  show and boxed its vertices before rounding them: converted models get
+  29 363 of the 36 435 vanilla groups, whose boxes lie within 1/256 m of the
+  vanilla ones on all but 134 of 176 178 sides (12 mm at most).
+- Bounds: the root's `collisionBounds` with all four values, else the box
+  around every sphere, box and vertex, the shadow mesh's included, and the
+  sphere around that box.
+- A model holds at most 65535 spheres, boxes, faces and shadow faces and
+  65536 distinct vertices per mesh; a vehicle's compiled collision fits in
+  16384 bytes.
 - `surface`: a surfinfo.dat name (for example `TARMAC`, `CAR_PANEL`),
   default `DEFAULT`. Glass, plants and moving vehicle parts
   (`CAR_MOVINGCOMPONENT`) work through their surfaces.
-- `lighting`: face brightness 0-15, day and night. Defaults: vehicles 15/15,
-  everything else day 15, night 0.
+- `lighting`: face brightness 0-15, day and night. Defaults, the values the
+  vanilla files hold most: vehicles 15/15 (all 2682 faces of their
+  collision), everything else day 15, night 0 (406 899 and 264 298 of the
+  1 191 528 faces of the COL files).
 - `piece`: the vehicle part a sphere or box belongs to (damage), else stored
-  as is. `light`: an extra byte kept from vanilla files, no known effect.
+  as is. `light`: the fourth surface byte, kept from vanilla files; no game
+  code reads it, and the game leaves it unwritten for COL1 data.
+- Every entry is compiled as COL3. The game keeps the same data from COL2,
+  COL3 and COL4 entries; the version, the triangle plane offset and the COL4
+  field are not kept. It keeps COL1 vertices in 1/128 m steps cut toward
+  zero, and the converter writes them so.
 - Vehicles need collision. World objects get their collision compiled into
   the collision file that names them; peds, clothes, weapons and upgrade
   parts use the game's or the vehicle's collision. A collision chunk inside
@@ -1086,6 +1124,12 @@ position, and the node's own rotation and scale do not turn or scale them
   converter writes the collision the collision files give the model and
   notes such a chunk as dropped; a model no collision file names gets the
   chunk's shapes as its own.
+- The entries of a collision file (`collision/*.col`) that name a world
+  object with a glb are compiled from that glb; their bytes in the file are
+  not used. Entries that name no such object stay as they are. When a world
+  object's collision cannot be compiled, it takes the collision of the next
+  lower layer's copy of the asset (2.2), and has none when no copy compiles;
+  `validate` reports the error.
 - New world objects, which no collision file names, get theirs in extra
   collision slots, one per asset folder (`objects/my-map/...`) while the
   game's 255 slots last, the rest sharing the last one. Each slot streams by
@@ -1243,8 +1287,6 @@ texture:
   kept in `cache/cooked/` and built again when an asset's files or the
   plugin change. A copy of an asset that fails to build is remembered and
   skipped, in favour of the next lower copy, until its files change.
-- Converted vanilla collision archives are already in `cache/collision/` and
-  stream as they are, face groups included, until an object in them changes.
 
 ### 13.3 Loose PNG files
 

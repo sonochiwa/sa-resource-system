@@ -251,6 +251,9 @@ void CheckClumpObject(const GlbCheck& glb) {
 void CheckModelRules(const GlbCheck& glb) {
     const std::string& type = glb.Subject().type;
     CheckVehicleMaterials(glb);
+    if (type == "object" || type == "timedObject" || type == "animatedObject") {
+        CheckWorldObjectCollision(glb);
+    }
     if (type == "object" || type == "timedObject" || type == "upgrade") {
         // Upgrade parts use the vehicle's collision.
         CheckObject(glb, type != "upgrade");

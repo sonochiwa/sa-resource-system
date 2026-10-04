@@ -100,7 +100,7 @@
         "formatVersion": { "description": "Root node only: extras.gtasa format version. Specification 0.4 still defines 1.", "const": 1 },
         "floatKeys": { "description": "Root node of an animation library only: the keys reach the game as floats and the game cuts them to 16 bits when it loads them, as it does a vanilla ANPK file (rotations and translations truncated, times rounded). Default false: the loader stores compressed clips in 16 bits, each value rounded to the nearest step (format.md 12.4).", "type": "boolean" },
         "collisionBounds": {
-          "description": "Root node only: explicit collision bounding box and sphere in model space (COL TBounds). Absent: computed from all collision shapes. The converter writes the vanilla values.",
+          "description": "Root node only: explicit collision bounding box and sphere in model space (COL TBounds), all four values. Absent: the box around every sphere, box and vertex, the shadow mesh included, and the sphere around that box. The converter writes the vanilla values.",
           "type": "object",
           "additionalProperties": false,
           "required": ["min", "max", "center", "radius"],
@@ -346,16 +346,21 @@
       "properties": {
         "shape": { "description": "mesh: triangle mesh (COL faces, or the shadow mesh with role shadow). box: box centred on the node along its axes, which must lie along the model axes. sphere: sphere centred on the node.", "enum": ["mesh", "box", "sphere"] },
         "role": { "description": "shadow: the triangles form the COL3 shadow mesh used for vehicle and ped shadows instead of collision. Mesh only.", "enum": ["shadow"] },
+        "faceOrder": {
+          "description": "Mesh only: the order of the faces in the game's face list as [primitive, count] runs, each taking the next count triangles of that primitive; together they take every triangle once. Absent: primitive by primitive. The converter writes it where vanilla faces of different surfaces alternate; delete it after editing the mesh (format.md 11).",
+          "type": "array",
+          "items": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "integer", "minimum": 0 } }
+        },
         "radius": { "description": "Sphere radius in metres, times the node's scale, which must be the same along every axis. Required for sphere.", "type": "number", "exclusiveMinimum": 0 },
         "size": { "description": "Box full extents [x, y, z] in metres along the node's axes, times the node's scale; the node may turn the box by right angles only (the game's boxes follow the model axes). Required for box.", "$ref": "#/$defs/vec3" },
         "surface": { "description": "Surface of a sphere or box. Mesh faces take the surface of their material. Default DEFAULT.", "$ref": "#/$defs/surface" },
         "lighting": { "$ref": "#/$defs/lighting" },
         "piece": { "description": "Piece byte of a sphere or box: for vehicles the eCarPiece hit (0 default, 1 bonnet, 2 boot, 3 front bumper, 4 rear bumper, 5-8 doors lf/rf/lr/rr, 9-12 wings lf/rf/lr/rr, 13-16 wheels lf/rf/lr/rr, 17-18 bike wheels front/rear, 19 windscreen); other models store it as is. Default 0.", "$ref": "#/$defs/u8" },
-        "light": { "description": "Byte 3 of the sphere or box surface (CColSurface m_nLight), stored as is. No engine reader is known; kept so vanilla data round-trips. Default 0.", "$ref": "#/$defs/u8" }
+        "light": { "description": "Byte 3 of the sphere or box surface (CColSurface m_nLight), stored as is. No engine code reads it; kept so vanilla data round-trips. Default 0.", "$ref": "#/$defs/u8" }
       },
       "allOf": [
-        { "if": { "properties": { "shape": { "const": "sphere" } } }, "then": { "required": ["radius"], "not": { "anyOf": [{ "required": ["size"] }, { "required": ["role"] }] } } },
-        { "if": { "properties": { "shape": { "const": "box" } } }, "then": { "required": ["size"], "not": { "anyOf": [{ "required": ["radius"] }, { "required": ["role"] }] } } },
+        { "if": { "properties": { "shape": { "const": "sphere" } } }, "then": { "required": ["radius"], "not": { "anyOf": [{ "required": ["size"] }, { "required": ["role"] }, { "required": ["faceOrder"] }] } } },
+        { "if": { "properties": { "shape": { "const": "box" } } }, "then": { "required": ["size"], "not": { "anyOf": [{ "required": ["radius"] }, { "required": ["role"] }, { "required": ["faceOrder"] }] } } },
         { "if": { "properties": { "shape": { "const": "mesh" } } }, "then": { "not": { "anyOf": [{ "required": ["radius"] }, { "required": ["size"] }, { "required": ["surface"] }, { "required": ["lighting"] }, { "required": ["piece"] }, { "required": ["light"] }] } } }
       ]
     },

@@ -49,7 +49,7 @@ bool PlanVehicleRecord(const model::GltfDocument& document, VehicleClass vehicle
     VehiclePlan plan;
     if (!BuildVehicleTree(document, vehicleClass, tree, error) ||
         !PlanVehicle(document, tree, vehicleClass, modelName, plan, error) ||
-        !BuildCollisionFile(tree, modelName, record.collision, error)) {
+        !BuildCollisionFile(document, record.collision, error)) {
         return false;
     }
     model::LogRigid(modelName, plan.rigid);
