@@ -1,16 +1,10 @@
 #include "converter/convert/texture_hints.h"
 
+#include "game/texture_types.h"
+
 namespace convert {
 
 namespace {
-
-// rwTEXTUREFILTERNEAREST, LINEAR and LINEARMIPLINEAR; rwTEXTUREADDRESSWRAP
-// and CLAMP.
-constexpr uint32_t kFilterNearest = 1;
-constexpr uint32_t kFilterLinear = 2;
-constexpr uint32_t kFilterLinearMipLinear = 6;
-constexpr uint32_t kAddressWrap = 1;
-constexpr uint32_t kAddressClamp = 3;
 
 struct FormatHint {
     const char* direct3d;
@@ -61,11 +55,12 @@ void WriteTextureHint(JsonWriter& json, const char* slot, const TextureImage& te
     // mirror, clamp); the loader samples a texture without one linearly with
     // wrap on both axes.
     const bool sampled =
-        extrasOnly ? filter == (mipmaps ? kFilterLinearMipLinear : kFilterLinear) &&
-                         addressU == kAddressWrap && addressV == kAddressWrap
-                   : filter >= kFilterNearest && filter <= kFilterLinearMipLinear &&
-                         addressU >= kAddressWrap && addressU <= kAddressClamp &&
-                         addressV >= kAddressWrap && addressV <= kAddressClamp;
+        extrasOnly
+            ? filter == (mipmaps ? game::kFilterLinearMipLinear : game::kFilterLinear) &&
+                  addressU == game::kAddressWrap && addressV == game::kAddressWrap
+            : filter >= game::kFilterNearest && filter <= game::kFilterLinearMipLinear &&
+                  addressU >= game::kAddressWrap && addressU <= game::kAddressClamp &&
+                  addressV >= game::kAddressWrap && addressV <= game::kAddressClamp;
     json.BeginObjectField(slot);
     json.StringField("compression", HintCompression(texture.rasterFormat));
     json.StringField("rasterFormat", HintRasterFormat(texture.rasterFormat));

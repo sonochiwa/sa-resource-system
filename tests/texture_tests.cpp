@@ -2,6 +2,7 @@
 
 #include "converter/gltf/texture_array.h"
 #include "core/json.h"
+#include "game/texture_types.h"
 #include "model/gltf_document.h"
 #include "test_support.h"
 #include "texture/cache_key.h"
@@ -144,6 +145,29 @@ void TestTextureArray() {
           "textures without DDS add no extension: " + error);
 }
 
+// RwD3D9SetTexture samples mode 4 linear within a level and point between
+// levels, mode 5 the other way round (format.md 5.8).
+void TestFilterModes() {
+    cgltf_sampler sampler = {};
+    const model::TextureHint hint;
+    sampler.min_filter = cgltf_filter_type_linear_mipmap_nearest;
+    Check(texture::HintedSampling(&sampler, hint).filter == game::kFilterMipLinear,
+          "LINEAR_MIPMAP_NEAREST is RW filter mode 4");
+    sampler.min_filter = cgltf_filter_type_nearest_mipmap_linear;
+    Check(texture::HintedSampling(&sampler, hint).filter == game::kFilterLinearMipNearest,
+          "NEAREST_MIPMAP_LINEAR is RW filter mode 5");
+    bool roundTrip = true;
+    for (const game::FilterSampling& mode : game::kFilterSamplings) {
+        sampler.min_filter = static_cast<cgltf_filter_type>(mode.gltfMinFilter);
+        roundTrip = roundTrip && texture::HintedSampling(&sampler, hint).filter == mode.mode;
+        const bool pointMinFilter = mode.gltfMinFilter == game::kGltfNearest ||
+                                    mode.gltfMinFilter == game::kGltfNearestMipmapNearest ||
+                                    mode.gltfMinFilter == game::kGltfNearestMipmapLinear;
+        roundTrip = roundTrip && pointMinFilter == mode.point;
+    }
+    Check(roundTrip, "every RW filter mode reads back from its glTF minFilter");
+}
+
 void TestTextureSetDds() {
     const std::wstring directory = TemporaryDirectory(L"texture_set_dds");
     WriteFile(directory + L"\\asset.json",
@@ -206,6 +230,7 @@ void RunTextureTests() {
     TestFit();
     TestGlbLinks();
     TestTextureArray();
+    TestFilterModes();
     TestTextureSetDds();
 }
 

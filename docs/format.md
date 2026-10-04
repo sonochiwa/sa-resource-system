@@ -346,9 +346,24 @@ are rejected; in Blender use "Color" (float) attributes, not "Byte Color".
 
 | Sampler | Engine filter |
 | --- | --- |
-| `minFilter` present | Named one to one: `NEAREST`, `LINEAR`, `NEAREST_MIPMAP_NEAREST`, `NEAREST_MIPMAP_LINEAR`, `LINEAR_MIPMAP_NEAREST`, `LINEAR_MIPMAP_LINEAR` |
+| `minFilter` present | The RW filter mode that samples the same way (below) |
 | only `magFilter` `NEAREST` | Point, with mipmaps when the texture has them |
 | otherwise | Linear, with mipmaps when the texture has them |
+
+The game's Direct3D 9 driver samples each RW filter mode with a fixed
+minification and magnification filter and mip filter
+(`RwD3D9SetTexture`, 0x7FDE70, from its table at 0x884950); `minFilter`
+names that pair, and the converter writes `magFilter` `NEAREST` for the
+point modes:
+
+| RW filter mode | Within a level, between levels | `minFilter` | `magFilter` |
+| --- | --- | --- | --- |
+| 1 `nearest` | point, none | `NEAREST` | `NEAREST` |
+| 2 `linear` | linear, none | `LINEAR` | `LINEAR` |
+| 3 `mipNearest` | point, point | `NEAREST_MIPMAP_NEAREST` | `NEAREST` |
+| 4 `mipLinear` | linear, point | `LINEAR_MIPMAP_NEAREST` | `LINEAR` |
+| 5 `linearMipNearest` | point, linear | `NEAREST_MIPMAP_LINEAR` | `NEAREST` |
+| 6 `linearMipLinear` | linear, linear | `LINEAR_MIPMAP_LINEAR` | `LINEAR` |
 
 - `wrapS`/`wrapT`: `REPEAT` (default), `MIRRORED_REPEAT`, `CLAMP_TO_EDGE`.
 - On a texture without mipmaps the mip modes sample like the plain ones, so

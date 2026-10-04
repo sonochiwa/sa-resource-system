@@ -1,6 +1,7 @@
 #include "converter/verify/state_compare.h"
 
 #include "converter/ascii_text.h"
+#include "game/texture_types.h"
 
 #include <algorithm>
 #include <cmath>
@@ -93,12 +94,15 @@ bool SamePixels(const TextureState& a, const TextureState& b) {
 }
 
 // Filter words that sample the top level alike: the same addressing and the
-// same point or linear filter, whatever their mip mode (rwFILTERNEAREST 1,
-// LINEAR 2, MIPNEAREST 3, MIPLINEAR 4, LINEARMIPNEAREST 5, LINEARMIPLINEAR 6).
+// same point or linear minification and magnification, whatever their mip
+// mode (game::kFilterSamplings).
 bool SameWithoutMips(uint32_t a, uint32_t b) {
     const auto linear = [](uint32_t filter) {
-        const uint32_t mode = filter & 0xFF;
-        return mode == 2 || mode == 5 || mode == 6;
+        bool found = false;
+        for (const game::FilterSampling& mode : game::kFilterSamplings) {
+            found = found || (mode.mode == (filter & 0xFF) && !mode.point);
+        }
+        return found;
     };
     return (a & ~0xFFu) == (b & ~0xFFu) && linear(a) == linear(b);
 }

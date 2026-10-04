@@ -16,23 +16,18 @@ uint32_t Address(cgltf_wrap_mode mode) {
     }
 }
 
-// minFilter names the RW filter mode one to one; without it magFilter
-// NEAREST is point sampling, anything else linear.
+// minFilter names the RW filter mode that samples the same way
+// (game::kFilterSamplings); without it magFilter NEAREST is point sampling,
+// anything else linear.
 Sampling FromSampler(const cgltf_sampler* sampler) {
     Sampling sampling;
     if (!sampler) {
         return sampling;
     }
-    static constexpr std::pair<cgltf_filter_type, uint32_t> kModes[] = {
-        {cgltf_filter_type_nearest, game::kFilterNearest},
-        {cgltf_filter_type_linear, game::kFilterLinear},
-        {cgltf_filter_type_nearest_mipmap_nearest, game::kFilterMipNearest},
-        {cgltf_filter_type_nearest_mipmap_linear, game::kFilterMipLinear},
-        {cgltf_filter_type_linear_mipmap_nearest, game::kFilterLinearMipNearest},
-        {cgltf_filter_type_linear_mipmap_linear, game::kFilterLinearMipLinear},
-    };
-    for (const auto& [gltf, mode] : kModes) {
-        sampling.filter = sampler->min_filter == gltf ? mode : sampling.filter;
+    for (const game::FilterSampling& mode : game::kFilterSamplings) {
+        sampling.filter = static_cast<int>(sampler->min_filter) == mode.gltfMinFilter
+                              ? mode.mode
+                              : sampling.filter;
     }
     sampling.point = sampler->mag_filter == cgltf_filter_type_nearest;
     sampling.addressU = Address(sampler->wrap_s);

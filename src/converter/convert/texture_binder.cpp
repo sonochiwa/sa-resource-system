@@ -2,31 +2,15 @@
 
 #include "converter/ascii_text.h"
 #include "converter/convert/texture_dds.h"
-
-#include <iterator>
+#include "game/texture_types.h"
 
 namespace convert {
 
 namespace {
 
-constexpr int kNearest = 9728;
-constexpr int kLinear = 9729;
-constexpr int kNearestMipmapNearest = 9984;
-constexpr int kLinearMipmapNearest = 9985;
-constexpr int kNearestMipmapLinear = 9986;
-constexpr int kLinearMipmapLinear = 9987;
 constexpr int kRepeat = 10497;
 constexpr int kMirroredRepeat = 33648;
 constexpr int kClampToEdge = 33071;
-
-// rwFILTERNEAREST, LINEAR, MIPNEAREST, MIPLINEAR, LINEARMIPNEAREST and
-// LINEARMIPLINEAR in order; 0 (no filter) samples linearly.
-constexpr int kMinFilters[] = {kLinearMipmapLinear, kNearest, kLinear, kNearestMipmapNearest,
-                               kNearestMipmapLinear, kLinearMipmapNearest, kLinearMipmapLinear};
-
-bool IsPointFilter(uint32_t filter) {
-    return filter == 1 || filter == 3 || filter == 4;
-}
 
 // rwTEXTUREADDRESS* 1 wrap, 2 mirror, 3 clamp; 4 (border) has no glTF mode
 // and becomes clamp.
@@ -47,9 +31,16 @@ int WrapFromRw(uint32_t addressing) {
 gltf::Sampler SamplerFromRw(uint32_t filterAddressing) {
     gltf::Sampler sampler;
     const uint32_t filter = filterAddressing & 0xFF;
-    sampler.magFilter = IsPointFilter(filter) ? kNearest : kLinear;
-    sampler.minFilter =
-        filter < std::size(kMinFilters) ? kMinFilters[filter] : kLinearMipmapLinear;
+    // A mode without a glTF sampler (0, past 6) is shown linear; the texture
+    // hint keeps the stored mode (texture_hints.cpp).
+    sampler.magFilter = game::kGltfLinear;
+    sampler.minFilter = game::kGltfLinearMipmapLinear;
+    for (const game::FilterSampling& mode : game::kFilterSamplings) {
+        if (mode.mode == filter) {
+            sampler.magFilter = mode.point ? game::kGltfNearest : game::kGltfLinear;
+            sampler.minFilter = mode.gltfMinFilter;
+        }
+    }
     sampler.wrapS = WrapFromRw((filterAddressing >> 8) & 0xF);
     sampler.wrapT = WrapFromRw((filterAddressing >> 12) & 0xF);
     return sampler;

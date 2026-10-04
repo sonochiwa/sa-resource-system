@@ -54,8 +54,9 @@ private:
     std::map<std::string, std::string> sharedUris;
 };
 
-// glTF sampler of a RenderWare filter mode and addressing word (format.md 3.8):
-// minFilter names the filter mode one to one.
+// glTF sampler of a RenderWare filter mode and addressing word (format.md 5.8):
+// minFilter and magFilter sample as the filter mode does
+// (game::kFilterSamplings).
 gltf::Sampler SamplerFromRw(uint32_t filterAddressing);
 
 }

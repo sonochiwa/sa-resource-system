@@ -58,6 +58,8 @@
   step and faces in another order; run `convert` again.
 - Removed the `collision` selection of `convert`; `cache` holds no vanilla
   collision any more.
+- Fixed glTF samplers swapping RW filter modes 4 and 5, which point- and
+  linear-sample the other way round; run `convert` again.
 
 ## 0.1.0
 

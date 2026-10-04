@@ -17,4 +17,37 @@ constexpr uint32_t kAddressWrap = 1;
 constexpr uint32_t kAddressMirror = 2;
 constexpr uint32_t kAddressClamp = 3;
 
+// glTF 2.0 sampler filters (magFilter, minFilter).
+constexpr int kGltfNearest = 9728;
+constexpr int kGltfLinear = 9729;
+constexpr int kGltfNearestMipmapNearest = 9984;
+constexpr int kGltfLinearMipmapNearest = 9985;
+constexpr int kGltfNearestMipmapLinear = 9986;
+constexpr int kGltfLinearMipmapLinear = 9987;
+
+// A filter mode as the glTF sampler that samples the same way: the minFilter,
+// and whether magFilter is NEAREST.
+struct FilterSampling {
+    uint32_t mode;
+    int gltfMinFilter;
+    bool point;
+};
+
+// RwD3D9SetTexture (0x7FDE70) reads a {minMag, mip} D3DTEXTUREFILTERTYPE pair
+// per filter mode from its table at 0x884950 (mov ebx,[ebp*8+884950h] at
+// 0x7FDF6A, mov ebp,[ebp*8+884954h] at 0x7FDF83) and sets D3DSAMP_MAGFILTER
+// and MINFILTER to the first, D3DSAMP_MIPFILTER to the second: 1 point/none,
+// 2 linear/none, 3 point/point, 4 linear/point, 5 point/linear, 6
+// linear/linear. So mode 4 (rwFILTERMIPLINEAR) is LINEAR_MIPMAP_NEAREST and
+// mode 5 (rwFILTERLINEARMIPNEAREST) NEAREST_MIPMAP_LINEAR. Modes 0 and past 6
+// have no glTF sampler.
+constexpr FilterSampling kFilterSamplings[] = {
+    {kFilterNearest, kGltfNearest, true},
+    {kFilterLinear, kGltfLinear, false},
+    {kFilterMipNearest, kGltfNearestMipmapNearest, true},
+    {kFilterMipLinear, kGltfLinearMipmapNearest, false},
+    {kFilterLinearMipNearest, kGltfNearestMipmapLinear, true},
+    {kFilterLinearMipLinear, kGltfLinearMipmapLinear, false},
+};
+
 }  // namespace game

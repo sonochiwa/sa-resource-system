@@ -5,6 +5,7 @@
 #include "converter/convert/vehicle_converter.h"
 #include "converter/file_io.h"
 #include "converter/gltf/glb_reader.h"
+#include "game/texture_types.h"
 #include "model/gltf_document.h"
 #include "texture/cache_key.h"
 #include "texture/dds_file.h"
@@ -308,22 +309,21 @@ void ReadLooseTextures(const std::filesystem::path& directory,
     }
 }
 
-// minFilter names the RW filter mode one to one; without it magFilter NEAREST
-// is point sampling, anything else linear, with mip levels when the raster
-// has them (format.md 3.8).
+// minFilter names the RW filter mode that samples the same way
+// (game::kFilterSamplings); without it magFilter NEAREST is point sampling,
+// anything else linear, with mip levels when the raster has them (format.md
+// 5.8).
 uint32_t LoaderFilter(const cgltf_sampler* sampler, bool mipmaps) {
     uint32_t filter = 0;
-    switch (sampler != nullptr ? sampler->min_filter : cgltf_filter_type_undefined) {
-    case cgltf_filter_type_nearest: filter = 1; break;
-    case cgltf_filter_type_linear: filter = 2; break;
-    case cgltf_filter_type_nearest_mipmap_nearest: filter = 3; break;
-    case cgltf_filter_type_nearest_mipmap_linear: filter = 4; break;
-    case cgltf_filter_type_linear_mipmap_nearest: filter = 5; break;
-    case cgltf_filter_type_linear_mipmap_linear: filter = 6; break;
-    default: {
-        const bool point = sampler != nullptr && sampler->mag_filter == cgltf_filter_type_nearest;
-        filter = point ? (mipmaps ? 3 : 1) : (mipmaps ? 6 : 2);
+    for (const game::FilterSampling& mode : game::kFilterSamplings) {
+        filter = sampler != nullptr && static_cast<int>(sampler->min_filter) == mode.gltfMinFilter
+                     ? mode.mode
+                     : filter;
     }
+    if (filter == 0) {
+        const bool point = sampler != nullptr && sampler->mag_filter == cgltf_filter_type_nearest;
+        filter = point ? (mipmaps ? game::kFilterMipNearest : game::kFilterNearest)
+                       : (mipmaps ? game::kFilterLinearMipLinear : game::kFilterLinear);
     }
     const uint32_t u = sampler != nullptr ? Addressing(sampler->wrap_s) : 1;
     const uint32_t v = sampler != nullptr ? Addressing(sampler->wrap_t) : 1;
