@@ -45,8 +45,8 @@ named here follows the guide.
   `docs\modding.md` the modding guide. A change to the format or to what the
   loader accepts updates `format.md` in the same commit, and `modding.md`
   there too wherever it describes the changed behaviour.
-- The JSON schemas are in `src\converter\validate\schemas`; the add-on's
-  copy of `gtasa-extras.schema.json` is identical, and a test checks it.
+- The JSON schema is `src\converter\validate\schemas\gtasa-extras.schema.json`;
+  the add-on's copy is identical, and a test checks it.
 - `tests\` holds the unit test project; `build.yml` runs it after each
   build.
 
