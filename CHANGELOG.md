@@ -10,6 +10,8 @@
 - Changed the cache to hold one plugin build: another build, this version's
   first start included, moves the old `cache` aside and deletes it in the
   background, and a rebuilt file replaces the one it updates.
+- Removed `formatVersion` from the content and from `mods\ids.json`; run
+  `convert` and `convert-data` again.
 
 ## 0.2.0
 

@@ -22,7 +22,6 @@ constexpr size_t kMaxClipName = 23;
 std::string BuildManifest(AnimationOrigin origin) {
     JsonWriter json;
     json.BeginObject();
-    json.UIntField("formatVersion", 1);
     json.StringField("type", "animationLibrary");
     if (origin == AnimationOrigin::Preloaded) {
         json.BoolField("preload", true);

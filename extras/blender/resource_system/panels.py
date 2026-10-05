@@ -11,7 +11,6 @@ from . import schema
 ROLE_KEYS = {
     "dummy": ("dummy",),
     "upgradeSlot": ("upgradeMount",),
-    "formatVersion": ("root",),
     "collisionBounds": ("root",),
     "floatKeys": ("root",),
     "breakable": ("breakable",),

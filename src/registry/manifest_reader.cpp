@@ -14,7 +14,6 @@
 namespace registry {
 namespace {
 
-constexpr double kSupportedFormatVersion = 1.0;
 constexpr double kMaxModelId = 19999.0;
 constexpr size_t kMaxBlockName = 15;
 // carcols.dat gives a model pairs of palette indices (a car line) or
@@ -266,10 +265,6 @@ bool ReadAssetSource(const vfs::AssetEntry& entry, size_t sourceIndex,
     }
     const core::JsonValue& manifest = read.manifest;
     Asset& asset = read.asset;
-    if (manifest.NumberOr("formatVersion", 0.0) != kSupportedFormatVersion) {
-        error = "formatVersion is not 1";
-        return false;
-    }
     if (!ParseType(manifest.StringOr("type", ""), asset.type)) {
         error = "unknown type " + manifest.StringOr("type", "");
         return false;

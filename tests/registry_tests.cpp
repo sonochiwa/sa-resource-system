@@ -24,7 +24,7 @@ namespace {
 // The infernus manifest of the format examples, shortened to the columns
 // the IDE line needs.
 const char kInfernus[] = R"({
-  "formatVersion": 1, "type": "vehicle", "legacyId": 411, "vehicleType": "automobile",
+  "type": "vehicle", "legacyId": 411, "vehicleType": "automobile",
   "gameName": "INFERNU", "animationBlock": null, "vehicleClass": "executive",
   "frequency": 5, "legacyFlags": 0, "extraRules": [],
   "wheels": {"model": null, "scaleFront": 0.7, "scaleRear": 0.7, "upgradeClass": 0},
@@ -32,7 +32,7 @@ const char kInfernus[] = R"({
 })";
 
 const char kNewCar[] = R"({
-  "formatVersion": 1, "type": "vehicle", "vehicleType": "automobile", "basedOn":
+  "type": "vehicle", "vehicleType": "automobile", "basedOn":
   "vehicles/infernus", "gameName": "NEWCAR", "vehicleClass": "executive", "frequency": 0,
   "handling": {"legacyName": "INFERNUS"}
 })";
@@ -197,7 +197,7 @@ std::wstring MakeRegistryGame() {
     // line can carry.
     const std::wstring planter = game + L"\\content\\objects\\vegepart\\kb_planter+bush";
     const std::string object =
-        R"({"formatVersion": 1, "type": "object", "legacyId": 3533, "drawDistance": 100,)"
+        R"({"type": "object", "legacyId": 3533, "drawDistance": 100,)"
         R"( "textureDictionary": "vegepart"})";
     WriteFile(planter + L"\\asset.json", object);
     WriteFile(planter + L"\\kb_planter+bush.glb", MakeGlb("{}"));
@@ -330,7 +330,7 @@ const char kBikeGroup[] = R"("bike":{"leanFwdCOM":0.1,"leanFwdForce":0.2,"leanBa
 // members of its handling object.
 std::string VehicleManifest(const std::string& type, int32_t id, const std::string& basedOn,
                             const std::string& handling) {
-    return R"({"formatVersion": 1, "type": "vehicle", "vehicleType": ")" + type + "\"," +
+    return R"({"type": "vehicle", "vehicleType": ")" + type + "\"," +
            (id >= 0 ? "\"legacyId\": " + std::to_string(id) + "," : std::string()) +
            (basedOn.empty() ? std::string() : "\"basedOn\": \"" + basedOn + "\",") +
            R"("gameName": "CAR", "vehicleClass": "normal", "frequency": 1, "handling": {)" +

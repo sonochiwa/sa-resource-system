@@ -110,7 +110,7 @@ std::string SceneGlb(const std::string& nodes, const std::string& more = std::st
 
 std::string Root(const std::string& children) {
     return R"({"name":"model","children":[)" + children +
-           R"(],"extras":{"gtasa":{"role":"root","formatVersion":1}}})";
+           R"(],"extras":{"gtasa":{"role":"root"}}})";
 }
 
 bool Load(const wchar_t* name, const std::string& glb, model::GltfDocument& document) {

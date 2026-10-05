@@ -155,9 +155,8 @@ bool ReadTextureSet(const std::wstring& directory, const std::string& path, Text
     }
     set.manifestText.assign(text.begin(), text.end());
     const core::JsonValue& manifest = set.manifest;
-    if (!manifest.IsObject() || manifest.NumberOr("formatVersion", 0.0) != 1.0 ||
-        manifest.StringOr("type", "") != "textureSet") {
-        error = "asset.json is not a textureSet of formatVersion 1";
+    if (!manifest.IsObject() || manifest.StringOr("type", "") != "textureSet") {
+        error = "asset.json is not a textureSet";
         return false;
     }
     set.path = path;

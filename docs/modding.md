@@ -125,7 +125,6 @@ every image you do not change.
 
    ```json
    {
-     "formatVersion": 1,
      "type": "vehicle",
      "basedOn": "vehicles/infernus",
      "vehicleType": "automobile",
@@ -182,7 +181,6 @@ spoiler):
 
    ```json
    {
-     "formatVersion": 1,
      "type": "upgrade",
      "textureDictionary": "vehicle",
      "drawDistance": 100,
@@ -232,7 +230,6 @@ A new world object is an `object` asset, placed by an IPL file of the mod:
 
    ```json
    {
-     "formatVersion": 1,
      "type": "object",
      "legacyId": 19000,
      "drawDistance": 150

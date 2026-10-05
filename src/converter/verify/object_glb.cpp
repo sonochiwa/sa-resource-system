@@ -304,10 +304,6 @@ const cgltf_node* FindRoot(const cgltf_data* data, std::string& error) {
                 error = "more than one node has role root";
                 return nullptr;
             }
-            if (gtasa->NumberOr("formatVersion", 0) != 1) {
-                error = "the root node has no formatVersion 1";
-                return nullptr;
-            }
             root = &data->nodes[i];
         }
     }

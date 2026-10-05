@@ -191,9 +191,8 @@ bool ReadManifest(const std::filesystem::path& directory, JsonValue& manifest,
         !ParseJson(std::string(text.begin(), text.end()), manifest, error)) {
         return false;
     }
-    if (!manifest.IsObject() || manifest.StringOr("type", "") != "textureSet" ||
-        manifest.NumberOr("formatVersion", 0.0) != 1.0) {
-        error = "asset.json is not a textureSet manifest of formatVersion 1";
+    if (!manifest.IsObject() || manifest.StringOr("type", "") != "textureSet") {
+        error = "asset.json is not a textureSet manifest";
         return false;
     }
     return true;

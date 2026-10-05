@@ -4,18 +4,11 @@
 
 namespace convert {
 
-namespace {
-
-constexpr int kFormatVersion = 1;
-
-}
-
 std::string RootNodeExtras() {
     JsonWriter json(true);
     json.BeginObject();
     json.BeginObjectField("gtasa");
     json.StringField("role", "root");
-    json.IntField("formatVersion", kFormatVersion);
     json.EndObject();
     json.EndObject();
     return json.Text();
@@ -26,7 +19,6 @@ std::string FloatKeysRootExtras() {
     json.BeginObject();
     json.BeginObjectField("gtasa");
     json.StringField("role", "root");
-    json.IntField("formatVersion", kFormatVersion);
     json.BoolField("floatKeys", true);
     json.EndObject();
     json.EndObject();

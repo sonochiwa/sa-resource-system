@@ -32,10 +32,8 @@ std::string ContentHash(const uint8_t* data, size_t size) {
     return hex;
 }
 
-std::string CacheFileName(const std::string& hash, const std::string& format, bool mipmaps,
-                          uint32_t encoder) {
-    return hash + "." + format + (mipmaps ? "" : ".nomips") + ".v" + std::to_string(encoder) +
-           ".dds";
+std::string CacheFileName(const std::string& hash, const std::string& format, bool mipmaps) {
+    return hash + "." + format + (mipmaps ? "" : ".nomips") + ".dds";
 }
 
 }  // namespace texture

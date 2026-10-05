@@ -16,8 +16,7 @@
 namespace native {
 
 // FNV-1a over everything a native file depends on, seeded with the plugin
-// build (the digest of its code and data, native/image_identity.h) and the
-// cache format version.
+// build (the digest of its code and data, native/image_identity.h).
 class Stamp {
 public:
     explicit Stamp(std::string_view purpose);

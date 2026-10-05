@@ -52,11 +52,10 @@ bool IsStaleFolder(const Child& child) {
            _wcsnicmp(child.name.c_str(), kStalePrefix, std::wcslen(kStalePrefix)) == 0;
 }
 
-std::string MarkerText(uint64_t identity, uint64_t formatVersion) {
-    char text[64] = {};
-    std::snprintf(text, sizeof(text), "plugin build %016llx, cache format %llu\n",
-                  static_cast<unsigned long long>(identity),
-                  static_cast<unsigned long long>(formatVersion));
+std::string MarkerText(uint64_t identity) {
+    char text[32] = {};
+    std::snprintf(text, sizeof(text), "plugin build %016llx\n",
+                  static_cast<unsigned long long>(identity));
     return text;
 }
 
@@ -112,9 +111,9 @@ size_t DeleteContents(const std::wstring& directory) {
 
 }  // namespace
 
-bool ClaimCache(const std::wstring& cacheDirectory, uint64_t identity, uint64_t formatVersion) {
+bool ClaimCache(const std::wstring& cacheDirectory, uint64_t identity) {
     const std::wstring marker = cacheDirectory + kMarkerName;
-    const std::string text = MarkerText(identity, formatVersion);
+    const std::string text = MarkerText(identity);
     if (MarkerCurrent(marker, text)) {
         return true;
     }

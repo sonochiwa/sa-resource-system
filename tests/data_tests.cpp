@@ -198,20 +198,19 @@ void RunDataTests() {
     vfs::StreamingOrder order;
     std::string error;
     Check(vfs::ParseStreamingOrder(
-              R"({"formatVersion": 1, "resources": ["collision/a.col", "paths/nodes0.dat"],
+              R"({"resources": ["collision/a.col", "paths/nodes0.dat"],
                   "textureDictionaries": ["radar00", "infernus1"],
                   "animationBlocks": ["bar"]})",
               order, error) &&
               order.resources.size() == 2 && order.textureDictionaries[1] == "infernus1" &&
               order.animationBlocks.size() == 1,
           "streaming order: the three lists are read");
-    Check(vfs::ParseStreamingOrder(R"({"formatVersion": 1, "resources": []})", order, error) &&
+    Check(vfs::ParseStreamingOrder(R"({"resources": []})", order, error) &&
               order.textureDictionaries.empty(),
           "streaming order: a file of an older converter has no name lists");
-    Check(!vfs::ParseStreamingOrder(R"({"formatVersion": 2})", order, error) &&
-              !vfs::ParseStreamingOrder(R"({"formatVersion": 1, "animationBlocks": [1]})",
-                                        order, error),
-          "streaming order: another version or a list of numbers is rejected");
+    Check(!vfs::ParseStreamingOrder(R"([1])", order, error) &&
+              !vfs::ParseStreamingOrder(R"({"animationBlocks": [1]})", order, error),
+          "streaming order: a document that is no object or a list of numbers is rejected");
 }
 
 }  // namespace tests

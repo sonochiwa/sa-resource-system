@@ -180,7 +180,6 @@ bool BuildVehicleManifest(const VehicleDefinition& vehicle, const HandlingDefini
                           std::vector<std::string>& notes, std::string& error) {
     JsonWriter json;
     json.BeginObject();
-    json.UIntField("formatVersion", 1);
     json.StringField("type", "vehicle");
     json.IntField("legacyId", vehicle.id);
     json.StringField("vehicleType", vehicle::ManifestName(vehicleClass));

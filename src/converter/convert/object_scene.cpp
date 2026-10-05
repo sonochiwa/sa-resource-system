@@ -13,7 +13,6 @@ namespace convert {
 
 namespace {
 
-constexpr int kFormatVersion = 1;
 constexpr double kIdentityTolerance = 1e-6;
 
 struct WeaponFrame {
@@ -39,7 +38,6 @@ std::string RootExtras(const formats::ColModel* collision) {
     json.BeginObject();
     json.BeginObjectField("gtasa");
     json.StringField("role", "root");
-    json.IntField("formatVersion", kFormatVersion);
     if (collision != nullptr) {
         WriteCollisionBounds(json, *collision);
     }

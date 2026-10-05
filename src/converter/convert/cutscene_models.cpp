@@ -120,7 +120,6 @@ std::filesystem::path NamedClumpDirectory(const std::filesystem::path& outDir,
 std::string BuildNamedClumpManifest(const std::vector<const TextureImage*>& looseTextures) {
     JsonWriter json;
     json.BeginObject();
-    json.IntField("formatVersion", 1);
     json.StringField("type", "clump");
     json.BoolField("loadedByName", true);
     WriteLooseTextureSettings(json, looseTextures);

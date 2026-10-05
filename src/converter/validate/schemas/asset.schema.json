@@ -2,9 +2,9 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://gtasa-resources.invalid/schema/asset.schema.json",
   "title": "GTA SA asset manifest (asset.json)",
-  "description": "Per-asset manifest that replaces IDE entries, handling.cfg lines, carcols.dat car/car4 lines, carmods.dat lines and gta.dat/default.dat model lists. Specification 0.4; formatVersion 1. The asset's logical path is its identity; the last path segment is the engine model name. Vectors are in GTA axes (X right, Y forward, Z up) and metres unless stated.",
+  "description": "Per-asset manifest that replaces IDE entries, handling.cfg lines, carcols.dat car/car4 lines, carmods.dat lines and gta.dat/default.dat model lists. The asset's logical path is its identity; the last path segment is the engine model name. Vectors are in GTA axes (X right, Y forward, Z up) and metres unless stated.",
   "type": "object",
-  "required": ["formatVersion", "type"],
+  "required": ["type"],
   "properties": {
     "type": {
       "description": "Asset type. Selects the $defs entry that applies.",
@@ -30,7 +30,6 @@
       "type": "object",
       "properties": {
         "$schema": { "description": "Optional schema reference for editors. Ignored by the loader.", "type": "string" },
-        "formatVersion": { "description": "Manifest format version. Specification 0.4 still defines 1. A loader rejects a greater major version.", "const": 1 },
         "type": { "description": "Asset type; see the root enum.", "type": "string" },
         "model": { "description": "File name of the model glb inside the asset directory. Default: <asset name>.glb, where the asset name is the last segment of the logical path. Not used by slot and textureSet assets.", "type": "string", "maxLength": 64, "pattern": "^[ !#-)+\\-.0-9;=@-\\[\\]-{}~]+\\.[Gg][Ll][Bb]$" },
         "basedOn": { "description": "Asset path of an existing asset whose engine behaviour a new model copies: audio, kill-count mapping and, for a new vehicle without handling.legacyName, the handling line (format.md 7.7). A path that is no known asset is ignored with a warning.", "type": "string", "pattern": "^[ !#-)+\\-.0-9;=@-\\[\\]-{}~]*[!#-)+\\-0-9;=@-\\[\\]-{}~](/[ !#-)+\\-.0-9;=@-\\[\\]-{}~]*[!#-)+\\-0-9;=@-\\[\\]-{}~])*$" },
@@ -42,7 +41,7 @@
           "additionalProperties": { "$ref": "#/$defs/textureSettings" }
         }
       },
-      "required": ["formatVersion", "type"]
+      "required": ["type"]
     },
     "legacyId": {
       "description": "Engine model ID (0-19999). Vanilla assets pin their IDE ID because main.scm, IPL files and SA-MP refer to IDs. A mod that replaces an existing path inherits that path's ID and may only repeat it. A new path may request a free ID; otherwise the loader allocates one and persists it.",

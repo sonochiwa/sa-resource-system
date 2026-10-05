@@ -186,7 +186,7 @@ void TestLooseOrder() {
 void TestTextureSetDds() {
     const std::wstring directory = TemporaryDirectory(L"texture_set_dds");
     WriteFile(directory + L"\\asset.json",
-              R"({"formatVersion":1,"type":"textureSet","legacyTxd":"models/hud.txd"})");
+              R"({"type":"textureSet","legacyTxd":"models/hud.txd"})");
     const std::string png = TestPng(8, 8);
     WriteFile(directory + L"\\radar.png", png);
     WriteFile(directory + L"\\radar.dds", TestDds(8, 8, false, Hash(png)));

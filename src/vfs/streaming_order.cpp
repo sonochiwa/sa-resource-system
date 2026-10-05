@@ -5,8 +5,6 @@
 namespace vfs {
 namespace {
 
-constexpr double kFormatVersion = 1.0;
-
 bool ReadList(const core::JsonValue& root, const char* key, std::vector<std::string>& list,
               std::string& error) {
     const core::JsonValue* value = root.Find(key);
@@ -34,8 +32,8 @@ bool ParseStreamingOrder(const std::string& text, StreamingOrder& order, std::st
     if (!core::ParseJson(text.data(), text.size(), root, error)) {
         return false;
     }
-    if (!root.IsObject() || root.NumberOr("formatVersion", 0.0) != kFormatVersion) {
-        error = "not a formatVersion 1 object";
+    if (!root.IsObject()) {
+        error = "not an object";
         return false;
     }
     order = StreamingOrder();

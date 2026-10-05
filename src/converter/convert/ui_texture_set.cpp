@@ -17,7 +17,6 @@ namespace convert {
 
 namespace {
 
-constexpr int kFormatVersion = 1;
 constexpr const char* kSettingKeys[] = {"compression", "rasterFormat", "mipmaps",
                                         "filter",      "wrapU",        "wrapV"};
 constexpr size_t kSettingCount = std::size(kSettingKeys);
@@ -73,7 +72,6 @@ std::string Manifest(const TextureSetSource& source,
     const Settings defaults = CommonSettings(all);
     JsonWriter json;
     json.BeginObject();
-    json.IntField("formatVersion", kFormatVersion);
     json.StringField("type", "textureSet");
     json.StringField("legacyTxd", source.legacyTxd);
     // A dictionary without textures (splash3.txd) has no settings to share.

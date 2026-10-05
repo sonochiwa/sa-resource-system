@@ -13,10 +13,9 @@ namespace texture {
 // Windows cannot compute it.
 std::string ContentHash(const uint8_t* data, size_t size);
 
-// "<hash>.<format>.v<encoder>.dds", or "<hash>.<format>.nomips.v<encoder>.dds"
-// for a texture without mip levels. format is bc1, bc2 or bc3, with a suffix
-// for normal maps and data; encoder is the encoder version that wrote it.
-std::string CacheFileName(const std::string& hash, const std::string& format, bool mipmaps,
-                          uint32_t encoder);
+// "<hash>.<format>.dds", or "<hash>.<format>.nomips.dds" for a texture without
+// mip levels. format is bc1, bc2 or bc3, with a suffix for normal maps and
+// data.
+std::string CacheFileName(const std::string& hash, const std::string& format, bool mipmaps);
 
 }  // namespace texture

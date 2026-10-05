@@ -93,7 +93,7 @@ std::string ClothesItemGlb(const char* rippedShape, int fatIndices,
     const std::string json =
         R"({"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0]}],"nodes":[)"
         R"({"name":"item","children":[1,3,4,5],)"
-        R"("extras":{"gtasa":{"role":"root","formatVersion":1}}},)"
+        R"("extras":{"gtasa":{"role":"root"}}},)"
         R"({"name":"Root","children":[2],"extras":{"gtasa":{"boneId":0}}},)"
         R"({"name":"Pelvis",)" + pelvisTransform + R"("extras":{"gtasa":{"boneId":1}}},)" +
         ShapeNode("normal", 0) + "," + ShapeNode("fat", 1) + "," + ShapeNode(rippedShape, 2) +

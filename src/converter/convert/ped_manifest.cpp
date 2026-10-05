@@ -74,7 +74,6 @@ bool BuildPedManifest(const PedDefinition& definition,
     }
     JsonWriter json;
     json.BeginObject();
-    json.IntField("formatVersion", 1);
     json.StringField("type", "ped");
     json.IntField("legacyId", definition.id);
     json.StringField("pedType", definition.pedType);
@@ -110,7 +109,6 @@ bool BuildPedManifest(const PedDefinition& definition,
 std::string BuildLoadedByNameManifest(const std::vector<const TextureImage*>& looseTextures) {
     JsonWriter json;
     json.BeginObject();
-    json.IntField("formatVersion", 1);
     json.StringField("type", "ped");
     json.BoolField("loadedByName", true);
     WriteLooseTextureSettings(json, looseTextures);

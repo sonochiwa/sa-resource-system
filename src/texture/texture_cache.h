@@ -11,9 +11,10 @@
 // compressed raster comes from the DDS the image carries when that DDS
 // stands for the file (FitDds); otherwise an image whose size is not made of
 // 4x4 blocks stays uncompressed; otherwise the raster comes from the entry
-// of <game>\cache\textures for the file's content, its hints and the
-// encoder version (bcn_encoder.h) when that entry has the expected format,
-// size and levels, else the image is compressed and the entry written.
+// of <game>\cache\textures for the file's content and its hints when that
+// entry has the expected format, size and levels, else the image is
+// compressed and the entry written. The cache belongs to one build of the
+// plugin (native/cache_claim.h), so an entry is always this encoder's.
 // Uncompressed rasters are built from the image directly.
 namespace texture {
 

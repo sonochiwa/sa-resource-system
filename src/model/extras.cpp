@@ -173,7 +173,6 @@ NodeExtras ParseNodeExtras(const char* json) {
     extras.hierarchyFlags = static_cast<uint32_t>(gtasa->NumberOr("hierarchyFlags", 0.0));
     extras.keyFrameSize = static_cast<int32_t>(gtasa->NumberOr("keyFrameSize", 36.0));
     extras.bodyShape = gtasa->StringOr("bodyShape", "");
-    extras.formatVersion = static_cast<int>(gtasa->NumberOr("formatVersion", 0.0));
     extras.effect = gtasa->Find("effect") != nullptr;
     extras.corona = gtasa->Find("corona") != nullptr;
     extras.collision = gtasa->Find("collision") != nullptr;

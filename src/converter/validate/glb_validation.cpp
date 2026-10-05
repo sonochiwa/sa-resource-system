@@ -68,7 +68,7 @@ void CheckRoot(const GlbCheck& glb) {
     if (roots.empty()) {
         glb.Out().Error(glb.File(), "no node has role root",
                         "select the model's top node and set Role to root in the Resource "
-                        "System panel (it also sets formatVersion 1)");
+                        "System panel");
     }
     for (size_t i = 1; i < roots.size(); ++i) {
         glb.Out().Error(glb.Node(roots[i]), "a second node with role root (the first is " +

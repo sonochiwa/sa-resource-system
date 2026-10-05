@@ -64,7 +64,7 @@ std::string ClumpGlb(const std::string& extraName) {
         R"({"asset":{"version":"2.0"},"scenes":[{"nodes":[0]}],"nodes":[)"
         R"({"name":"model","children":[1,3,4)" +
         std::string(extraName.empty() ? "" : ",5") +
-        R"(],"extras":{"gtasa":{"role":"root","formatVersion":1}}},)"
+        R"(],"extras":{"gtasa":{"role":"root"}}},)"
         R"({"name":"bone","children":[2],"extras":{"gtasa":{"boneId":1}}},)"
         R"({"name":"bone_mesh","mesh":0},{"name":"prop","mesh":0},{"name":"empty"})" +
         extra + R"(],"skins":[{"joints":[1],"inverseBindMatrices":5}],)" + kTail + "}";
@@ -130,7 +130,7 @@ void TestClumpDataNodes() {
     const std::string json =
         R"({"asset":{"version":"2.0"},"scenes":[{"nodes":[0]}],"nodes":[)"
         R"({"name":"model","children":[1,3,4],)"
-        R"("extras":{"gtasa":{"role":"root","formatVersion":1}}},)"
+        R"("extras":{"gtasa":{"role":"root"}}},)"
         R"({"name":"bone","children":[2,5],"extras":{"gtasa":{"boneId":1}}},)"
         R"({"name":"kept","mesh":0,"extras":{"gtasa":{}}},)"
         R"({"name":"glass","mesh":0,"extras":{"gtasa":{"role":"breakable"}}},)"

@@ -88,9 +88,9 @@ std::vector<std::wstring> StaleFolders(const std::wstring& cache) {
     return folders;
 }
 
-// A cache belongs to one build: another identity, another format version or
-// a missing build.txt (a swap a crash cut short) moves every entry aside,
-// and the stale folders are deleted without touching anything else.
+// A cache belongs to one build: another identity or a missing build.txt (a
+// swap a crash cut short) moves every entry aside, and the stale folders are
+// deleted without touching anything else.
 void TestCacheClaim() {
     const std::wstring game = TemporaryDirectory(L"claim");
     const std::wstring cache = game + L"\\cache";
@@ -98,16 +98,16 @@ void TestCacheClaim() {
     const std::wstring native = cache + L"\\native\\vehicles\\infernus.txd.0000000000000001";
     WriteFile(game + L"\\content\\vehicles\\infernus\\asset.json", "{}");
 
-    Check(native::ClaimCache(cache, 1, 5) && Exists(cache + L"\\build.txt"),
+    Check(native::ClaimCache(cache, 1) && Exists(cache + L"\\build.txt"),
           "native: a new cache directory gets build.txt");
     WriteFile(texture, "dds");
     WriteFile(native, "txd");
     WriteFile(cache + L"\\index.bin", "index");
-    Check(native::ClaimCache(cache, 1, 5) && Exists(texture) && Exists(native) &&
+    Check(native::ClaimCache(cache, 1) && Exists(texture) && Exists(native) &&
               StaleFolders(cache).empty(),
           "native: the cache of the same build stays");
 
-    Check(native::ClaimCache(cache, 2, 5), "native: another build claims the cache");
+    Check(native::ClaimCache(cache, 2), "native: another build claims the cache");
     const std::vector<std::wstring> stale = StaleFolders(cache);
     Check(stale.size() == 1 && !Exists(texture) && !Exists(native) &&
               !Exists(cache + L"\\index.bin") && Exists(stale[0] + L"\\index.bin") &&
@@ -115,12 +115,10 @@ void TestCacheClaim() {
           "native: another build's cache moves into a stale folder whole");
     Check(ReadFile(cache + L"\\build.txt").find("0000000000000002") != std::string::npos,
           "native: build.txt names the new build");
-    Check(native::ClaimCache(cache, 2, 6) && StaleFolders(cache).size() == 2,
-          "native: another cache format version is stale too");
 
     WriteFile(texture, "dds");
     DeleteFileW((cache + L"\\build.txt").c_str());
-    Check(native::ClaimCache(cache, 2, 6) && !Exists(texture) && StaleFolders(cache).size() == 3,
+    Check(native::ClaimCache(cache, 2) && !Exists(texture) && StaleFolders(cache).size() == 2,
           "native: a cache without build.txt is stale");
 
     native::DeleteStaleCaches(cache);

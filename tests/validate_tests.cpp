@@ -67,7 +67,7 @@ std::string Glb(const std::string& rootExtras, const std::vector<std::string>& n
     return MakeGlb(json, Binary());
 }
 
-const char kRoot[] = R"({"role":"root","formatVersion":1})";
+const char kRoot[] = R"({"role":"root"})";
 
 std::vector<std::string> CarNodes() {
     return {
@@ -86,7 +86,7 @@ std::vector<std::string> CarNodes() {
 }
 
 const char kCarManifest[] = R"({
-  "formatVersion": 1, "type": "vehicle", "vehicleType": "automobile", "gameName": "TESTCAR",
+  "type": "vehicle", "vehicleType": "automobile", "gameName": "TESTCAR",
   "vehicleClass": "executive", "frequency": 1, "basedOn": "vehicles/infernus",
   "colors": [[1, 1]],
   "handling": {"legacyName":"INFERNUS","mass":1400,"turnMass":2725.3,"dragMultiplier":1.5,
@@ -100,9 +100,9 @@ const char kCarManifest[] = R"({
     "rearLights":"small","animGroup":1}
 })";
 
-const char kObjectManifest[] = R"({"formatVersion":1,"type":"object","drawDistance":100})";
+const char kObjectManifest[] = R"({"type":"object","drawDistance":100})";
 
-const char kPedManifest[] = R"({"formatVersion":1,"type":"ped","pedType":"CIVMALE",
+const char kPedManifest[] = R"({"type":"ped","pedType":"CIVMALE",
   "statType":"STAT_SENSIBLE_GUY","animGroup":"man","radio":["kRose","sfUr"],
   "voice":{"type":"PED_TYPE_GEN","min":"VOICE_GEN_MALE01","max":"VOICE_GEN_MALE01"}})";
 
@@ -252,12 +252,11 @@ void TestWorldObjectCollision() {
 
 void TestManifestAndNames() {
     const std::wstring mod = TemporaryDirectory(L"validate_manifest");
-    WriteAsset(mod, "objects/broken", "{\n  \"formatVersion\": 1,\n  \"type\": \"object\"\n  x\n}",
-               Glb(kRoot, {}));
+    WriteAsset(mod, "objects/broken", "{\n  \"type\": \"object\"\n  x\n}", Glb(kRoot, {}));
     WriteAsset(mod, "objects/a_name_longer_than_23_chars", kObjectManifest, Glb(kRoot, {}));
     Result result;
     Run(mod, result);
-    Check(result.Has(Severity::kError, "invalid JSON at line 4"), "JSON syntax with the line" +
+    Check(result.Has(Severity::kError, "invalid JSON at line 3"), "JSON syntax with the line" +
                                                                      result.Dump());
     Check(result.Has(Severity::kError, "longer than 21 characters"),
           "the registry's name limit for world objects" + result.Dump());
@@ -314,17 +313,17 @@ void TestInputs() {
 void TestClothing() {
     const std::wstring good = TemporaryDirectory(L"validate_clothing");
     WriteAsset(good, "clothes/models/testhat",
-               R"({"formatVersion":1,"type":"clothing","clothes":{"parts":["hat"]}})",
+               R"({"type":"clothing","clothes":{"parts":["hat"]}})",
                ClothesItemGlb("ripped", 6));
     Result valid;
     Run(good, valid);
     Check(valid.assets == 1 && valid.report.Count(Severity::kError) == 0,
           "a clothing item with _VERTEX_ID copies" + valid.Dump());
     const std::wstring bad = TemporaryDirectory(L"validate_clothing_bad");
-    WriteAsset(bad, "clothes/models/testhat", R"({"formatVersion":1,"type":"clothing"})",
+    WriteAsset(bad, "clothes/models/testhat", R"({"type":"clothing"})",
                ClothesItemGlb("ripped", 8));
     WriteAsset(bad, "clothes/models/testcap",
-               R"({"formatVersion":1,"type":"clothing","clothes":{"parts":["tail"]}})",
+               R"({"type":"clothing","clothes":{"parts":["tail"]}})",
                ClothesItemGlb("ripped", 6));
     Result invalid;
     Run(bad, invalid);
@@ -368,7 +367,7 @@ void TestDamagedState() {
           "an ok node below a damaged node belongs to the model's atomic: " + error);
 
     const char kDamageable[] =
-        R"({"formatVersion":1,"type":"object","drawDistance":100,"flags":["damageable"]})";
+        R"({"type":"object","drawDistance":100,"flags":["damageable"]})";
     const std::wstring mod = TemporaryDirectory(L"validate_state_mod");
     WriteAsset(mod, "objects/okbelow", kDamageable, DamagedTreeGlb(R"({"state":"ok"})"));
     WriteAsset(mod, "objects/allbelow", kDamageable, DamagedTreeGlb(""));
@@ -407,7 +406,7 @@ void TestFrameScale() {
                            R"({"name":"askew","rotation":[0,0.3826834,0,0.9238795],)"
                            R"("extras":{"gtasa":{"collision":{"shape":"box","size":[1,1,1]}}}})"}));
     WriteAsset(mod, "objects/spinner",
-               R"({"formatVersion":1,"type":"animatedObject","drawDistance":100,)"
+               R"({"type":"animatedObject","drawDistance":100,)"
                R"("animationBlock":"spinner"})",
                Glb(kRoot, {R"({"name":"blade","mesh":0,"scale":[1,3,1]})"}));
     Result result;
@@ -458,7 +457,7 @@ void TestDdsFiles() {
 // below 4 and unnamed flag bits are accepted, and road sign text past the
 // four slots is reported.
 void TestObjectData() {
-    const char kManifest[] = R"({"formatVersion":1,"type":"object","drawDistance":2.5,
+    const char kManifest[] = R"({"type":"object","drawDistance":2.5,
         "flags":["damageable"],"legacyFlags":16})";
     const std::wstring mod = TemporaryDirectory(L"validate_object_data");
     WriteAsset(mod, "objects/sign", kManifest,
@@ -486,10 +485,10 @@ void TestClumpBreakables() {
     const std::vector<std::string> nodes = {
         R"({"name":"lid","mesh":0})",
         R"({"name":"glass","mesh":0,"extras":{"gtasa":{"role":"breakable"}}})"};
-    WriteAsset(mod, "cutscene/models/box", R"({"formatVersion":1,"type":"clump",)"
+    WriteAsset(mod, "cutscene/models/box", R"({"type":"clump",)"
                                            R"("loadedByName":true})",
                Glb(kRoot, nodes));
-    WriteAsset(mod, "objects/crate", R"({"formatVersion":1,"type":"clump","drawDistance":100})",
+    WriteAsset(mod, "objects/crate", R"({"type":"clump","drawDistance":100})",
                Glb(kRoot, nodes));
     Result result;
     Run(mod, result);
@@ -509,7 +508,7 @@ void TestFloatKeysCompression() {
     const std::string json =
         R"({"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0]}],"nodes":[)"
         R"({"name":"lib","children":[1],)"
-        R"("extras":{"gtasa":{"role":"root","formatVersion":1,"floatKeys":true}}},)"
+        R"("extras":{"gtasa":{"role":"root","floatKeys":true}}},)"
         R"({"name":"Spine","extras":{"gtasa":{"boneId":3}}}],)"
         R"("buffers":[{"byteLength":20,"uri":"data:application/octet-stream;base64,)"
         R"(AAAAAAAAAAAAAAAAAAAAAAAAgD8="}],"bufferViews":[{"buffer":0,"byteLength":20}],)"
@@ -520,7 +519,7 @@ void TestFloatKeysCompression() {
         R"("samplers":[{"input":0,"output":1}],)"
         R"("channels":[{"sampler":0,"target":{"node":1,"path":"rotation"}}]}]})";
     const std::wstring mod = TemporaryDirectory(L"validate_float_keys");
-    WriteAsset(mod, "anims/block", R"({"formatVersion":1,"type":"animationLibrary"})",
+    WriteAsset(mod, "anims/block", R"({"type":"animationLibrary"})",
                MakeGlb(json));
     Result result;
     Run(mod, result);
@@ -538,7 +537,7 @@ void TestSlots() {
                 R"(,"extras":{"gtasa":{"uvAnimations":[{"name":"a","slot":2},)"
                 R"({"name":"b","slot":2}]}})");
     const std::wstring mod = TemporaryDirectory(L"validate_slots");
-    WriteAsset(mod, "objects/board", R"({"formatVersion":1,"type":"object"})",
+    WriteAsset(mod, "objects/board", R"({"type":"object"})",
                MakeGlb(json, Binary()));
     Result result;
     Run(mod, result);

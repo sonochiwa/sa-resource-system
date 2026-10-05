@@ -171,7 +171,7 @@ std::string CollisionGlb(const std::string& rootExtras, const std::string& meshC
         R"(],"meshes":[{"primitives":[)"
         R"({"attributes":{"POSITION":0},"indices":1,"material":0},)"
         R"({"attributes":{"POSITION":0},"indices":2,"material":1}]}],"nodes":[)"
-        R"({"children":[1,2,3],"extras":{"gtasa":{"role":"root","formatVersion":1)" +
+        R"({"children":[1,2,3],"extras":{"gtasa":{"role":"root")" +
         rootExtras +
         R"(}}},{"mesh":0,"extras":{"gtasa":{"collision":{"shape":"mesh")" + meshCollision +
         R"(}}}},{"translation":[1,2,3],"extras":{"gtasa":{"collision":)"
@@ -258,7 +258,7 @@ void TestEmptyVehicleCollision() {
     const std::wstring directory = TemporaryDirectory(L"collision");
     const std::wstring path = directory + L"\\empty.glb";
     WriteFile(path, MakeGlb(R"({"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0]}],)"
-                            R"("nodes":[{"extras":{"gtasa":{"role":"root","formatVersion":1}}}]})"));
+                            R"("nodes":[{"extras":{"gtasa":{"role":"root"}}}]})"));
     model::GltfDocument document;
     collision::Model model;
     std::string error;

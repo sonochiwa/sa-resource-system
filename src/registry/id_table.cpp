@@ -27,7 +27,6 @@ constexpr IdRange kFreeRanges[] = {
 
 constexpr int32_t kLastReservedLowId = 999;
 constexpr int32_t kCarGroupFillerId = 2000;
-constexpr double kFormatVersion = 1.0;
 constexpr double kMaxModelId = 19999.0;
 
 }  // namespace
@@ -44,7 +43,7 @@ bool IdTable::Load(const std::wstring& path, std::vector<std::string>& notes) {
     if (!core::ReadWholeFile(path, bytes) ||
         !core::ParseJson(reinterpret_cast<const char*>(bytes.data()), bytes.size(), root,
                          error) ||
-        !root.IsObject() || root.NumberOr("formatVersion", 0.0) != kFormatVersion) {
+        !root.IsObject()) {
         notes.push_back("error: mods\\ids.json is unreadable (" + error +
                         "); new assets cannot load until it is fixed");
         return false;
@@ -66,7 +65,7 @@ bool IdTable::Save(const std::wstring& path) {
     if (!dirty_) {
         return true;
     }
-    std::string text = "{\n  \"formatVersion\": 1,\n  \"ids\": {";
+    std::string text = "{\n  \"ids\": {";
     bool first = true;
     for (const auto& [key, id] : ids_) {
         text += first ? "\n" : ",\n";

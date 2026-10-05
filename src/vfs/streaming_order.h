@@ -20,9 +20,9 @@ struct StreamingOrder {
     std::vector<std::string> animationBlocks;
 };
 
-// Parses the file. False with a reason for anything that is not a
-// formatVersion 1 object whose three members, when present, are arrays of
-// strings; an absent member is an empty list.
+// Parses the file. False with a reason for anything that is not an
+// object whose three members, when present, are arrays of strings; an absent
+// member is an empty list.
 bool ParseStreamingOrder(const std::string& text, StreamingOrder& order, std::string& error);
 
 }  // namespace vfs

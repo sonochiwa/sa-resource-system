@@ -20,8 +20,6 @@
 namespace native {
 namespace {
 
-// Raised whenever the layout of a file in the cache changes.
-constexpr uint64_t kFormatVersion = 5;
 constexpr wchar_t kFolder[] = L"\\native";
 constexpr uint64_t kFnvOffset = 14695981039346656037ull;
 constexpr uint64_t kFnvPrime = 1099511628211ull;
@@ -94,7 +92,7 @@ void WriterLoop() {
 }  // namespace
 
 Stamp::Stamp(std::string_view purpose) : value_(kFnvOffset) {
-    Add(BuildIdentity()).Add(kFormatVersion).Add(purpose);
+    Add(BuildIdentity()).Add(purpose);
 }
 
 Stamp& Stamp::Add(std::string_view text) {
@@ -118,7 +116,7 @@ void OpenStore(const std::wstring& cacheDirectory) {
         core::Log("native: the plugin's own file cannot be read; nothing is built");
         return;
     }
-    ClaimCache(cacheDirectory, identity, kFormatVersion);
+    ClaimCache(cacheDirectory, identity);
     // Background mode lowers the thread's disk priority too, so the reads of
     // the start-up go first.
     std::thread([cacheDirectory] {

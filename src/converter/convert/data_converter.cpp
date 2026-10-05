@@ -29,7 +29,6 @@ constexpr const char* kManifestOutput = "maps/streaming.json";
 constexpr const char* kStreamedDirectory = "maps/streamed";
 constexpr std::string_view kStreamSuffix = "_stream";
 constexpr std::string_view kNodesPrefix = "nodes";
-constexpr uint64_t kManifestVersion = 1;
 
 // CStreaming::InitImageList registers these two archives before the IMG
 // lines of gta.dat, so their entries come first in the streaming order.
@@ -309,7 +308,6 @@ void ConvertDataArchives(const std::filesystem::path& gameDir,
 void WriteManifest(DataOutput& output) {
     JsonWriter json;
     json.BeginObject();
-    json.UIntField("formatVersion", kManifestVersion);
     json.BeginArrayField("resources");
     for (const std::string& resource : output.resources) {
         json.String(resource);

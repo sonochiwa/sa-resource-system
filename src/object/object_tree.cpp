@@ -138,10 +138,6 @@ bool BuildObjectTree(const model::GltfDocument& document, ModelKind kind,
         error = "no node has role root";
         return false;
     }
-    if (document.Node(root).formatVersion != 1) {
-        error = "the root node has no formatVersion 1";
-        return false;
-    }
     if (!Walker(document, kind, modelName, tree).Walk(root, error)) {
         return false;
     }

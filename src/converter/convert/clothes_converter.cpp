@@ -31,7 +31,6 @@ std::filesystem::path ClothesTextureDirectory(const std::filesystem::path& outDi
 std::string BuildClothesManifest(const ClothesUse& use) {
     JsonWriter json;
     json.BeginObject();
-    json.IntField("formatVersion", 1);
     json.StringField("type", "clothing");
     if (!use.parts.empty() || !use.textures.empty() || !use.cutsceneModel.empty()) {
         json.BeginObjectField("clothes");

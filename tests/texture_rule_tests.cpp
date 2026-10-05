@@ -181,17 +181,14 @@ std::string EncoderDigest() {
     return texture::ContentHash(reinterpret_cast<const uint8_t*>(all.data()), all.size());
 }
 
-// The texture cache names entries with the encoder version; this pins the
-// output of the current version, so changing it needs a new version.
-void TestEncoderVersion() {
+// Pins the encoder's output, so a change to it is a deliberate one.
+void TestEncoderOutput() {
     const std::string digest = EncoderDigest();
-    Check(texture::kEncoderVersion == 2 &&
-              digest == "e04e18e50f4f2b33a74306c8958dae0f2b5bcd81bad6c69e5e36e90c08eac857",
-          "the encoder writes what version 2 wrote; a change bumps kEncoderVersion and this "
-          "digest (now " + digest + ")");
-    Check(texture::CacheFileName("ab", "bc3n", true, 2) == "ab.bc3n.v2.dds" &&
-              texture::CacheFileName("ab", "bc1", false, 2) == "ab.bc1.nomips.v2.dds",
-          "cache entries carry the encoder version in their names");
+    Check(digest == "e04e18e50f4f2b33a74306c8958dae0f2b5bcd81bad6c69e5e36e90c08eac857",
+          "the encoder writes the pinned blocks (now " + digest + ")");
+    Check(texture::CacheFileName("ab", "bc3n", true) == "ab.bc3n.dds" &&
+              texture::CacheFileName("ab", "bc1", false) == "ab.bc1.nomips.dds",
+          "cache entries are named by hash, format and mip levels");
 }
 
 // format.md 13.1, 13.2: a DDS that stands for the PNG first, then the whole
@@ -329,14 +326,13 @@ void Run(const std::wstring& path, Result& result) {
 // A world object glb with the images and materials given as JSON members.
 std::string ObjectGlb(const std::string& members) {
     return MakeGlb(R"({"asset":{"version":"2.0"},"scenes":[{"nodes":[0]}],"scene":0,)"
-                   R"("nodes":[{"name":"thing","extras":{"gtasa":{"role":"root",)"
-                   R"("formatVersion":1}}}],)" +
+                   R"("nodes":[{"name":"thing","extras":{"gtasa":{"role":"root"}}}],)" +
                    members + "}");
 }
 
 void WriteObject(const std::wstring& mod, const std::wstring& name, const std::string& glb) {
     const std::wstring directory = mod + L"\\objects\\" + name;
-    WriteFile(directory + L"\\asset.json", R"({"formatVersion":1,"type":"object"})");
+    WriteFile(directory + L"\\asset.json", R"({"type":"object"})");
     WriteFile(directory + L"\\" + name + L".glb", glb);
 }
 
@@ -382,7 +378,7 @@ void RunTextureRuleTests() {
     std::printf("texture rules\n");
     TestColourCurve();
     TestMipLevels();
-    TestEncoderVersion();
+    TestEncoderOutput();
     TestRasterOrder();
     TestDictionaryNames();
     TestValidate();

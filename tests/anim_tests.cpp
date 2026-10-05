@@ -192,7 +192,7 @@ std::string StoredKeysGlb(const std::string& rotation, const std::string& transl
     const std::string json =
         R"({"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0]}],)"
         R"("nodes":[{"name":"lib","children":[1],)"
-        R"("extras":{"gtasa":{"role":"root","formatVersion":1,"floatKeys":true}}},)"
+        R"("extras":{"gtasa":{"role":"root","floatKeys":true}}},)"
         R"({"name":"Bone","extras":{"gtasa":{"boneId":3}}}],)"
         R"("buffers":[{"byteLength":132,"uri":"data:application/octet-stream;base64,)" +
         Base64(data) +
@@ -303,7 +303,7 @@ std::string CubicScaleGlb(float tangent) {
     const std::string json =
         R"({"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0]}],)"
         R"("nodes":[{"name":"lib","children":[1],)"
-        R"("extras":{"gtasa":{"role":"root","formatVersion":1}}},)"
+        R"("extras":{"gtasa":{"role":"root"}}},)"
         R"({"name":"Bone","extras":{"gtasa":{"boneId":3}}}],)"
         R"("buffers":[{"byteLength":112,"uri":"data:application/octet-stream;base64,)" +
         Base64(data) +

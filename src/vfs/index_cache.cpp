@@ -11,9 +11,9 @@
 namespace vfs {
 namespace {
 
-// "RSIX" and the layout version; a different value discards the file.
+// "RSIX"; a file without it is discarded. The cache belongs to one build
+// (native/cache_claim.h), so a file that has it is this build's layout.
 constexpr uint32_t kMagic = 0x58495352;
-constexpr uint32_t kVersion = 1;
 
 class Reader {
 public:
@@ -82,10 +82,8 @@ void IndexCache::Load(const std::wstring& path) {
     }
     Reader reader(bytes);
     uint32_t magic = 0;
-    uint32_t version = 0;
     uint32_t count = 0;
-    if (!reader.U32(magic) || !reader.U32(version) || !reader.U32(count) || magic != kMagic ||
-        version != kVersion) {
+    if (!reader.U32(magic) || !reader.U32(count) || magic != kMagic) {
         return;
     }
     for (uint32_t i = 0; i < count; ++i) {
@@ -111,7 +109,6 @@ bool IndexCache::Save(const std::wstring& path) {
     }
     std::string out;
     PutU32(out, kMagic);
-    PutU32(out, kVersion);
     PutU32(out, static_cast<uint32_t>(records_.size() - unused));
     for (const auto& [key, record] : records_) {
         if (!record.used) {

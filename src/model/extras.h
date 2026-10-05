@@ -30,8 +30,6 @@ struct NodeExtras {
     int32_t keyFrameSize = 36;
     // Clothing mesh nodes: normal, fat or ripped (format.md 8.2).
     std::string bodyShape;
-    // Root node only.
-    int formatVersion = 0;
     // Effect, corona and collision nodes are data, never frames.
     bool effect = false;
     bool corona = false;

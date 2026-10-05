@@ -23,7 +23,7 @@ std::string FormatToken(const std::string& compression, TextureContent content) 
 }
 
 std::wstring CachePath(const std::string& hash, const std::string& token, bool mipmaps) {
-    const std::string name = CacheFileName(hash, token, mipmaps, kEncoderVersion);
+    const std::string name = CacheFileName(hash, token, mipmaps);
     return core::GameDirectory() + kCacheDirectory + std::wstring(name.begin(), name.end());
 }
 

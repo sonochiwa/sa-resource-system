@@ -1,7 +1,5 @@
 # GTA SA Resource Format
 
-Format version 1, specification 0.6.
-
 The Resource System replaces the game's DFF, TXD, IFP, COL and IMG files with
 glTF 2.0 binary files (`.glb`), one JSON manifest per asset (`asset.json`)
 and plain folders. A mod is a folder or a zip of such assets; it replaces a
@@ -138,14 +136,13 @@ Inside an asset directory:
 
 ## 4. asset.json
 
-Every manifest has `formatVersion: 1` and a `type`. The schema lists every
-key, its range and the vanilla values; this section gives the overview.
+Every manifest has a `type`. The schema lists every key, its range and the
+vanilla values; this section gives the overview.
 
 ### 4.1 Keys of every type
 
 | Key | Meaning |
 | --- | --- |
-| `formatVersion` | Always 1. |
 | `type` | The asset type (section 3). |
 | `model` | glb file name in the asset folder. Default `<name>.glb`. |
 | `legacyId` | The vanilla model ID (written by the converter); on a new path a requested ID. |
@@ -183,7 +180,6 @@ Example (`vehicles/infernus/asset.json`, shortened):
 
 ```json
 {
-  "formatVersion": 1,
   "type": "vehicle",
   "legacyId": 411,
   "vehicleType": "automobile",
@@ -261,10 +257,9 @@ car handling key.
 
 ### 5.3 Root and hierarchy
 
-- Exactly one node has `extras.gtasa.role = "root"` and carries
-  `formatVersion: 1`. Transforms are taken relative to it; its own transform
-  is ignored. Wrapper nodes above it (Blender adds an armature node) are
-  dropped.
+- Exactly one node has `extras.gtasa.role = "root"`. Transforms are taken
+  relative to it; its own transform is ignored. Wrapper nodes above it
+  (Blender adds an armature node) are dropped.
 - The model is the root's subtree plus, for skinned models, the skinned
   meshes and the joints of their skins. Other nodes with a mesh, GTA data or a
   light are ignored (warning).
@@ -489,7 +484,6 @@ keys are ignored with a warning. Keys starting with `gltf2_` are Blender's.
 | `boneId` | 6.3 | Skeleton joint. |
 | `bodyShape` | `normal fat ripped` | Clothing mesh (8.2). |
 | `breakable` | `{positionRule}` | With `role: breakable`: breakable object fragments. |
-| `formatVersion` | 1 | Root only, required. |
 | `collisionBounds` | `{min, max, center, radius}` | Root only: collision bounds; computed when absent. |
 | `floatKeys` | `true` | Root of an animation library only: the game gets the keys as floats and cuts them to 16 bits itself (12.4). |
 | `corona` | 10 | On a node with a light: a 2dfx light. |
@@ -1494,10 +1488,9 @@ texture:
 - The loader takes the DDS that stands for the PNG (13.1) first; else a
   compressed texture whose size is not a multiple of 4 stays uncompressed;
   else it is compressed when first loaded and kept in `cache/textures/`,
-  keyed by the PNG's SHA-256, the hints and the version of the loader's
-  encoder, so a changed encoder compresses again. An entry is used only
-  with the format, size and levels it should have. Deleting the folder only
-  costs the time to compress again.
+  keyed by the PNG's SHA-256 and the hints. An entry is used only with the
+  format, size and levels it should have. Deleting the folder only costs the
+  time to compress again.
 - Built models (vehicles, peds, world objects, weapons and models loaded by
   name), texture dictionaries, animation packages and collision archives are
   kept in `cache/native/`, one file each, and built again when an asset's
@@ -1508,7 +1501,8 @@ texture:
   names. Another build (a new version, or a Debug build of the same one)
   moves everything in `cache/` into a `cache/stale-*` folder at its start,
   deletes that folder in the background and fills `cache/` anew; so does a
-  cache without `build.txt`.
+  cache without `build.txt`. So nothing in `cache/` carries a version of its
+  own: every file in it is one this build wrote.
 
 ### 13.3 Loose PNG files
 
@@ -1540,7 +1534,6 @@ a `<name>.dds` is next to it (13.1), and a `textureSet` manifest:
 
 ```json
 {
-  "formatVersion": 1,
   "type": "textureSet",
   "legacyTxd": "models/hud.txd",
   "defaults": { "compression": "none", "mipmaps": false },

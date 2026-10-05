@@ -95,10 +95,6 @@ const cgltf_node* FindRoot(const cgltf_data* data, std::string& error) {
                 return nullptr;
             }
             root = &data->nodes[i];
-            if (gtasa->NumberOr("formatVersion", 0) != 1) {
-                error = "the root node has no formatVersion 1";
-                return nullptr;
-            }
         }
     }
     if (root == nullptr && error.empty()) {

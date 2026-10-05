@@ -201,11 +201,10 @@ void VerifyManifest(const std::filesystem::path& path, convert::AnimationOrigin 
     const bool preload = origin == convert::AnimationOrigin::Preloaded;
     const bool cutscene = origin == convert::AnimationOrigin::Cutscene;
     if (manifest.StringOr("type", "") != "animationLibrary" ||
-        manifest.NumberOr("formatVersion", 0.0) != 1.0 ||
         manifest.BoolOr("preload", false) != preload ||
         manifest.BoolOr("cutscene", false) != cutscene) {
         report.Problem("manifest",
-                       "asset.json: type, formatVersion, preload or cutscene is wrong");
+                       "asset.json: type, preload or cutscene is wrong");
     }
 }
 

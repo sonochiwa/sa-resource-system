@@ -9,7 +9,6 @@ namespace vehicle {
 namespace {
 
 constexpr int kMaxDepth = 64;
-constexpr int kFormatVersion = 1;
 
 NodeKind KindOf(const model::NodeExtras& extras) {
     if (extras.role.empty()) {
@@ -63,9 +62,6 @@ private:
         }
         if (!root) {
             error = "no node has role root";
-        } else if (document_.Node(root).formatVersion != kFormatVersion) {
-            error = "the root node's formatVersion is not 1";
-            root = nullptr;
         }
         return root;
     }

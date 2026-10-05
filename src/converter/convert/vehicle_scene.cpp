@@ -12,8 +12,6 @@ namespace convert {
 
 namespace {
 
-constexpr int kFormatVersion = 1;
-
 void WritePart(JsonWriter& json, const model::NodeExtras& part) {
     if (!part.role.empty()) {
         json.StringField("role", part.role);
@@ -52,7 +50,6 @@ std::string NodeExtras(const FramePlan& plan, const SourceModel& model) {
         json.StringField("renderPath", plan.renderPath);
     }
     if (plan.root) {
-        json.IntField("formatVersion", kFormatVersion);
         if (model.hasCollision) {
             WriteCollisionBounds(json, model.collision);
         }

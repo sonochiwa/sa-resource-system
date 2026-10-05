@@ -160,7 +160,7 @@ std::string VehicleEffectsGlb() {
         R"("extensionsUsed":["KHR_lights_punctual"],"extensions":{"KHR_lights_punctual":)"
         R"({"lights":[{"type":"point","color":[1,1,1]}]}},)"
         R"("nodes":[{"name":"car","children":[1,2,3,4],)"
-        R"("extras":{"gtasa":{"role":"root","formatVersion":1}}},)"
+        R"("extras":{"gtasa":{"role":"root"}}},)"
         R"({"name":"chassis","extras":{"gtasa":{"role":"chassis"}}},)"
         R"({"name":"smoke","translation":[0,1,0],)"
         R"("extras":{"gtasa":{"effect":{"type":"particle","fx":"exhale"}}}},)"
@@ -179,7 +179,7 @@ void TestVehicleEffects() {
     const std::wstring mod = TemporaryDirectory(L"effects_vehicle");
     const std::wstring folder = mod + L"\\vehicles\\fxcar";
     WriteFile(folder + L"\\asset.json",
-              R"({"formatVersion":1,"type":"vehicle","vehicleType":"automobile"})");
+              R"({"type":"vehicle","vehicleType":"automobile"})");
     WriteFile(folder + L"\\fxcar.glb", VehicleEffectsGlb());
     model::GltfDocument document;
     vehicle::VehicleTree tree;

@@ -10,7 +10,6 @@ namespace convert {
 
 namespace {
 
-constexpr int kFormatVersion = 1;
 // veh_mods.ide: its models that carmods.dat names are the vehicle upgrade
 // parts (format.md 7.4).
 constexpr const char* kUpgradeArea = "veh_mods";
@@ -144,7 +143,6 @@ std::string BuildObjectManifest(const ModelDefinition& definition, uint32_t flag
                                 const UpgradeInfo* upgrade, std::vector<std::string>& notes) {
     JsonWriter json;
     json.BeginObject();
-    json.IntField("formatVersion", kFormatVersion);
     json.StringField("type", upgrade ? "upgrade" : ObjectKindName(definition.kind));
     json.IntField("legacyId", definition.id);
     json.StringField("textureDictionary", definition.txd);

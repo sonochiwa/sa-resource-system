@@ -137,7 +137,7 @@ void TestText() {
 }
 
 const char kVehicle[] = R"({
-  "formatVersion": 1, "type": "vehicle", "vehicleType": "automobile", "gameName": "TESTCAR",
+  "type": "vehicle", "vehicleType": "automobile", "gameName": "TESTCAR",
   "vehicleClass": "executive", "frequency": 1, "basedOn": "vehicles/infernus",
   "colors": [[1, 1]],
   "handling": {"legacyName":"INFERNUS","mass":1400,"turnMass":2725.3,"dragMultiplier":1.5,
@@ -152,7 +152,7 @@ const char kVehicle[] = R"({
 })";
 
 void TestHandlingGroups(const validate::Schemas& schemas) {
-    const char* partial = R"({"formatVersion":1,"type":"vehicle","vehicleType":"automobile",
+    const char* partial = R"({"type":"vehicle","vehicleType":"automobile",
         "gameName":"TESTCAR","vehicleClass":"executive","frequency":1,%s
         "handling":{%s"mass":1500,"transmission":{"maxVelocity":250}}})";
     char text[512];
@@ -184,35 +184,37 @@ void TestEmbeddedSchemas() {
     Check(validate::LoadSchemas(schemas, error), "embedded schemas load: " + error);
     Check(Issues(schemas.asset, "#", kVehicle).empty(),
           "a complete vehicle manifest passes" + Dump(Issues(schemas.asset, "#", kVehicle)));
-    const auto wrong = Issues(schemas.asset, "#", R"({"formatVersion":1,"type":"object",
+    const auto wrong = Issues(schemas.asset, "#", R"({"type":"object",
         "drawDistance":100,"flags":["damagable"],"colour":1})");
     Check(Has(wrong, "flags[0]", "did you mean \"damageable\"") && Has(wrong, "colour", "unknown"),
           "object manifest issues" + Dump(wrong));
-    Check(Issues(schemas.asset, "#", R"j({"formatVersion":1,"type":"object","drawDistance":50,
+    Check(Issues(schemas.asset, "#", R"j({"type":"object","drawDistance":50,
         "textures":{"icon":{"compression":"none"}}})j").empty(),
           "loose texture settings on an object");
-    Check(Has(Issues(schemas.asset, "#", R"j({"formatVersion":1,"type":"object",
+    Check(Has(Issues(schemas.asset, "#", R"j({"type":"object",
         "drawDistance":50,"modelName":"CJ_BIN_(L0)"})j"), "modelName", "unknown"),
           "modelName is gone: the folder name is the model name");
-    Check(Issues(schemas.asset, "#", R"j({"formatVersion":1,"type":"object","drawDistance":50,
+    Check(Issues(schemas.asset, "#", R"j({"type":"object","drawDistance":50,
         "basedOn":"objects/my area/CJ_FIREBIN_(L0)","model":"kb_planter+bush.glb"})j")
               .empty(),
           "paths and glb names hold spaces, + and parentheses");
-    Check(Has(Issues(schemas.asset, "#", R"({"formatVersion":1,"type":"object",
+    Check(Has(Issues(schemas.asset, "#", R"({"type":"object",
         "drawDistance":50,"basedOn":"objects/a,b"})"), "basedOn", "pattern") &&
-              Has(Issues(schemas.asset, "#", R"({"formatVersion":1,"type":"object",
+              Has(Issues(schemas.asset, "#", R"({"type":"object",
         "drawDistance":50,"basedOn":"objects/a. /b"})"), "basedOn", "pattern"),
           "a comma or a segment ending in a space or a dot is no path");
-    Check(Issues(schemas.asset, "#", R"({"formatVersion":1,"type":"animatedObject",
+    Check(Issues(schemas.asset, "#", R"({"type":"animatedObject",
         "drawDistance":2.5,"animationBlock":null,"flags":["drawLast"],"legacyFlags":32})")
               .empty(),
           "a draw distance below 4 and legacyFlags on an animated object");
     const auto dummy = Issues(schemas.extras, "#/$defs/node", R"({"role":"dummy"})");
     Check(Has(dummy, "", "missing required key \"dummy\""), "dummy role needs dummy" +
                                                                 Dump(dummy));
-    Check(Has(Issues(schemas.extras, "#/$defs/node", R"({"formatVersion":1})"), "",
-              "must not have \"formatVersion\""),
-          "formatVersion only on the root");
+    Check(Has(Issues(schemas.extras, "#/$defs/node", R"({"collisionBounds":)"
+                                                         R"({"min":[0,0,0],"max":[1,1,1],)"
+                                                         R"("center":[0,0,0],"radius":1}})"),
+              "", "must not have \"collisionBounds\""),
+          "collisionBounds only on the root");
     Check(Issues(schemas.extras, "#/$defs/material",
                  R"({"paint":"primary","envMap":{"mode":"wave"},
                      "textureHints":{"baseColor":{"compression":"bc1","mipmaps":false}}})")
@@ -229,18 +231,18 @@ void TestEmbeddedSchemas() {
               "collision", "missing required key \"radius\""),
           "a sphere needs a radius");
     TestHandlingGroups(schemas);
-    const auto part = Issues(schemas.asset, "#", R"({"formatVersion":1,"type":"upgrade",
+    const auto part = Issues(schemas.asset, "#", R"({"type":"upgrade",
         "legacyId":1025,"textureDictionary":"vehicle","drawDistance":100,"slot":"wheel",
         "wheelSets":[{"set":0,"position":9},{"set":1}],
         "shop":{"price":1000,"garages":["transfender"],"nameTag":"GENWH6"}})");
     Check(part.empty(), "an upgrade part manifest passes" + Dump(part));
-    const auto spoiler = Issues(schemas.asset, "#", R"({"formatVersion":1,"type":"upgrade",
+    const auto spoiler = Issues(schemas.asset, "#", R"({"type":"upgrade",
         "drawDistance":100,"slot":"spoiler","vehicles":["vehicles/elegy"],
         "wheelSets":[{"set":0}],"shop":{"price":10,"garages":["garage"],"name":"Wing"}})");
     Check(Has(spoiler, "", "must not have \"wheelSets\"") &&
               Has(spoiler, "shop.garages[0]", "not an allowed value"),
           "wheel sets only on wheels, garages by name" + Dump(spoiler));
-    Check(Has(Issues(schemas.asset, "#", R"({"formatVersion":1,"type":"upgrade",
+    Check(Has(Issues(schemas.asset, "#", R"({"type":"upgrade",
         "drawDistance":100})"), "", "missing required key \"slot\""),
           "an upgrade part needs a slot");
     Check(Issues(schemas.extras, "#/$defs/animation", R"({"compressed":false})").empty() &&
@@ -253,7 +255,7 @@ void TestEmbeddedSchemas() {
                .empty(),
           "a stored float is a number or 0x and eight hex digits");
     Check(Issues(schemas.extras, "#/$defs/node",
-                 R"({"role":"root","formatVersion":1,"floatKeys":true})")
+                 R"({"role":"root","floatKeys":true})")
                   .empty() &&
               !Issues(schemas.extras, "#/$defs/node", R"({"floatKeys":true})").empty(),
           "floatKeys on the root only");
@@ -274,7 +276,7 @@ void TestEmbeddedSchemas() {
                      R"("envMap":{"mode":"wave"}})"),
               "", "must not have"),
           "the dual texture combines with no other MatFX effect");
-    Check(Issues(schemas.asset, "#", R"({"formatVersion":1,"type":"textureSet",)"
+    Check(Issues(schemas.asset, "#", R"({"type":"textureSet",)"
                                      R"("legacyTxd":"models/hud.txd","defaults":{"filter":2,)"
                                      R"("wrapU":"border","wrapV":"none"}})")
               .empty(),
