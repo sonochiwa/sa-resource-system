@@ -215,10 +215,8 @@ void TestVehicleNames() {
                   "~door_lf_dummy" &&
               ok,
           "a role-less node named like a part frame is kept apart");
-    Check(Roleless("toprotor_cap", "", false, VehicleClass::kHeli, ok) == "~toprotor_cap" &&
-              Roleless("toprotor_cap", "", false, VehicleClass::kAutomobile, ok) ==
-                  "toprotor_cap",
-          "rotor prefixes matter on helicopters only");
+    Check(Roleless("toprotor_cap", "", false, VehicleClass::kHeli, ok) == "toprotor_cap" && ok,
+          "no engine code reads rotor prefixes, so they stay as named");
     Roleless("lamp_dam", "", false, VehicleClass::kAutomobile, ok);
     Check(!ok, "a role-less name holding _dam is an error");
     Roleless("a_frame_name_of_24_chars", "", false, VehicleClass::kAutomobile, ok);

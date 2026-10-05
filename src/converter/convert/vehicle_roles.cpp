@@ -213,12 +213,9 @@ std::string MemberFrameName(const PivotEntry& pivot, const std::string& state,
 
 std::string RolelessFrameName(const std::string& base, const std::string& state,
                               const std::string& lod, bool alpha, VehicleClass vehicleClass) {
-    const bool heli = vehicleClass == VehicleClass::Heli || vehicleClass == VehicleClass::RcHeli;
     const std::string name = base + StateSuffix(state, lod);
-    const bool misread = (!alpha && StartsWith(base, kAlphaPrefix)) ||
-                         (heli && (StartsWith(base, "toprotor") ||
-                                   StartsWith(base, "rearrotor"))) ||
-                         IsClassTableName(name, vehicleClass);
+    const bool misread =
+        (!alpha && StartsWith(base, kAlphaPrefix)) || IsClassTableName(name, vehicleClass);
     return alpha ? AlphaFrameName(name) : (misread ? kDistinctPrefix + name : name);
 }
 

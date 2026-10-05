@@ -319,9 +319,8 @@ are named by rules the engine reads:
   `state` and `lod` on the node instead.
 - A role-less vehicle frame whose name the engine would take for one of its
   own gets `~` in front (warning): a part, dummy, mount or extra name of the
-  class, a name starting with `windscreen` without `renderPath: alpha`, and
-  on helicopters a name starting with `toprotor` or `rearrotor`. The name
-  stays the node's own, whatever its place in the file.
+  class and a name starting with `windscreen` without `renderPath: alpha`.
+  The name stays the node's own, whatever its place in the file.
 
 The game reads vehicle frame names only while it registers the model
 (`CVehicleModelInfo::SetClump`, 0x4C95C0): the render callbacks test the

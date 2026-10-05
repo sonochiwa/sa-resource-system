@@ -49,13 +49,6 @@ bool IsTableName(const std::string& name, VehicleClass vehicleClass) {
            _strnicmp(name.c_str(), "extra", 5) == 0 && name[5] >= '1' && name[5] <= '6';
 }
 
-// CVehicleModelInfo::SetAtomicRendererCB_Heli gives atomics on frames named
-// toprotor... and rearrotor... the rotor render callbacks.
-bool HasRotorPrefix(const std::string& name, VehicleClass vehicleClass) {
-    const bool heli = vehicleClass == VehicleClass::kHeli || vehicleClass == VehicleClass::kRcHeli;
-    return heli && (StartsWith(name, "toprotor") || StartsWith(name, "rearrotor"));
-}
-
 std::string PivotStem(const PivotEntry& pivot) {
     std::string stem = pivot.frame;
     if (EndsWith(stem, kDummySuffix)) {
@@ -147,8 +140,8 @@ bool RolelessFrameName(const char* gltfName, const std::string& state, const std
         }
     }
     name = base + StateSuffix(state, lod);
-    const bool misread = (!alpha && StartsWith(base, kAlphaPrefix)) ||
-                         HasRotorPrefix(base, vehicleClass) || IsTableName(name, vehicleClass);
+    const bool misread =
+        (!alpha && StartsWith(base, kAlphaPrefix)) || IsTableName(name, vehicleClass);
     name = alpha ? AlphaFrameName(name) : (misread ? kDistinctPrefix + name : name);
     return model::CheckFrameName(name, error);
 }
