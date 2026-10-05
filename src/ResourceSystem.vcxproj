@@ -141,6 +141,7 @@
     <ClCompile Include="autotest\reload_pass.cpp" />
     <ClCompile Include="autotest\render_test.cpp" />
     <ClCompile Include="autotest\screenshot.cpp" />
+    <ClCompile Include="autotest\siren_test.cpp" />
     <ClCompile Include="autotest\txd_dump.cpp" />
     <ClCompile Include="autotest\upgrade_test.cpp" />
     <ClCompile Include="autotest\texture_set_dump.cpp" />
@@ -339,6 +340,7 @@
     <ClInclude Include="autotest\reload_pass.h" />
     <ClInclude Include="autotest\render_test.h" />
     <ClInclude Include="autotest\screenshot.h" />
+    <ClInclude Include="autotest\siren_test.h" />
     <ClInclude Include="collision\col_entry.h" />
     <ClInclude Include="collision\collision_cache.h" />
     <ClInclude Include="collision\face_groups.h" />

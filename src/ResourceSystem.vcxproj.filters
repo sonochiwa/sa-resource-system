@@ -181,6 +181,9 @@
     <ClCompile Include="autotest\screenshot.cpp">
       <Filter>autotest</Filter>
     </ClCompile>
+    <ClCompile Include="autotest\siren_test.cpp">
+      <Filter>autotest</Filter>
+    </ClCompile>
     <ClCompile Include="autotest\texture_set_dump.cpp">
       <Filter>autotest</Filter>
     </ClCompile>
@@ -679,6 +682,9 @@
       <Filter>autotest</Filter>
     </ClInclude>
     <ClInclude Include="autotest\screenshot.h">
+      <Filter>autotest</Filter>
+    </ClInclude>
+    <ClInclude Include="autotest\siren_test.h">
       <Filter>autotest</Filter>
     </ClInclude>
     <ClInclude Include="collision\col_entry.h">

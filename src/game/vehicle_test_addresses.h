@@ -57,6 +57,16 @@ inline constexpr core::PatternSite kRegisterCorona = {"CCoronas::RegisterCorona"
 // second switch on the model (0x6ACD94), not read from the model.
 constexpr uint32_t kSirenCoronaIdBase = 0x15;
 constexpr uint32_t kSirenLightCount = 4;
+// CEntity::PreRender(), __thiscall: the slot that holds CAutomobile::PreRender
+// (0x6AAB50) in the CAutomobile vtable (0x871164 of 0x871120).
+constexpr size_t kEntityPreRenderSlot = 17;
+// CCamera::GetScreenFadeStatus(), __thiscall on TheCamera: fld [ecx+0BFCh]
+// (m_fFadeAlpha); 2 while the screen is faded out. Idle (0x53E920) then
+// skips CRenderer::ConstructRenderList and CRenderer::PreRender (cmp eax,2;
+// je at 0x53E9C3), so no vehicle registers its lights.
+inline constexpr core::PatternSite kGetScreenFadeStatus = {"CCamera::GetScreenFadeStatus",
+                                                           0x50AE20, "D9 81 FC 0B 00 00"};
+constexpr int32_t kScreenFadedOut = 2;
 // CVehicle::m_nCreatedBy; 2 (MISSION_VEHICLE) keeps the game from removing
 // the vehicle.
 constexpr size_t kVehicleCreatedBy = 0x4A4;
