@@ -1379,7 +1379,11 @@ outputs.
 A PNG may carry a DDS: the block-compressed texture made from it. Converted
 content carries one for every vanilla DXT texture, holding the vanilla
 blocks and mip levels, so the content loads exactly as the vanilla game with
-or without `cache/`.
+or without `cache/`. One exception: vanilla TXDs store the smallest mip
+levels of some textures with no data, and the game leaves those levels as
+the driver allocated them, so their content differs between loads. The DDS
+keeps the vanilla level count and fills each such level with the first
+block of the last level that has data.
 
 - The DDS of an image of the glb is the image that `MSFT_texture_dds` names
   on a texture whose `source` is the PNG: embedded (`image/vnd-ms.dds`) or
