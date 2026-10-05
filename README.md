@@ -65,14 +65,14 @@ the game loads its own files.
 
 3. Start the game.
 
-The conversion writes `content` and `cache` into the game directory
-from the game's own files, so no Rockstar file is ever distributed. The game
-then no longer reads the original IMG archives, `anim\ped.ifp`, the TXD and
-DFF files under `models`, the COL files of `models\coll`, the IDE and IPL
-files of `data` and `data\carmods.dat`; keep them, in place or in a folder of
-their own, to convert again with a newer version. The converter takes such a
-folder as its game directory when it also holds `data\gta.dat`,
-`data\default.dat` and the other data files it reads:
+The conversion writes `content` into the game directory from the game's own
+files, so no Rockstar file is ever distributed. The game then no longer
+reads the original IMG archives, `anim\ped.ifp`, the TXD and DFF files under
+`models`, the COL files of `models\coll`, the IDE and IPL files of `data` and
+`data\carmods.dat`; keep them, in place or in a folder of their own, to
+convert again with a newer version. The converter takes such a folder as its
+game directory when it also holds `data\gta.dat`, `data\default.dat` and the
+other data files it reads:
 
 ```powershell
 .\ResourceConverter.exe convert <folder> .
