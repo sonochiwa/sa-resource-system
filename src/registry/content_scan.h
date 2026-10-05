@@ -49,10 +49,11 @@ bool IsServed(AssetType type);
 void SetNamedModelsServed();
 bool NamedModelsServed();
 
-// Resolves an image uri of a glb in the virtual file system: the uri is taken
-// relative to the glb's logical directory and looked up through every layer,
-// so a mod's glb can name base textures by their base-relative path. False
-// when the uri leaves the root or no layer provides the file.
+// Resolves an image uri of a glb in the virtual file system: the uri, its %XX
+// escapes decoded, is taken relative to the glb's logical directory and looked
+// up through every layer, so a mod's glb can name base textures by their
+// base-relative path. False when the uri leaves the root or no layer provides
+// the file.
 bool ResolveContentUri(const std::wstring& glbDirectory, const std::string& uri,
                        std::wstring& path);
 

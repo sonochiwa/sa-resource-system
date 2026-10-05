@@ -189,8 +189,20 @@ void TestEmbeddedSchemas() {
     Check(Has(wrong, "flags[0]", "did you mean \"damageable\"") && Has(wrong, "colour", "unknown"),
           "object manifest issues" + Dump(wrong));
     Check(Issues(schemas.asset, "#", R"j({"formatVersion":1,"type":"object","drawDistance":50,
-        "textures":{"icon":{"compression":"none"}},"modelName":"CJ_BIN_(L0)"})j").empty(),
-          "loose texture settings and modelName on an object");
+        "textures":{"icon":{"compression":"none"}}})j").empty(),
+          "loose texture settings on an object");
+    Check(Has(Issues(schemas.asset, "#", R"j({"formatVersion":1,"type":"object",
+        "drawDistance":50,"modelName":"CJ_BIN_(L0)"})j"), "modelName", "unknown"),
+          "modelName is gone: the folder name is the model name");
+    Check(Issues(schemas.asset, "#", R"j({"formatVersion":1,"type":"object","drawDistance":50,
+        "basedOn":"objects/my area/CJ_FIREBIN_(L0)","model":"kb_planter+bush.glb"})j")
+              .empty(),
+          "paths and glb names hold spaces, + and parentheses");
+    Check(Has(Issues(schemas.asset, "#", R"({"formatVersion":1,"type":"object",
+        "drawDistance":50,"basedOn":"objects/a,b"})"), "basedOn", "pattern") &&
+              Has(Issues(schemas.asset, "#", R"({"formatVersion":1,"type":"object",
+        "drawDistance":50,"basedOn":"objects/a. /b"})"), "basedOn", "pattern"),
+          "a comma or a segment ending in a space or a dot is no path");
     Check(Issues(schemas.asset, "#", R"({"formatVersion":1,"type":"animatedObject",
         "drawDistance":2.5,"animationBlock":null,"flags":["drawLast"],"legacyFlags":32})")
               .empty(),

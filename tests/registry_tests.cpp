@@ -193,12 +193,18 @@ std::wstring MakeRegistryGame() {
     std::string clash = kNewCar;
     WriteFile(game + L"\\mods\\zbroken\\vehicles2\\newcar\\asset.json", clash);
     WriteFile(game + L"\\mods\\zbroken\\vehicles2\\newcar\\newcar.glb", MakeGlb("{}"));
-    // An engine name with a character logical paths do not allow.
-    const std::wstring planter = game + L"\\content\\base\\objects\\vegepart\\kb_planter_bush";
-    WriteFile(planter + L"\\asset.json",
-              R"({"formatVersion": 1, "type": "object", "legacyId": 3533, "drawDistance": 100,)"
-              R"( "textureDictionary": "vegepart", "modelName": "kb_planter+bush"})");
-    WriteFile(planter + L"\\kb_planter_bush.glb", MakeGlb("{}"));
+    // A vanilla engine name with a '+', and a name with a space, which no IDE
+    // line can carry.
+    const std::wstring planter = game + L"\\content\\base\\objects\\vegepart\\kb_planter+bush";
+    const std::string object =
+        R"({"formatVersion": 1, "type": "object", "legacyId": 3533, "drawDistance": 100,)"
+        R"( "textureDictionary": "vegepart"})";
+    WriteFile(planter + L"\\asset.json", object);
+    WriteFile(planter + L"\\kb_planter+bush.glb", MakeGlb("{}"));
+    std::string spaced = object;
+    spaced.replace(spaced.find("3533"), 4, "19001");
+    WriteFile(game + L"\\mods\\zextra\\objects\\my area\\my crate\\asset.json", spaced);
+    WriteFile(game + L"\\mods\\zextra\\objects\\my area\\my crate\\my crate.glb", MakeGlb("{}"));
     // New vehicles that name no handling.cfg line: one with a basedOn
     // vehicle, one without (no line), one with a partial car group.
     const std::string named = "{\"legacyName\": \"INFERNUS\"}";
@@ -277,7 +283,10 @@ void TestRegistry() {
     Check(assets.FindByPath("vehicles2/newcar") == nullptr, "a duplicate model name is rejected");
     const registry::Asset* planter = assets.FindById(3533);
     Check(planter && planter->modelName == "kb_planter+bush" && !planter->glbPath.empty(),
-          "modelName names the model; the glb follows the path segment");
+          "the folder name is the model name, + included");
+    Check(assets.FindByPath("objects/my area/my crate") == nullptr &&
+              HasNote(notes, "my crate' holds a space"),
+          "a model name with a space is rejected; a folder may hold one");
     const registry::Asset* ownLine = assets.FindByPath("vehicles/ownline");
     Check(ownLine && ownLine->handlingName == "INFERNUS" &&
               ownLine->ideTail.find(" INFERNUS ") != std::string::npos &&

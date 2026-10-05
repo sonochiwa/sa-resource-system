@@ -178,10 +178,12 @@ bool CheckName(const Asset& asset, std::string& error) {
                 " characters";
         return false;
     }
-    // The name is a column of the generated IDE line.
-    if (asset.modelName.empty() ||
-        asset.modelName.find_first_of(" \t,") != std::string::npos) {
-        error = "name '" + asset.modelName + "' is empty or has a separator";
+    // The name is a column of the generated IDE line, which the game splits
+    // at spaces (sscanf in CFileLoader::LoadObject, 0x5B3C60, and the other
+    // IDE readers; the logical path already holds no comma).
+    if (asset.modelName.find(' ') != std::string::npos) {
+        error = "name '" + asset.modelName + "' holds a space, which ends a column of the "
+                "game's IDE lines";
         return false;
     }
     return true;
@@ -274,12 +276,7 @@ bool ReadAssetSource(const vfs::AssetEntry& entry, size_t sourceIndex,
     }
     asset.path = entry.path;
     asset.key = key;
-    // modelName names an engine model whose name has characters logical paths
-    // do not allow (format.md 4.1); the last segment names every other one.
-    asset.modelName = manifest.StringOr("modelName", "");
-    if (asset.modelName.empty()) {
-        asset.modelName = std::string(vfs::LastSegment(entry.path));
-    }
+    asset.modelName = std::string(vfs::LastSegment(entry.path));
     asset.layer = source.layer;
     asset.layerName = layers[source.layer].name;
     asset.directory = source.directory;

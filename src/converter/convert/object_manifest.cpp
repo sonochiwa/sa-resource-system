@@ -70,7 +70,7 @@ void WriteFlags(JsonWriter& json, const std::vector<std::string>& names) {
 void WriteUpgrade(JsonWriter& json, const UpgradeInfo& upgrade) {
     json.StringField("slot", upgrade.slot);
     if (!upgrade.linked.empty()) {
-        json.StringField("linkedUpgrade", "vehicles/upgrades/" + AssetSegment(upgrade.linked));
+        json.StringField("linkedUpgrade", "vehicles/upgrades/" + upgrade.linked);
     }
     if (!upgrade.wheelSets.empty()) {
         json.BeginArrayField("wheelSets");
@@ -109,24 +109,14 @@ const char* ObjectManifestType(const ModelDefinition& definition) {
     return IsUpgradePart(definition) ? "upgrade" : ObjectKindName(definition.kind);
 }
 
-std::string AssetSegment(const std::string& modelName) {
-    std::string segment = modelName;
-    for (char& c : segment) {
-        const bool allowed = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
-                             (c >= '0' && c <= '9') || c == '_' || c == '-' || c == '.';
-        c = allowed ? c : '_';
-    }
-    return segment;
-}
-
 std::string ObjectAssetPath(const ModelDefinition& definition) {
     if (definition.kind == ObjectKind::Weapon) {
-        return "weapons/" + AssetSegment(definition.name);
+        return "weapons/" + definition.name;
     }
     if (IsUpgradePart(definition)) {
-        return "vehicles/upgrades/" + AssetSegment(definition.name);
+        return "vehicles/upgrades/" + definition.name;
     }
-    return "objects/" + definition.area + "/" + AssetSegment(definition.name);
+    return "objects/" + definition.area + "/" + definition.name;
 }
 
 std::vector<std::string> ObjectFlagNames(const ModelDefinition& definition, uint32_t flags,
@@ -158,9 +148,6 @@ std::string BuildObjectManifest(const ModelDefinition& definition, uint32_t flag
     json.StringField("type", upgrade ? "upgrade" : ObjectKindName(definition.kind));
     json.IntField("legacyId", definition.id);
     json.StringField("textureDictionary", definition.txd);
-    if (AssetSegment(definition.name) != definition.name) {
-        json.StringField("modelName", definition.name);
-    }
     if (definition.kind != ObjectKind::Clump) {
         json.FloatField("drawDistance", definition.drawDistance);
     }

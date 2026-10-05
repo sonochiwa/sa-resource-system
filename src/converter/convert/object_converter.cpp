@@ -12,6 +12,7 @@
 #include "converter/convert/vehicle_converter.h"
 #include "converter/file_io.h"
 #include "converter/gltf/glb_writer.h"
+#include "vfs/logical_path.h"
 
 #include <algorithm>
 #include <system_error>
@@ -248,6 +249,11 @@ bool OpenObjectContext(const std::filesystem::path& gameDir, const std::filesyst
 
 bool ConvertObject(ObjectContext& context, const ModelDefinition& definition,
                    ObjectConversion& result, std::string& error) {
+    // The model name is the last segment of the asset's path (format.md 2.3).
+    if (!vfs::IsValidLogicalPath(ObjectAssetPath(definition))) {
+        error = "model name " + definition.name + " cannot be an asset folder name";
+        return false;
+    }
     std::vector<uint8_t> dff;
     SourceModel source;
     if (!context.archives.Read(definition.lower + ".dff", dff, error) ||
@@ -306,7 +312,7 @@ bool ConvertObject(ObjectContext& context, const ModelDefinition& definition,
         IsConverted(context, lod) ? ObjectAssetPath(*lod) : std::string(), hud,
         IsUpgradePart(definition) ? &upgrade : nullptr, result.notes);
     const std::filesystem::path directory = ObjectAssetDirectory(context.outDir, definition);
-    result.glb = directory / std::filesystem::u8path(AssetSegment(definition.name) + ".glb");
+    result.glb = directory / std::filesystem::u8path(definition.name + ".glb");
     return MakeDirectories(directory, error) && gltf::WriteGlb(document, result.glb, error) &&
            WriteFileText(directory / "asset.json", manifest, error) &&
            WriteLooseTextures(hud, directory, error);

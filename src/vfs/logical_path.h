@@ -3,12 +3,13 @@
 #include <string>
 #include <string_view>
 
-// Logical VFS paths (format.md 2.4): ASCII segments of A-Z a-z 0-9 _ - .
-// separated by '/', compared case-insensitively.
+// Logical VFS paths (format.md 2.2): segments of printable ASCII separated by
+// '/', compared case-insensitively.
 namespace vfs {
 
-// True when every segment is non-empty, uses only the allowed characters and
-// is not "." or "..".
+// True when every segment is non-empty, is not "." or "..", does not end
+// with a space or a dot, and holds printable ASCII other than < > : " | ? *
+// and the comma.
 bool IsValidLogicalPath(std::string_view path);
 
 // The comparison key of a path: lower case, '\' turned into '/'.
@@ -19,6 +20,10 @@ std::string_view LastSegment(std::string_view path);
 
 // Everything before the last '/'; empty for a single segment.
 std::string_view ParentPath(std::string_view path);
+
+// A glTF uri with its %XX escapes decoded: a uri names a file with a space
+// as %20 (RFC 3986).
+std::string DecodeUri(std::string_view uri);
 
 // Joins a directory path and a relative reference that may start with "../"
 // segments. Fails when the reference climbs above the root.

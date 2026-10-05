@@ -52,7 +52,10 @@ example `vehicles/infernus`. The last segment is the model name the game
 uses:
 
 - at most 23 characters (animation libraries: 15);
-- letters, digits, `_`, `-` and `.` only;
+- no spaces, since the game splits its IDE lines at spaces (folders above
+  it may hold them);
+- no commas and none of `< > : " | ? *` in any folder name, and no folder
+  name ending in a space or a dot (format section 2.2);
 - unique across all mods and the base content, ignoring case.
 
 The model file is `<model name>.glb` next to `asset.json`, or the file

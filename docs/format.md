@@ -59,10 +59,14 @@ none of its IMG archives, DFF, TXD, IFP, COL, IDE or IPL files:
 - Every asset has a logical path such as `vehicles/infernus` or
   `peds/male01`: its folder path inside the mod. The path is its identity:
   the same path in a higher layer replaces it.
-- Path characters: `A-Z a-z 0-9 _ - .`, segments separated by `/`, compared
-  case-insensitively. A segment cannot be `.` or `..`. Spaces, `+`, `(` and
-  `)` are not allowed; see `modelName` (4.1) for engine names that contain
-  them.
+- Paths are segments of printable ASCII separated by `/`, compared
+  case-insensitively. A segment cannot be `.` or `..` or end with a space or
+  a dot, and holds none of `< > : " | ? *`: a mod is the same as a folder or
+  a zip, and Windows file names cannot hold these. No comma either: the
+  game's line reader turns commas into spaces in the level, IDE and IPL lines
+  that name paths and models (`CFileLoader::LoadLine`, 0x536F80). ASCII only,
+  since a zip without the UTF-8 flag stores other characters in code page
+  437.
 - An asset directory is a folder that contains `asset.json`. It is replaced
   whole: when a mod provides `vehicles/infernus/asset.json`, no file of
   `vehicles/infernus/` from lower layers is used. There is no merging of
@@ -80,9 +84,11 @@ none of its IMG archives, DFF, TXD, IFP, COL, IDE or IPL files:
 
 ### 2.3 Names and IDs
 
-- The model name is the last path segment (or `modelName`), at most 23
-  characters (21 for world objects, the most a collision entry stores; 15
-  for animation libraries), unique across all mods. Engine
+- The model name is the last path segment, as the game's files write it
+  (`objects/dynamic2/CJ_FIREBIN_(L0)`), at most 23 characters (21 for world
+  objects, the most a collision entry stores; 15 for animation libraries),
+  without spaces, since the game splits IDE lines at spaces
+  (`CFileLoader::LoadObject`, 0x5B3C60), and unique across all mods. Engine
   behaviour tied to names keeps working when you keep vanilla names (traffic
   lights and other special models, `_dy`/`_nt` night pairs, weapon icons).
 - A mod at a vanilla path keeps the vanilla model ID.
@@ -145,7 +151,6 @@ key, its range and the vanilla values; this section gives the overview.
 | `legacyId` | The vanilla model ID (written by the converter); on a new path a requested ID. |
 | `basedOn` | Asset path of an existing asset whose engine behaviour a new model copies (vehicles: 7.7). |
 | `textureDictionary` | Texture dictionary the model uses (objects and weapons); shared by every model that names it. |
-| `modelName` | Engine model name when it holds characters a path cannot (`(`, `+`); the folder then has a mapped name. |
 | `textures` | Settings of the loose PNG files (13.3). |
 
 ### 4.2 Keys by type
@@ -1375,7 +1380,8 @@ outputs.
   JPEG, embedded or referenced by `uri`.
 - Texture alpha comes from the image: a PNG with an alpha channel or a `tRNS`
   chunk has alpha; other PNGs and JPEGs have none.
-- A `uri` is relative to the glb's folder. A file the mod lacks is looked up
+- A `uri` is relative to the glb's folder, with URI escapes such as `%20`
+  for a space in a path. A file the mod lacks is looked up
   in lower layers by the same path, so a mod can use base textures, for
   example `../../textures/shared/vehicle/vehiclegeneric256.png` from a
   vehicle folder. A uri may not leave the content folder.

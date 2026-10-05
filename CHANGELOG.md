@@ -24,6 +24,9 @@
 - Changed the frames of a model to follow the glb's node graph: empty `gtasa`
   objects are no longer needed, and vehicle names the engine would misread
   get a `~` prefix instead of `node<N>`.
+- Changed asset paths to allow spaces, `+`, parentheses and the other
+  characters Windows file names hold except commas; `modelName` is removed,
+  as every model is named by its folder. Run `convert` again.
 - Changed frame names over 23 characters from a silent rename into an error.
 - Changed vehicle node names to keep `_ok`, `_dam` or `_vlo` when `state`
   and `lod` match them, so converted vehicles keep their vanilla frame

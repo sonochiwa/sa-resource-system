@@ -41,8 +41,8 @@ public:
     // The texture a name resolves to for a model, or nullptr.
     const Resolved* Resolve(const ModelCatalog& catalog, const ModelDefinition& definition,
                             const std::string& name) const;
-    // Shared textures go to a file; names outside the logical path
-    // characters (format.md 2.4) are always embedded.
+    // Shared textures go to a file; names IsLogicalName refuses are always
+    // embedded.
     bool IsShared(const Resolved& texture) const;
     // Every shared texture of one dictionary.
     std::vector<std::string> SharedOf(const std::string& txd) const;
@@ -71,7 +71,8 @@ private:
 bool ScanModelSource(const std::vector<uint8_t>& dff, std::vector<std::string>& names,
                      bool& skinned, std::string& error);
 
-// True when every character is one a logical path segment allows.
+// True when every character is A-Z a-z 0-9 _ - or ., which a texture file
+// name and its uri hold as they are (format.md 2.2, 13.1).
 bool IsLogicalName(const std::string& name);
 
 }

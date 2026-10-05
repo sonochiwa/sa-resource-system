@@ -32,10 +32,9 @@
         "$schema": { "description": "Optional schema reference for editors. Ignored by the loader.", "type": "string" },
         "formatVersion": { "description": "Manifest format version. Specification 0.4 still defines 1. A loader rejects a greater major version.", "const": 1 },
         "type": { "description": "Asset type; see the root enum.", "type": "string" },
-        "model": { "description": "File name of the model glb inside the asset directory. Default: <asset name>.glb, where the asset name is the last segment of the logical path. Not used by slot and textureSet assets.", "type": "string", "maxLength": 64, "pattern": "^[A-Za-z0-9_.-]+\\.[Gg][Ll][Bb]$" },
-        "basedOn": { "description": "Asset path of an existing asset whose engine behaviour a new model copies: audio, kill-count mapping and, for a new vehicle without handling.legacyName, the handling line (format.md 7.7). A path that is no known asset is ignored with a warning.", "type": "string", "pattern": "^(?!\\.\\.?(/|$))[A-Za-z0-9_.-]+(/(?!\\.\\.?(/|$))[A-Za-z0-9_.-]+)*$" },
+        "model": { "description": "File name of the model glb inside the asset directory. Default: <asset name>.glb, where the asset name is the last segment of the logical path. Not used by slot and textureSet assets.", "type": "string", "maxLength": 64, "pattern": "^[ !#-)+\\-.0-9;=@-\\[\\]-{}~]+\\.[Gg][Ll][Bb]$" },
+        "basedOn": { "description": "Asset path of an existing asset whose engine behaviour a new model copies: audio, kill-count mapping and, for a new vehicle without handling.legacyName, the handling line (format.md 7.7). A path that is no known asset is ignored with a warning.", "type": "string", "pattern": "^[ !#-)+\\-.0-9;=@-\\[\\]-{}~]*[!#-)+\\-0-9;=@-\\[\\]-{}~](/[ !#-)+\\-.0-9;=@-\\[\\]-{}~]*[!#-)+\\-0-9;=@-\\[\\]-{}~])*$" },
         "textureDictionary": { "description": "Engine texture dictionary the model shares instead of its own (the TXD pool has about 1350 free slots, so new objects cannot each own one). Default: the model's own dictionary, or the vanilla one when the asset replaces a vanilla IDE line.", "type": "string", "minLength": 1, "maxLength": 23 },
-        "modelName": { "description": "Engine model name when it holds characters a logical path cannot ('(' or '+', vanilla CJ_FIREBIN_(L0)); the path segment then carries a mapped name. Default: the last path segment.", "type": "string", "minLength": 1, "maxLength": 23 },
         "textures": {
           "description": "Settings of the loose PNG files next to the glb (extra dictionary textures no material uses, such as vanilla TXD textures glTF cannot carry, weapon icons), keyed by texture name (file name without .png).",
           "type": "object",
@@ -63,15 +62,15 @@
       "maximum": 4294967295
     },
     "assetPath": {
-      "description": "Logical asset path: lowercase or mixed-case ASCII segments of A-Z a-z 0-9 _ - . separated by '/', no leading or trailing '/', no empty, '.' or '..' segments. Compared case-insensitively. Example: vehicles/infernus.",
+      "description": "Logical asset path (format.md 2.2): segments of printable ASCII separated by '/', without < > : \" | ? * and commas; no leading or trailing '/', no empty segment and none that ends with a space or a dot. Compared case-insensitively. Example: vehicles/infernus.",
       "type": "string",
-      "pattern": "^(?!\\.\\.?(/|$))[A-Za-z0-9_.-]+(/(?!\\.\\.?(/|$))[A-Za-z0-9_.-]+)*$"
+      "pattern": "^[ !#-)+\\-.0-9;=@-\\[\\]-{}~]*[!#-)+\\-0-9;=@-\\[\\]-{}~](/[ !#-)+\\-.0-9;=@-\\[\\]-{}~]*[!#-)+\\-0-9;=@-\\[\\]-{}~])*$"
     },
     "animationBlock": {
       "description": "Name of an animation block (the last path segment of an animationLibrary asset, at most 15 characters), or null for none. Kept as a name because blocks form a flat engine namespace (IDE anim-file column). A name with no matching library is a warning; the engine treats it as none.",
       "type": ["string", "null"],
       "maxLength": 15,
-      "pattern": "^[A-Za-z0-9_]+$"
+      "pattern": "^[!#-)+\\-.0-9;=@-\\[\\]-{}~]*[!#-)+\\-0-9;=@-\\[\\]-{}~]$"
     },
     "baseFlag": {
       "description": "Render flags every model type reads (SetBaseModelInfoFlags). drawLast = IDE 0x4 (drawn after opaque geometry), additive = 0x8 (additive blending), noZBufferWrite = 0x40, dontReceiveShadows = 0x80 (no static shadows cast onto it), disableBackfaceCulling = 0x200000. Clump models also read 0x20 (SetClumpModelInfoFlags, effect unknown), which legacyFlags keeps.",

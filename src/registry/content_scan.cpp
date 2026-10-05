@@ -116,7 +116,7 @@ bool ResolveContentUri(const std::wstring& glbDirectory, const std::string& uri,
     std::string glbFile;
     std::string logical;
     if (!content || !content->files.LogicalPathOf(glbDirectory + L"\\glb", glbFile) ||
-        !vfs::ResolveRelative(vfs::ParentPath(glbFile), uri, logical)) {
+        !vfs::ResolveRelative(vfs::ParentPath(glbFile), vfs::DecodeUri(uri), logical)) {
         return false;
     }
     const vfs::FileEntry* file = content->files.Find(logical);

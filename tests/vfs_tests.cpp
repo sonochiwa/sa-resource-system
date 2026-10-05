@@ -39,7 +39,21 @@ void TestLogicalPaths() {
     Check(vfs::IsValidLogicalPath("maps/la/LAe_stream0.ipl"), "dots and case are valid");
     Check(!vfs::IsValidLogicalPath("vehicles//infernus"), "empty segment is invalid");
     Check(!vfs::IsValidLogicalPath("../x"), "parent segment is invalid");
-    Check(!vfs::IsValidLogicalPath("a b/c"), "space is invalid");
+    Check(vfs::IsValidLogicalPath("objects/my area/kb_planter+bush") &&
+              vfs::IsValidLogicalPath("objects/dynamic2/CJ_FIREBIN_(L0)"),
+          "spaces, + and parentheses are valid");
+    Check(!vfs::IsValidLogicalPath("a,b/c"), "a comma, which the game's line reader drops, "
+                                             "is invalid");
+    Check(!vfs::IsValidLogicalPath("a:b") && !vfs::IsValidLogicalPath("a*b") &&
+              !vfs::IsValidLogicalPath("a\tb"),
+          "characters Windows file names cannot hold are invalid");
+    Check(!vfs::IsValidLogicalPath("maps/x ") && !vfs::IsValidLogicalPath("maps./x"),
+          "a segment ending in a space or a dot is invalid");
+    Check(!vfs::IsValidLogicalPath("caf\xC3\xA9/x"), "non-ASCII is invalid");
+    Check(vfs::DecodeUri("../my%20area/tex%2B1.png") == "../my area/tex+1.png" &&
+              vfs::DecodeUri("100%25") == "100%" && vfs::DecodeUri("a%2") == "a%2" &&
+              vfs::DecodeUri("a%zz") == "a%zz",
+          "uri escapes decode; a broken escape stays as written");
     Check(vfs::PathKey("Maps\\LA\\LAe.IPL") == "maps/la/lae.ipl", "key lowers and turns '\\'");
     Check(vfs::LastSegment("vehicles/infernus") == "infernus", "last segment");
     Check(vfs::ParentPath("vehicles/infernus") == "vehicles", "parent path");
