@@ -71,13 +71,8 @@ private:
             state.collision.present = true;
             return true;
         }
-        if (gtasa.Find("corona") != nullptr) {
-            ReadLightNode(node, nodeToRoot, state.lights, problems);
-            return true;
-        }
-        if (gtasa.Find("effect") != nullptr) {
-            problems.push_back("node " + std::string(node->name ? node->name : "") +
-                               ": effect nodes are not verified");
+        if (gtasa.Find("corona") != nullptr || gtasa.Find("effect") != nullptr) {
+            ReadEffectNode(node, gtasa, nodeToRoot, state.effects, problems);
             return true;
         }
         return false;

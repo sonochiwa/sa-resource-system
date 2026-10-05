@@ -71,20 +71,19 @@ private:
     }
 
     // Collision, corona and effect nodes are data: never frames. Collision
-    // nodes are compiled by collision::BuildModel.
+    // nodes are compiled by collision::BuildModel. Every corona and effect
+    // node is kept, whatever its type, as the 2dfx of a vehicle DFF are:
+    // CClumpModelInfo::SetClump (0x4C4F70) counts all entries of the clump's
+    // 2dfx atomic, and the game decides per type what a vehicle does with
+    // them (format.md 7.1).
     bool ConsumeData(const cgltf_node* node, const model::NodeExtras& extras) {
-        const model::Mat4 world = document_.Relative(root_, node);
         if (extras.collision) {
             return true;
         }
-        if (extras.corona && node->light) {
-            tree_.lights.push_back({node, world});
-        } else if (extras.corona || extras.effect) {
-            core::Log("node %s: 2dfx other than lights are not loaded yet",
-                      node->name ? node->name : "");
-        } else {
+        if (!extras.corona && !extras.effect) {
             return false;
         }
+        tree_.effects.push_back({node, document_.Relative(root_, node)});
         return true;
     }
 

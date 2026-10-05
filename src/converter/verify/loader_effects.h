@@ -16,8 +16,9 @@ namespace verify {
 bool ObjectLoaderEffect(const cgltf_node* node, const std::array<float, 3>& position,
                         formats::Effect2d& effect, std::string& error);
 
-// vehicle::BuildEffectStream for a corona node.
-bool VehicleLoaderLight(const cgltf_node* node, const std::array<float, 3>& position,
-                        formats::Effect2d& effect, std::string& error);
+// vehicle::BuildEffectStream for a corona or effect node at a position
+// relative to the root.
+bool VehicleLoaderEffect(const cgltf_node* node, const std::array<float, 3>& position,
+                         formats::Effect2d& effect, std::string& error);
 
 }

@@ -2,9 +2,9 @@
 
 #include "converter/convert/clump_atomics.h"
 #include "converter/convert/collision_builder.h"
-#include "converter/convert/effect_builder.h"
 #include "converter/convert/frame_plan.h"
 #include "converter/convert/mesh_builder.h"
+#include "converter/convert/object_effects.h"
 #include "converter/convert/transform.h"
 #include "converter/json_writer.h"
 
@@ -131,7 +131,7 @@ private:
             }
             document.nodes[static_cast<size_t>(nodes[frame])].mesh = mesh;
             if (atomic == effectAtomic) {
-                BuildEffects(document, geometry.effects, root, "mesh " + name, notes);
+                BuildObjectEffects(document, geometry.effects, root, "mesh " + name, notes);
             } else if (!geometry.effects.empty()) {
                 notes.push_back("mesh " + name + ": 2dfx dropped; the engine reads only those of " +
                                 "the last atomic with 2dfx");

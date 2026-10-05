@@ -38,7 +38,8 @@ struct VehicleTree {
     std::vector<TreeNode> nodes;
     // Pivot of every part key (format.md 7.1), as a tree index.
     std::map<std::string, int> pivots;
-    std::vector<DataNode> lights;
+    // Corona and effect nodes in tree order.
+    std::vector<DataNode> effects;
 };
 
 // Walks the subtree of the node with role "root": classifies every node,

@@ -112,6 +112,8 @@
   instead of failing like any other dictionary.
 - Fixed the Blender add-on giving the base colour sampler to normal and
   emissive uses of an image; it restores the sampler of the first use.
+- Fixed vehicles dropping every effect but lights; validate warns about the
+  effect types that a vehicle leaves in place or never uses.
 
 ## 0.1.0
 

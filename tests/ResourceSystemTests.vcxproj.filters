@@ -206,6 +206,9 @@
     <ClCompile Include="..\src\vehicle\vehicle_collision.cpp">
       <Filter>src\vehicle</Filter>
     </ClCompile>
+    <ClCompile Include="..\src\vehicle\vehicle_effects.cpp">
+      <Filter>src\vehicle</Filter>
+    </ClCompile>
     <ClCompile Include="..\src\vehicle\vehicle_tree.cpp">
       <Filter>src\vehicle</Filter>
     </ClCompile>

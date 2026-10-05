@@ -20,6 +20,11 @@ struct CompareReport {
 void CompareStates(const ModelState& reference, const ModelState& converted,
                    CompareReport& report);
 
+// Two lists of canonical text, in order or sorted first: the first few
+// positions that differ, and a summary line with both counts.
+void CompareLines(const char* what, std::vector<std::string> reference,
+                  std::vector<std::string> converted, bool ordered, CompareReport& report);
+
 // Geometry of one frame: flags, welded vertices, triangles with their
 // materials, and the used material set.
 void CompareGeometry(const std::string& frame, const GeometryState& reference,

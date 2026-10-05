@@ -645,7 +645,13 @@ and the game finds no texture for them, as for the DFF.
 - Door count, passenger count and component behaviour come from the roles;
   they are not authored.
 - Effects and lights (section 10) on a vehicle are attached to the body and do
-  not follow moving parts.
+  not follow moving parts. A vehicle takes every effect type, as its DFF
+  does, and the game treats them as on any model (section 10): lights, sun
+  glare and particles follow the vehicle; an entrance or escalator is placed
+  once where the vehicle is created; a road sign is drawn at its position
+  read as world coordinates; attractors, interiors, trigger points and cover
+  points are never used. The vanilla vehicles carry lights only. Validate
+  warns about every type but lights, sun glare and particles.
 - Collision is required and lives in the vehicle's glb (section 11).
 
 ### 7.2 Role tables
@@ -921,6 +927,7 @@ ignored.
 - Bike and BMX: front and rear wheel.
 - Collision.
 - At most 6 extras, 4 paintjob variants; `colors` entries of one length.
+- Effects other than lights, sun glare and particles (warning, 7.1).
 - `gameName`: 1-7 characters, no comma or control character. A space goes
   into the IDE line as `_`, which the game turns back into a space (the IDE
   line splits its columns at spaces).
@@ -1221,6 +1228,16 @@ position, and the node's own rotation and scale do not turn or scale them
   0x4C4C70; `CClumpModelInfo::SetClump`, 0x4C4F70), and never those of a
   damaged atomic (`CDamageAtomicModelInfo::SetDamagedAtomic`, 0x4C48D0). The
   converter keeps the ones the game reads and notes the others as dropped.
+- Where each type acts. Every frame the game shows lights and sun glare
+  (`CEntity::ProcessLightsForEntity`, 0x6FC7A0, which vehicles run from
+  `CVehicle::PreRender`, 0x6D6480). When it creates a model's instance
+  (`CEntity::CreateEffects`, 0x533790) it starts particles on the instance,
+  adds entrances and escalators where the instance is at that moment, and
+  places a road sign at its effect position alone, so a road sign's position
+  is a world position (the vanilla road signs store world coordinates). Peds
+  take attractors from buildings and objects, the game takes interiors and
+  cover points from buildings and trigger points from objects. Section 7.1
+  says what this means on a vehicle.
 
 ## 11. Collision
 

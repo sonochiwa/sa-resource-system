@@ -235,6 +235,65 @@ void CheckEffectsOnParts(const GlbCheck& glb, VehicleClass vehicleClass) {
     }
 }
 
+// The 2dfx types a vehicle carries to no use (format.md 7.1). Lights, sun
+// glare and particles act and follow the vehicle. CEntity::CreateEffects
+// (0x533790) places an entrance (0x533A8D) or escalator (0x533B8B) once,
+// where the vehicle is when its RwObject is created, and puts a road sign's
+// frame at the effect position alone (0x53394F), which
+// CCustomRoadsignMgr::RenderRoadsignAtomic (0x6FF350) draws as is. Peds find
+// attractors on buildings and objects (the sector scan at 0x6063D2 and
+// 0x6063EF, CWorld::FindObjectsInRange at 0x600356 and 0x6159C7), interiors
+// come from buildings (InteriorManager_c::GetVisibleEffects, 0x598DCA),
+// trigger points from objects (the script command at 0x473643) and cover
+// points from buildings (CCover::FindCoverPointsForThisBuilding, 0x699120).
+struct UnusedEffect {
+    const char* type;
+    const char* message;
+    const char* hint;
+};
+
+constexpr UnusedEffect kUnusedVehicleEffects[] = {
+    {"attractor", "an attractor on a vehicle is never used: peds look for attractors on "
+                  "buildings and objects only",
+     "move the attractor to a map object, or delete it"},
+    {"interior", "an interior on a vehicle is never used: the game looks for interiors on "
+                 "buildings only",
+     "move the interior to a building, or delete it"},
+    {"triggerPoint", "a trigger point on a vehicle is never used: scripts read trigger points "
+                     "of objects only",
+     "move the trigger point to a map object, or delete it"},
+    {"cover", "a cover point on a vehicle is never used: the game reads cover points of "
+              "buildings only",
+     "move the cover point to a building, or delete it"},
+    {"enex", "an entrance on a vehicle is placed once where the vehicle is created and does "
+             "not follow it",
+     "move the entrance to a map object, or delete it"},
+    {"escalator", "an escalator on a vehicle is placed once where the vehicle is created and "
+                  "does not follow it",
+     "move the escalator to a map object, or delete it"},
+    {"roadsign", "a road sign on a vehicle is drawn at its effect position read as world "
+                 "coordinates and does not follow the vehicle",
+     "move the road sign to a map object, or delete it"},
+};
+
+void CheckUnusedEffects(const GlbCheck& glb) {
+    const cgltf_data& data = glb.Data();
+    for (cgltf_size i = 0; i < data.nodes_count; ++i) {
+        const cgltf_node* node = &data.nodes[i];
+        const core::JsonValue* gtasa = glb.NodeGtasa(node);
+        const core::JsonValue* effect = gtasa ? gtasa->Find("effect") : nullptr;
+        if (!glb.InModel(node) || !effect) {
+            continue;
+        }
+        const std::string type = effect->StringOr("type", "");
+        for (const UnusedEffect& unused : kUnusedVehicleEffects) {
+            if (type == unused.type) {
+                glb.Out().Warning(glb.Node(node), unused.message, unused.hint);
+            }
+        }
+    }
+}
+
 void CheckPaint(const GlbCheck& glb) {
     const cgltf_data& data = glb.Data();
     if (data.variants_count > kMaxPaintjobs) {
@@ -298,6 +357,7 @@ void CheckVehicle(const GlbCheck& glb) {
         }
     }
     CheckPaint(glb);
+    CheckUnusedEffects(glb);
     if (CountCollisionNodes(glb) == 0) {
         glb.Out().Error(glb.File(), "the vehicle has no collision",
                         "add collision spheres, boxes or a collision mesh (nodes with a "

@@ -104,27 +104,6 @@ struct TextureState {
     std::vector<std::vector<uint8_t>> blocks;
 };
 
-// A 2dfx light: position, colour and the corona fields of extras.gtasa.
-struct LightState {
-    std::array<float, 3> position{};
-    std::array<uint8_t, 4> colour{};
-    std::string coronaTexture;
-    std::string shadowTexture;
-    // Far clip, point light range, corona size, shadow size.
-    std::array<float, 4> distances{};
-    int shadowIntensity = 0;
-    int shadowZDistance = 0;
-    int flash = 0;
-    bool reflection = false;
-    int flare = 0;
-    // The 16-bit flag word, fog type bits included.
-    int flags = 0;
-    // The 76-byte light form stores no direction; the engine then uses the
-    // default one.
-    bool hasDirection = false;
-    std::array<int, 3> direction{0, 0, 100};
-};
-
 struct ModelState {
     std::vector<FrameState> frames;
     std::vector<GeometryState> geometries;
@@ -132,7 +111,8 @@ struct ModelState {
     // Model dictionary textures no material names (loose PNG files in the glb).
     std::vector<TextureState> looseTextures;
     CollisionImage collision;
-    std::vector<LightState> lights;
+    // The 2dfx entries the engine reads, as EffectKey text in stream order.
+    std::vector<std::string> effects;
     // First textures of the paintjob dictionaries, in the engine's order.
     std::vector<TextureState> paintjobs;
 };

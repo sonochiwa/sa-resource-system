@@ -5,7 +5,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstdio>
 #include <deque>
 #include <map>
 
@@ -14,17 +13,7 @@ namespace verify {
 namespace {
 
 constexpr double kTransformTolerance = 1e-4;
-
-std::string Fixed(float value) {
-    char text[32];
-    std::snprintf(text, sizeof(text), "%.4f", static_cast<double>(value));
-    // "-0.0000" and "0.0000" are the same position.
-    return std::string(text) == "-0.0000" ? "0.0000" : text;
-}
-
-std::string PointKey(const std::array<float, 3>& point) {
-    return Fixed(point[0]) + "," + Fixed(point[1]) + "," + Fixed(point[2]);
-}
+constexpr size_t kShownMismatches = 4;
 
 void CompareFrames(const ModelState& reference, const ModelState& converted,
                    CompareReport& report) {
@@ -218,29 +207,6 @@ void ComparePaintjobs(const ModelState& reference, const ModelState& converted,
                              std::to_string(converted.paintjobs.size()));
 }
 
-std::vector<std::string> LightKeys(const std::vector<LightState>& lights) {
-    std::vector<std::string> keys;
-    for (const LightState& light : lights) {
-        std::string key = PointKey(light.position) + " " + light.coronaTexture + " " +
-                          light.shadowTexture;
-        for (uint8_t channel : light.colour) {
-            key += " " + std::to_string(channel);
-        }
-        for (float distance : light.distances) {
-            key += " " + Fixed(distance);
-        }
-        for (int value : {light.shadowIntensity, light.shadowZDistance, light.flash,
-                          static_cast<int>(light.reflection), light.flare, light.flags,
-                          static_cast<int>(light.hasDirection), light.direction[0],
-                          light.direction[1], light.direction[2]}) {
-            key += " " + std::to_string(value);
-        }
-        keys.push_back(key);
-    }
-    std::sort(keys.begin(), keys.end());
-    return keys;
-}
-
 }
 
 void CompareStates(const ModelState& reference, const ModelState& converted,
@@ -253,11 +219,30 @@ void CompareStates(const ModelState& reference, const ModelState& converted,
     CompareCollisionImages(reference.collision, converted.collision, report.differences,
                            report.explained,
                            report.summary);
-    if (LightKeys(reference.lights) != LightKeys(converted.lights)) {
-        report.differences.push_back("2dfx lights differ");
+}
+
+void CompareLines(const char* what, std::vector<std::string> reference,
+                  std::vector<std::string> converted, bool ordered, CompareReport& report) {
+    if (!ordered) {
+        std::sort(reference.begin(), reference.end());
+        std::sort(converted.begin(), converted.end());
     }
-    report.summary.push_back("2dfx lights: " + std::to_string(reference.lights.size()) + " -> " +
-                             std::to_string(converted.lights.size()));
+    size_t shown = 0;
+    for (size_t i = 0; i < std::max(reference.size(), converted.size()); ++i) {
+        const std::string left = i < reference.size() ? reference[i] : "(none)";
+        const std::string right = i < converted.size() ? converted[i] : "(none)";
+        if (left != right && shown++ < kShownMismatches) {
+            report.differences.push_back(std::string(what) + " " + std::to_string(i) +
+                                         ": DFF [" + left + "], glb [" + right + "]");
+        }
+    }
+    if (shown > kShownMismatches) {
+        report.differences.push_back(std::string(what) + ": " +
+                                     std::to_string(shown - kShownMismatches) +
+                                     " more mismatches");
+    }
+    report.summary.push_back(std::string(what) + ": " + std::to_string(reference.size()) +
+                             " -> " + std::to_string(converted.size()));
 }
 
 }

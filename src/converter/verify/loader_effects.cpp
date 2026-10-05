@@ -44,10 +44,10 @@ bool ObjectLoaderEffect(const cgltf_node* node, const std::array<float, 3>& posi
                     error);
 }
 
-bool VehicleLoaderLight(const cgltf_node* node, const std::array<float, 3>& position,
-                        formats::Effect2d& effect, std::string& error) {
+bool VehicleLoaderEffect(const cgltf_node* node, const std::array<float, 3>& position,
+                         formats::Effect2d& effect, std::string& error) {
     vehicle::VehicleTree tree;
-    tree.lights.push_back(vehicle::DataNode{node, At(position)});
+    tree.effects.push_back(vehicle::DataNode{node, At(position)});
     return ReadBack(vehicle::BuildEffectStream(tree), effect, error);
 }
 

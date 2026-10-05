@@ -179,7 +179,7 @@
       "type": "object",
       "required": ["type"],
       "properties": {
-        "type": { "description": "2dfx type: particle 1, attractor 3, sunGlare 4, interior 5, enex 6, roadsign 7, triggerPoint 8, cover 9, escalator 10. Lights (0) use corona; type 2 is unused.", "enum": ["particle", "attractor", "sunGlare", "interior", "enex", "roadsign", "triggerPoint", "cover", "escalator"] }
+        "type": { "description": "2dfx type: particle 1, attractor 3, sunGlare 4, interior 5, enex 6, roadsign 7, triggerPoint 8, cover 9, escalator 10. Lights (0) use corona; type 2 is unused. On a vehicle the game acts on lights, particle and sunGlare only; the other types are placed once or never used (format.md 7.1).", "enum": ["particle", "attractor", "sunGlare", "interior", "enex", "roadsign", "triggerPoint", "cover", "escalator"] }
       },
       "allOf": [
         { "if": { "properties": { "type": { "const": "particle" } } }, "then": { "$ref": "#/$defs/effectParticle" } },

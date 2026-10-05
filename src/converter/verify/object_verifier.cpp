@@ -22,32 +22,6 @@ namespace verify {
 
 namespace {
 
-constexpr size_t kShownMismatches = 4;
-
-void CompareLines(const char* what, std::vector<std::string> reference,
-                  std::vector<std::string> converted, bool ordered, CompareReport& report) {
-    if (!ordered) {
-        std::sort(reference.begin(), reference.end());
-        std::sort(converted.begin(), converted.end());
-    }
-    size_t shown = 0;
-    for (size_t i = 0; i < std::max(reference.size(), converted.size()); ++i) {
-        const std::string left = i < reference.size() ? reference[i] : "(none)";
-        const std::string right = i < converted.size() ? converted[i] : "(none)";
-        if (left != right && shown++ < kShownMismatches) {
-            report.differences.push_back(std::string(what) + " " + std::to_string(i) +
-                                         ": DFF [" + left + "], glb [" + right + "]");
-        }
-    }
-    if (shown > kShownMismatches) {
-        report.differences.push_back(std::string(what) + ": " +
-                                     std::to_string(shown - kShownMismatches) +
-                                     " more mismatches");
-    }
-    report.summary.push_back(std::string(what) + ": " + std::to_string(reference.size()) +
-                             " -> " + std::to_string(converted.size()));
-}
-
 std::set<std::string> NameSet(const JsonValue* array) {
     std::set<std::string> names;
     for (size_t i = 0; array != nullptr && i < array->items.size(); ++i) {

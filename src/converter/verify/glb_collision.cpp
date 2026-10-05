@@ -4,14 +4,12 @@
 #include "collision/glb_collision.h"
 #include "converter/gltf/glb_reader.h"
 #include "converter/verify/loader_effects.h"
-#include "converter/verify/reference_state.h"
+#include "converter/verify/object_effect_keys.h"
 #include "model/gltf_document.h"
 
 #pragma warning(push, 3)
 #include <cgltf.h>
 #pragma warning(pop)
-
-#include <variant>
 
 namespace verify {
 
@@ -34,19 +32,18 @@ const JsonValue* ReadGtasaExtras(const cgltf_extras& extras, JsonValue& storage)
     return gtasa != nullptr && gtasa->IsObject() ? gtasa : nullptr;
 }
 
-void ReadLightNode(const cgltf_node* node, const convert::Matrix4& toRoot,
-                   std::vector<LightState>& lights, std::vector<std::string>& problems) {
-    if (node->light == nullptr) {
+void ReadEffectNode(const cgltf_node* node, const JsonValue& gtasa, const convert::Matrix4& toRoot,
+                    std::vector<std::string>& effects, std::vector<std::string>& problems) {
+    if (gtasa.Find("corona") != nullptr && node->light == nullptr) {
         problems.push_back("corona node without a KHR_lights_punctual light");
-        return;
     }
     formats::Effect2d effect;
     std::string error;
-    if (!VehicleLoaderLight(node, Origin(toRoot), effect, error)) {
+    if (VehicleLoaderEffect(node, Origin(toRoot), effect, error)) {
+        effects.push_back(EffectKey(effect));
+    } else {
         problems.push_back(error);
-        return;
     }
-    lights.push_back(DescribeLight(effect.position, std::get<formats::LightEffect>(effect.data)));
 }
 
 bool CompileGlbCollision(const std::filesystem::path& glbPath, CollisionPath path,

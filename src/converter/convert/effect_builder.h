@@ -5,8 +5,6 @@
 #include "converter/json_writer.h"
 
 #include <cstddef>
-#include <string>
-#include <vector>
 
 namespace convert {
 
@@ -22,11 +20,10 @@ void WriteEnumValue(JsonWriter& json, const char* key, int value,
     }
 }
 
-// Adds a geometry's 2dfx light entries as KHR_lights_punctual nodes with
-// corona extras below the model root. The engine reads vehicle effects in
-// vehicle space, so positions are written relative to the root unchanged.
-// Other effect types are listed in notes.
-void BuildEffects(gltf::Document& document, const std::vector<formats::Effect2d>& effects,
-                  int rootNode, const std::string& where, std::vector<std::string>& notes);
+// Adds a 2dfx light entry as a KHR_lights_punctual node with corona extras
+// below the model root. The engine reads 2dfx positions in model space, so
+// the position is written relative to the root unchanged.
+void BuildLightNode(gltf::Document& document, const formats::Vec3& position,
+                    const formats::LightEffect& light, int rootNode);
 
 }

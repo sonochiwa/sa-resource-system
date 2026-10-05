@@ -3,21 +3,18 @@
 #include "converter/ascii_text.h"
 #include "converter/verify/dff_state.h"
 #include "converter/verify/loader_frames.h"
+#include "converter/verify/object_effect_keys.h"
 
 #include <map>
 #include <set>
-#include <variant>
 
 namespace verify {
 
 namespace {
 
-std::array<float, 3> ToArray(const formats::Vec3& vector) {
-    return {vector.x, vector.y, vector.z};
-}
-
-// The engine reads the 2dfx of the last atomic in stream order that has any.
-void DescribeLights(const convert::SourceModel& model, std::vector<LightState>& lights) {
+// The engine reads the 2dfx of the last atomic in stream order that has any,
+// every type (CClumpModelInfo::SetClump, 0x4C4F70).
+void DescribeEffects(const convert::SourceModel& model, std::vector<std::string>& effects) {
     for (size_t a = model.atomics.size(); a-- > 0;) {
         const convert::SourceGeometry& geometry =
             model.geometries[static_cast<size_t>(model.atomics[a].geometry)];
@@ -25,11 +22,7 @@ void DescribeLights(const convert::SourceModel& model, std::vector<LightState>& 
             continue;
         }
         for (const formats::Effect2d& effect : geometry.effects) {
-            const auto* light = std::get_if<formats::LightEffect>(&effect.data);
-            if (light == nullptr) {
-                continue;
-            }
-            lights.push_back(DescribeLight(effect.position, *light));
+            effects.push_back(EffectKey(effect));
         }
         return;
     }
@@ -128,26 +121,7 @@ void BuildReferenceState(const convert::SourceModel& model,
     if (model.hasCollision) {
         state.collision = DescribeCollision(model.collision, CollisionPath::kClumpChunk);
     }
-    DescribeLights(model, state.lights);
-}
-
-LightState DescribeLight(const formats::Vec3& position, const formats::LightEffect& light) {
-    LightState state;
-    state.position = ToArray(position);
-    state.colour = {light.colour.r, light.colour.g, light.colour.b, light.colour.a};
-    state.coronaTexture = light.coronaTexture;
-    state.shadowTexture = light.shadowTexture;
-    state.distances = {light.coronaFarClip, light.pointLightRange, light.coronaSize,
-                       light.shadowSize};
-    state.shadowIntensity = light.shadowColourMultiplier;
-    state.shadowZDistance = light.shadowZDistance;
-    state.flash = light.flashType;
-    state.reflection = light.coronaReflection != 0;
-    state.flare = light.flareType;
-    state.flags = light.flags;
-    state.hasDirection = light.hasDirection;
-    state.direction = {light.direction[0], light.direction[1], light.direction[2]};
-    return state;
+    DescribeEffects(model, state.effects);
 }
 
 }

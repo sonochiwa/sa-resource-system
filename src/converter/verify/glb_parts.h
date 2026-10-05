@@ -52,10 +52,10 @@ void ReadLooseTextures(const std::filesystem::path& directory,
 void ReadPaintjobs(const gltf::LoadedGlb& glb, const std::filesystem::path& glbPath,
                    std::vector<TextureState>& paintjobs, std::vector<std::string>& problems);
 
-// A light node with its transform relative to the model root: the entry the
-// vehicle loader writes.
-void ReadLightNode(const cgltf_node* node, const convert::Matrix4& toRoot,
-                   std::vector<LightState>& lights, std::vector<std::string>& problems);
+// A corona or effect node with its transform relative to the model root: the
+// 2dfx entry the vehicle loader writes, as EffectKey text.
+void ReadEffectNode(const cgltf_node* node, const JsonValue& gtasa, const convert::Matrix4& toRoot,
+                    std::vector<std::string>& effects, std::vector<std::string>& problems);
 
 // The image of the collision entry the loader compiles from the glb
 // (collision::BuildModel with the world object or vehicle rules, then

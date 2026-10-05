@@ -167,6 +167,7 @@
     <ClCompile Include="..\src\vehicle\surface_names.cpp" />
     <ClCompile Include="..\src\vehicle\vehicle_classes.cpp" />
     <ClCompile Include="..\src\vehicle\vehicle_collision.cpp" />
+    <ClCompile Include="..\src\vehicle\vehicle_effects.cpp" />
     <ClCompile Include="..\src\vehicle\vehicle_tree.cpp" />
     <ClCompile Include="..\src\vfs\dictionary_owner.cpp" />
     <ClCompile Include="..\src\vfs\file_index.cpp" />

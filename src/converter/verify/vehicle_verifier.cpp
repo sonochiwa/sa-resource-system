@@ -135,6 +135,9 @@ bool VerifyVehicle(convert::GameFiles& files, LibrwSession& session,
         return false;
     }
     CompareStates(reference, converted, report);
+    // In order: an entry's index goes into its corona ID and flicker seed
+    // (CEntity::ProcessLightsForEntity, 0x6FC7A0).
+    CompareLines("2dfx", reference.effects, converted.effects, true, report);
     CompareEngine(source, glbPath, LoaderLayout::kVehicle, model, vehicleType, report);
     std::string colourError;
     if (!convert::CheckColourRoundTrip(colourError)) {

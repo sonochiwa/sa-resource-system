@@ -237,8 +237,8 @@ void BuildObjectEffects(gltf::Document& document, const std::vector<formats::Eff
     for (size_t i = 0; i < effects.size(); ++i) {
         const formats::Effect2d& effect = effects[i];
         const std::string label = where + " effect " + std::to_string(i);
-        if (std::holds_alternative<formats::LightEffect>(effect.data)) {
-            BuildEffects(document, {effect}, rootNode, label, notes);
+        if (const auto* light = std::get_if<formats::LightEffect>(&effect.data)) {
+            BuildLightNode(document, effect.position, *light, rootNode);
             continue;
         }
         const char* type = EffectTypeKey(effect.type);
