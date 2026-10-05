@@ -22,10 +22,6 @@ struct EngineFrame {
     int boneId = -1;
     // Right, up, at and position, as the RwFrame matrix holds them.
     std::array<float, 12> matrix{};
-    // Loader frames the engine destroys (members of collapsed vehicle parts)
-    // or takes out of the hierarchy (vehicle extras) before any other reads.
-    bool destroyed = false;
-    bool detached = false;
 };
 
 struct EngineMesh {
@@ -75,8 +71,9 @@ struct EngineClump {
 
 EngineClump DffEngineClump(const convert::SourceModel& model);
 
-// vehicleType is asset.json's (vehicles only).
-bool LoaderEngineClump(const std::filesystem::path& glbPath, LoaderLayout layout,
+// vehicleType is asset.json's (vehicles only). A clump object with a skin is
+// laid out as a named clump; layout then says so.
+bool LoaderEngineClump(const std::filesystem::path& glbPath, LoaderLayout& layout,
                        const std::string& modelName, const std::string& vehicleType,
                        EngineClump& clump, std::string& error);
 

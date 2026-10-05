@@ -138,12 +138,6 @@ bool PlanVehicle(const model::GltfDocument& document, const std::string& modelNa
         return false;
     }
     AddFrames(plan.frames, clump);
-    for (const int frame : plan.collapsedFrames) {
-        clump.frames[static_cast<size_t>(frame)].destroyed = true;
-    }
-    for (const int frame : plan.extraFrames) {
-        clump.frames[static_cast<size_t>(frame)].detached = true;
-    }
     for (const vehicle::AtomicPlan& atomic : plan.atomics) {
         std::vector<std::pair<const cgltf_node*, model::Mat4>> sources;
         for (const vehicle::MeshSource& source : atomic.sources) {
@@ -303,7 +297,7 @@ EngineClump DffEngineClump(const convert::SourceModel& model) {
     return clump;
 }
 
-bool LoaderEngineClump(const std::filesystem::path& glbPath, LoaderLayout layout,
+bool LoaderEngineClump(const std::filesystem::path& glbPath, LoaderLayout& layout,
                        const std::string& modelName, const std::string& vehicleType,
                        EngineClump& clump, std::string& error) {
     model::GltfDocument document;

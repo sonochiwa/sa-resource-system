@@ -323,6 +323,21 @@ are named by rules the engine reads:
   on helicopters a name starting with `toprotor` or `rearrotor`. The name
   stays the node's own, whatever its place in the file.
 
+The game reads vehicle frame names only while it registers the model
+(`CVehicleModelInfo::SetClump`, 0x4C95C0): the render callbacks test the
+name of every atomic's frame (`_vlo`, `_dam`, `_ok`, the `windscreen` prefix
+where the class's callback tests it, `moving_rotor`, `moving_rotor2`,
+`boat_hi`), and `CClumpModelInfo::SetFrameIds` (0x4C5460) and
+`PreprocessHierarchy` (0x4C8E60) look up each part, dummy, extra and mount
+name of the class on the first frame of that name they meet, walking the
+hierarchy depth first and each frame's children latest created first. No
+other code reads a vehicle frame's name. So the game sees no difference
+when a frame none of these lookups reaches keeps its name in another form:
+with `~` in front, or with `_ok`, `_dam` and `_vlo` moved to the end as
+`state` and `lod` give them back. Of two frames of one name the converter
+gives the role to the one the lookup meets first, which in a DFF is the
+later one of a parent's children, and the other gets `~`.
+
 ### 5.5 Vertex data
 
 | glTF | Use |
@@ -600,7 +615,11 @@ and the game finds no texture for them, as for the DFF.
   root for boats, trains, trailers and RC helicopters and planes, with its
   frame matrix (`CVehicleModelInfo::CreateInstance`); the loader gives it
   its place relative to that frame, so a converted extra is a child of the
-  chassis node with its DFF matrix.
+  chassis node with its DFF matrix. The game takes the frames named
+  `extra1` to `extra6` in that order into its extra slots
+  (`CVehicleModelInfo::PreprocessHierarchy`) and reads no other name of
+  them, so the index is the slot: a DFF's `extra1`, `extra2` and `extra4`
+  are indices 1, 2 and 3.
 - Dummies (7.3) are positions, not drawn. A dummy at exactly (0, 0, 0) counts
   as absent.
 - Door count, passenger count and component behaviour come from the roles;
@@ -1068,6 +1087,17 @@ body per vertex, so an item is three meshes with the same vertices.
   their scale goes into their meshes (5.2). `clump` models of IDE `hier` are
   built the same way, frames with their whole transform, and keep the game's
   collision. A skinned one is built like a named clump (9.3).
+- These frames carry no HAnim data. 50 vanilla DFFs of such models without
+  a skin give their frames bone IDs and a hierarchy, which the converter
+  drops (note): the game reads a clump's HAnim data only through a skin.
+  `RpAnimBlendClumpInit` gives every frame of a clump without one the bone
+  tag -1 (0x4D6640), so its animations bind by frame name; the frame
+  plugin's data is read only through `RpHAnimFrameGetHierarchy`, whose
+  callers (`GetAnimHierarchyFromFrame`, 0x734AB0, and
+  `GetAnimHierarchyFromClump`, 0x734B10) the game reaches only for skinned
+  clumps: `CClumpModelInfo::SetClump` (0x4C4F70) and `CreateInstance`
+  (0x4C5140) behind the first atomic's skin, the ped model info, skin
+  atomics and cutscene objects attached to a skinned one's bone.
 - Breakable data (`role: breakable`) works on `object` and `timedObject`
   only: the game breaks a model only when it is a single atomic
   (`BreakObject_c::Init`, 0x59E750), so the converter drops the breakable

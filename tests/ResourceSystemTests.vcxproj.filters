@@ -76,6 +76,9 @@
     <Filter Include="src\converter\formats">
       <UniqueIdentifier>{D77D7EE1-5F2B-42BD-875F-C4B12F3D81D7}</UniqueIdentifier>
     </Filter>
+    <Filter Include="src\converter\verify">
+      <UniqueIdentifier>{6B1E2F4A-8C3D-4E5F-9A7B-2D4C6E8F0A13}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="anim_tests.cpp" />
@@ -383,6 +386,25 @@
       <Filter>src\object</Filter>
     </ClCompile>
     <ClCompile Include="frame_tests.cpp" />
+    <ClCompile Include="engine_tests.cpp" />
+    <ClCompile Include="..\src\converter\verify\engine_compare.cpp">
+      <Filter>src\converter\verify</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\converter\verify\engine_geometry.cpp">
+      <Filter>src\converter\verify</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\converter\verify\engine_state.cpp">
+      <Filter>src\converter\verify</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\converter\verify\vehicle_setup.cpp">
+      <Filter>src\converter\verify</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\converter\convert\skin_data.cpp">
+      <Filter>src\converter\convert</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\converter\formats\skin_plugins.cpp">
+      <Filter>src\converter\formats</Filter>
+    </ClCompile>
     <ClCompile Include="..\src\collision\shape_placement.cpp">
       <Filter>src\collision</Filter>
     </ClCompile>
@@ -448,6 +470,7 @@
     <ClInclude Include="frame_rule_tests.h" />
     <ClInclude Include="clothes_tests.h" />
     <ClInclude Include="frame_tests.h" />
+    <ClInclude Include="engine_tests.h" />
     <ClInclude Include="ped_tests.h" />
     <ClInclude Include="mesh_tests.h" />
     <ClInclude Include="model_tests.h" />

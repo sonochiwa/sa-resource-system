@@ -30,11 +30,6 @@ struct VehiclePlan {
     int effectAtomic = -1;
     // Nodes whose scale or shear the plan took from their frame.
     std::vector<model::RigidNode> rigid;
-    // Member frames of collapsed parts, which CVehicleModelInfo::
-    // PreprocessHierarchy destroys after moving their atomics to the part
-    // frame, and extra frames, which it takes out of the hierarchy.
-    std::vector<int> collapsedFrames;
-    std::vector<int> extraFrames;
 };
 
 // Lays out the RW frame tree of a vehicle (format.md 5.2, 5.3, 7.1): the

@@ -199,9 +199,7 @@ private:
             model::NoteRigid(Node(node).node, Node(node).world,
                              model::RigidReason::kCollapsedMember, plan_.rigid);
             const int pivotFrame = frameOf_[static_cast<size_t>(pivot)];
-            const int frame = AddFrame(name, pivotFrame, worlds_[static_cast<size_t>(pivotFrame)]);
-            plan_.collapsedFrames.push_back(frame);
-            return frame;
+            return AddFrame(name, pivotFrame, worlds_[static_cast<size_t>(pivotFrame)]);
         }
         return AddFrame(name, ParentFrame(node), Node(node).world, Node(node).node);
     }
@@ -288,9 +286,6 @@ private:
             }
         }
         frameOf_[i] = AddFrame(name, parent, FrameWorld(node), source.node);
-        if (source.kind == NodeKind::kExtra) {
-            plan_.extraFrames.push_back(frameOf_[i]);
-        }
         if (source.kind == NodeKind::kRoleless || source.kind == NodeKind::kExtra) {
             meshFrame_[i] = frameOf_[i];
         }
@@ -312,11 +307,8 @@ private:
             meshFrame_[static_cast<size_t>(mesh)] = pivotFrame;
             return;
         }
-        const int frame = AddFrame(name, pivotFrame, worlds_[static_cast<size_t>(pivotFrame)]);
-        meshFrame_[static_cast<size_t>(mesh)] = frame;
-        if (Collapsed(pivot)) {
-            plan_.collapsedFrames.push_back(frame);
-        }
+        meshFrame_[static_cast<size_t>(mesh)] =
+            AddFrame(name, pivotFrame, worlds_[static_cast<size_t>(pivotFrame)]);
     }
 
     // Meshes below an extra merge into the extra's atomic; below a dummy or

@@ -221,6 +221,13 @@
     <ClCompile Include="..\src\cutscene\clump_plan.cpp" />
     <ClCompile Include="..\src\object\object_tree.cpp" />
     <ClCompile Include="frame_tests.cpp" />
+    <ClCompile Include="engine_tests.cpp" />
+    <ClCompile Include="..\src\converter\verify\engine_compare.cpp" />
+    <ClCompile Include="..\src\converter\verify\engine_geometry.cpp" />
+    <ClCompile Include="..\src\converter\verify\engine_state.cpp" />
+    <ClCompile Include="..\src\converter\verify\vehicle_setup.cpp" />
+    <ClCompile Include="..\src\converter\convert\skin_data.cpp" />
+    <ClCompile Include="..\src\converter\formats\skin_plugins.cpp" />
     <ClCompile Include="..\src\collision\shape_placement.cpp" />
     <ClCompile Include="..\src\model\rigid_frames.cpp" />
     <ClCompile Include="..\src\converter\convert\transform.cpp">
@@ -261,6 +268,7 @@
     <ClInclude Include="frame_rule_tests.h" />
     <ClInclude Include="clothes_tests.h" />
     <ClInclude Include="frame_tests.h" />
+    <ClInclude Include="engine_tests.h" />
     <ClInclude Include="ped_tests.h" />
     <ClInclude Include="mesh_tests.h" />
     <ClInclude Include="model_tests.h" />

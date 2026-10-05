@@ -72,6 +72,22 @@ void NoteDroppedEffects(const SourceGeometry& geometry, const std::string& name,
     }
 }
 
+// The game reads the HAnim data of a clump only through a skin: it binds the
+// animations of a clump without one by frame name (format.md 9.2).
+void NoteDroppedHAnim(const SourceModel& model, std::vector<std::string>& notes) {
+    size_t frames = 0;
+    size_t nodes = 0;
+    for (const SourceFrame& frame : model.frames) {
+        frames += frame.hasHAnim ? 1 : 0;
+        nodes += frame.hasHAnim ? frame.hanim.nodes.size() : 0;
+    }
+    if (frames > 0) {
+        notes.push_back("HAnim data of " + std::to_string(frames) + " frames (a hierarchy of " +
+                        std::to_string(nodes) + " nodes) dropped; the game never reads it on a "
+                        "clump without skin");
+    }
+}
+
 // The glTF node of an atomic model's damaged atomic, below the root.
 int AddDamagedNode(gltf::Document& document, int root, const std::string& name, int mesh) {
     gltf::Node node;
@@ -391,6 +407,7 @@ bool BuildClumpObjectScene(const SourceModel& model, const ModelDefinition& defi
     if (!scene.Build(collision, error)) {
         return false;
     }
+    NoteDroppedHAnim(model, notes);
     document.sceneName = definition.name;
     document.sceneNodes = {scene.Root()};
     return true;

@@ -11,6 +11,7 @@
 // object loader, the clump records of cooked models, the build identity that
 // names cooked files, the frame matrices,
 // frame rule, frame names and collision shapes of every model type, the
+// verifier's model of the vehicle frames the engine keeps, the
 // legacy files the file audit looks for, the level files convert-data
 // rewrites, the upgrade parts the converter's model catalog takes from
 // carmods.dat, the folders that may hold texture sets and the DDS a PNG
@@ -24,6 +25,7 @@
 #include "cook_tests.h"
 #include "data_tests.h"
 #include "effect_tests.h"
+#include "engine_tests.h"
 #include "frame_rule_tests.h"
 #include "frame_tests.h"
 #include "mesh_tests.h"
@@ -57,6 +59,7 @@ int main() {
     tests::RunModelTests();
     tests::RunMeshTests();
     tests::RunFrameTests();
+    tests::RunEngineTests();
     tests::RunEffectTests();
     tests::RunFrameRuleTests();
     tests::RunAuditTests();

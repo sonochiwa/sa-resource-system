@@ -249,6 +249,7 @@
     <ClCompile Include="verify\cutscene_verifier.cpp" />
     <ClCompile Include="verify\dff_state.cpp" />
     <ClCompile Include="verify\engine_compare.cpp" />
+    <ClCompile Include="verify\engine_geometry.cpp" />
     <ClCompile Include="verify\engine_state.cpp" />
     <ClCompile Include="verify\ped_compare.cpp" />
     <ClCompile Include="verify\ped_state.cpp" />
@@ -268,6 +269,7 @@
     <ClCompile Include="verify\object_verifier.cpp" />
     <ClCompile Include="verify\reference_state.cpp" />
     <ClCompile Include="verify\state_compare.cpp" />
+    <ClCompile Include="verify\vehicle_setup.cpp" />
     <ClCompile Include="verify\vehicle_verifier.cpp" />
     <ClCompile Include="verify\verify_command.cpp" />
     <ClCompile Include="..\..\vendor\librw\src\anim.cpp">
@@ -850,6 +852,7 @@
     <ClInclude Include="verify\cutscene_verifier.h" />
     <ClInclude Include="verify\dff_state.h" />
     <ClInclude Include="verify\engine_compare.h" />
+    <ClInclude Include="verify\engine_geometry.h" />
     <ClInclude Include="verify\engine_state.h" />
     <ClInclude Include="verify\ped_compare.h" />
     <ClInclude Include="verify\ped_state.h" />
@@ -867,6 +870,7 @@
     <ClInclude Include="verify\object_verifier.h" />
     <ClInclude Include="verify\reference_state.h" />
     <ClInclude Include="verify\state_compare.h" />
+    <ClInclude Include="verify\vehicle_setup.h" />
     <ClInclude Include="verify\vehicle_verifier.h" />
     <ClInclude Include="verify\verify_command.h" />
     <ClInclude Include="..\..\vendor\cgltf\include\cgltf.h" />
