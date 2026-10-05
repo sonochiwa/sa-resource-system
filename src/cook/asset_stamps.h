@@ -24,7 +24,7 @@ uint64_t AssetStamp(const registry::Content& content, const registry::Asset& ass
                     const char* suffix, bool withTextures);
 
 // The targets of the current copy, then of each lower layer's copy in the
-// order the loaders fall back to them (format.md 2.3).
+// order the loaders fall back to them (format.md 2.2).
 std::vector<Target> AssetTargets(const registry::Content& content, const registry::Asset& asset,
                                  const char* suffix, bool withTextures);
 

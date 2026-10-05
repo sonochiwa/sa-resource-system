@@ -38,7 +38,7 @@ struct NamedClumpSource {
     std::vector<std::string> parentTxds;
 };
 
-// The named clumps the converter writes (format.md 2.2): every DFF of
+// The named clumps the converter writes (format.md 9.3): every DFF of
 // models\cutscene.img without an IDE line, in directory order, then every
 // DFF of models\gta3.img without an IDE line whose skinned clump lacks the
 // stock ped hierarchy (the special characters with it are peds), then the

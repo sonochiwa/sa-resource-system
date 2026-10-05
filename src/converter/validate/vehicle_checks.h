@@ -8,7 +8,7 @@
 
 namespace validate {
 
-// The vehicle rules of format.md 5 and 12: every role against the class
+// The vehicle rules of format.md 7: every role against the class
 // table of asset.json vehicleType, the parts the class needs, extras,
 // paintjobs and collision, then the loader's own tree, frame plan, atomics
 // and collision build, so validate rejects what the loader rejects.

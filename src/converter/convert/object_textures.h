@@ -18,7 +18,7 @@ namespace convert {
 // RwTextureRead searches), how many models use each texture, and the decoded
 // images. A texture used by two or more models is shared: it is written once
 // to textures/shared/<txd>/<name>.png and referenced by uri; the others are
-// embedded in the model's glb (format.md 10.1).
+// embedded in the model's glb (format.md 13.1).
 class ObjectTextures {
 public:
     struct Resolved {

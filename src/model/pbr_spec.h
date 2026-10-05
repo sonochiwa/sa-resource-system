@@ -14,7 +14,7 @@ struct PbrTexture {
 };
 
 // The metallic-roughness data of a glTF material that the PBR render path
-// draws (format.md 3.6). Factors are glTF values, emissive already scaled by
+// draws (format.md 5.9). Factors are glTF values, emissive already scaled by
 // KHR_materials_emissive_strength.
 struct PbrSpec {
     bool present = false;
@@ -34,7 +34,7 @@ struct PbrSpec {
 // occlusion or emissive texture, a non-zero emissive factor, or factors
 // other than the converter's metallic 0 and roughness 1. Lamp lenses never
 // do: the engine swaps their texture, and their emissive texture is only an
-// editor preview (format.md 5.5).
+// editor preview (format.md 5.9).
 PbrSpec DescribePbr(const GltfDocument& document, const cgltf_material* material);
 
 }  // namespace model

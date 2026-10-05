@@ -16,7 +16,7 @@ namespace {
 
 namespace fs = std::filesystem;
 
-// Top-level folders of the content layout (format.md 2.2); the folder above
+// Top-level folders of the content layout (format.md 3); the folder above
 // the nearest one is the root of the layer an asset directory belongs to.
 constexpr const char* kCategories[] = {
     "vehicles", "peds", "weapons", "objects", "maps", "cutscene", "clothes",

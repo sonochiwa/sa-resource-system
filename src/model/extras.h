@@ -20,7 +20,7 @@ struct NodeExtras {
     std::string renderPath;
     std::string dummy;
     std::string upgradeSlot;
-    // Joints: the stock bone tag (format.md 6.1), -1 when absent.
+    // Joints: the stock bone tag (format.md 6.3), -1 when absent.
     int boneId = -1;
     // Joints (format.md 6.3): the flag and pad words of the joint's inverse
     // bind matrix, and on the joint that carries the HAnim hierarchy its flags
@@ -28,7 +28,7 @@ struct NodeExtras {
     std::array<uint32_t, 4> inverseBindWords{};
     uint32_t hierarchyFlags = 0;
     int32_t keyFrameSize = 36;
-    // Clothing mesh nodes: normal, fat or ripped (format.md 6.2).
+    // Clothing mesh nodes: normal, fat or ripped (format.md 8.2).
     std::string bodyShape;
     // Root node only.
     int formatVersion = 0;
@@ -43,7 +43,7 @@ struct MeshExtras {
     bool lit = true;
     // Pipeline Set plugin ID of "building", "buildingDayNight" or "vehicle";
     // 0 for "default", which writes no plugin data so the engine chooses as
-    // for a DFF atomic without the plugin (format.md 4.4).
+    // for a DFF atomic without the plugin (format.md 6.2).
     uint32_t pipeline = 0;
     // The material list position of each primitive's material (format.md
     // 6.2); empty for the primitive order.
@@ -67,7 +67,7 @@ struct EnvMapExtras {
     // Any of scale, transScale and shininess is present: the Reflection
     // Material plugin is attached, the absent ones at the engine defaults
     // below. None present: no plugin data, so the engine keeps those same
-    // defaults, as for a DFF material without the chunk (format.md 4.5).
+    // defaults, as for a DFF material without the chunk (format.md 6.4).
     bool reflection = false;
     float scale[2] = {1.0f, 1.0f};
     float transScale[2] = {1.0f, 1.0f};

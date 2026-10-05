@@ -11,7 +11,7 @@
 
 // Reads one layer's copy of an asset: the manifest (through the index
 // cache) and the checks that decide whether this copy is usable or the next
-// lower layer's copy is tried (format.md 2.3, 12.1).
+// lower layer's copy is tried (format.md 2.2, 12.1).
 namespace registry {
 
 struct ManifestRead {

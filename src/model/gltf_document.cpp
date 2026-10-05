@@ -12,7 +12,7 @@ namespace {
 
 constexpr char kDdsExtension[] = "MSFT_texture_dds";
 
-// Extensions format.md section 3.1 allows in extensionsUsed and
+// Extensions format.md 5.1 allows in extensionsUsed and
 // extensionsRequired.
 constexpr const char* kSupportedExtensions[] = {
     "KHR_lights_punctual",   "KHR_materials_variants", "KHR_texture_transform",

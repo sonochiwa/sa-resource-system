@@ -16,7 +16,7 @@ struct PedSkeletonFrames {
     std::vector<int> nodeFrames;
 };
 
-// Checks that the DFF is a ped the format can hold (format.md 6.1): one
+// Checks that the DFF is a ped the format can hold (format.md 8.1): one
 // skinned atomic, every frame but the clump root a bone, the hierarchy's
 // node IDs exactly the stock 32, each on one frame.
 bool ReadPedSkeleton(const SourceModel& model, PedSkeletonFrames& skeleton, std::string& error);

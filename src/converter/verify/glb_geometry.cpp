@@ -36,7 +36,7 @@ std::array<float, 2> ReadFloats2(const float* value) {
 }
 
 // Reads COLOR_0 or _NIGHT_COLOR as bytes: linear RGB to sRGB, alpha
-// round(a x 255) (format.md 3.7). u8 storage cannot keep the vanilla bytes.
+// round(a x 255) (format.md 5.7). u8 storage cannot keep the vanilla bytes.
 void ReadColours(const cgltf_attribute* attribute, size_t base, std::vector<VertexState>& vertices,
                  bool night, std::vector<std::string>& problems) {
     if (attribute->data->component_type == cgltf_component_type_r_8u) {

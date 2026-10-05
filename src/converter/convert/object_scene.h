@@ -27,7 +27,7 @@ struct AtomicSelection {
 
 AtomicSelection SelectAtomics(const SourceModel& model);
 
-// Builds the glTF scene of an objs or tobj model (format.md 6.4): the root
+// Builds the glTF scene of an objs or tobj model (format.md 9.2): the root
 // node carries the model's atomic, a child with state damaged the damaged
 // atomic, children with role breakable the fragment meshes, then the 2dfx
 // and collision nodes. Geometry keeps the atomic's own space, because the

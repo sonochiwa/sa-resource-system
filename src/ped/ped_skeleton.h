@@ -46,7 +46,7 @@ bool HierarchyOfTree(const std::array<int, kStockBoneCount>& parents,
                      std::vector<HAnimNode>& nodes, std::string& error);
 
 // Finds the root by role and the skinned mesh, checks that the skin's joints
-// carry exactly the 32 stock bone IDs (format.md 6.1), orders them as
+// carry exactly the 32 stock bone IDs (format.md 8.1), orders them as
 // HierarchyOfTree does and plans the frames. Joints whose parent differs from
 // 6.1 are logged.
 bool PlanSkeleton(const model::GltfDocument& document, const std::string& modelName,

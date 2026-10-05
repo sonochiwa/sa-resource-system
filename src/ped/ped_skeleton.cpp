@@ -34,7 +34,7 @@ const cgltf_node* FindRoot(const model::GltfDocument& document, std::string& err
     return root;
 }
 
-// The ped glb holds one skinned mesh (format.md 6.1).
+// The ped glb holds one skinned mesh (format.md 8.1).
 const cgltf_node* FindSkinnedMesh(const cgltf_data& data, std::string& error) {
     const cgltf_node* found = nullptr;
     for (cgltf_size i = 0; i < data.nodes_count; ++i) {
@@ -94,7 +94,7 @@ void LogStockParents(const Joints& joints, const std::string& modelName) {
     for (size_t bone = 0; bone < kStockBoneCount; ++bone) {
         const int parent = joints.parents[bone];
         if (parent != StockBoneIndex(kStockBones[bone].parentBoneId)) {
-            core::Log("%s: joint %d hangs below bone %d instead of %d (format.md 6.1)",
+            core::Log("%s: joint %d hangs below bone %d instead of %d (format.md 8.1)",
                       modelName.c_str(), kStockBones[bone].boneId,
                       parent < 0 ? -1 : kStockBones[static_cast<size_t>(parent)].boneId,
                       kStockBones[bone].parentBoneId);

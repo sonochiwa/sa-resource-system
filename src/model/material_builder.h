@@ -30,7 +30,7 @@ struct MaterialSpec {
     PbrSpec pbr;
 };
 
-// Maps a glTF material and its extras to a spec (format.md 3.6, 3.7). A null
+// Maps a glTF material and its extras to a spec (format.md 5.6, 5.7). A null
 // material gives the default white material. The texture's filter and
 // addressing belong to the dictionary that owns it.
 MaterialSpec DescribeMaterial(const GltfDocument& document, const cgltf_material* material);

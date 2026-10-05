@@ -24,8 +24,8 @@ std::vector<const TextureImage*> FoundTextures(const TextureDictionary& dictiona
 
 // Writes the dictionary as <outDir>/content/base/<folder>: one PNG per
 // texture named like it, an asset.json of type textureSet with the vanilla
-// dictionary's path and the settings a PNG cannot carry (format.md 10.2),
-// and the DXT rasters seeded into the texture cache (format.md 10.3).
+// dictionary's path and the settings a PNG cannot carry (format.md 13.4),
+// and each DXT raster as a DDS beside its PNG (format.md 13.1).
 // Earlier PNG files of the folder are removed first.
 bool WriteTextureSet(const TextureSetSource& source, const TextureDictionary& dictionary,
                      const std::filesystem::path& outDir, TextureSetConversion& result,

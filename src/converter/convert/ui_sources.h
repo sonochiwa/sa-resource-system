@@ -7,7 +7,7 @@
 #include <vector>
 
 // The model-less texture dictionaries the game loads by path or streams by
-// slot name, and the PNG folder each one becomes (format.md 2.2, 10.2).
+// slot name, and the PNG folder each one becomes (format.md 13.4).
 namespace convert {
 
 struct TextureSetSource {

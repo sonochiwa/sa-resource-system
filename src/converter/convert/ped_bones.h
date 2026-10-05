@@ -15,7 +15,7 @@ struct StockBone {
 
 constexpr size_t kStockBoneCount = 32;
 
-// The stock ped skeleton in male01's HAnim order (format.md 6.1), the order
+// The stock ped skeleton in male01's HAnim order (format.md 8.1), the order
 // the engine binds static animation groups to.
 extern const std::array<StockBone, kStockBoneCount> kStockBones;
 

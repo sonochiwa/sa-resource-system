@@ -7,7 +7,7 @@
 namespace vehicle {
 
 // The paintjob texture of every KHR_materials_variants variant, in variant
-// order (format.md 5.5): the base colour image the variant gives a remap
+// order (format.md 7.5): the base colour image the variant gives a remap
 // material. At most four; nullptr for a variant without one.
 std::vector<const cgltf_image*> PaintjobImages(const model::GltfDocument& document);
 

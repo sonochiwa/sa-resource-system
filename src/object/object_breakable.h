@@ -10,7 +10,7 @@
 namespace object {
 
 // The Breakable plugin stream (geometry plugin 0x253F2FD) of a fragment
-// mesh node (format.md 6.4): its positions in root space, texture
+// mesh node (format.md 9.2): its positions in root space, texture
 // coordinates, vertex colours, triangles with material indices in
 // first-use order, and per material the texture name and the base colour
 // factor as the plugin's colour floats. Mask names are empty. Empty on failure.

@@ -10,7 +10,7 @@
 
 namespace verify {
 
-// Reads a vehicle glb the way the loader does (spec sections 3-8): finds the
+// Reads a vehicle glb the way the loader does (format.md 5 to 7, 13): finds the
 // root by role, regenerates frame names from roles, maps paint and light keys
 // back to the magic colours, and resolves texture names from image names and
 // URIs, with rasters as the loader builds them from the content. Problems are

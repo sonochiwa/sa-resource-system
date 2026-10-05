@@ -30,7 +30,7 @@ struct AtomicSpec {
     // The geometry has a skin: the atomic gets the skin pipeline.
     bool skinned = false;
     // Pipeline Set plugin ID written before the model info sees the atomic;
-    // 0 writes none (format.md 4.4).
+    // 0 writes none (format.md 6.2).
     uint32_t pipeline = 0;
 };
 

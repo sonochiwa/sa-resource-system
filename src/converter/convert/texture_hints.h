@@ -5,7 +5,7 @@
 
 #include <string>
 
-// Texture hints of format.md 10.2, written into material extras per texture
+// Texture hints of format.md 13.2, written into material extras per texture
 // slot because Blender drops extras on images, textures and samplers.
 namespace convert {
 

@@ -24,9 +24,9 @@ size_t BindNamedModels(const registry::Content& content);
 
 // Builds the model when its streaming resource is the cooked record or the
 // glb of a named asset: a ped model info through the ped loader, anything
-// else as a clump (format.md 6.4, named_record.h). A model built from the
+// else as a clump (format.md 9.3, named_record.h). A model built from the
 // glb is cooked for the next start; a glb that fails hands over to the lower
-// layers' copies (format.md 2.3). False for other models, and when no copy
+// layers' copies (format.md 2.2). False for other models, and when no copy
 // builds (logged).
 bool LoadNamedClump(game::RwStream* stream, int32_t modelId);
 

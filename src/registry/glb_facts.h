@@ -7,7 +7,7 @@
 namespace registry {
 
 struct GlbFacts {
-    // KHR_materials_variants entries: the vehicle's paintjobs (format.md 5.5).
+    // KHR_materials_variants entries: the vehicle's paintjobs (format.md 7.5).
     int variants = 0;
 };
 

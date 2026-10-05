@@ -47,7 +47,7 @@ void NoteParents(const SourceModel& model, std::vector<std::string>& notes) {
         if (parentId != stockParent) {
             notes.push_back("bone " + std::to_string(boneId) + " hangs below bone " +
                             std::to_string(parentId) + " instead of " +
-                            std::to_string(stockParent) + " (format.md 6.1)");
+                            std::to_string(stockParent) + " (format.md 8.1)");
         }
     }
 }

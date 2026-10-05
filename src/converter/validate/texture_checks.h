@@ -8,7 +8,7 @@
 
 namespace validate {
 
-// Images and texture references of the glb (format.md 3.8, 10): embedded
+// Images and texture references of the glb (format.md 5.8, 13): embedded
 // images are PNG or JPEG, uris resolve through the layers without leaving
 // the content root, env and specular references name an image or a file,
 // texture names fit 31 characters and texture hints agree per image.

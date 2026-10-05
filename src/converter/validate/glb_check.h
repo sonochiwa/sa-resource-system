@@ -12,7 +12,7 @@
 #include <vector>
 
 // The state every glb check shares: the loaded document, where the glb sits,
-// the model tree of format.md 3.3 and labels that name glTF objects the way
+// the model tree of format.md 5.3 and labels that name glTF objects the way
 // Blender shows them.
 namespace validate {
 

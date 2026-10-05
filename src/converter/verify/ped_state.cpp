@@ -60,7 +60,7 @@ void AddReferenceFrames(const convert::SourceModel& model, PedState& state,
         if (source.name != result.name) {
             explanations.push_back("vanilla frame '" + source.name + "' (bone " +
                                    std::to_string(source.hanim.id) + ") is named '" +
-                                   result.name + "' by the loader (format.md 6.1)");
+                                   result.name + "' by the loader (format.md 8.1)");
         }
         state.model.frames.push_back(result);
     }

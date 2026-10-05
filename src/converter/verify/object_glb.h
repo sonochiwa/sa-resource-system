@@ -10,8 +10,8 @@
 
 namespace verify {
 
-// Reads an object or weapon glb the way the loader does (format.md 3.3, 6.3,
-// 6.4, 7, 8): finds the root by role; for objs and tobj merges the meshes
+// Reads an object or weapon glb the way the loader does (format.md 5.3, 9.1,
+// 9.2, 10, 11): finds the root by role; for objs and tobj merges the meshes
 // without state into the atomic and those with state damaged into the
 // damaged atomic, in root space; for clump models turns every node into a
 // frame named after its role or its node name; reads 2dfx, breakable,

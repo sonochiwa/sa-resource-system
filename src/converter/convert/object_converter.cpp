@@ -267,7 +267,7 @@ bool ConvertObject(ObjectContext& context, const ModelDefinition& definition,
     materials.SetUvAnimations(&source.uvAnimationDictionary);
     const formats::ColModel* collision = ObjectCollision(context, definition, source, result.notes);
     // A skinned clump keeps its frames, HAnim hierarchy and skin as a clump
-    // loaded by name does (format.md 6.5); its collision stays the engine's.
+    // loaded by name does (format.md 9.3); its collision stays the engine's.
     const bool skinned = std::find(context.skinned.begin(), context.skinned.end(), &definition) !=
                          context.skinned.end();
     const bool built =

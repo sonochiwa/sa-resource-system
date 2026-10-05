@@ -33,7 +33,7 @@ struct AssetSource {
 };
 
 // An asset directory and every layer that provides it, highest first. The
-// registry selects the first source that passes validation (format.md 2.3).
+// registry selects the first source that passes validation (format.md 2.2).
 struct AssetEntry {
     std::string path;
     std::vector<AssetSource> sources;

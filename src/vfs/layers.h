@@ -3,7 +3,7 @@
 #include <string>
 #include <vector>
 
-// The layers of the virtual file system (format.md 2.3): content\base, then
+// The layers of the virtual file system (format.md 2.1): content\base, then
 // every mod folder or zip under mods\, lowest priority first.
 namespace vfs {
 

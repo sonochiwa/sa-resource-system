@@ -264,7 +264,7 @@ void MaterialBuilder::WriteTextureHints(JsonWriter& json, const SourceMaterial& 
 }
 
 // Animations in slot order; the six stored key frame values are kept as the
-// uv array (format.md 4.5).
+// uv array (format.md 6.4).
 void MaterialBuilder::WriteUvAnimations(JsonWriter& json, const SourceMaterial& material,
                                         const std::string& where) {
     if (material.uvAnimations.empty()) {
@@ -407,7 +407,7 @@ bool MaterialBuilder::MaterialFor(const SourceMaterial& material, const std::str
         }
     }
     // Lamp lenses carry the lit texture as emissive for editors; the engine
-    // swaps in its own vehiclelightson128 (format.md 5.5).
+    // swaps in its own vehiclelightson128 (format.md 7.5).
     if (semantics.light != nullptr) {
         std::string textureError;
         result.emissiveTexture = textures.TextureFor(kLightsOnTexture, textureError);

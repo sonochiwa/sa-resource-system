@@ -4,7 +4,7 @@
 
 namespace model {
 
-// sRGB byte of a linear colour value (format.md 3.7): clamped, encoded and
+// sRGB byte of a linear colour value (format.md 5.7): clamped, encoded and
 // rounded half away from zero. Exact for every byte stored as float or
 // normalized u16.
 uint8_t ToSrgb8(double linear);

@@ -8,7 +8,7 @@
 namespace anim {
 namespace {
 
-// format.md section 9: CUBICSPLINE is resampled at this rate.
+// format.md 12.2: CUBICSPLINE is resampled at this rate.
 constexpr float kResampleRate = 60.0f;
 
 // Cubic Hermite spline of glTF 2.0 appendix C between keys k and k + 1.

@@ -16,7 +16,7 @@ enum class ModelKind {
     kWeapon,
 };
 
-// A node that becomes an RW frame of a clump model (format.md 3.3).
+// A node that becomes an RW frame of a clump model (format.md 5.3).
 struct FrameNode {
     const cgltf_node* node;
     std::string name;

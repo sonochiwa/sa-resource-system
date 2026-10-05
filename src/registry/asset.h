@@ -40,7 +40,7 @@ constexpr size_t kMaxWorldObjectName = 21;
 
 // A lower layer's copy of an asset whose manifest reads: the model falls
 // back to its glb when the selected copy's glb cannot be built (format.md
-// 2.3).
+// 2.2).
 struct LowerSource {
     uint32_t layer = 0;
     std::string layerName;

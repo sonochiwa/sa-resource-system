@@ -9,7 +9,7 @@
 namespace convert {
 
 // asset.json of a ped with a peds.ide line: the line's columns as named
-// fields (format.md 14.1), and the settings of the loose textures. Fails on a
+// fields (format.md 4.2), and the settings of the loose textures. Fails on a
 // value the schema has no name for.
 bool BuildPedManifest(const PedDefinition& definition,
                       const std::vector<const TextureImage*>& looseTextures, std::string& manifest,

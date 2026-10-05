@@ -15,7 +15,7 @@
 
 // A ped as the loader builds it, described the same way for the vanilla DFF
 // and for a glb read back: the clump root and joint frames (the loader's
-// joint names, format.md 6.1), the HAnim nodes in the order the engine walks
+// joint names, format.md 8.1), the HAnim nodes in the order the engine walks
 // them, the skinned geometry with its bone indices in stock order, the whole
 // texture dictionary, and the skin's inverse bind matrices.
 namespace verify {

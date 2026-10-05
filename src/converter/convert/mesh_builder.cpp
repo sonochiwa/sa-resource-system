@@ -11,7 +11,7 @@ namespace convert {
 
 namespace {
 
-// Vertex colours as normalized u16: RGB linear (format.md 3.7), alpha b x 257.
+// Vertex colours as normalized u16: RGB linear (format.md 5.7), alpha b x 257.
 std::vector<uint16_t> ColourShorts(const std::vector<formats::Rgba>& colours) {
     constexpr uint16_t kAlphaScale = 257;
     std::vector<uint16_t> values;

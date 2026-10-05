@@ -13,7 +13,7 @@ namespace tests {
 namespace {
 
 // cgltf keeps a mesh's extras only as offsets; the loader must still see
-// them (format.md 4.4).
+// them (format.md 6.2).
 const char kMeshExtrasGlb[] =
     R"({"asset":{"version":"2.0"},"meshes":[)"
     R"({"name":"plain","primitives":[]},)"

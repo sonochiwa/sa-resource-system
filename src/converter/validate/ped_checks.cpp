@@ -48,7 +48,7 @@ void CheckJoints(const GlbCheck& glb) {
         if (!bone) {
             glb.Out().Error(glb.Node(node), "boneId " + std::to_string(id) +
                                                 " is not a bone of the ped skeleton",
-                            "use the 32 bone IDs of the stock skeleton (format.md 6.1)");
+                            "use the 32 bone IDs of the stock skeleton (format.md 8.1)");
             continue;
         }
         const auto [found, inserted] = joints.emplace(id, node);

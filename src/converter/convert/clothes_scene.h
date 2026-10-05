@@ -7,7 +7,7 @@
 #include <string>
 #include <vector>
 
-// The glTF form of a clothes item (format.md 6.2).
+// The glTF form of a clothes item (format.md 8.2).
 namespace convert {
 // Adds the item to the document: a root, the joints of the normal clump, one
 // skin and three skinned mesh nodes marked bodyShape. All three meshes hold

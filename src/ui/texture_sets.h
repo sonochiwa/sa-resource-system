@@ -8,10 +8,10 @@
 #include <vector>
 
 // The PNG folders that replace the model-less texture dictionaries
-// (format.md 2.2, 10.2): ui\... and textures\<name>\ directories of every
+// (format.md 13.4): ui\... and textures\<name>\ directories of every
 // content layer whose asset.json has type textureSet. A higher layer's
 // folder replaces the whole folder of a lower one; a folder whose manifest
-// is unusable falls back to the next lower layer (format.md 2.3). The
+// is unusable falls back to the next lower layer (format.md 2.2). The
 // manifest's legacyTxd names the vanilla dictionary the folder stands for.
 namespace ui {
 

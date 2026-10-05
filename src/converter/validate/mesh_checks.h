@@ -4,7 +4,7 @@
 
 namespace validate {
 
-// Vertex data rules of format.md 3.5 for every mesh of the model: primitive
+// Vertex data rules of format.md 5.5 for every mesh of the model: primitive
 // modes, POSITION, colour storage, extra UV sets, skin influences, morph
 // targets and the per-geometry vertex limit.
 void CheckMeshes(const GlbCheck& glb);

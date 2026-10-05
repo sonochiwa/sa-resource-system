@@ -20,7 +20,7 @@ struct TreeNode {
     NodeKind kind;
     // Tree index of the nearest role node at or above this one, -1 for none.
     int owner;
-    // State and lod after inheritance (format.md 3.3).
+    // State and lod after inheritance (format.md 5.3).
     std::string state;
     std::string lod;
     // Relative to the root, GTA axes.
@@ -36,7 +36,7 @@ struct DataNode {
 struct VehicleTree {
     // Parents come before their children; nodes[0] is the root.
     std::vector<TreeNode> nodes;
-    // Pivot of every part key (format.md 5.1), as a tree index.
+    // Pivot of every part key (format.md 7.1), as a tree index.
     std::map<std::string, int> pivots;
     std::vector<DataNode> lights;
 };

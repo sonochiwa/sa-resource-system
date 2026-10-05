@@ -13,7 +13,7 @@ struct WeaponRole {
     const char* frame;
 };
 
-// Frames the engine finds by name on weapon clumps (format.md 6.3).
+// Frames the engine finds by name on weapon clumps (format.md 9.1).
 constexpr WeaponRole kWeaponRoles[] = {
     {"muzzleFlash", "", "gunflash"},
     {"spinningBarrel", "", "minigun2"},

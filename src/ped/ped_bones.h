@@ -4,7 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 
-// The stock ped skeleton (format.md 6.1).
+// The stock ped skeleton (format.md 8.1).
 namespace ped {
 
 struct StockBone {

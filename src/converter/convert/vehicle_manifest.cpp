@@ -46,7 +46,7 @@ bool WriteVehicleClass(JsonWriter& json, const std::string& ideClass, std::strin
     return false;
 }
 
-// The vehicles.ide flag column as the raw integer (format.md 14.1).
+// The vehicles.ide flag column as the raw integer (format.md 4.2).
 void WriteFlags(JsonWriter& json, uint32_t flags) {
     json.UIntField("legacyFlags", flags);
 }

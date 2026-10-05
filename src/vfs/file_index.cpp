@@ -203,7 +203,7 @@ void FileIndex::AddAssetSource(const DirectoryListings& listings, uint32_t layer
 }
 
 // No partial merge: a loose file at a path inside any layer's asset directory
-// is not visible (format.md 2.3).
+// is not visible (format.md 2.2).
 void FileIndex::HideFilesInsideAssets(std::vector<std::string>& notes) {
     for (auto it = loose_.begin(); it != loose_.end();) {
         if (AssetContaining(it->first)) {

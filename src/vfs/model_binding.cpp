@@ -132,7 +132,7 @@ std::map<int32_t, std::vector<DictionaryUser>> ServedUsers(const registry::Conte
 
 // A model whose model or dictionary failed to build from its current copy in
 // an earlier start begins at the next copy, down to the lowest (format.md
-// 2.3), so its resources bind and cook that copy. A shared dictionary has no
+// 2.2), so its resources bind and cook that copy. A shared dictionary has no
 // copies of its own.
 void SkipFailedCopies(const registry::Content& content, const registry::Asset& asset,
                       int32_t modelId) {

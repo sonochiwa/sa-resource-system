@@ -59,7 +59,7 @@ bool IsUriReference(const std::string& reference) {
 }
 
 // A uri resolves against the glb's logical directory through every layer
-// (format.md 10.1); without a logical path, against the glb's folder.
+// (format.md 13.1); without a logical path, against the glb's folder.
 UriState ResolveUri(const GlbCheck& glb, const std::string& uri, std::wstring& physical) {
     if (uri.compare(0, 5, "data:") == 0) {
         return UriState::kDataUri;
@@ -286,7 +286,7 @@ void CheckTextures(const GlbCheck& glb) {
     CheckNames(glb);
     const std::vector<bool> carried = CheckImageDds(glb, images);
     // The first material's hint of each image decides; later explicit
-    // values that differ are ignored (format.md 10.2).
+    // values that differ are ignored (format.md 13.2).
     std::map<int, std::pair<std::string, const cgltf_material*>> chosen;
     for (cgltf_size i = 0; i < data.materials_count; ++i) {
         const cgltf_material& material = data.materials[i];

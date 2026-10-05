@@ -11,7 +11,7 @@
 #include <string>
 #include <vector>
 
-// A clothing glb (format.md 6.2) laid out as the three clumps of a player.img
+// A clothing glb (format.md 8.2) laid out as the three clumps of a player.img
 // DFF: one skeleton, and per body shape a skinned mesh in vanilla vertex
 // order, which the clothes builder blends vertex by vertex.
 namespace clothes {
@@ -69,7 +69,7 @@ bool PlanSkeleton(const model::GltfDocument& document, const cgltf_skin& skin,
 bool ReadShapeMesh(const model::GltfDocument& document, const cgltf_node& node,
                    const ClothesSkeleton& skeleton, model::MeshData& mesh, std::string& error);
 
-// Checks the item (format.md 6.2 loader checks) and plans its skeleton and
+// Checks the item (format.md 8.2 loader checks) and plans its skeleton and
 // meshes. warnings collects what the loader repaired.
 bool PlanClothes(const model::GltfDocument& document, ClothesPlan& plan,
                  std::vector<std::string>& warnings, std::string& error);

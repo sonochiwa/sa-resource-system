@@ -162,7 +162,7 @@ size_t ForeignEntries(uint8_t* directory) {
 }
 
 // The copies of a named asset, the selected layer's first, then the lower
-// layers' (format.md 2.3): a glb that cannot be built hands over to the next.
+// layers' (format.md 2.2): a glb that cannot be built hands over to the next.
 struct Copy {
     std::wstring glbPath;
     std::wstring directory;

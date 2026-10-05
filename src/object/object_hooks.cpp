@@ -22,7 +22,7 @@ using LoadAtomicFileFn = bool(__cdecl*)(game::RwStream*, uint32_t);
 LoadAtomicFileFn g_loadAtomicFile = nullptr;
 
 // A glb that cannot be built falls back to the lower layers' copies
-// (format.md 2.3); a model no copy builds is not loaded and not requested
+// (format.md 2.2); a model no copy builds is not loaded and not requested
 // again. The copy that failed is marked, so later starts begin at the next
 // one, and the model cooks to the next copy's name.
 bool __cdecl LoadAtomicFileHook(game::RwStream* stream, uint32_t modelId) {

@@ -4,7 +4,7 @@
 #include <string>
 #include <vector>
 
-// maps/streaming.json (format.md 2.5): the order in which the game's IMG
+// maps/streaming.json (format.md 14): the order in which the game's IMG
 // directories registered the streamed files, the texture dictionaries and
 // the animation blocks. Saves store resource flags and IPL slots by index,
 // and scripts refer to streamed scripts by index, so a game without the

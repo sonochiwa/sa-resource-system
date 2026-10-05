@@ -8,7 +8,7 @@
 
 namespace validate {
 
-// The cutscene data folders of the target layers (format.md 2.2:
+// The cutscene data folders of the target layers (format.md 3:
 // cutscene/<name>/<name>.cut and .dat, the animations in the library
 // anims/<name>): file names the cutscene manager can find, a definition the
 // game's parser reads, and the files a playable cutscene needs. Returns the

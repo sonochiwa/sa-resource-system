@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <string>
 
-// sRGB transfer functions of format.md 3.7. Vanilla colour bytes are sRGB;
+// sRGB transfer functions of format.md 5.7. Vanilla colour bytes are sRGB;
 // glTF colours are linear.
 namespace convert {
 

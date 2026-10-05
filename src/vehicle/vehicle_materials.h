@@ -12,7 +12,7 @@
 namespace vehicle {
 
 // Realises the vehicle material keys the way the stock vehicle code
-// recognises them (format.md 5.5): magic colours for paint and lamps, the
+// recognises them (format.md 7.5): magic colours for paint and lamps, the
 // shared vehiclelights128, carplate, carpback and vehiclegrunge256 textures,
 // the remap prefix of paintjob placeholders and env texture names that match
 // the env map mode. SetClump and SetEditableMaterials then do the rest.

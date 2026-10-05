@@ -7,7 +7,7 @@
 #include <vector>
 
 // mods\ids.json: the model IDs given to asset paths that no vanilla IDE line
-// pinned (format.md 2.4). The file is not cache; saves, IPL files and
+// pinned (format.md 2.3). The file is not cache; saves, IPL files and
 // scripts refer to these IDs.
 namespace registry {
 

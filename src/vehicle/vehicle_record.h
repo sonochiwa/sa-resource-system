@@ -20,7 +20,7 @@ struct VehicleRecord {
     uint32_t paintjobs = 0;
 };
 
-// Lays out the frames, meshes, materials, 2dfx and collision (format.md 5).
+// Lays out the frames, meshes, materials, 2dfx and collision (format.md 7).
 bool PlanVehicleRecord(const model::GltfDocument& document, VehicleClass vehicleClass,
                        const std::string& modelName, VehicleRecord& record, std::string& error);
 

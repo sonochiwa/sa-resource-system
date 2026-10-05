@@ -30,7 +30,7 @@ public:
     ~GltfDocument();
 
     // Reads, parses and validates the glb. Rejects files that require an
-    // extension outside format.md section 3.1.
+    // extension outside format.md 5.1.
     // A glb already in memory (the streamed copy of the file at path) is
     // parsed instead of reading the file.
     bool Load(const std::wstring& path, std::string& error, const GlbView& inMemory = {});
@@ -75,7 +75,7 @@ private:
 // (format.md 13.1).
 std::vector<int> DdsImages(const cgltf_data& data);
 
-// An extension format.md 3.1 allows in extensionsUsed and extensionsRequired;
+// An extension format.md 5.1 allows in extensionsUsed and extensionsRequired;
 // the loader rejects a file that requires any other.
 bool IsSupportedExtension(const char* name);
 

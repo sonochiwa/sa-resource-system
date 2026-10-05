@@ -137,7 +137,7 @@ bool FailCopy(int32_t streamingId) {
 }
 
 // A dictionary built from content: the selected layer's glb, then the lower
-// layers' copies of the owning asset (format.md 2.3), each cooked under its
+// layers' copies of the owning asset (format.md 2.2), each cooked under its
 // own name.
 bool InstallFromContent(int32_t index, game::RwStream* stream, LoadTxdFn load) {
     if (InstallDictionary(index, stream, load)) {
@@ -238,7 +238,7 @@ bool LoadServedClump(game::RwStream* stream, int32_t id) {
 }
 
 // A glb that cannot be built falls back to the lower layers' copies, read
-// from their files and each cooked under its own name (format.md 2.3); a
+// from their files and each cooked under its own name (format.md 2.2); a
 // model no copy builds is not loaded and not requested again.
 bool __cdecl LoadClumpFileHook(game::RwStream* stream, uint32_t modelId) {
     StartCooking();

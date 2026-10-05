@@ -79,7 +79,7 @@ void PadTo(std::vector<T>& values, size_t count, const T& fill) {
     }
 }
 
-// Linear RGB becomes sRGB bytes, alpha round(a x 255) (format.md 3.7).
+// Linear RGB becomes sRGB bytes, alpha round(a x 255) (format.md 5.7).
 void AppendColors(const cgltf_accessor* accessor, size_t base, std::vector<Color>& out) {
     PadTo(out, base, kWhite);
     for (cgltf_size i = 0; i < accessor->count; ++i) {

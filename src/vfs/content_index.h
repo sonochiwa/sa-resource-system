@@ -37,7 +37,7 @@ const PedAsset* FindPed(int32_t legacyId);
 const std::vector<PedAsset>& Peds();
 
 // A served model whose glb cannot be built moves to the next lower layer's
-// copy of its asset (format.md 2.3); the loaders and dictionary builders
+// copy of its asset (format.md 2.2); the loaders and dictionary builders
 // then read that copy's glb. Logs the layer; false when no lower copy is
 // left, and the model is then not loaded.
 bool UseLowerLayer(int32_t modelId);

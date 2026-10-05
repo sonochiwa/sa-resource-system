@@ -18,7 +18,7 @@ struct PedSource {
     PedDefinition definition;
 };
 
-// The peds the converter writes (format.md 2.2): every peds.ide line whose
+// The peds the converter writes (format.md 8.1, 9.3): every peds.ide line whose
 // DFF is in models\gta3.img, in file order, then every DFF there that no IDE
 // names and that holds a skinned clump with the stock ped hierarchy (the
 // special characters scripts load by name). IDE lines without a DFF (the

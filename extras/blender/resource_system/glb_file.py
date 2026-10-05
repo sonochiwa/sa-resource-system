@@ -87,7 +87,7 @@ def view_bytes(document, binary, index):
 
 def base_samplers(document):
     """The sampler of the first material that uses each image as base colour
-    (format.md 3.8), as [magFilter, minFilter, wrapS, wrapT]."""
+    (format.md 5.8), as [magFilter, minFilter, wrapS, wrapT]."""
     found = {}
     textures = document.get("textures", [])
     samplers = document.get("samplers", [])

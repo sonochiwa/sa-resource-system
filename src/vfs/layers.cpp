@@ -45,7 +45,7 @@ std::vector<ModSource> FindMods(const std::wstring& modsDirectory) {
 }  // namespace
 
 // A zip whose root holds exactly one directory and no files uses that
-// directory as the mod root (format.md 2.3).
+// directory as the mod root (format.md 2.1).
 std::wstring ZipModRoot(const std::wstring& directory) {
     const std::vector<std::wstring> directories = core::ListSubdirectories(directory);
     const std::vector<std::wstring> files = core::ListFiles(directory, L"*");
