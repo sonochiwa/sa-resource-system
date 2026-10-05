@@ -58,7 +58,8 @@ uses:
 The model file is `<model name>.glb` next to `asset.json`, or the file
 `asset.json` names in `model`. PNG files next to the glb are extra textures
 of the model's dictionary (icons, textures no material uses); their
-settings go in `asset.json` `textures`.
+settings go in `asset.json` `textures`, whose order is the order they join
+the dictionary in.
 
 ## Mods, zips and load order
 

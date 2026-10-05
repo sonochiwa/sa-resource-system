@@ -280,10 +280,17 @@ void ReadLooseTextures(const std::filesystem::path& directory,
     }
     const JsonValue* settings = manifest.Find("textures");
     std::error_code code;
+    std::vector<std::wstring> pngs;
     for (const auto& entry : std::filesystem::directory_iterator(directory, code)) {
-        if (ToLowerAscii(PathToUtf8(entry.path().extension())) != ".png") {
-            continue;
+        if (ToLowerAscii(PathToUtf8(entry.path().extension())) == ".png") {
+            pngs.push_back(entry.path().filename().wstring());
         }
+    }
+    // The loader's order (format.md 13.3).
+    const std::vector<std::string> listed =
+        settings != nullptr ? settings->memberNames : std::vector<std::string>();
+    for (const std::wstring& file : texture::LoosePngOrder(pngs, listed)) {
+        const std::filesystem::directory_entry entry(directory / file, code);
         TextureState texture;
         texture.name = PathToUtf8(entry.path().stem());
         texture.own = true;

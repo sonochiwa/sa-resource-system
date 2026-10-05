@@ -45,6 +45,8 @@
   keeps faces that share another face's vertices. Run `convert` again.
 - Changed two UV animations in one material slot into a validation error.
 - Changed ped joints to keep the glb's child order, as the game's files do.
+- Changed loose PNG files to join the dictionary in the order `asset.json`
+  `textures` lists them, the order of the game's files.
 - Fixed vanilla textures being compressed again after `cache` was deleted:
   the converted content keeps them as DDS beside each PNG, and an edited PNG
   still wins. Run `convert` again to update `content\base`.

@@ -218,20 +218,27 @@ public:
         }
     }
 
-    // Loose PNG files take their settings from the asset's manifest.
+    // Loose PNG files take their settings and their order from the asset's
+    // manifest.
     void AddLoosePngs() {
         const std::wstring& directory = source_->glbDirectory;
-        const std::vector<std::wstring> names = core::ListFiles(directory, L"*.png");
+        const std::vector<std::wstring> files = core::ListFiles(directory, L"*.png");
         core::JsonValue manifest;
         std::vector<uint8_t> text;
         std::string error;
-        if (!names.empty() && core::ReadWholeFile(directory + L"\\asset.json", text) &&
+        if (!files.empty() && core::ReadWholeFile(directory + L"\\asset.json", text) &&
             !core::ParseJson(reinterpret_cast<const char*>(text.data()), text.size(), manifest,
                              error)) {
             core::Log("asset.json: %s", error.c_str());
         }
         const core::JsonValue* settings = manifest.Find("textures");
-        for (const std::wstring& name : names) {
+        std::vector<std::string> listed;
+        if (settings) {
+            for (const auto& member : settings->Members()) {
+                listed.push_back(member.first);
+            }
+        }
+        for (const std::wstring& name : LoosePngOrder(files, listed)) {
             const std::wstring stem = name.substr(0, name.size() - 4);
             const std::string textureName = core::Narrow(stem);
             ImageFile file;

@@ -8,6 +8,7 @@
 #include "texture/cache_key.h"
 #include "texture/dds_file.h"
 #include "texture/image_uses.h"
+#include "texture/texture_settings.h"
 #include "ui/texture_sets.h"
 
 #include <cstdio>
@@ -168,6 +169,20 @@ void TestFilterModes() {
     Check(roundTrip, "every RW filter mode reads back from its glTF minFilter");
 }
 
+// format.md 13.3: the manifest's textures order first, then the file names.
+void TestLooseOrder() {
+    const std::vector<std::wstring> files = {L"Head8bit.png", L"b.png", L"torso8bit.png",
+                                             L"a.png"};
+    const std::vector<std::wstring> ordered =
+        texture::LoosePngOrder(files, {"torso8bit", "head8bit", "absent"});
+    Check(ordered == std::vector<std::wstring>{L"torso8bit.png", L"Head8bit.png", L"a.png",
+                                               L"b.png"},
+          "loose PNG files follow the manifest's textures, then their file names");
+    Check(texture::LoosePngOrder(files, {}) ==
+              std::vector<std::wstring>{L"a.png", L"b.png", L"Head8bit.png", L"torso8bit.png"},
+          "without textures the loose PNG files follow their file names");
+}
+
 void TestTextureSetDds() {
     const std::wstring directory = TemporaryDirectory(L"texture_set_dds");
     WriteFile(directory + L"\\asset.json",
@@ -231,6 +246,7 @@ void RunTextureTests() {
     TestGlbLinks();
     TestTextureArray();
     TestFilterModes();
+    TestLooseOrder();
     TestTextureSetDds();
 }
 

@@ -1399,7 +1399,12 @@ texture:
 
 PNG files directly in an asset folder join the model's texture dictionary
 under their file names, each with its DDS when a `<name>.dds` is next to it
-(13.1). Their settings are `asset.json` `textures.<name>`:
+(13.1), after the glb's images: first the ones `asset.json` `textures` names,
+in its order, then the others by file name. The order matters where the
+game takes a dictionary's first texture, as the hand objects of gang signs
+do with a ped dictionary that holds no texture named after the ped (the
+`CHandObject` constructor's `GetFirstTexture` call, 0x59EF7A); the converter
+lists the textures in the vanilla dictionary order. Their settings are `asset.json` `textures.<name>`:
 
 | Key | Values | Default |
 | --- | --- | --- |
