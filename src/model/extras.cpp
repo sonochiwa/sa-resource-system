@@ -202,6 +202,11 @@ MeshExtras ParseMeshExtras(const char* json) {
                 extras.materialSlots.push_back(static_cast<int>(slot.AsNumber(-1.0)));
             }
         }
+        if (const core::JsonValue* joints = gtasa->Find("usedJoints")) {
+            for (const core::JsonValue& joint : joints->Items()) {
+                extras.usedJoints.push_back(static_cast<int>(joint.AsNumber(-1.0)));
+            }
+        }
     }
     return extras;
 }

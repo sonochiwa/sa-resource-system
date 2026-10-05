@@ -43,12 +43,14 @@ bool CheckHAnimHeader(const HAnimHeader& header, std::string& error);
 std::vector<uint8_t> HAnimStream(int32_t boneId, const std::vector<HAnimNode>& nodes,
                                  const HAnimHeader& header);
 
-// Skin PLG of a geometry: the bones in hierarchy order, the used bones and the
-// most influences per vertex as the vanilla files store them (every bone and
-// count with a non-zero weight), the vertices' bone indices through
-// boneOfJoint and weights, and the inverse bind matrices with their words;
-// no split data. A flag word may hold only the bits RW defines
-// (rwMATRIXTYPEMASK and rwMATRIXINTERNALIDENTITY).
+// Skin PLG of a geometry: the bones in hierarchy order, the used bones (the
+// mesh's usedJoints through boneOfJoint, else every bone with a non-zero
+// weight in ascending order) and the most influences per vertex with a
+// non-zero weight, the vertices' bone indices through boneOfJoint and
+// weights, and the inverse bind matrices with their words; no split data. A
+// flag word may hold only the bits RW defines (rwMATRIXTYPEMASK and
+// rwMATRIXINTERNALIDENTITY); usedJoints must name each joint at most once and
+// every bone with a non-zero weight.
 bool SkinStream(const model::MeshData& mesh, const std::vector<uint8_t>& boneOfJoint,
                 const std::array<model::Mat4, kStockBoneCount>& inverseBinds,
                 const std::array<MatrixWords, kStockBoneCount>& words,

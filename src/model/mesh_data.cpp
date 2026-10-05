@@ -309,6 +309,9 @@ bool AppendMesh(const GltfDocument& document, const cgltf_mesh* mesh, const Mat4
     const MeshExtras& extras = document.Mesh(mesh);
     out.normalsWanted = out.normalsWanted && extras.normals;
     out.lit = out.lit && extras.lit;
+    if (out.usedJoints.empty()) {
+        out.usedJoints = extras.usedJoints;
+    }
     const bool mirrored = Determinant3(bake) < 0.0f;
     if (!extras.materialSlots.empty() &&
         !IsSlotPermutation(extras.materialSlots, mesh->primitives_count)) {

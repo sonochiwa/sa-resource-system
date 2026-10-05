@@ -471,6 +471,7 @@ keys are ignored with a warning. Keys starting with `gltf2_` are Blender's.
 | `lit` | true | false: dynamic lights do not light the geometry. |
 | `pipeline` | `default` | `building`, `buildingDayNight` or `vehicle` render pipeline; `default` lets the game decide as for a model without pipeline data (vehicles: vehicle pipeline; other models: the plain pipeline, lit like dynamic objects). Peds and clothes ignore it. |
 | `materialSlots` | primitive order | The material list position of each primitive's material, one entry per primitive, each position once (5.5); anything else rejects the mesh. |
+| `usedJoints` | every weighted joint, ascending | Skinned meshes: the skin's used-bone list as indices into the skin's joints (6.3). |
 
 ### 6.3 Joints
 
@@ -505,6 +506,12 @@ The loader rejects values the engine cannot run, and validate reports them:
 - glTF allows one non-zero weight per joint and vertex, so a vertex that
   lists one bone twice in a DFF is stored with the sum of the two weights,
   which the engine skins with in the same way (converter note).
+- The skin's used-bone list holds every joint with a non-zero weight, in
+  ascending order, unless the mesh sets `usedJoints`: then the list is those
+  joints in that order, each at most once, every joint with a non-zero
+  weight among them (anything else rejects the mesh). The converter writes
+  it when the DFF lists the bones in another order or lists a bone without
+  weight, as four vanilla objects and one ped do.
 - Clothing items keep neither the words nor the header: the clothes builder
   skins with the player's matrices (`CClothesBuilder::CreateSkinnedClump`,
   0x5A69D0), and the converter notes words it drops.

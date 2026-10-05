@@ -8,6 +8,8 @@
   their map placements.
 - Added validation warnings for scale that a vehicle part, upgrade mount,
   joint or animated object frame cannot keep, saying where it goes.
+- Added `usedJoints` to skinned meshes: the skin's used-bone list as the
+  game's files store it; run `convert` again to update `content\base`.
 - Changed vehicle upgrade parts into `upgrade` assets that replace
   `carmods.dat`; run `convert` again to update `content\base`.
 - Changed animation libraries with scale keys other than 1 to be rejected;

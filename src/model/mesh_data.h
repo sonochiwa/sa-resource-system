@@ -56,6 +56,8 @@ struct MeshData {
     // JOINTS_0 (indices into the skin's joints) and WEIGHTS_0, as stored.
     std::vector<std::array<uint8_t, 4>> joints;
     std::vector<std::array<float, 4>> weights;
+    // The mesh's usedJoints (format.md 6.3), from the first mesh that sets it.
+    std::vector<int> usedJoints;
     // Every triangle of the parts in order, strip joints (degenerate strip
     // triangles) left out: the geometry's triangle list.
     std::vector<Triangle> triangles;

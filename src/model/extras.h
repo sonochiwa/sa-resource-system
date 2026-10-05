@@ -48,6 +48,9 @@ struct MeshExtras {
     // The material list position of each primitive's material (format.md
     // 6.2); empty for the primitive order.
     std::vector<int> materialSlots;
+    // The skin's used-bone list as indices into the node's skin joints, in
+    // stored order (format.md 6.3); empty for the default list.
+    std::vector<int> usedJoints;
 };
 
 // True when the slots give each of `primitives` primitives its own position.

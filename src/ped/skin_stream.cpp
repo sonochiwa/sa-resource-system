@@ -40,6 +40,33 @@ void AppendMatrix(std::vector<uint8_t>& stream, const model::Mat4& matrix,
     }
 }
 
+// The used-bone list usedJoints gives (format.md 6.3): each joint of the skin
+// at most once and every bone with a non-zero weight, as RenderWare's own
+// lists hold them.
+bool ListedUsedBones(const std::vector<int>& usedJoints, const std::vector<uint8_t>& boneOfJoint,
+                     const std::set<uint8_t>& weighted, std::vector<uint8_t>& list,
+                     std::string& error) {
+    std::set<uint8_t> listed;
+    list.clear();
+    for (const int joint : usedJoints) {
+        if (joint < 0 || static_cast<size_t>(joint) >= boneOfJoint.size() ||
+            !listed.insert(boneOfJoint[static_cast<size_t>(joint)]).second) {
+            error = "usedJoints names joint " + std::to_string(joint) +
+                    " outside the skin or twice";
+            return false;
+        }
+        list.push_back(boneOfJoint[static_cast<size_t>(joint)]);
+    }
+    for (const uint8_t bone : weighted) {
+        if (listed.count(bone) == 0) {
+            error = "usedJoints leaves out bone " + std::to_string(bone) +
+                    ", which has a non-zero weight";
+            return false;
+        }
+    }
+    return true;
+}
+
 }  // namespace
 
 bool CheckHAnimHeader(const HAnimHeader& header, std::string& error) {
@@ -128,12 +155,17 @@ bool SkinStream(const model::MeshData& mesh, const std::vector<uint8_t>& boneOfJ
         }
         maxWeights = std::max(maxWeights, influences);
     }
+    std::vector<uint8_t> usedList(used.begin(), used.end());
+    if (!mesh.usedJoints.empty() &&
+        !ListedUsedBones(mesh.usedJoints, boneOfJoint, used, usedList, error)) {
+        return false;
+    }
     stream.clear();
     Append(stream, static_cast<uint8_t>(inverseBinds.size()));
-    Append(stream, static_cast<uint8_t>(used.size()));
+    Append(stream, static_cast<uint8_t>(usedList.size()));
     Append(stream, static_cast<uint8_t>(maxWeights));
     Append(stream, uint8_t{0});
-    stream.insert(stream.end(), used.begin(), used.end());
+    stream.insert(stream.end(), usedList.begin(), usedList.end());
     stream.insert(stream.end(), indices.begin(), indices.end());
     for (const std::array<float, 4>& weights : mesh.weights) {
         for (float weight : weights) {

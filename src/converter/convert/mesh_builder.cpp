@@ -92,6 +92,26 @@ std::vector<gltf::Attribute> BuildAttributes(gltf::Document& document,
     return attributes;
 }
 
+// The used-bone list the loader derives without usedJoints (format.md 6.3):
+// every bone with a non-zero weight, in ascending order.
+std::vector<uint8_t> DerivedUsedBones(const formats::Skin& skin) {
+    std::vector<bool> weighted(256, false);
+    for (size_t v = 0; v < skin.indices.size(); ++v) {
+        for (size_t i = 0; i < 4; ++i) {
+            if (skin.weights[v][i] != 0.0f) {
+                weighted[skin.indices[v][i]] = true;
+            }
+        }
+    }
+    std::vector<uint8_t> bones;
+    for (size_t bone = 0; bone < weighted.size(); ++bone) {
+        if (weighted[bone]) {
+            bones.push_back(static_cast<uint8_t>(bone));
+        }
+    }
+    return bones;
+}
+
 std::string MeshExtras(const SourceGeometry& geometry, const SourceAtomic& atomic,
                        const std::vector<int>& slots, std::vector<std::string>& notes,
                        const std::string& name) {
@@ -117,6 +137,15 @@ std::string MeshExtras(const SourceGeometry& geometry, const SourceAtomic& atomi
         json.BeginArrayField("materialSlots");
         for (const int slot : slots) {
             json.Int(slot);
+        }
+        json.EndArray();
+    }
+    // The skin's joints are the HAnim nodes in order, so a bone index is a
+    // joint index.
+    if (geometry.hasSkin && geometry.skin.usedBones != DerivedUsedBones(geometry.skin)) {
+        json.BeginArrayField("usedJoints");
+        for (const uint8_t bone : geometry.skin.usedBones) {
+            json.Int(bone);
         }
         json.EndArray();
     }

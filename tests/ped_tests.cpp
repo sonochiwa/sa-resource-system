@@ -167,6 +167,41 @@ void TestEngineValues() {
           "a flag word with a bit RW does not define is refused");
 }
 
+// format.md 6.3: usedJoints gives the stored used-bone list through the
+// joint mapping; without it the list is every weighted bone in order.
+void TestUsedJoints() {
+    model::MeshData mesh;
+    mesh.positions = {{0, 0, 0}, {1, 0, 0}};
+    mesh.joints = {{0, 1, 0, 0}, {2, 0, 0, 0}};
+    mesh.weights = {{0.5f, 0.5f, 0, 0}, {1, 0, 0, 0}};
+    const std::vector<model::Mat4> matrices(3, model::Identity());
+    // Joint j is bone 2 - j.
+    const std::vector<uint8_t> boneOfJoint = {2, 1, 0};
+    std::vector<uint8_t> skin;
+    std::string error;
+    Check(ped::SkinStream(mesh, boneOfJoint, matrices, {}, skin, error) && skin[1] == 3 &&
+              skin[4] == 0 && skin[5] == 1 && skin[6] == 2,
+          "without usedJoints the weighted bones are listed in ascending order: " + error);
+    mesh.usedJoints = {0, 2, 1};
+    Check(ped::SkinStream(mesh, boneOfJoint, matrices, {}, skin, error) && skin[1] == 3 &&
+              skin[4] == 2 && skin[5] == 0 && skin[6] == 1,
+          "usedJoints gives the list in its order, through the joint mapping: " + error);
+    mesh.weights = {{1, 0, 0, 0}, {1, 0, 0, 0}};
+    mesh.usedJoints = {1, 0, 2};
+    Check(ped::SkinStream(mesh, boneOfJoint, matrices, {}, skin, error) && skin[1] == 3 &&
+              skin[4] == 1 && skin[2] == 1,
+          "usedJoints may list a joint without weights: " + error);
+    mesh.usedJoints = {0};
+    Check(!ped::SkinStream(mesh, boneOfJoint, matrices, {}, skin, error),
+          "usedJoints that leaves out a weighted joint is refused");
+    mesh.usedJoints = {0, 2, 2};
+    Check(!ped::SkinStream(mesh, boneOfJoint, matrices, {}, skin, error),
+          "usedJoints that names a joint twice is refused");
+    mesh.usedJoints = {0, 2, 3};
+    Check(!ped::SkinStream(mesh, boneOfJoint, matrices, {}, skin, error),
+          "usedJoints that names a joint outside the skin is refused");
+}
+
 }  // namespace
 
 void RunPedTests() {
@@ -175,6 +210,7 @@ void RunPedTests() {
     TestTwoTopJoints();
     TestStoredWords();
     TestEngineValues();
+    TestUsedJoints();
 }
 
 }  // namespace tests
