@@ -3,7 +3,7 @@
 #include "converter/convert/handling_definition.h"
 #include "converter/convert/texture_library.h"
 #include "converter/convert/vehicle_definition.h"
-#include "converter/convert/vehicle_roles.h"
+#include "vehicle/vehicle_classes.h"
 
 #include <string>
 #include <vector>
@@ -16,7 +16,7 @@ namespace convert {
 // name; notes list data dropped because no reader exists. looseTextures get
 // their settings in "textures".
 bool BuildVehicleManifest(const VehicleDefinition& vehicle, const HandlingDefinition& handling,
-                          VehicleClass vehicleClass,
+                          vehicle::VehicleClass vehicleClass,
                           const std::vector<const TextureImage*>& looseTextures, std::string& json,
                           std::vector<std::string>& notes, std::string& error);
 

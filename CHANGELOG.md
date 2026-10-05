@@ -25,6 +25,9 @@
   objects are no longer needed, and vehicle names the engine would misread
   get a `~` prefix instead of `node<N>`.
 - Changed frame names over 23 characters from a silent rename into an error.
+- Changed vehicle node names to keep `_ok`, `_dam` or `_vlo` when `state`
+  and `lod` match them, so converted vehicles keep their vanilla frame
+  names; run `convert` again.
 - Changed vehicle handling: a partial handling group, a new vehicle without
   `basedOn` or `legacyName` and a vehicle past the 46 with handling of
   their own are errors validate reports, instead of taking another line.

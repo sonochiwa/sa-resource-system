@@ -190,39 +190,105 @@ void TestObjectFrames() {
     }
 }
 
-std::string Roleless(const char* name, const std::string& state, bool alpha,
-                     vehicle::VehicleClass vehicleClass, bool& ok) {
+std::string Roleless(const char* name, const std::string& state, const std::string& lod,
+                     bool alpha, vehicle::VehicleClass vehicleClass, bool& ok) {
     std::string result;
     std::string error;
-    ok = vehicle::RolelessFrameName(name, state, "", alpha, vehicleClass, result, error);
+    ok = vehicle::RolelessFrameName(name, state, lod, alpha, vehicleClass, result, error);
     return ok ? result : error;
 }
 
 // format.md 5.4: role-less vehicle names stay the node's own; "~" marks a
-// name the engine would misread, _ok, _dam and _vlo and long names fail.
+// name the engine would misread; the suffixes of state and lod are added
+// unless the name already reads as them, and a name that reads as another
+// state or lod fails, as does a long name.
 void TestVehicleNames() {
     using vehicle::VehicleClass;
+    constexpr VehicleClass kCar = VehicleClass::kAutomobile;
     bool ok = false;
-    Check(Roleless("trim.001", "ok", false, VehicleClass::kAutomobile, ok) == "trim_ok" && ok,
+    Check(Roleless("trim.001", "ok", "", false, kCar, ok) == "trim_ok" && ok,
           "a role-less name takes its state suffix");
-    Check(Roleless("trim", "", true, VehicleClass::kAutomobile, ok) == "windscreen_trim" && ok,
+    Check(Roleless("trim", "", "", true, kCar, ok) == "windscreen_trim" && ok,
           "renderPath alpha adds the windscreen prefix");
-    Check(Roleless("windscreen_trim", "", false, VehicleClass::kAutomobile, ok) ==
-                  "~windscreen_trim" &&
-              ok,
+    Check(Roleless("windscreen_trim", "", "", false, kCar, ok) == "~windscreen_trim" && ok,
           "a windscreen name without renderPath alpha is kept apart");
-    Check(Roleless("door_lf_dummy", "", false, VehicleClass::kAutomobile, ok) ==
-                  "~door_lf_dummy" &&
-              ok,
+    Check(Roleless("door_lf_dummy", "", "", false, kCar, ok) == "~door_lf_dummy" && ok,
           "a role-less node named like a part frame is kept apart");
-    Check(Roleless("toprotor_cap", "", false, VehicleClass::kHeli, ok) == "toprotor_cap" && ok,
+    Check(Roleless("toprotor_cap", "", "", false, VehicleClass::kHeli, ok) == "toprotor_cap" &&
+              ok,
           "no engine code reads rotor prefixes, so they stay as named");
-    Roleless("lamp_dam", "", false, VehicleClass::kAutomobile, ok);
-    Check(!ok, "a role-less name holding _dam is an error");
-    Roleless("a_frame_name_of_24_chars", "", false, VehicleClass::kAutomobile, ok);
+    Roleless("lamp_dam", "", "", false, kCar, ok);
+    Check(!ok, "a role-less name the engine reads as damaged needs state damaged");
+    Check(Roleless("lamp_dam", "damaged", "", false, kCar, ok) == "lamp_dam" && ok,
+          "a name that already reads as the node's state takes no suffix");
+    Check(Roleless("boot_ok_dam", "damaged", "", false, kCar, ok) == "boot_ok_dam" && ok,
+          "_dam wins over _ok, as in HideDamagedAtomicCB");
+    Roleless("boot_ok", "damaged", "", false, kCar, ok);
+    Check(!ok, "a name that reads as another state is an error");
+    Check(Roleless("chassis_vlo2", "", "vlo", false, kCar, ok) == "chassis_vlo2" && ok,
+          "_vlo anywhere in the name reads as the lod");
+    Check(Roleless("trim_vlo", "ok", "vlo", false, kCar, ok) == "trim_vlo_ok" && ok,
+          "only the suffix the name does not read as is added");
+    Roleless("a_frame_name_of_24_chars", "", "", false, kCar, ok);
     Check(!ok, "a vehicle frame name over 23 characters is an error");
 }
 
+// The engine's reading of a frame name, and the node names the converter
+// gives vanilla frames so that the loader writes the vanilla name back.
+void TestVanillaFrameNames() {
+    struct Case {
+        const char* frame;
+        const char* state;
+        const char* lod;
+        const char* node;
+    };
+    const Case cases[] = {
+        {"door_lf_ok", "ok", "", "door_lf"},
+        {"bonnet_dam_vlo", "damaged", "vlo", "bonnet"},
+        {"chassis_vlo", "", "vlo", "chassis"},
+        {"boot_ok_dam", "damaged", "", "boot_ok_dam"},
+        {"ug_spoiler_dam01", "damaged", "", "ug_spoiler_dam01"},
+        {"bonnet_ok ", "ok", "", "bonnet_ok "},
+        {"chassis_vlo2", "", "vlo", "chassis_vlo2"},
+        {"x_vlo_ok", "ok", "vlo", "x_vlo_ok"},
+    };
+    for (const Case& test : cases) {
+        std::string state;
+        std::string lod;
+        vehicle::ReadStateAndLod(test.frame, state, lod);
+        const std::string node = vehicle::VanillaNodeName(test.frame, state, lod);
+        std::string written;
+        std::string error;
+        vehicle::RolelessFrameName(node.c_str(), state, lod, false,
+                                   vehicle::VehicleClass::kAutomobile, written, error);
+        Check(state == test.state && lod == test.lod && node == test.node &&
+                  written == test.frame,
+              std::string("vanilla frame '") + test.frame + "' reads as " + state + "/" + lod +
+                  ", becomes node '" + node + "' and is written back as '" + written + "'");
+    }
+}
+
+// One class table serves the converter and the loader: names compare as the
+// engine's frame search does, case-insensitively.
+void TestClassTables() {
+    using vehicle::VehicleClass;
+    VehicleClass vehicleClass = VehicleClass::kAutomobile;
+    Check(vehicle::ClassFromIdeType("MTRUCK", vehicleClass) &&
+              vehicleClass == VehicleClass::kMonsterTruck &&
+              std::string(vehicle::ManifestName(vehicleClass)) == "monsterTruck",
+          "the IDE type and the manifest name map to one class");
+    const vehicle::PivotEntry* wheel =
+        vehicle::FindPivotByFrame(VehicleClass::kAutomobile, "Wheel_RF_Dummy");
+    Check(wheel != nullptr && wheel->mainWheel && std::string(wheel->meshFrame) == "wheel",
+          "the main wheel is found by name in any case");
+    const vehicle::PivotEntry* rear =
+        vehicle::FindPivotByFrame(VehicleClass::kAutomobile, "wheel_rb_dummy");
+    Check(rear != nullptr && rear->meshFrame == nullptr,
+          "only the main wheel has a mesh frame of its own");
+    Check(vehicle::IsTableName(VehicleClass::kAutomobile, "EXTRA3") &&
+              !vehicle::IsTableName(VehicleClass::kTrain, "extra3"),
+          "extras are table names only on classes with the extras block");
+}
 // The converter keeps every atomic of a clump frame (format.md 5.3).
 void TestClumpAtomics() {
     convert::SourceModel model;
@@ -272,6 +338,8 @@ void RunFrameRuleTests() {
     TestClumpDataNodes();
     TestObjectFrames();
     TestVehicleNames();
+    TestVanillaFrameNames();
+    TestClassTables();
     TestClumpAtomics();
     TestMoreUvSets();
 }

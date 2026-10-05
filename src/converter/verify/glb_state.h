@@ -1,8 +1,8 @@
 #pragma once
 
-#include "converter/convert/vehicle_roles.h"
 #include "converter/gltf/glb_reader.h"
 #include "converter/verify/model_state.h"
+#include "vehicle/vehicle_classes.h"
 
 #include <filesystem>
 #include <string>
@@ -16,7 +16,7 @@ namespace verify {
 // URIs, with rasters as the loader builds them from the content. Problems are
 // loader-level errors found on the way.
 bool BuildGlbState(const gltf::LoadedGlb& glb, const std::filesystem::path& glbPath,
-                   convert::VehicleClass vehicleClass, const std::string& modelName,
+                   vehicle::VehicleClass vehicleClass, const std::string& modelName,
                    ModelState& state, std::vector<std::string>& problems, std::string& error);
 
 }

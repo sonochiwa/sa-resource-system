@@ -157,9 +157,9 @@ Vehicle glb rules the validator checks:
   it to every wheel); bikes need wheels `front` and `rear`;
 - at most 6 extras and 4 paintjobs (material variants);
 - collision spheres, boxes or a collision mesh;
-- frame names of at most 23 characters, and no `_ok`, `_dam` or `_vlo` in
-  the name of a node without a role: set `state` and `lod` on the node
-  instead (format section 5.4).
+- frame names of at most 23 characters; a node without a role whose name
+  holds `_ok`, `_dam` or `_vlo` needs the `state` and `lod` the game reads
+  from them (format section 5.4).
 
 ## Add a tuning part
 

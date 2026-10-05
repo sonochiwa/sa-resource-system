@@ -78,7 +78,7 @@ void PreOrder(const std::vector<std::vector<int>>& children, int frame, std::vec
 
 void BuildReferenceState(const convert::SourceModel& model,
                          const std::vector<convert::FramePlan>& plans,
-                         convert::VehicleClass vehicleClass, const std::string& modelName,
+                         vehicle::VehicleClass vehicleClass, const std::string& modelName,
                          const convert::TextureDictionary& shared,
                          const convert::TextureDictionary& modelTextures, ModelState& state,
                          std::vector<std::string>& explanations) {

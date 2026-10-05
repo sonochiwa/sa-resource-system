@@ -37,7 +37,9 @@ public:
         }
         // The frames of the pivot meshes come last, so RwFrameAddChild puts
         // them first among their siblings, where the engine's main wheel
-        // search looks.
+        // search looks (CVehicleModelInfo::PreprocessHierarchy descends
+        // through first children, GetFirstObject and GetFirstChild at
+        // 0x4C9083 and 0x4C9090, to the first frame with an atomic).
         for (const auto& [key, pivot] : tree_.pivots) {
             EmitPivotMeshFrame(pivot);
         }
@@ -63,15 +65,18 @@ private:
 
     const PivotEntry* EntryOf(int pivot) const { return FindPivot(class_, Extras(pivot)); }
 
-    // Damageable parts and the main wheel: the engine moves the atomics of
-    // every frame below the pivot to the pivot and discards their transforms.
+    // Damageable parts and the main wheel: PreprocessHierarchy (0x4C8E60)
+    // runs CollapseFramesCB (0x4C8E30) on them (0x4C9147, 0x4C92D4), whose
+    // MoveObjectsCB (0x4C7700) moves the atomics of every frame below the
+    // pivot onto the pivot, so their transforms are lost.
     bool Collapsed(int pivot) const {
         const PivotEntry* entry = EntryOf(pivot);
         return entry && (entry->damageable || entry->mainWheel);
     }
 
     // The main wheel's template is the first mesh of the part in node order:
-    // the pivot's own mesh, else the first member below it.
+    // the pivot's own mesh, else the first member below it. The loader puts
+    // its frame where PreprocessHierarchy's first-child search finds it (Run).
     void FindTemplates() {
         for (size_t i = 0; i < tree_.nodes.size(); ++i) {
             const int node = static_cast<int>(i);

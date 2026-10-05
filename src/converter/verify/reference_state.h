@@ -17,7 +17,7 @@ namespace verify {
 // every vanilla frame whose name or parent the frame rules change.
 void BuildReferenceState(const convert::SourceModel& model,
                          const std::vector<convert::FramePlan>& plans,
-                         convert::VehicleClass vehicleClass, const std::string& modelName,
+                         vehicle::VehicleClass vehicleClass, const std::string& modelName,
                          const convert::TextureDictionary& shared,
                          const convert::TextureDictionary& modelTextures, ModelState& state,
                          std::vector<std::string>& explanations);

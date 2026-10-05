@@ -82,12 +82,14 @@ bool WriteExtraRules(JsonWriter& json, uint32_t rules, std::string& error) {
     return true;
 }
 
-bool WriteWheels(JsonWriter& json, const VehicleDefinition& vehicle, VehicleClass vehicleClass,
+bool WriteWheels(JsonWriter& json, const VehicleDefinition& vehicle,
+                 vehicle::VehicleClass vehicleClass,
                  std::string& error) {
     if (!vehicle.hasWheelColumns && !vehicle.hasUpgradeClass) {
         return true;
     }
-    const bool bike = vehicleClass == VehicleClass::Bike || vehicleClass == VehicleClass::Bmx;
+    const bool bike = vehicleClass == vehicle::VehicleClass::kBike ||
+                      vehicleClass == vehicle::VehicleClass::kBmx;
     json.BeginObjectField("wheels");
     if (vehicle.hasWheelColumns) {
         if (bike) {
@@ -173,7 +175,7 @@ void WriteColorsAndUpgrades(JsonWriter& json, const VehicleDefinition& vehicle,
 }
 
 bool BuildVehicleManifest(const VehicleDefinition& vehicle, const HandlingDefinition& handling,
-                          VehicleClass vehicleClass,
+                          vehicle::VehicleClass vehicleClass,
                           const std::vector<const TextureImage*>& looseTextures, std::string& text,
                           std::vector<std::string>& notes, std::string& error) {
     JsonWriter json;
@@ -181,7 +183,7 @@ bool BuildVehicleManifest(const VehicleDefinition& vehicle, const HandlingDefini
     json.UIntField("formatVersion", 1);
     json.StringField("type", "vehicle");
     json.IntField("legacyId", vehicle.id);
-    json.StringField("vehicleType", ManifestVehicleType(vehicleClass));
+    json.StringField("vehicleType", vehicle::ManifestName(vehicleClass));
     json.StringField("gameName", vehicle.gameName);
     if (ToLowerAscii(vehicle.anims) == "null") {
         json.NullField("animationBlock");

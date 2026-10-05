@@ -26,7 +26,7 @@ namespace {
 constexpr size_t kMaxPaintjobs = 4;
 
 // The class the loader reads: asset.json vehicleType.
-bool ReadManifestClass(const std::filesystem::path& manifest, convert::VehicleClass& vehicleClass,
+bool ReadManifestClass(const std::filesystem::path& manifest, vehicle::VehicleClass& vehicleClass,
                        std::string& type, std::string& error) {
     std::vector<uint8_t> bytes;
     if (!ReadFileBytes(manifest, bytes, error)) {
@@ -38,7 +38,7 @@ bool ReadManifestClass(const std::filesystem::path& manifest, convert::VehicleCl
         return false;
     }
     type = json.StringOr("vehicleType", "");
-    if (!convert::VehicleClassFromManifest(type, vehicleClass)) {
+    if (!vehicle::ClassFromManifest(type, vehicleClass)) {
         error = PathToUtf8(manifest) + ": unknown vehicleType '" + type + "'";
         return false;
     }
@@ -48,7 +48,7 @@ bool ReadManifestClass(const std::filesystem::path& manifest, convert::VehicleCl
 bool BuildReference(convert::GameFiles& files, LibrwSession& session,
                     const convert::TextureDictionary& shared,
                     const convert::VehicleDefinition& definition,
-                    convert::VehicleClass vehicleClass, convert::SourceModel& model,
+                    vehicle::VehicleClass vehicleClass, convert::SourceModel& model,
                     ModelState& state, std::vector<std::string>& explanations,
                     std::string& error) {
     const std::string name = ToLowerAscii(definition.model);
@@ -114,7 +114,7 @@ bool VerifyVehicle(convert::GameFiles& files, LibrwSession& session,
         glbOverride.empty() ? directory / std::filesystem::u8path(model + ".glb") : glbOverride;
     std::printf("verify vehicles/%s: %s\n", model.c_str(), PathToUtf8(glbPath).c_str());
     convert::VehicleDefinition definition;
-    convert::VehicleClass vehicleClass = convert::VehicleClass::Automobile;
+    vehicle::VehicleClass vehicleClass = vehicle::VehicleClass::kAutomobile;
     std::string vehicleType;
     convert::SourceModel source;
     ModelState reference;

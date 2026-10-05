@@ -1,5 +1,6 @@
 #include "vehicle/vehicle_classes.h"
 
+#include <cstring>
 #include <initializer_list>
 #include <vector>
 
@@ -8,25 +9,32 @@
 namespace vehicle {
 namespace {
 
-using Pivots = std::vector<PivotEntry>;
+using PivotList = std::vector<PivotEntry>;
 
 struct ClassName {
     VehicleClass vehicleClass;
+    const char* ideType;
     const char* manifest;
 };
 
 constexpr ClassName kClassNames[] = {
-    {VehicleClass::kAutomobile, "automobile"}, {VehicleClass::kMonsterTruck, "monsterTruck"},
-    {VehicleClass::kQuad, "quad"},             {VehicleClass::kHeli, "heli"},
-    {VehicleClass::kPlane, "plane"},           {VehicleClass::kBoat, "boat"},
-    {VehicleClass::kTrain, "train"},           {VehicleClass::kRcHeli, "rcHeli"},
-    {VehicleClass::kRcPlane, "rcPlane"},       {VehicleClass::kBike, "bike"},
-    {VehicleClass::kBmx, "bmx"},               {VehicleClass::kTrailer, "trailer"},
+    {VehicleClass::kAutomobile, "car", "automobile"},
+    {VehicleClass::kMonsterTruck, "mtruck", "monsterTruck"},
+    {VehicleClass::kQuad, "quad", "quad"},
+    {VehicleClass::kHeli, "heli", "heli"},
+    {VehicleClass::kPlane, "plane", "plane"},
+    {VehicleClass::kBoat, "boat", "boat"},
+    {VehicleClass::kTrain, "train", "train"},
+    {VehicleClass::kRcHeli, "f_heli", "rcHeli"},
+    {VehicleClass::kRcPlane, "f_plane", "rcPlane"},
+    {VehicleClass::kBike, "bike", "bike"},
+    {VehicleClass::kBmx, "bmx", "bmx"},
+    {VehicleClass::kTrailer, "trailer", "trailer"},
 };
 
 // IDs 1-11 of the automobile table; monster trucks, quads, helis, planes and
 // trailers repeat them.
-const Pivots kChassisWheelsDoors = {
+const PivotList kChassisWheelsDoors = {
     {"chassis", "chassis", "", 0, "", 1, false, false, nullptr},
     {"wheel_rf_dummy", "wheel", "rf", 0, "", 2, false, true, "wheel"},
     {"wheel_rm_dummy", "wheel", "rm", 0, "", 3, false, false, nullptr},
@@ -41,7 +49,7 @@ const Pivots kChassisWheelsDoors = {
 };
 
 // IDs 12-18 of the automobile table, shared with monster trucks and trailers.
-const Pivots kBodyPanels = {
+const PivotList kBodyPanels = {
     {"bump_front_dummy", "bumper", "front", 0, "", 12, true, false, nullptr},
     {"bump_rear_dummy", "bumper", "rear", 0, "", 13, true, false, nullptr},
     {"wing_rf_dummy", "wing", "rf", 0, "", 14, true, false, nullptr},
@@ -51,15 +59,15 @@ const Pivots kBodyPanels = {
     {"windscreen_dummy", "windscreen", "", 0, "", 18, true, false, nullptr},
 };
 
-Pivots Join(std::initializer_list<Pivots> parts) {
-    Pivots result;
-    for (const Pivots& part : parts) {
+PivotList Join(std::initializer_list<PivotList> parts) {
+    PivotList result;
+    for (const PivotList& part : parts) {
         result.insert(result.end(), part.begin(), part.end());
     }
     return result;
 }
 
-const Pivots kAutomobile = Join({kChassisWheelsDoors, kBodyPanels, {
+const PivotList kAutomobile = Join({kChassisWheelsDoors, kBodyPanels, {
     {"exhaust_ok", "exhaust", "", 0, "", 19, true, false, nullptr},
     {"misc_a", "misc", "", 1, "", 20, false, false, nullptr},
     {"misc_b", "misc", "", 2, "", 21, false, false, nullptr},
@@ -68,14 +76,14 @@ const Pivots kAutomobile = Join({kChassisWheelsDoors, kBodyPanels, {
     {"misc_e", "misc", "", 5, "", 24, false, false, nullptr},
 }});
 
-const Pivots kMonsterTruck = Join({kChassisWheelsDoors, kBodyPanels, {
+const PivotList kMonsterTruck = Join({kChassisWheelsDoors, kBodyPanels, {
     {"transmission_f", "transmission", "front", 0, "", 19, false, false, nullptr},
     {"transmission_r", "transmission", "rear", 0, "", 20, false, false, nullptr},
     {"loadbay", "loadbay", "", 0, "", 21, true, false, nullptr},
     {"misc_a", "misc", "", 1, "", 22, true, false, nullptr},
 }});
 
-const Pivots kQuad = Join({kChassisWheelsDoors, {
+const PivotList kQuad = Join({kChassisWheelsDoors, {
     {"body_front_dummy", "body", "front", 0, "", 12, true, false, nullptr},
     {"body_rear_dummy", "body", "rear", 0, "", 13, true, false, nullptr},
     {"suspension_rf", "suspension", "rf", 0, "", 14, true, false, nullptr},
@@ -86,7 +94,7 @@ const Pivots kQuad = Join({kChassisWheelsDoors, {
     {"misc_b", "misc", "", 2, "", 19, true, false, nullptr},
 }});
 
-const Pivots kHeli = Join({kChassisWheelsDoors, {
+const PivotList kHeli = Join({kChassisWheelsDoors, {
     {"static_rotor", "mainRotor", "", 0, "static", 12, true, false, nullptr},
     {"moving_rotor", "mainRotor", "", 0, "moving", 13, true, false, nullptr},
     {"static_rotor2", "tailRotor", "", 0, "static", 14, true, false, nullptr},
@@ -99,7 +107,7 @@ const Pivots kHeli = Join({kChassisWheelsDoors, {
     {"misc_d", "misc", "", 4, "", 21, true, false, nullptr},
 }});
 
-const Pivots kPlane = Join({kChassisWheelsDoors, {
+const PivotList kPlane = Join({kChassisWheelsDoors, {
     {"static_prop", "propeller", "", 1, "static", 12, true, false, nullptr},
     {"moving_prop", "propeller", "", 1, "moving", 13, true, false, nullptr},
     {"static_prop2", "propeller", "", 2, "static", 14, true, false, nullptr},
@@ -115,7 +123,7 @@ const Pivots kPlane = Join({kChassisWheelsDoors, {
     {"misc_b", "misc", "", 2, "", 24, false, false, nullptr},
 }});
 
-const Pivots kBoat = {
+const PivotList kBoat = {
     {"boat_moving_hi", "movingPart", "", 0, "", 1, false, false, nullptr},
     {"windscreen_hi_ok", "windscreen", "", 0, "", 2, false, false, nullptr},
     {"boat_rudder_hi", "rudder", "", 0, "", 3, false, false, nullptr},
@@ -130,7 +138,7 @@ const Pivots kBoat = {
     {"boat_hi", "hull", "", 0, "", 0, false, false, nullptr},
 };
 
-const Pivots kTrain = {
+const PivotList kTrain = {
     {"door_lf_dummy", "door", "lf", 0, "", 1, true, false, nullptr},
     {"door_rf_dummy", "door", "rf", 0, "", 2, true, false, nullptr},
     {"wheel_rf1_dummy", "wheel", "rf", 1, "", 3, false, true, "wheel"},
@@ -150,7 +158,7 @@ const Pivots kTrain = {
     {"chassis", "chassis", "", 0, "", 0, false, false, nullptr},
 };
 
-const Pivots kBike = {
+const PivotList kBike = {
     {"chassis_dummy", "chassis", "", 0, "", 1, false, false, "chassis"},
     {"forks_front", "forks", "front", 0, "", 2, false, false, nullptr},
     {"forks_rear", "forks", "rear", 0, "", 3, false, false, nullptr},
@@ -162,7 +170,7 @@ const Pivots kBike = {
     {"misc_b", "misc", "", 2, "", 9, false, false, nullptr},
 };
 
-const Pivots kBmx = {
+const PivotList kBmx = {
     {"chassis_dummy", "chassis", "", 0, "", 1, false, false, "chassis"},
     {"forks_front", "forks", "front", 0, "", 2, false, false, nullptr},
     {"forks_rear", "forks", "rear", 0, "", 3, false, false, nullptr},
@@ -174,14 +182,14 @@ const Pivots kBmx = {
     {"pedal_l", "pedal", "left", 0, "", 9, false, false, nullptr},
 };
 
-const Pivots kTrailer = Join({kChassisWheelsDoors, kBodyPanels, {
+const PivotList kTrailer = Join({kChassisWheelsDoors, kBodyPanels, {
     {"exhaust_ok", "exhaust", "", 0, "", 19, true, false, nullptr},
     {"misc_a", "misc", "", 1, "", 20, true, false, nullptr},
     {"misc_b", "misc", "", 2, "", 21, true, false, nullptr},
     {"misc_c", "misc", "", 3, "", 22, true, false, nullptr},
 }});
 
-const Pivots kRcHeli = {
+const PivotList kRcHeli = {
     {"chassis_dummy", "chassis", "", 0, "", 1, true, false, nullptr},
     {"toprotor", "mainRotor", "", 0, "", 2, false, false, nullptr},
     {"backrotor", "tailRotor", "", 0, "", 3, false, false, nullptr},
@@ -191,7 +199,7 @@ const Pivots kRcHeli = {
     {"skid_right", "skid", "right", 0, "", 7, false, false, nullptr},
 };
 
-const Pivots kRcPlane = {
+const PivotList kRcPlane = {
     {"wheel_front_dummy", "wheel", "front", 0, "", 2, false, false, nullptr},
     {"wheel_rear_dummy", "wheel", "rear", 0, "", 3, false, false, nullptr},
     {"propeller", "propeller", "", 0, "", 4, false, false, nullptr},
@@ -262,7 +270,27 @@ Table<T> TableOf(const std::vector<T>& entries) {
     return Table<T>{entries.data(), entries.size()};
 }
 
+template <typename T>
+const T* FindByFrame(Table<T> table, const std::string& frame) {
+    for (const T& entry : table) {
+        if (_stricmp(entry.frame, frame.c_str()) == 0) {
+            return &entry;
+        }
+    }
+    return nullptr;
+}
+
 }  // namespace
+
+bool ClassFromIdeType(const std::string& ideType, VehicleClass& vehicleClass) {
+    for (const ClassName& name : kClassNames) {
+        if (_stricmp(ideType.c_str(), name.ideType) == 0) {
+            vehicleClass = name.vehicleClass;
+            return true;
+        }
+    }
+    return false;
+}
 
 bool ClassFromManifest(const std::string& vehicleType, VehicleClass& vehicleClass) {
     for (const ClassName& name : kClassNames) {
@@ -272,6 +300,15 @@ bool ClassFromManifest(const std::string& vehicleType, VehicleClass& vehicleClas
         }
     }
     return false;
+}
+
+const char* ManifestName(VehicleClass vehicleClass) {
+    for (const ClassName& name : kClassNames) {
+        if (name.vehicleClass == vehicleClass) {
+            return name.manifest;
+        }
+    }
+    return kClassNames[0].manifest;
 }
 
 Table<PivotEntry> Pivots(VehicleClass vehicleClass) {
@@ -325,6 +362,32 @@ bool ExtrasUnderRoot(VehicleClass vehicleClass) {
 bool UsesAlphaPrefix(VehicleClass vehicleClass) {
     return vehicleClass != VehicleClass::kPlane && vehicleClass != VehicleClass::kRcPlane &&
            vehicleClass != VehicleClass::kBoat && vehicleClass != VehicleClass::kTrain;
+}
+
+const PivotEntry* FindPivotByFrame(VehicleClass vehicleClass, const std::string& frame) {
+    return FindByFrame(Pivots(vehicleClass), frame);
+}
+
+const DummyEntry* FindDummyByFrame(VehicleClass vehicleClass, const std::string& frame) {
+    return FindByFrame(Dummies(vehicleClass), frame);
+}
+
+const UpgradeMountEntry* FindUpgradeMountByFrame(VehicleClass vehicleClass,
+                                                 const std::string& frame) {
+    return FindByFrame(UpgradeMounts(vehicleClass), frame);
+}
+
+int ExtraNumber(const std::string& frame) {
+    return frame.size() == 6 && _strnicmp(frame.c_str(), "extra", 5) == 0 && frame[5] >= '1' &&
+                   frame[5] <= '6'
+               ? frame[5] - '0'
+               : 0;
+}
+
+bool IsTableName(VehicleClass vehicleClass, const std::string& frame) {
+    return FindPivotByFrame(vehicleClass, frame) || FindDummyByFrame(vehicleClass, frame) ||
+           FindUpgradeMountByFrame(vehicleClass, frame) ||
+           (HasExtras(vehicleClass) && ExtraNumber(frame) > 0);
 }
 
 }  // namespace vehicle

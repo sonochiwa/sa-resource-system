@@ -11,8 +11,8 @@ namespace verify {
 
 namespace {
 
-convert::PartRole ReadPart(const JsonValue* gtasa) {
-    convert::PartRole part;
+model::NodeExtras ReadPart(const JsonValue* gtasa) {
+    model::NodeExtras part;
     if (gtasa == nullptr) {
         return part;
     }
@@ -115,7 +115,7 @@ const cgltf_node* FindRoot(const cgltf_data* data, std::string& error) {
 }
 
 bool BuildGlbState(const gltf::LoadedGlb& glb, const std::filesystem::path& glbPath,
-                   convert::VehicleClass vehicleClass, const std::string& modelName,
+                   vehicle::VehicleClass vehicleClass, const std::string& modelName,
                    ModelState& state, std::vector<std::string>& problems, std::string& error) {
     const cgltf_node* root = FindRoot(glb.Data(), error);
     if (root == nullptr) {

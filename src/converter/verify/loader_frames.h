@@ -1,8 +1,9 @@
 #pragma once
 
 #include "converter/convert/transform.h"
-#include "converter/convert/vehicle_roles.h"
 #include "converter/verify/model_state.h"
+#include "model/extras.h"
+#include "vehicle/vehicle_classes.h"
 
 #include <string>
 #include <vector>
@@ -17,7 +18,7 @@ struct TreeNode {
     // name without Blender's ".001".
     std::string name;
     // Role fields and the node's own state and lod.
-    convert::PartRole part;
+    model::NodeExtras part;
     std::string renderPath;
     bool root = false;
     int parent = -1;
@@ -47,7 +48,7 @@ struct LoaderFrames {
 // the chassis.
 LoaderFrames BuildLoaderFrames(const std::vector<TreeNode>& nodes,
                                const std::vector<GeometryState>& geometries,
-                               convert::VehicleClass vehicleClass, const std::string& modelName,
+                               vehicle::VehicleClass vehicleClass, const std::string& modelName,
                                std::vector<std::string>& problems);
 
 }

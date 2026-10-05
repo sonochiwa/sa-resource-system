@@ -21,19 +21,17 @@ void CheckRenamedFrames(const GlbCheck& glb, vehicle::VehicleClass vehicleClass,
         }
         std::string name;
         std::string error;
-        const std::string wanted =
-            model::StripBlenderSuffix(node.node->name ? node.node->name : "") +
-            vehicle::StateSuffix(node.state, node.lod);
         if (vehicle::RolelessFrameName(node.node->name, node.state, node.lod, false,
                                        vehicleClass, name, error) &&
-            name != wanted) {
+            !name.empty() && name.front() == vehicle::kDistinctPrefix) {
+            const std::string wanted = name.substr(1);
             glb.Out().Warning(glb.Node(node.node),
                               "the loader names this frame " + name + " instead of " + wanted +
                                   ": the engine would take " + wanted +
                                   " for a frame it looks up or a render prefix",
-                              "rename the node: no part, dummy or mount frame name, no "
-                              "windscreen prefix (set renderPath alpha instead) and no rotor "
-                              "prefix on helicopters");
+                              "rename the node: no part, dummy, mount or extra frame name of "
+                              "the class and no windscreen prefix (set renderPath alpha "
+                              "instead)");
         }
     }
 }

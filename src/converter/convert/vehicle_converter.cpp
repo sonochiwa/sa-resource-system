@@ -13,6 +13,7 @@
 #include "converter/convert/vehicle_scene.h"
 #include "converter/file_io.h"
 #include "converter/gltf/glb_writer.h"
+#include "vehicle/vehicle_classes.h"
 
 
 namespace convert {
@@ -68,12 +69,12 @@ bool ConvertVehicle(GameFiles& files, LibrwSession& session, const TextureDictio
                     VehicleConversion& result, std::string& error) {
     VehicleDefinition definition;
     HandlingDefinition handling;
-    VehicleClass vehicleClass = VehicleClass::Automobile;
+    vehicle::VehicleClass vehicleClass = vehicle::VehicleClass::kAutomobile;
     if (!LoadVehicleDefinition(files, model, definition, error) ||
         !LoadHandlingDefinition(files, definition.handlingId, handling, error)) {
         return false;
     }
-    if (!VehicleClassFromIdeType(definition.ideType, vehicleClass)) {
+    if (!vehicle::ClassFromIdeType(definition.ideType, vehicleClass)) {
         error = "unknown vehicle type " + definition.ideType;
         return false;
     }

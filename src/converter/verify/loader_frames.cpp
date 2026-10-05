@@ -1,5 +1,7 @@
 #include "converter/verify/loader_frames.h"
 
+#include "vehicle/frame_names.h"
+
 #include <algorithm>
 #include <map>
 #include <set>
@@ -30,22 +32,8 @@ Kind KindOf(const TreeNode& node) {
     return role == "extra" ? Kind::Extra : Kind::Part;
 }
 
-std::string PartKey(const convert::PartRole& part) {
+std::string PartKey(const model::NodeExtras& part) {
     return part.role + "|" + part.side + "|" + std::to_string(part.index) + "|" + part.motion;
-}
-
-convert::PartRole Stateless(convert::PartRole part) {
-    part.state.clear();
-    part.lod.clear();
-    return part;
-}
-
-// Classes whose extras the engine attaches to the clump root instead of frame ID 1.
-bool ExtrasUnderRoot(convert::VehicleClass vehicleClass) {
-    using convert::VehicleClass;
-    return vehicleClass == VehicleClass::Boat || vehicleClass == VehicleClass::Train ||
-           vehicleClass == VehicleClass::RcHeli || vehicleClass == VehicleClass::RcPlane ||
-           vehicleClass == VehicleClass::Trailer;
 }
 
 // Positions by the bake, normals by its inverse transpose made unit length
@@ -107,7 +95,7 @@ void AppendGeometry(GeometryState& target, const GeometryState& source,
 class Builder {
 public:
     Builder(const std::vector<TreeNode>& tree, const std::vector<GeometryState>& raw,
-            convert::VehicleClass type, std::string model, std::vector<std::string>& messages)
+            vehicle::VehicleClass type, std::string model, std::vector<std::string>& messages)
         : nodes(tree), geometries(raw), vehicleClass(type), modelName(std::move(model)),
           problems(messages), count(tree.size()), world(count), kinds(count), owners(count, -1),
           states(count), lods(count), frameOf(count, -1), meshFrame(count, -1) {}
@@ -178,7 +166,7 @@ private:
     void ChoosePivots() {
         std::set<std::string> seen;
         for (size_t i = 0; i < count; ++i) {
-            const convert::PartRole& part = nodes[i].part;
+            const model::NodeExtras& part = nodes[i].part;
             if (kinds[i] == Kind::Roleless || kinds[i] == Kind::Root) {
                 continue;
             }
@@ -196,7 +184,7 @@ private:
                 pivots[PartKey(part)] = static_cast<int>(i);
                 continue;
             }
-            const convert::PartRole& current = Node(found->second).part;
+            const model::NodeExtras& current = Node(found->second).part;
             const bool plain = part.state.empty() && part.lod.empty();
             const bool currentPlain = current.state.empty() && current.lod.empty();
             if (!currentPlain && (plain || (current.state != "ok" && part.state == "ok"))) {
@@ -210,14 +198,14 @@ private:
         return key.empty() ? -1 : pivots.at(key);
     }
 
-    const convert::PivotEntry* EntryOf(int pivot) const {
-        return convert::FindPivotByRole(vehicleClass, Stateless(Node(pivot).part));
+    const vehicle::PivotEntry* EntryOf(int pivot) const {
+        return vehicle::FindPivot(vehicleClass, Node(pivot).part);
     }
 
     // Damageable parts and the main wheel: the engine moves the atomics of
     // every frame below the pivot to the pivot and discards their transforms.
     bool Collapsed(int pivot) const {
-        const convert::PivotEntry* entry = EntryOf(pivot);
+        const vehicle::PivotEntry* entry = EntryOf(pivot);
         return entry != nullptr && (entry->damageable || entry->mainWheel);
     }
 
@@ -226,7 +214,7 @@ private:
         for (size_t i = 0; i < count; ++i) {
             const int node = static_cast<int>(i);
             const int pivot = PivotOf(node);
-            const convert::PivotEntry* entry = pivot >= 0 ? EntryOf(pivot) : nullptr;
+            const vehicle::PivotEntry* entry = pivot >= 0 ? EntryOf(pivot) : nullptr;
             if (entry != nullptr && entry->mainWheel && HasMesh(node) &&
                 templates.count(pivot) == 0) {
                 templates[pivot] = node;
@@ -286,7 +274,7 @@ private:
 
     int PartFrameWithId(int node) const {
         for (int a = Node(node).parent; a >= 0; a = Node(a).parent) {
-            const convert::PivotEntry* entry = KindAt(a) == Kind::Part ? EntryOf(a) : nullptr;
+            const vehicle::PivotEntry* entry = KindAt(a) == Kind::Part ? EntryOf(a) : nullptr;
             if (entry != nullptr && entry->id > 0) {
                 return StandInFrame(a);
             }
@@ -296,7 +284,7 @@ private:
 
     int ChassisFrame() const {
         for (const auto& [key, pivot] : pivots) {
-            const convert::PivotEntry* entry = EntryOf(pivot);
+            const vehicle::PivotEntry* entry = EntryOf(pivot);
             if (entry != nullptr && entry->id == 1) {
                 return frameOf[static_cast<size_t>(pivot)];
             }
@@ -337,28 +325,41 @@ private:
 
     std::string RoleName(int node) const {
         std::string name;
-        std::string error;
-        const convert::PartRole part =
-            KindAt(node) == Kind::Part ? Stateless(Node(node).part) : Node(node).part;
-        if (!convert::FrameNameForRole(vehicleClass, part, name, error)) {
-            problems.push_back("node " + Node(node).name + ": " + error);
+        const model::NodeExtras& part = Node(node).part;
+        if (!vehicle::RoleFrameName(vehicleClass, part, name)) {
+            problems.push_back("node " + Node(node).name + ": role " + part.role + " " +
+                               part.side + " " + std::to_string(part.index) + " " +
+                               part.motion + part.dummy + part.upgradeSlot +
+                               " is not in the class table");
         }
         return name;
     }
 
     std::string CanonicalName(int node, int pivot) const {
         const size_t i = static_cast<size_t>(node);
-        const convert::PivotEntry* entry = EntryOf(pivot);
-        return entry == nullptr
-                   ? RoleName(pivot)
-                   : convert::MemberFrameName(*entry, states[i], lods[i],
-                                              Node(node).renderPath == "alpha");
+        const vehicle::PivotEntry* entry = EntryOf(pivot);
+        std::string name;
+        std::string error;
+        if (entry == nullptr) {
+            return RoleName(pivot);
+        }
+        if (!vehicle::MemberFrameName(*entry, states[i], lods[i],
+                                      Node(node).renderPath == "alpha", name, error)) {
+            problems.push_back("node " + Node(node).name + ": " + error);
+        }
+        return name;
     }
 
     std::string RolelessName(int node) const {
         const size_t i = static_cast<size_t>(node);
-        return convert::RolelessFrameName(Node(node).name, states[i], lods[i],
-                                          Node(node).renderPath == "alpha", vehicleClass);
+        std::string name;
+        std::string error;
+        if (!vehicle::RolelessFrameName(Node(node).name.c_str(), states[i], lods[i],
+                                        Node(node).renderPath == "alpha", vehicleClass, name,
+                                        error)) {
+            problems.push_back("node " + Node(node).name + ": " + error);
+        }
+        return name;
     }
 
     void SetFrame(int node, int frame, bool mesh) {
@@ -398,8 +399,9 @@ private:
         } else {
             name = RoleName(node);
             parent = kind == Kind::Mount ? PartFrameWithId(node) : parent;
-            parent = kind == Kind::Extra ? (ExtrasUnderRoot(vehicleClass) ? 0 : ChassisFrame())
-                                         : parent;
+            if (kind == Kind::Extra) {
+                parent = vehicle::ExtrasUnderRoot(vehicleClass) ? 0 : ChassisFrame();
+            }
         }
         const int frame = AddFrame(name, parent, FrameWorld(node));
         SetFrame(node, frame, kind == Kind::Roleless || kind == Kind::Extra);
@@ -461,7 +463,7 @@ private:
 
     const std::vector<TreeNode>& nodes;
     const std::vector<GeometryState>& geometries;
-    convert::VehicleClass vehicleClass;
+    vehicle::VehicleClass vehicleClass;
     std::string modelName;
     std::vector<std::string>& problems;
     size_t count;
@@ -482,7 +484,7 @@ private:
 
 LoaderFrames BuildLoaderFrames(const std::vector<TreeNode>& nodes,
                                const std::vector<GeometryState>& geometries,
-                               convert::VehicleClass vehicleClass, const std::string& modelName,
+                               vehicle::VehicleClass vehicleClass, const std::string& modelName,
                                std::vector<std::string>& problems) {
     return Builder(nodes, geometries, vehicleClass, modelName, problems).Run();
 }

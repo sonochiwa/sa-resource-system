@@ -307,16 +307,21 @@ car handling key.
 | --- | --- |
 | Frame with a role | From the role tables (7.2, 9.1); the glTF name is free. |
 | Ped joint | The vanilla bone name of its `boneId` (8.1); the glTF name is free. |
-| Other frames | The glTF node name without Blender's `.001` suffix; vehicle frames add `_ok`, `_dam`, `_vlo` from `state` and `lod`. |
+| Other frames | The glTF node name without Blender's `.001` suffix; vehicle frames add `_ok` or `_dam` and `_vlo` for the `state` and `lod` the name does not already read as. |
 | Texture | The image name (embedded) or the file name without `.png` (uri), at most 31 characters, unique in the model. |
 
 Frame names hold at most 23 characters, the engine's name field: the loader
 rejects a model with a longer one (error), for every type. Vehicle frames
 are named by rules the engine reads:
 
-- A role-less vehicle node name that contains `_ok`, `_dam` or `_vlo` is an
-  error, since the engine reads those as damage state and low detail: set
-  `state` and `lod` on the node instead.
+- The engine reads a vehicle frame name that holds `_dam` anywhere as
+  damaged, else one that holds `_ok` as intact, and one that holds `_vlo` as
+  low detail (`CVehicleModelInfo::HideDamagedAtomicCB`, 0x4C7720, and the
+  render callbacks). The loader adds `_ok` or `_dam` for the node's `state`
+  when the name reads as no state, and `_vlo` for `lod: vlo` when it does
+  not read as low detail. A role-less name that reads as another state or
+  lod than the node's is an error: set `state` and `lod` to match, or rename
+  the node.
 - A role-less vehicle frame whose name the engine would take for one of its
   own gets `~` in front (warning): a part, dummy, mount or extra name of the
   class and a name starting with `windscreen` without `renderPath: alpha`.
@@ -331,11 +336,14 @@ where the class's callback tests it, `moving_rotor`, `moving_rotor2`,
 name of the class on the first frame of that name they meet, walking the
 hierarchy depth first and each frame's children latest created first. No
 other code reads a vehicle frame's name. So the game sees no difference
-when a frame none of these lookups reaches keeps its name in another form:
-with `~` in front, or with `_ok`, `_dam` and `_vlo` moved to the end as
-`state` and `lod` give them back. Of two frames of one name the converter
-gives the role to the one the lookup meets first, which in a DFF is the
-later one of a parent's children, and the other gets `~`.
+when a frame none of these lookups reaches has `~` in front. Of two frames
+of one name the converter gives the role to the one the lookup meets first,
+which in a DFF is the later one of a parent's children, and the other gets
+`~`. A vanilla frame name that holds `_ok`, `_dam` or `_vlo` gives its node
+the `state` and `lod` the engine reads from it; the node name drops the
+trailing suffixes only where the loader adds them back, so every frame
+keeps its vanilla name (`door_lf_ok` is node `door_lf` with `state: ok`,
+`boot_ok_dam` stays `boot_ok_dam` with `state: damaged`).
 
 ### 5.5 Vertex data
 

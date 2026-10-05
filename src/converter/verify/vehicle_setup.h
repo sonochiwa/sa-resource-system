@@ -24,7 +24,7 @@ struct VehicleSetup {
     // Per frame, what pairs it with a frame of the other clump: "part",
     // "dummy" or "mount" and the table name for a frame a table search
     // found, "extra" and the slot for an extra, else the name the loader's
-    // frame rules give it (no "~", "_dam" or "_ok" and "_vlo" at the end) and,
+    // frame rules give it back (without "~") and,
     // from the second frame of that name in search order on, "#" and its
     // rank; "(root)" for the clump root.
     std::vector<std::string> keys;

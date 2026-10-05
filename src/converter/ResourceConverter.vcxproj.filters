@@ -255,12 +255,6 @@
     <ClCompile Include="convert\vehicle_manifest.cpp">
       <Filter>convert</Filter>
     </ClCompile>
-    <ClCompile Include="convert\vehicle_role_tables.cpp">
-      <Filter>convert</Filter>
-    </ClCompile>
-    <ClCompile Include="convert\vehicle_roles.cpp">
-      <Filter>convert</Filter>
-    </ClCompile>
     <ClCompile Include="convert\vehicle_scene.cpp">
       <Filter>convert</Filter>
     </ClCompile>
@@ -1068,9 +1062,6 @@
       <Filter>convert</Filter>
     </ClInclude>
     <ClInclude Include="convert\vehicle_manifest.h">
-      <Filter>convert</Filter>
-    </ClInclude>
-    <ClInclude Include="convert\vehicle_roles.h">
       <Filter>convert</Filter>
     </ClInclude>
     <ClInclude Include="convert\vehicle_scene.h">

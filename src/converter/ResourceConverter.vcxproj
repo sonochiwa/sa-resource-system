@@ -164,8 +164,6 @@
     <ClCompile Include="convert\vehicle_converter.cpp" />
     <ClCompile Include="convert\vehicle_definition.cpp" />
     <ClCompile Include="convert\vehicle_manifest.cpp" />
-    <ClCompile Include="convert\vehicle_role_tables.cpp" />
-    <ClCompile Include="convert\vehicle_roles.cpp" />
     <ClCompile Include="convert\vehicle_scene.cpp" />
     <ClCompile Include="dff_validation.cpp" />
     <ClCompile Include="effect_validation.cpp" />
@@ -785,7 +783,6 @@
     <ClInclude Include="convert\vehicle_converter.h" />
     <ClInclude Include="convert\vehicle_definition.h" />
     <ClInclude Include="convert\vehicle_manifest.h" />
-    <ClInclude Include="convert\vehicle_roles.h" />
     <ClInclude Include="convert\vehicle_scene.h" />
     <ClInclude Include="dff_validation.h" />
     <ClInclude Include="effect_validation.h" />

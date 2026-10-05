@@ -14,7 +14,7 @@ namespace {
 
 constexpr int kFormatVersion = 1;
 
-void WritePart(JsonWriter& json, const PartRole& part) {
+void WritePart(JsonWriter& json, const model::NodeExtras& part) {
     if (!part.role.empty()) {
         json.StringField("role", part.role);
     }
@@ -163,7 +163,7 @@ private:
 
 }
 
-bool BuildVehicleScene(const SourceModel& model, VehicleClass vehicleClass,
+bool BuildVehicleScene(const SourceModel& model, vehicle::VehicleClass vehicleClass,
                        const std::string& modelName, MaterialBuilder& materials,
                        gltf::Document& document, std::vector<std::string>& notes,
                        std::string& error) {

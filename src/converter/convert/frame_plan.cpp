@@ -1,61 +1,25 @@
 #include "converter/convert/frame_plan.h"
 
 #include "converter/ascii_text.h"
+#include "vehicle/frame_names.h"
 
 #include <algorithm>
-#include <cstring>
 #include <map>
 
 namespace convert {
 
 namespace {
 
+using vehicle::PivotEntry;
+using vehicle::VehicleClass;
+
 constexpr double kIdentityTolerance = 1e-6;
-// strncmp prefix of the default and heli render callbacks (SetAtomicRendererCB).
-constexpr const char* kAlphaPrefix = "windscreen";
-
-// The engine tests atomic frame names with strstr, case-sensitively, and
-// checks _dam before _ok; _vlo is independent.
-bool ApplySubstringRule(const std::string& name, PartRole& part) {
-    if (name.find("_dam") != std::string::npos) {
-        part.state = "damaged";
-    } else if (name.find("_ok") != std::string::npos) {
-        part.state = "ok";
-    }
-    if (name.find("_vlo") != std::string::npos) {
-        part.lod = "vlo";
-    }
-    return !part.state.empty() || !part.lod.empty();
-}
-
-// The name without the substrings that became state and lod.
-std::string StripConventions(std::string name) {
-    for (const char* suffix : {"_dam", "_ok", "_vlo"}) {
-        for (size_t at = name.find(suffix); at != std::string::npos; at = name.find(suffix)) {
-            name.erase(at, std::strlen(suffix));
-        }
-    }
-    return name;
-}
 
 bool SameText(const std::string& a, const std::string& b) {
     return ToLowerAscii(a) == ToLowerAscii(b);
 }
 
-// Plane, boat and train callbacks decide the alpha pass by material alpha only.
-bool UsesAlphaPrefix(VehicleClass vehicleClass) {
-    return vehicleClass != VehicleClass::Plane && vehicleClass != VehicleClass::RcPlane &&
-           vehicleClass != VehicleClass::Boat && vehicleClass != VehicleClass::Train;
-}
-
-// Classes whose extras the engine attaches to the clump root instead of frame ID 1.
-bool ExtrasUnderRoot(VehicleClass vehicleClass) {
-    return vehicleClass == VehicleClass::Boat || vehicleClass == VehicleClass::Train ||
-           vehicleClass == VehicleClass::RcHeli || vehicleClass == VehicleClass::RcPlane ||
-           vehicleClass == VehicleClass::Trailer;
-}
-
-void SetPivotRole(const PivotEntry& pivot, PartRole& part) {
+void SetPivotRole(const PivotEntry& pivot, model::NodeExtras& part) {
     part.role = pivot.role;
     part.side = pivot.side;
     part.index = pivot.index;
@@ -142,18 +106,18 @@ private:
             return;
         }
         ClassifyRoleless(frame, name, plan);
-        if (UsesAlphaPrefix(vehicleClass) && plan.part.role.empty() &&
-            atomics[static_cast<size_t>(frame)] >= 0 &&
-            name.compare(0, std::strlen(kAlphaPrefix), kAlphaPrefix) == 0) {
+        if (vehicle::UsesAlphaPrefix(vehicleClass) && plan.part.role.empty() &&
+            atomics[static_cast<size_t>(frame)] >= 0 && vehicle::HasAlphaPrefix(name)) {
             plan.renderPath = "alpha";
         }
     }
 
     bool ClassifyTableName(int frame, const std::string& name, FramePlan& plan) {
-        const PivotEntry* pivot = FindPivotByFrame(vehicleClass, name);
-        const DummyEntry* dummy = FindDummyByFrame(vehicleClass, name);
-        const UpgradeMountEntry* mount = FindUpgradeMountByFrame(vehicleClass, name);
-        const bool extra = HasExtras(vehicleClass) && ExtraNumber(name) > 0;
+        const PivotEntry* pivot = vehicle::FindPivotByFrame(vehicleClass, name);
+        const vehicle::DummyEntry* dummy = vehicle::FindDummyByFrame(vehicleClass, name);
+        const vehicle::UpgradeMountEntry* mount =
+            vehicle::FindUpgradeMountByFrame(vehicleClass, name);
+        const bool extra = vehicle::HasExtras(vehicleClass) && vehicle::ExtraNumber(name) > 0;
         if (pivot == nullptr && dummy == nullptr && mount == nullptr && !extra) {
             return false;
         }
@@ -178,20 +142,22 @@ private:
         return true;
     }
 
-    // Suffixes become state and lod. Inside a part the node is a member; a
-    // suffixed node outside every part whose stem names a pivot the model
-    // has (chassis_vlo beside chassis) joins that part as a second role node.
+    // What the engine reads from the name becomes state and lod. Inside a
+    // part the node is a member; a suffixed node outside every part whose
+    // stem names a pivot the model has (chassis_vlo beside chassis) joins
+    // that part as a second role node.
     void ClassifyRoleless(int frame, const std::string& name, FramePlan& plan) {
-        if (!ApplySubstringRule(name, plan.part)) {
+        vehicle::ReadStateAndLod(name, plan.part.state, plan.part.lod);
+        if (plan.part.state.empty() && plan.part.lod.empty()) {
             return;
         }
-        const std::string base = StripConventions(name);
+        const std::string base = vehicle::VanillaNodeName(name, plan.part.state, plan.part.lod);
         plan.nodeName = base;
         if (plan.partFrame >= 0) {
             return;
         }
-        for (const PivotEntry& pivot : PivotTable(vehicleClass)) {
-            if (SameText(PivotStem(pivot), base) && ModelHasPivot(pivot)) {
+        for (const PivotEntry& pivot : vehicle::Pivots(vehicleClass)) {
+            if (SameText(vehicle::PivotStem(pivot), base) && ModelHasPivot(pivot)) {
                 SetPivotRole(pivot, plan.part);
                 pivots[static_cast<size_t>(frame)] = &pivot;
                 return;
@@ -209,7 +175,7 @@ private:
             }
         }
         std::stable_sort(extras.begin(), extras.end(), [&](int a, int b) {
-            return ExtraNumber(Frame(a).name) < ExtraNumber(Frame(b).name);
+            return vehicle::ExtraNumber(Frame(a).name) < vehicle::ExtraNumber(Frame(b).name);
         });
         for (size_t i = 0; i < extras.size(); ++i) {
             Plan(extras[i]).part.index = static_cast<int>(i + 1);
@@ -235,9 +201,14 @@ private:
         return 0;
     }
 
-    // Writes local transforms. Collapsed frames sit at identity. An extra's
-    // node hangs from frame ID 1 (or the root) with its vanilla matrix, as
-    // CreateInstance places the extra, so its matrix stays as stored.
+    // Writes local transforms. Collapsed frames sit at identity: for a
+    // damageable part (0x4C9147) and the main wheel (0x4C92D4)
+    // CVehicleModelInfo::PreprocessHierarchy runs CollapseFramesCB (0x4C8E30),
+    // whose MoveObjectsCB (0x4C7700) moves every atomic below the part onto
+    // the part's frame, so the frames between lose their transforms. An
+    // extra's node hangs from frame ID 1 (or the root) with its vanilla
+    // matrix, as CVehicleModelInfo::CreateInstance (0x4C9680) places the
+    // extra, so its matrix stays as stored.
     void PlaceFrames(int frame, const Matrix4& parentWorld) {
         FramePlan& plan = Plan(frame);
         const Matrix4 vanilla = FromRwFrame(Frame(frame).matrix);
@@ -253,7 +224,7 @@ private:
             }
             plan.local = Matrix4{};
         } else if (plan.part.role == "extra") {
-            const int chassis = ExtrasUnderRoot(vehicleClass) ? -1 : ChassisFrame();
+            const int chassis = vehicle::ExtrasUnderRoot(vehicleClass) ? -1 : ChassisFrame();
             plan.nodeParent = chassis >= 0 ? chassis : RootFrame();
             base = chassis >= 0 ? worlds[static_cast<size_t>(chassis)] : Matrix4{};
             plan.local = vanilla;
@@ -308,9 +279,11 @@ std::vector<std::vector<int>> NodeChildren(const SourceModel& model,
         if (!plans[pivot].mainWheel) {
             continue;
         }
-        // PreprocessHierarchy descends through first children to the first
-        // frame with an atomic; RwFrameAddChild made the last child in stream
-        // order the first one.
+        // CVehicleModelInfo::PreprocessHierarchy takes the main wheel's
+        // template by descending through first children (GetFirstObject and
+        // GetFirstChild at 0x4C9083 and 0x4C9090) to the first frame with an
+        // atomic; RwFrameAddChild made the last child in stream order the
+        // first one.
         for (size_t frame = pivot; atomics[frame] < 0 && !children[frame].empty();) {
             std::vector<int>& list = children[frame];
             std::rotate(list.begin(), list.end() - 1, list.end());
@@ -338,9 +311,9 @@ std::vector<int> FrameAtomics(const SourceModel& model) {
     return atomics;
 }
 
-bool PlanFrames(const SourceModel& model, VehicleClass vehicleClass, const std::string& modelName,
-                std::vector<FramePlan>& plans, std::vector<std::string>& notes,
-                std::string& error) {
+bool PlanFrames(const SourceModel& model, VehicleClass vehicleClass,
+                const std::string& modelName, std::vector<FramePlan>& plans,
+                std::vector<std::string>& notes, std::string& error) {
     int root = -1;
     for (size_t i = 0; i < model.frames.size(); ++i) {
         if (model.frames[i].parent < 0) {

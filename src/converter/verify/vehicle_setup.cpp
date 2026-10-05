@@ -27,22 +27,12 @@ bool Contains(const std::string& name, const char* text) {
 }
 
 // The name of a frame no table search finds, as the loader's frame rules give
-// it (format.md 5.4): without the loader's "~", and with "_dam" (else "_ok")
-// and "_vlo", which the converter reads into state and lod, at the end.
+// it back (format.md 5.4): without the loader's "~".
 std::string RuleName(std::string name) {
     if (!name.empty() && name.front() == kLoaderMarker) {
         name.erase(0, 1);
     }
-    const bool damaged = Contains(name, "_dam");
-    const bool intact = !damaged && Contains(name, "_ok");
-    const bool low = Contains(name, "_vlo");
-    for (const char* convention : {"_dam", "_ok", "_vlo"}) {
-        for (size_t at = name.find(convention); at != std::string::npos;
-             at = name.find(convention)) {
-            name.erase(at, std::strlen(convention));
-        }
-    }
-    return ToLowerAscii(name + (damaged ? "_dam" : (intact ? "_ok" : "")) + (low ? "_vlo" : ""));
+    return ToLowerAscii(name);
 }
 
 class Setup {
