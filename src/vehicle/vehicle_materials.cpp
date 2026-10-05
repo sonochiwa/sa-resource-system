@@ -36,6 +36,8 @@ constexpr char kLightsTexture[] = "vehiclelights128";
 constexpr char kPlateTexture[] = "carplate";
 constexpr char kPlateBackTexture[] = "carpback";
 constexpr char kDirtTexture[] = "vehiclegrunge256";
+// CVehicleModelInfo::FindTextureCB (0x4C7510) marks a texture whose name
+// starts with remap as the paintjob slot (strncmp at 0x4C7542).
 constexpr char kRemapPrefix[] = "remap";
 // CCustomCarEnvMapPipeline picks the scrolling shine for env textures whose
 // name starts with x, the camera shine for the others.

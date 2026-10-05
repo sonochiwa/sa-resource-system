@@ -147,8 +147,9 @@ bool ParseModelLine(const std::string& section, const std::vector<std::string>& 
     return false;
 }
 
-// CTimeInfo::FindOtherTimeModel: the first "_nt" becomes "_dy", else the
-// first "_dy" becomes "_nt"; strncpy_s ends the name after the suffix.
+// CTimeInfo::FindOtherTimeModel (0x4C47E0): the first "_nt" becomes "_dy"
+// (strstr at 0x4C4805), else the first "_dy" becomes "_nt" (0x4C4824);
+// strncpy_s ends the name after the suffix.
 bool OtherTimeName(const std::string& name, std::string& other) {
     size_t at = name.find("_nt");
     const char* replacement = "_dy";

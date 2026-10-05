@@ -14,6 +14,8 @@ constexpr const char* kLightsOnTexture = "vehiclelightson128";
 constexpr const char* kPlateTexture = "carplate";
 constexpr const char* kPlateBackTexture = "carpback";
 constexpr const char* kDirtTexture = "vehiclegrunge256";
+// CVehicleModelInfo::FindTextureCB (0x4C7510) marks a texture whose name
+// starts with remap as the paintjob slot (strncmp at 0x4C7542).
 constexpr const char* kRemapPrefix = "remap";
 
 // Paint slot of an exact RGB match, or nullptr.
