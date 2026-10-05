@@ -62,6 +62,8 @@
   normal map vectors at unit length.
 - Changed object textures from a parent dictionary and textures whose names
   hold spaces or brackets into shared files; run `convert` again.
+- Removed the `collision` selection of `convert`; `cache` holds no vanilla
+  collision any more.
 - Fixed vanilla textures being compressed again after `cache` was deleted:
   the converted content keeps them as DDS beside each PNG, and an edited PNG
   still wins. Run `convert` again to update `content\base`.
@@ -92,8 +94,6 @@
   past the game's records; they now need one.
 - Fixed converted collision differing from the game's: boxes off by a float
   step and faces in another order; run `convert` again.
-- Removed the `collision` selection of `convert`; `cache` holds no vanilla
-  collision any more.
 - Fixed glTF samplers swapping RW filter modes 4 and 5, which point- and
   linear-sample the other way round; run `convert` again.
 - Fixed named clumps drawing their breakable and collision meshes; clumps
