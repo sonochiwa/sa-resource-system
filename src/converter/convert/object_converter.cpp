@@ -49,7 +49,7 @@ bool MakeDirectories(const std::filesystem::path& directory, std::string& error)
     return true;
 }
 
-// From content/base/<asset path>/<model>.glb up to content/base.
+// From content/<asset path>/<model>.glb up to content.
 std::string UpToBase(const ModelDefinition& definition) {
     return definition.kind == ObjectKind::Weapon ? "../../" : "../../../";
 }

@@ -11,7 +11,7 @@
 
 namespace convert {
 
-// Directory of cutscene model assets below content/base.
+// Directory of cutscene model assets below content.
 constexpr const char* kCutsceneModelsDir = "cutscene/models";
 // Directory of the unskinned gta3.img DFFs without an IDE line, which the
 // game can load only by name.
@@ -70,7 +70,7 @@ bool LoadNamedClumpTextures(GameFiles& archive, GameFiles& parents, LibrwSession
                             const NamedClumpSource& source, TextureDictionary& textures,
                             size_t& ownCount, std::string& error);
 
-// Converts one named clump into <outDir>/content/base/<directory>/<model>/:
+// Converts one named clump into <outDir>/content/<directory>/<model>/:
 // asset.json (type clump, loadedByName), the glb (BuildClumpScene) with the
 // textures its materials sample from the same-name TXD and its parents
 // (copied in, so the dictionary finds them itself), vehicle.txd names as uri

@@ -59,12 +59,12 @@ the game loads its own files.
 
    ```powershell
    .\ResourceConverter.exe convert . .
-   .\ResourceConverter.exe convert-data . content\base
+   .\ResourceConverter.exe convert-data . content
    ```
 
 3. Start the game.
 
-The conversion writes `content\base` and `cache` into the game directory
+The conversion writes `content` and `cache` into the game directory
 from the game's own files, so no Rockstar file is ever distributed. The game
 then no longer reads the original IMG archives, `anim\ped.ifp`, the TXD and
 DFF files under `models`, the COL files of `models\coll`, the IDE and IPL
@@ -75,7 +75,7 @@ folder as its game directory when it also holds `data\gta.dat`,
 
 ```powershell
 .\ResourceConverter.exe convert <folder> .
-.\ResourceConverter.exe convert-data <folder> content\base
+.\ResourceConverter.exe convert-data <folder> content
 ```
 
 Mods go into `mods` in the game directory, one folder or zip each. Check a

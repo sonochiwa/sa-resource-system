@@ -107,7 +107,7 @@ void PrintUsage() {
                  "[--shard <i>/<n>] [--glb <file>]\n"
                  "  ResourceConverter convert-data <gameDir> <outDir>\n"
                  "  ResourceConverter validate <mod folder | mod.zip | asset folder | model.glb "
-                 "| game or mods folder> [--game <gameDir>] [--base <contentBaseDir>] "
+                 "| game or mods folder> [--game <gameDir>] [--base <contentDir>] "
                  "[--verbose]\n"
                  "  <selection>: vehicles | anims | peds | texturesets | clothes | objects | "
                  "weapons | upgrades | cutscenes | plants, or "

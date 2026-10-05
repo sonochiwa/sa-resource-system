@@ -29,8 +29,8 @@ class GTASA_Preferences(bpy.types.AddonPreferences):
         description="Runs validate on every export when set")
     game_directory: bpy.props.StringProperty(
         name="Game directory", subtype="DIR_PATH",
-        description="Game folder with content\\base, so validate resolves base textures, IDs "
-                    "and handling lines")
+        description="Game folder with the converted content, so validate resolves base "
+                    "textures, IDs and handling lines")
 
     def draw(self, context):
         self.layout.prop(self, "converter_path")

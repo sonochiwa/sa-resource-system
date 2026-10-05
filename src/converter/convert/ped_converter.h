@@ -10,7 +10,7 @@
 
 namespace convert {
 
-// Directory of ped assets below content/base.
+// Directory of ped assets below content.
 constexpr const char* kPedsDir = "peds";
 
 struct PedConversion {
@@ -22,7 +22,7 @@ struct PedConversion {
     std::vector<std::string> notes;
 };
 
-// Converts one ped into <outDir>/content/base/peds/<model>/: asset.json, the
+// Converts one ped into <outDir>/content/peds/<model>/: asset.json, the
 // glb with the skinned mesh, the skeleton and the textures the materials
 // sample, and PNG files for the TXD's other textures.
 bool ConvertPed(GameFiles& files, LibrwSession& session, const PedSource& source,

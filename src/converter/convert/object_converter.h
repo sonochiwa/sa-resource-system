@@ -54,7 +54,7 @@ struct ObjectConversion {
     size_t looseTextures = 0;
 };
 
-// Converts one model into <outDir>/content/base/<asset path>/{asset.json,
+// Converts one model into <outDir>/content/<asset path>/{asset.json,
 // <model>.glb} plus, for weapons, the HUD icon and crosshair PNGs.
 bool ConvertObject(ObjectContext& context, const ModelDefinition& definition,
                    ObjectConversion& result, std::string& error);

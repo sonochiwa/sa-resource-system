@@ -14,7 +14,7 @@
 // both by the uppercase key of their name, so names are kept as they are.
 namespace convert {
 
-// Directories of clothes items and clothes textures below content/base.
+// Directories of clothes items and clothes textures below content.
 constexpr const char* kClothesModelsDir = "clothes/models";
 constexpr const char* kClothesTexturesDir = "clothes/textures";
 

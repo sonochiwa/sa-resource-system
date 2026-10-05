@@ -112,11 +112,11 @@ void TestZipExtraction() {
     }
 }
 
-// A game directory with content\base and two mods: a folder and a zip whose
+// A game directory with content and two mods: a folder and a zip whose
 // single top-level directory is the mod root.
 std::wstring MakeGame() {
     const std::wstring game = TemporaryDirectory(L"game");
-    const std::wstring base = game + L"\\content\\base";
+    const std::wstring base = game + L"\\content";
     WriteFile(base + L"\\vehicles\\infernus\\asset.json", "base");
     WriteFile(base + L"\\vehicles\\infernus\\infernus.glb", "glb");
     WriteFile(base + L"\\vehicles\\infernus\\extra.png", "png");

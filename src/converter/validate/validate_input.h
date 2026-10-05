@@ -14,7 +14,7 @@ namespace validate {
 
 struct InputOptions {
     std::wstring path;
-    // --game: a game directory with content\base (and mods\ids.json).
+    // --game: a game directory with content (and mods\ids.json).
     std::wstring gameDirectory;
     // --base: the base content directory itself.
     std::wstring baseDirectory;

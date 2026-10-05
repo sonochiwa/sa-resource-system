@@ -4,7 +4,7 @@
 // folder instead, and turns them back into the RenderWare objects the engine
 // expects, so the rest of the game runs unchanged.
 //
-// Content lives in a layered virtual file system: content\base, then every
+// Content lives in a layered virtual file system: content, then every
 // mod folder or zip under mods\, where a mod replaces a whole asset or adds
 // a new one. The scan of the layers builds the asset registry: each
 // asset.json becomes the IDE line the game's own loader parses, and a new

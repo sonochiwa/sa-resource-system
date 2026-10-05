@@ -11,10 +11,10 @@
 namespace convert {
 
 // Output locations of converted base content, relative to the output directory.
-constexpr const char* kBaseContentDir = "content/base";
+constexpr const char* kBaseContentDir = "content";
 constexpr const char* kVehiclesDir = "vehicles";
 constexpr const char* kSharedVehicleTexturesDir = "textures/shared/vehicle";
-// Shared textures as seen from content/base/vehicles/<model>/<model>.glb.
+// Shared textures as seen from content/vehicles/<model>/<model>.glb.
 constexpr const char* kSharedVehicleTextureUri = "../../textures/shared/vehicle/";
 
 struct VehicleConversion {
@@ -25,12 +25,12 @@ struct VehicleConversion {
 };
 
 // Converts one vehicle (model name from vehicles.ide) into
-// <outDir>/content/base/vehicles/<model>/{asset.json, <model>.glb}.
+// <outDir>/content/vehicles/<model>/{asset.json, <model>.glb}.
 bool ConvertVehicle(GameFiles& files, LibrwSession& session, const TextureDictionary& shared,
                     const std::string& model, const std::filesystem::path& outDir,
                     VehicleConversion& result, std::string& error);
 
-// Writes every vehicle.txd texture to <outDir>/content/base/textures/shared/vehicle
+// Writes every vehicle.txd texture to <outDir>/content/textures/shared/vehicle
 // and seeds the texture cache with its DXT rasters.
 bool WriteSharedVehicleTextures(const TextureDictionary& shared,
                                 const std::filesystem::path& outDir, std::string& error);

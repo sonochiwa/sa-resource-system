@@ -137,7 +137,7 @@ std::vector<Layer> DiscoverLayers(const std::wstring& gameDirectory,
                                   const std::wstring& cacheDirectory,
                                   std::vector<std::string>& notes) {
     std::vector<Layer> layers;
-    layers.push_back({"base", gameDirectory + L"\\content\\base"});
+    layers.push_back({"base", gameDirectory + L"\\content"});
 
     const std::wstring modsDirectory = gameDirectory + L"\\mods";
     std::vector<std::string> order;

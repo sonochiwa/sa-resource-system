@@ -244,7 +244,7 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "legacyName": { "description": "handling.cfg identifier (column A), at most 13 characters: the engine's handling name table holds 13 and the terminator. Required for a vehicle with a vanilla ID, where it names the line of the vehicles.ide handling column. Either way it names a line a vehicle of content/base names. Optional for a new vehicle, where it names the line the vehicle builds on; without it the line of the basedOn vehicle is used (format.md 7.7).", "type": "string", "maxLength": 13, "pattern": "^[A-Z0-9_]+$" },
+        "legacyName": { "description": "handling.cfg identifier (column A), at most 13 characters: the engine's handling name table holds 13 and the terminator. Required for a vehicle with a vanilla ID, where it names the line of the vehicles.ide handling column. Either way it names a line a vehicle of the converted content names. Optional for a new vehicle, where it names the line the vehicle builds on; without it the line of the basedOn vehicle is used (format.md 7.7).", "type": "string", "maxLength": 13, "pattern": "^[A-Z0-9_]+$" },
         "mass": { "description": "Column B. Mass in kg. Vanilla: 100 (RCBANDIT) to 60000 (AT400).", "type": "number", "minimum": 1, "maximum": 60000 },
         "turnMass": { "description": "Column C. Rotational inertia (kg·m²). Vanilla: 24.1 (RCBANDIT) to 9000000 (AT400).", "type": "number", "exclusiveMinimum": 0 },
         "dragMultiplier": { "description": "Column D. Aerodynamic drag multiplier. Vanilla: 0.05 to 120.", "type": "number", "minimum": 0 },

@@ -48,10 +48,10 @@ fs::path Absolute(const std::wstring& path) {
     return absolute;
 }
 
-// The nearest ancestor holding content\base, or empty.
+// The nearest ancestor holding content, or empty.
 fs::path FindGameDirectory(const fs::path& start) {
     for (fs::path dir = start; !dir.empty(); dir = dir.parent_path()) {
-        if (IsDirectory(dir / "content" / "base")) {
+        if (IsDirectory(dir / "content")) {
             return dir;
         }
         if (dir == dir.parent_path()) {
@@ -109,7 +109,7 @@ void AddTarget(const std::string& name, const fs::path& root, ValidationInput& i
 bool ResolveGameDirectory(const fs::path& game, ValidationInput& input) {
     input.scratch = MakeScratch();
     input.layers = vfs::DiscoverLayers(game.wstring(), input.scratch, input.notes);
-    input.hasBase = IsDirectory(game / "content" / "base");
+    input.hasBase = IsDirectory(game / "content");
     for (uint32_t i = 1; i < input.layers.size(); ++i) {
         input.targets.push_back(i);
     }
@@ -182,7 +182,7 @@ bool ResolveInput(const InputOptions& options, ValidationInput& input, std::stri
         input.idsFile = (game / "mods" / "ids.json").wstring();
         return ResolveGameDirectory(game, input);
     }
-    AddBase(options.baseDirectory.empty() ? (game.empty() ? fs::path() : game / "content" / "base")
+    AddBase(options.baseDirectory.empty() ? (game.empty() ? fs::path() : game / "content")
                                           : Absolute(options.baseDirectory),
             input);
     if (!game.empty()) {

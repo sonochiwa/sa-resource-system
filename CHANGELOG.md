@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0
+
+- Changed the converted content from `content\base` to `content`: move
+  everything in `content\base` up into `content`, or run `convert` and
+  `convert-data` again.
+
 ## 0.2.0
 
 - Added new tuning parts in mods: a part names the vehicles or wheel set

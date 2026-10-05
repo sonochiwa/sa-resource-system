@@ -10,7 +10,7 @@ Installation
   game's files once:
 
     .\ResourceConverter.exe convert . .
-    .\ResourceConverter.exe convert-data . content\base
+    .\ResourceConverter.exe convert-data . content
 
   Then start the game. Mods go into the mods folder of the game directory;
   check one with:

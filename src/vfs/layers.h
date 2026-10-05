@@ -3,7 +3,7 @@
 #include <string>
 #include <vector>
 
-// The layers of the virtual file system (format.md 2.1): content\base, then
+// The layers of the virtual file system (format.md 2.1): content, then
 // every mod folder or zip under mods\, lowest priority first.
 namespace vfs {
 
@@ -40,7 +40,7 @@ bool ReadLoadOrder(const std::wstring& path, std::vector<std::string>& order,
 // holds exactly one directory and no files, else the extraction itself.
 std::wstring ZipModRoot(const std::wstring& directory);
 
-// Finds content\base and the mods of a game directory and extracts zip mods
+// Finds content and the mods of a game directory and extracts zip mods
 // into cacheDirectory\mods. Returns the layers lowest first.
 std::vector<Layer> DiscoverLayers(const std::wstring& gameDirectory,
                                   const std::wstring& cacheDirectory,

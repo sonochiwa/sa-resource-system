@@ -25,7 +25,7 @@ struct PedAsset {
     std::wstring glbPath;
 };
 
-// The game directory, which holds every layer (content\base, mods and the
+// The game directory, which holds every layer (content, mods and the
 // zip extractions in cache); uri images must stay inside it.
 const std::wstring& ContentRoot();
 

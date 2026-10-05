@@ -20,7 +20,7 @@ editor, and check the result with `ResourceConverter validate` before you
 start the game.
 
 After the conversion the game reads none of its IMG archives or its DFF,
-TXD, IFP, COL, IDE and IPL files; everything comes from `content/base` and
+TXD, IFP, COL, IDE and IPL files; everything comes from `content` and
 the mods.
 
 ## Folder layout
@@ -30,7 +30,7 @@ the mods.
   gta_sa.exe
   ResourceConverter.exe
   scripts/ResourceSystem.asi
-  content/base/            converted content; never edit it
+  content/                 converted content; never edit it
     vehicles/infernus/
       asset.json
       infernus.glb
@@ -46,7 +46,7 @@ the mods.
   cache/                   rebuilt when deleted; delete it with the game closed
 ```
 
-A mod has the same folders as `content/base`. An asset is a folder with an
+A mod has the same folders as `content`. An asset is a folder with an
 `asset.json`; its logical path is the folder path inside the mod, for
 example `vehicles/infernus`. The last segment is the model name the game
 uses:
@@ -90,8 +90,8 @@ the dictionary in.
 ## Replace a car
 
 1. Create `mods/my-infernus/vehicles/infernus/`.
-2. Copy `content/base/vehicles/infernus/asset.json` into it.
-3. In Blender, import `content/base/vehicles/infernus/infernus.glb` with
+2. Copy `content/vehicles/infernus/asset.json` into it.
+3. In Blender, import `content/vehicles/infernus/infernus.glb` with
    **File > Import > GTA SA Resource System (.glb)**.
 4. Edit the model. Keep the `gtasa` data of the nodes and materials.
 5. Export with **File > Export > GTA SA Resource System (.glb)** to
@@ -104,7 +104,7 @@ servers still spawn it. `legacyId` in a replacing manifest may only repeat
 that ID.
 
 Shared vehicle textures (`vehiclegeneric256`, lights, plates) stay in
-`content/base/textures/shared/vehicle/`; the glb names them by a relative
+`content/textures/shared/vehicle/`; the glb names them by a relative
 `uri` such as `../../textures/shared/vehicle/vehiclegeneric256.png`, which
 resolves through all layers. The add-on keeps these references when you do
 not change the image; an image you paint over is embedded in the glb and
@@ -145,7 +145,7 @@ every image you do not change.
    whole group in `handling`: every car key, or the complete `bike`,
    `flying` or `boat` object. A partial group is an error, and so is a car
    with neither `basedOn` nor `legacyName`, or one whose line is not a
-   line a vehicle of `content/base` names. The game has room for 46
+   line a vehicle of `content` names. The game has room for 46
    vehicles with handling of their own; validate reports any beyond that.
 5. The car's ID is in `mods/ids.json` once the game has started with the
    mod. Keep that file: the car keeps its ID while the mod path exists.
@@ -167,7 +167,7 @@ Vehicle glb rules the validator checks:
 ## Add a tuning part
 
 A tuning part is an `upgrade` asset. Start from a vanilla part of the same
-kind, for example `content/base/vehicles/upgrades/spl_a_l_b/` (the Elegy's
+kind, for example `content/vehicles/upgrades/spl_a_l_b/` (the Elegy's
 spoiler):
 
 1. Create `mods/my-parts/vehicles/upgrades/my_spoiler/` with
@@ -248,7 +248,7 @@ A new world object is an `object` asset, placed by an IPL file of the mod:
    end
    ```
 
-4. Copy `content/base/maps/gta.dat` to `mods/my-map/maps/gta.dat` and add a
+4. Copy `content/maps/gta.dat` to `mods/my-map/maps/gta.dat` and add a
    line `IPL maps/my-map/my-map.ipl` at its end.
 5. Run validate and start the game.
 
@@ -269,7 +269,7 @@ face order; delete it from the collision section after editing the mesh
 The HUD, fonts, menus, radar tiles, particles and loading screens are
 folders of PNG files:
 
-1. Copy the whole folder, for example `content/base/ui/hud/`, to
+1. Copy the whole folder, for example `content/ui/hud/`, to
    `mods/my-hud/ui/hud/`, including its `asset.json`.
 2. Edit the PNG files. The file name without `.png` is the texture name, at
    most 31 characters. Keep alpha channels where the original has them. A
@@ -304,7 +304,7 @@ names is explicit data on the material (`gtasa` custom property):
    `%APPDATA%\Blender Foundation\Blender\5.2\scripts\addons\`.
 2. In **Edit > Preferences > Add-ons**, enable **GTA SA Resource System**.
 3. In its preferences set **ResourceConverter.exe** and the **Game
-   directory** (the folder with `content\base`). Every export is then
+   directory** (the folder with `content`). Every export is then
    validated.
 
 The add-on needs Blender 5.2 or later.
@@ -376,7 +376,7 @@ lose:
 ```
 
 The last form, run in the game directory, checks every mod in load order.
-Inside a game directory validate finds `content\base` by itself; elsewhere
+Inside a game directory validate finds `content` by itself; elsewhere
 pass `--game <game directory>` so it can resolve base textures, model IDs,
 `basedOn` and handling lines. `--verbose` also prints notes.
 

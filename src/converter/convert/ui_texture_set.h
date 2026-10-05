@@ -16,7 +16,7 @@ struct TextureSetConversion {
     std::vector<std::string> notes;
 };
 
-// Writes the dictionary as <outDir>/content/base/<folder>: one PNG per
+// Writes the dictionary as <outDir>/content/<folder>: one PNG per
 // texture named like it, an asset.json of type textureSet with the vanilla
 // dictionary's path and the settings a PNG cannot carry (format.md 13.4),
 // and each DXT raster as a DDS beside its PNG (format.md 13.1).

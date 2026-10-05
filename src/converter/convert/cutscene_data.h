@@ -8,7 +8,7 @@
 
 namespace convert {
 
-// Directory of cutscene data below content/base: cutscene/<name>/.
+// Directory of cutscene data below content: cutscene/<name>/.
 constexpr const char* kCutsceneDataDir = "cutscene";
 constexpr const char* kCutsceneDataArchive = "anim/cuts.img";
 
@@ -28,7 +28,7 @@ bool ListCutscenes(const std::filesystem::path& gameDir, std::vector<CutsceneSou
 
 // Copies a cutscene's .cut and .dat files from the opened anim\cuts.img
 // unchanged, without the zero bytes that pad them to whole sectors, to
-// <outDir>/content/base/cutscene/<name>/ (format.md 3: data files keep
+// <outDir>/content/cutscene/<name>/ (format.md 3: data files keep
 // their names and format). The .ifp is the animation library anims/<name>,
 // which the animation conversion writes.
 bool ConvertCutsceneData(GameFiles& archive, const CutsceneSource& cutscene,

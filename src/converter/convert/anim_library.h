@@ -10,7 +10,7 @@
 
 namespace convert {
 
-// Output location of animation libraries below content/base.
+// Output location of animation libraries below content.
 constexpr const char* kAnimationsDir = "anims";
 
 struct AnimationConversion {
@@ -23,11 +23,11 @@ struct AnimationConversion {
     std::vector<std::string> notes;
 };
 
-// <outDir>/content/base/anims/<name>
+// <outDir>/content/anims/<name>
 std::filesystem::path AnimationLibraryDirectory(const std::filesystem::path& outDir,
                                                 const std::string& name);
 
-// Converts one IFP into <outDir>/content/base/anims/<name>/{asset.json, <name>.glb}:
+// Converts one IFP into <outDir>/content/anims/<name>/{asset.json, <name>.glb}:
 // the stock ped skeleton plus a node for every other bone the file animates,
 // and one glTF animation per clip.
 bool ConvertAnimationLibrary(AnimationFiles& files, const PedSkeleton& skeleton,

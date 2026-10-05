@@ -7,7 +7,7 @@ named here follows the guide.
 
 - `ResourceSystem.asi` is the plugin. `ResourceConverter.exe` is its
   offline tool: it converts the player's own game files into
-  `content\base` and validates mods. Both take their version from
+  `content` and validates mods. Both take their version from
   `src\version.h`, and both `.rc` files carry a `VERSIONINFO` block with the
   public name as `ProductName`.
 - The release archive holds `ResourceSystem.asi`, `ResourceConverter.exe`

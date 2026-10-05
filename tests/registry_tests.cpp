@@ -177,7 +177,7 @@ void TestGlbFacts() {
 
 std::wstring MakeRegistryGame() {
     const std::wstring game = TemporaryDirectory(L"registry");
-    const std::wstring base = game + L"\\content\\base\\vehicles";
+    const std::wstring base = game + L"\\content\\vehicles";
     WriteFile(base + L"\\infernus\\asset.json", kInfernus);
     WriteFile(base + L"\\infernus\\infernus.glb", MakeGlb(kVariantsGlb));
     std::string replaced = kInfernus;
@@ -195,7 +195,7 @@ std::wstring MakeRegistryGame() {
     WriteFile(game + L"\\mods\\zbroken\\vehicles2\\newcar\\newcar.glb", MakeGlb("{}"));
     // A vanilla engine name with a '+', and a name with a space, which no IDE
     // line can carry.
-    const std::wstring planter = game + L"\\content\\base\\objects\\vegepart\\kb_planter+bush";
+    const std::wstring planter = game + L"\\content\\objects\\vegepart\\kb_planter+bush";
     const std::string object =
         R"({"formatVersion": 1, "type": "object", "legacyId": 3533, "drawDistance": 100,)"
         R"( "textureDictionary": "vegepart"})";
@@ -269,7 +269,7 @@ void TestRegistry() {
           "the lower layer's copy is kept for a glb that cannot be built");
     const registry::Asset* lowered = assets.UseLowerSource(411);
     Check(lowered && lowered->layerName == "base" && lowered->lower.empty() &&
-              lowered->glbPath.find(L"content\\base") != std::wstring::npos &&
+              lowered->glbPath.find(L"\\content\\vehicles\\") != std::wstring::npos &&
               !assets.UseLowerSource(411),
           "the model moves to the lower layer's glb once");
     Check(newCar && newCar->Id() == 11682 && newCar->newId, "a new path gets a new ID");
@@ -351,7 +351,7 @@ void WriteVehicle(const std::wstring& layer, const std::string& name,
 // two-wheelers need a bike record and 46 vehicles at most get own records.
 void TestHandlingPlan() {
     const std::wstring game = TemporaryDirectory(L"handling");
-    const std::wstring base = game + L"\\content\\base";
+    const std::wstring base = game + L"\\content";
     const std::wstring mod = game + L"\\mods\\cars";
     const std::string infernus = R"("legacyName": "INFERNUS",)" + CarGroup(1400);
     const std::string glendale = R"("legacyName": "GLENDALE",)" + CarGroup(1600);
@@ -454,7 +454,7 @@ void TestHandlingPlan() {
 // carcols.dat line, and game names the IDE line can carry.
 void TestVehicleColumns() {
     const std::wstring game = TemporaryDirectory(L"colours");
-    const std::wstring mod = game + L"\\content\\base";
+    const std::wstring mod = game + L"\\content";
     const auto withColours = [](const std::string& colours) {
         std::string manifest = VehicleManifest("automobile", -1, "", R"("legacyName": "X")");
         manifest.insert(manifest.find("\"handling\""), "\"colors\": " + colours + ", ");

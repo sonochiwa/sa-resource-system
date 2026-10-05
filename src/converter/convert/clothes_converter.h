@@ -18,14 +18,14 @@ struct ClothesConversion {
     std::vector<std::string> notes;
 };
 
-// Converts one player.img DFF into <outDir>/content/base/clothes/models/<item>/:
+// Converts one player.img DFF into <outDir>/content/clothes/models/<item>/:
 // the glb with its three body-shape meshes and a clothing asset.json.
 bool ConvertClothesItem(ClothesArchive& archive, LibrwSession& session, const std::string& item,
                         const ClothesUse& use, const std::filesystem::path& outDir,
                         ClothesConversion& result, std::string& error);
 
 // Converts one player.img TXD into the folder
-// <outDir>/content/base/clothes/textures/<name>/: a PNG file per texture under
+// <outDir>/content/clothes/textures/<name>/: a PNG file per texture under
 // its texture name. The builder reads a dictionary's first texture, and the
 // body textures (torso, torso_fat, torso_ripped, legs..., face) by name.
 bool ConvertClothesTexture(ClothesArchive& archive, LibrwSession& session,

@@ -351,7 +351,7 @@ std::string StripBlenderSuffix(const std::string& name) {
 namespace {
 
 // The shared vehicle texture of a name only an extras reference gives: a
-// vehicle glb sits two directories below content/base, a cutscene model
+// vehicle glb sits two directories below content, a cutscene model
 // three (cutscene/models/<name>).
 std::string SharedTextureUri(const std::filesystem::path& glbPath, const std::string& name) {
     std::string uri = convert::kSharedVehicleTextureUri + name + ".png";

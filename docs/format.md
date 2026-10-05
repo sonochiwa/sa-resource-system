@@ -1,6 +1,6 @@
 # GTA SA Resource Format
 
-Format version 1, specification 0.5.
+Format version 1, specification 0.6.
 
 The Resource System replaces the game's DFF, TXD, IFP, COL and IMG files with
 glTF 2.0 binary files (`.glb`), one JSON manifest per asset (`asset.json`)
@@ -19,7 +19,7 @@ below (section 16).
 
 ```text
 <game>/
-  content/base/        converted vanilla content (do not edit)
+  content/             converted vanilla content (do not edit)
   mods/
     load-order.json    optional: mod priority
     ids.json           IDs given to new assets (keep it)
@@ -52,7 +52,7 @@ none of its IMG archives, DFF, TXD, IFP, COL, IDE or IPL files:
   Names compare case-insensitively; zips are listed with `.zip`. Mods not
   listed load after the listed ones in alphabetical order (warning). Without
   the file all mods load alphabetically.
-- `content/base` is always the lowest layer.
+- `content` is always the lowest layer.
 
 ### 2.2 Paths and replacement
 
@@ -941,7 +941,7 @@ RC Bandit's speeds and the reverse speed of two-wheelers).
 
 | Vehicle | Handling line |
 | --- | --- |
-| Vanilla ID (a mod at a vanilla path) | `handling.legacyName`, required: a line (at most 13 characters) that a vehicle of `content/base` names, the only lines the plugin knows. |
+| Vanilla ID (a mod at a vanilla path) | `handling.legacyName`, required: a line (at most 13 characters) that a vehicle of `content` names, the only lines the plugin knows. |
 | New path (new ID) | `handling.legacyName`, which must name such a line; without it, the line of the `basedOn` vehicle, followed through new vehicles. A new vehicle without either, or whose `basedOn` vehicle names no such line, is an error. |
 
 The manifest's `handling` holds up to four groups:
@@ -1643,7 +1643,7 @@ ResourceConverter validate <path> [--game <gameDir>] [--verbose]
 
 `<path>` is a mod folder, a mod zip, an asset folder, an `asset.json`, a glb,
 or the game folder (every mod in load order). Without `--game`, the game
-folder is the nearest folder above the path that contains `content\base`.
+folder is the nearest folder above the path that contains `content`.
 
 The report lists per asset:
 
