@@ -1,9 +1,9 @@
 #include "render/scene_lighting.h"
 
 #include "game/render_api.h"
+#include "model/colour_space.h"
 
 #include <algorithm>
-#include <cmath>
 
 namespace render {
 namespace {
@@ -11,7 +11,6 @@ namespace {
 // D3DRS_FOGENABLE and D3DRS_FOGCOLOR.
 constexpr uint32_t kStateFogEnable = 28;
 constexpr uint32_t kStateFogColour = 34;
-constexpr float kGamma = 2.2f;
 // The sky light that gives the environment map its full brightness: the
 // timecycle's ambient plus a share of its sunlight, both linear.
 constexpr float kSkyAmbientWeight = 2.0f;
@@ -19,7 +18,7 @@ constexpr float kSkySunWeight = 0.5f;
 constexpr float kMinSky = 0.03f;
 
 float ToLinear(float value) {
-    return std::pow(std::max(value, 0.0f), kGamma);
+    return static_cast<float>(model::SrgbToLinear(value));
 }
 
 void SetLinear(float (&out)[4], const game::RwRGBAReal& colour, float scale = 1.0f) {

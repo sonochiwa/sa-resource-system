@@ -132,11 +132,15 @@ TextureHint ParseHint(const core::JsonValue* hints, const char* slot) {
 TextureHints ParseHints(const core::JsonValue* hints) {
     TextureHint normal = ParseHint(hints, "normal");
     normal.normalMap = true;
-    return {ParseHint(hints, "baseColor"),         ParseHint(hints, "envMap"),
-            ParseHint(hints, "specular"),          ParseHint(hints, "dualTexture"),
-            ParseHint(hints, "bumpMap"),           ParseHint(hints, "bumpedTexture"),
-            ParseHint(hints, "metallicRoughness"), normal,
-            ParseHint(hints, "occlusion"),         ParseHint(hints, "emissive")};
+    TextureHint metallicRoughness = ParseHint(hints, "metallicRoughness");
+    metallicRoughness.data = true;
+    TextureHint occlusion = ParseHint(hints, "occlusion");
+    occlusion.data = true;
+    return {ParseHint(hints, "baseColor"),   ParseHint(hints, "envMap"),
+            ParseHint(hints, "specular"),    ParseHint(hints, "dualTexture"),
+            ParseHint(hints, "bumpMap"),     ParseHint(hints, "bumpedTexture"),
+            metallicRoughness,               normal,
+            occlusion,                       ParseHint(hints, "emissive")};
 }
 
 }  // namespace

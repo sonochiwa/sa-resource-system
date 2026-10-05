@@ -4,14 +4,13 @@
 #include "game/render_api.h"
 #include "game/plugin_types.h"
 #include "game/rw_api.h"
+#include "model/colour_space.h"
 #include "render/geometry_table.h"
 #include "render/material_table.h"
 #include "render/scene_lighting.h"
 #include "render/shader_set.h"
 
 #include <windows.h>
-
-#include <cmath>
 
 namespace render {
 namespace {
@@ -32,7 +31,6 @@ constexpr uint32_t kMeshRegisters = 5;
 // The environment map of materials without one: the game's vehicle
 // reflection texture from vehicle.txd.
 constexpr char kDefaultEnvironment[] = "xvehicleenv128";
-constexpr float kGamma = 2.2f;
 
 struct MeshConstants {
     float baseColour[4];
@@ -66,7 +64,7 @@ game::RwTexture* EnvironmentOf(const game::RpMaterial* material) {
 }
 
 float ToLinear(uint8_t value) {
-    return std::pow(static_cast<float>(value) / 255.0f, kGamma);
+    return static_cast<float>(model::SrgbToLinear(value / 255.0));
 }
 
 MeshConstants ConstantsFor(const game::RpMaterial* material, const PbrMaterial& pbr,

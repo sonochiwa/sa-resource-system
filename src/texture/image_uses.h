@@ -2,6 +2,7 @@
 
 #include "game/texture_types.h"
 #include "model/gltf_document.h"
+#include "texture/image.h"
 
 #include <cstdint>
 #include <string>
@@ -35,6 +36,9 @@ struct ImageUse {
 // mipmaps; an explicit compression beats auto, and among explicit ones the
 // first material wins. DDS images stay unused.
 std::vector<ImageUse> CollectUses(const model::GltfDocument& document);
+
+// What the texels of a texture with the hint hold (RasterLevels).
+TextureContent ContentOf(const model::TextureHint& hint);
 
 // A texture reference a material names in its extras, with its hint.
 using ExtrasTexture = std::pair<const std::string*, const model::TextureHint*>;

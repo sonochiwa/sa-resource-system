@@ -1,14 +1,133 @@
 #include "texture/image.h"
 
 #include "core/log.h"
+#include "model/colour_space.h"
 
 #include "stb_image.h"
 
 #include <algorithm>
+#include <array>
 #include <climits>
+#include <cmath>
 #include <cstring>
 
 namespace texture {
+namespace {
+
+constexpr int kChannels = 4;
+constexpr int kColourChannels = 3;
+constexpr double kByteMax = 255.0;
+constexpr double kHalfByte = 127.5;
+
+// A mip level in floating point: linear light for colour, -1..1 vectors for
+// a normal map (unnormalised below the top level), stored values for data;
+// alpha in 0..1.
+struct Level {
+    int width = 0;
+    int height = 0;
+    std::vector<double> values;
+};
+
+const std::array<double, 256>& LinearTable() {
+    static const std::array<double, 256> table = [] {
+        std::array<double, 256> values = {};
+        for (size_t i = 0; i < values.size(); ++i) {
+            values[i] = model::SrgbToLinear(static_cast<double>(i) / kByteMax);
+        }
+        return values;
+    }();
+    return table;
+}
+
+// The top level in floating point; normal vectors are made unit length.
+Level Expand(const RgbaImage& image, TextureContent content) {
+    Level level;
+    level.width = image.width;
+    level.height = image.height;
+    level.values.resize(image.pixels.size());
+    for (size_t i = 0; i + kChannels - 1 < image.pixels.size(); i += kChannels) {
+        const uint8_t* texel = &image.pixels[i];
+        double* out = &level.values[i];
+        for (int c = 0; c < kColourChannels; ++c) {
+            out[c] = content == TextureContent::kColour ? LinearTable()[texel[c]]
+                     : content == TextureContent::kNormal
+                         ? texel[c] / kHalfByte - 1.0
+                         : texel[c] / kByteMax;
+        }
+        out[3] = texel[3] / kByteMax;
+        if (content == TextureContent::kNormal) {
+            const double length = std::sqrt(out[0] * out[0] + out[1] * out[1] + out[2] * out[2]);
+            for (int c = 0; length > 0.0 && c < kColourChannels; ++c) {
+                out[c] /= length;
+            }
+        }
+    }
+    return level;
+}
+
+// The 2x2 mean of the level above, at least 1x1.
+Level Halve(const Level& level) {
+    Level half;
+    half.width = std::max(1, level.width / 2);
+    half.height = std::max(1, level.height / 2);
+    half.values.resize(static_cast<size_t>(half.width) * static_cast<size_t>(half.height) *
+                       kChannels);
+    for (int y = 0; y < half.height; ++y) {
+        const int y0 = std::min(y * 2, level.height - 1);
+        const int y1 = std::min(y * 2 + 1, level.height - 1);
+        for (int x = 0; x < half.width; ++x) {
+            const int x0 = std::min(x * 2, level.width - 1);
+            const int x1 = std::min(x * 2 + 1, level.width - 1);
+            const size_t sources[4] = {
+                (static_cast<size_t>(y0) * level.width + x0) * kChannels,
+                (static_cast<size_t>(y0) * level.width + x1) * kChannels,
+                (static_cast<size_t>(y1) * level.width + x0) * kChannels,
+                (static_cast<size_t>(y1) * level.width + x1) * kChannels,
+            };
+            double* target = &half.values[(static_cast<size_t>(y) * half.width + x) * kChannels];
+            for (int c = 0; c < kChannels; ++c) {
+                double sum = 0.0;
+                for (const size_t source : sources) {
+                    sum += level.values[source + c];
+                }
+                target[c] = sum / 4.0;
+            }
+        }
+    }
+    return half;
+}
+
+// A level back in 8-bit RGBA; a normal is renormalised, and one that
+// averaged out to nothing points straight up.
+RgbaImage Narrow(const Level& level, TextureContent content, bool alpha) {
+    RgbaImage image;
+    image.width = level.width;
+    image.height = level.height;
+    image.alpha = alpha;
+    image.pixels.resize(level.values.size());
+    for (size_t i = 0; i + kChannels - 1 < level.values.size(); i += kChannels) {
+        const double* texel = &level.values[i];
+        uint8_t* out = &image.pixels[i];
+        double normal[kColourChannels] = {0.0, 0.0, 1.0};
+        if (content == TextureContent::kNormal) {
+            const double length =
+                std::sqrt(texel[0] * texel[0] + texel[1] * texel[1] + texel[2] * texel[2]);
+            for (int c = 0; length > 0.0 && c < kColourChannels; ++c) {
+                normal[c] = texel[c] / length;
+            }
+        }
+        for (int c = 0; c < kColourChannels; ++c) {
+            out[c] = content == TextureContent::kColour ? model::ToSrgb8(texel[c])
+                     : content == TextureContent::kNormal
+                         ? model::ToByte((normal[c] + 1.0) / 2.0)
+                         : model::ToByte(texel[c]);
+        }
+        out[3] = model::ToByte(texel[3]);
+    }
+    return image;
+}
+
+}  // namespace
 
 bool DecodeImage(const uint8_t* data, size_t size, RgbaImage& image) {
     if (size > static_cast<size_t>(INT_MAX)) {
@@ -61,35 +180,37 @@ bool PeekAlpha(const uint8_t* data, size_t size, bool& alpha) {
     return true;
 }
 
-RgbaImage HalfSize(const RgbaImage& image) {
-    RgbaImage half;
-    half.width = std::max(1, image.width / 2);
-    half.height = std::max(1, image.height / 2);
-    half.pixels.resize(static_cast<size_t>(half.width) * static_cast<size_t>(half.height) * 4);
+bool PeekSize(const uint8_t* data, size_t size, int& width, int& height) {
+    int channels = 0;
+    return size <= static_cast<size_t>(INT_MAX) &&
+           stbi_info_from_memory(data, static_cast<int>(size), &width, &height, &channels) != 0;
+}
 
-    for (int y = 0; y < half.height; ++y) {
-        const int y0 = std::min(y * 2, image.height - 1);
-        const int y1 = std::min(y * 2 + 1, image.height - 1);
-        for (int x = 0; x < half.width; ++x) {
-            const int x0 = std::min(x * 2, image.width - 1);
-            const int x1 = std::min(x * 2 + 1, image.width - 1);
-            const size_t sources[4] = {
-                (static_cast<size_t>(y0) * image.width + x0) * 4,
-                (static_cast<size_t>(y0) * image.width + x1) * 4,
-                (static_cast<size_t>(y1) * image.width + x0) * 4,
-                (static_cast<size_t>(y1) * image.width + x1) * 4,
-            };
-            uint8_t* target = &half.pixels[(static_cast<size_t>(y) * half.width + x) * 4];
-            for (int channel = 0; channel < 4; ++channel) {
-                unsigned sum = 2;
-                for (const size_t source : sources) {
-                    sum += image.pixels[source + channel];
-                }
-                target[channel] = static_cast<uint8_t>(sum / 4);
-            }
+size_t FullMipCount(int width, int height) {
+    size_t levels = 1;
+    for (; width > 1 || height > 1; ++levels) {
+        width = std::max(1, width / 2);
+        height = std::max(1, height / 2);
+    }
+    return levels;
+}
+
+std::vector<RgbaImage> RasterLevels(const RgbaImage& image, bool mipmaps,
+                                    TextureContent content) {
+    std::vector<RgbaImage> levels = {image};
+    if (mipmaps && FullMipCount(image.width, image.height) > 1) {
+        Level level = Expand(image, content);
+        while (level.width > 1 || level.height > 1) {
+            level = Halve(level);
+            levels.push_back(Narrow(level, content, image.alpha));
         }
     }
-    return half;
+    if (content == TextureContent::kNormal) {
+        for (RgbaImage& level : levels) {
+            SwizzleNormalMap(level);
+        }
+    }
+    return levels;
 }
 
 void SwizzleNormalMap(RgbaImage& image) {

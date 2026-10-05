@@ -15,8 +15,9 @@
 // legacy files the file audit looks for, the level files convert-data
 // rewrites, the upgrade parts the converter's model catalog takes from
 // carmods.dat, the folders that may hold texture sets and the DDS a PNG
-// carries. Each test works in its own directory under %TEMP%; the exit code
-// is the failure count.
+// carries, and the texture rules (sRGB curve, mip levels, encoder version,
+// texture names). Each test works in its own directory under %TEMP%; the
+// exit code is the failure count.
 
 #include "anim_tests.h"
 #include "audit_tests.h"
@@ -35,6 +36,7 @@
 #include "registry_tests.h"
 #include "render_tests.h"
 #include "test_support.h"
+#include "texture_rule_tests.h"
 #include "texture_tests.h"
 #include "ui_tests.h"
 #include "upgrade_tests.h"
@@ -66,6 +68,7 @@ int main() {
     tests::RunDataTests();
     tests::RunTextureSetTests();
     tests::RunTextureTests();
+    tests::RunTextureRuleTests();
     tests::RemoveTemporaryDirectories();
     const int failures = tests::FailureCount();
     std::printf(failures == 0 ? "all tests passed\n" : "%d failure(s)\n", failures);

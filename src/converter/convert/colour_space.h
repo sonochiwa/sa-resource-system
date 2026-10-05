@@ -3,8 +3,8 @@
 #include <cstdint>
 #include <string>
 
-// sRGB transfer functions of format.md 5.7. Vanilla colour bytes are sRGB;
-// glTF colours are linear.
+// The converter's side of the sRGB transfer function (model/colour_space.h,
+// format.md 5.7). Vanilla colour bytes are sRGB; glTF colours are linear.
 namespace convert {
 
 // Linear value of an sRGB byte, in double precision.

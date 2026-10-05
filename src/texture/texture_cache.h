@@ -1,5 +1,6 @@
 #pragma once
 
+#include "texture/image.h"
 #include "texture/native_txd.h"
 
 #include <cstdint>
@@ -8,10 +9,12 @@
 
 // The runtime raster of an image file (format.md 13.1, 13.2). A block
 // compressed raster comes from the DDS the image carries when that DDS
-// stands for the file (FitDds), else from <game>\cache\textures when an entry
-// for the file's content and hints exists; otherwise the image is
-// compressed and the entry written. Uncompressed rasters are built from the
-// image directly.
+// stands for the file (FitDds); otherwise an image whose size is not made of
+// 4x4 blocks stays uncompressed; otherwise the raster comes from the entry
+// of <game>\cache\textures for the file's content, its hints and the
+// encoder version (bcn_encoder.h) when that entry has the expected format,
+// size and levels, else the image is compressed and the entry written.
+// Uncompressed rasters are built from the image directly.
 namespace texture {
 
 struct CacheCounters {
@@ -22,11 +25,12 @@ struct CacheCounters {
 };
 
 // compression is auto, none, bc1, bc2 or bc3. dds is the DDS that comes
-// with the file, or nullptr. A normal map is swizzled (SwizzleNormalMap) and
-// kept as DXT5 unless compression is none; it never takes a DDS, and its
-// cache entries are "<hash>.bc3n.dds". False when the file cannot be decoded.
+// with the file, or nullptr. content decides how mip levels average the
+// texels (RasterLevels). A normal map is swizzled (SwizzleNormalMap) and
+// kept as DXT5 unless compression is none, and never takes a DDS. False
+// when the file cannot be decoded.
 bool BuildRaster(const std::vector<uint8_t>& file, const std::vector<uint8_t>* dds,
                  const std::string& compression, bool mipmaps, NativeTexture& texture,
-                 CacheCounters& counters, bool normalMap = false);
+                 CacheCounters& counters, TextureContent content = TextureContent::kColour);
 
 }  // namespace texture

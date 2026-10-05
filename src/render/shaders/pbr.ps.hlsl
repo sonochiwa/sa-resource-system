@@ -59,12 +59,16 @@ struct Input {
     float4 colour : TEXCOORD4;
 };
 
+// The exact sRGB transfer function (format.md 5.7), the curve the loader
+// and the converter convert glTF colours with.
 float3 ToLinear(float3 colour) {
-    return pow(max(colour, 0.0), 2.2);
+    const float3 c = saturate(colour);
+    return c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4);
 }
 
 float3 ToGamma(float3 colour) {
-    return pow(saturate(colour), 1.0 / 2.2);
+    const float3 c = saturate(colour);
+    return c <= 0.0031308 ? c * 12.92 : 1.055 * pow(c, 1.0 / 2.4) - 0.055;
 }
 
 float2 SelectUv(float4 uv, float set) {
@@ -90,7 +94,7 @@ float3x3 DerivativeFrame(float3 normal, float3 position, float2 uv) {
     return float3x3(tangent * scale, bitangent * scale, normal);
 }
 
-// Normal textures hold X in alpha and Y in green (format.md 10.2); an
+// Normal textures hold X in alpha and Y in green (format.md 13.2); an
 // unswizzled texture without alpha reads the same through red x alpha.
 float3 SampleNormal(float2 uv) {
     const float4 texel = tex2D(normalMap, uv);

@@ -93,7 +93,9 @@ std::vector<uint8_t> NativeStruct(const NativeTexture& texture) {
 
 }  // namespace
 
-NativeTexture UncompressedTexture(const RgbaImage& image, bool mipmaps) {
+NativeTexture UncompressedTexture(const std::vector<RgbaImage>& levels) {
+    const RgbaImage& image = levels.front();
+    const bool mipmaps = levels.size() > 1;
     NativeTexture texture;
     texture.alpha = image.alpha;
     texture.rasterFormat = (image.alpha ? kRasterFormat8888 : kRasterFormat888) |
@@ -102,10 +104,7 @@ NativeTexture UncompressedTexture(const RgbaImage& image, bool mipmaps) {
     texture.width = image.width;
     texture.height = image.height;
     texture.depth = kTrueColourDepth;
-    texture.levels.push_back(BgraLevel(image, image.alpha));
-    RgbaImage level = image;
-    while (mipmaps && (level.width > 1 || level.height > 1)) {
-        level = HalfSize(level);
+    for (const RgbaImage& level : levels) {
         texture.levels.push_back(BgraLevel(level, image.alpha));
     }
     return texture;

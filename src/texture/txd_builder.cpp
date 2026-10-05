@@ -295,7 +295,7 @@ private:
             return;
         }
         if (!BuildRaster(file.bytes, file.Dds(), use.hint.compression, use.hint.mipmaps, texture,
-                         counters_, use.hint.normalMap)) {
+                         counters_, ContentOf(use.hint))) {
             core::Log("texture %s: the image cannot be decoded", name.c_str());
             return;
         }
@@ -312,7 +312,7 @@ private:
         white.width = kWhiteSize;
         white.height = kWhiteSize;
         white.pixels.assign(kWhiteSize * kWhiteSize * 4, kWhite);
-        NativeTexture texture = UncompressedTexture(white, false);
+        NativeTexture texture = UncompressedTexture({white});
         texture.name = name;
         texture.filterAddressing = FilterAddressing(ImageUse{});
         textures_.push_back(std::move(texture));

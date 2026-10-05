@@ -444,4 +444,16 @@ std::vector<uint8_t> EncodeLevel(const RgbaImage& image, BlockFormat format, boo
     return bytes;
 }
 
+BlockImage EncodeLevels(const std::vector<RgbaImage>& levels, BlockFormat format) {
+    BlockImage blocks;
+    blocks.format = format;
+    blocks.alpha = format == BlockFormat::kBc1 && levels.front().alpha;
+    blocks.width = levels.front().width;
+    blocks.height = levels.front().height;
+    for (const RgbaImage& level : levels) {
+        blocks.levels.push_back(EncodeLevel(level, format, blocks.alpha));
+    }
+    return blocks;
+}
+
 }  // namespace texture

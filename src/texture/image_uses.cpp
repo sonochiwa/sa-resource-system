@@ -42,8 +42,8 @@ void NoteUse(std::vector<ImageUse>& uses, size_t image, const cgltf_sampler* sam
         use = {true, HintedSampling(sampler, hint), hint};
         return;
     }
-    if (hint.normalMap != use.hint.normalMap) {
-        core::Log("image %u: used as a normal map and as a colour; the first use decides",
+    if (ContentOf(hint) != ContentOf(use.hint)) {
+        core::Log("image %u: used as two of colour, data and normal map; the first use decides",
                   static_cast<unsigned>(image));
     }
     if (hint.explicitCompression && !use.hint.explicitCompression) {
@@ -57,6 +57,12 @@ void NoteUse(std::vector<ImageUse>& uses, size_t image, const cgltf_sampler* sam
 }
 
 }  // namespace
+
+TextureContent ContentOf(const model::TextureHint& hint) {
+    return hint.normalMap ? TextureContent::kNormal
+           : hint.data    ? TextureContent::kData
+                          : TextureContent::kColour;
+}
 
 std::vector<ExtrasTexture> ExtrasTextures(const model::MaterialExtras& extras) {
     return {{&extras.envMap.texture, &extras.hints.envMap},

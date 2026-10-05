@@ -407,6 +407,9 @@ bytes; alpha is never converted. The conversion is exact for every byte when
 colours are stored as float or normalized 16-bit values, which Blender keeps
 bit-identical. 8-bit vertex colours lose up to 13 sRGB steps near black and
 are rejected; in Blender use "Color" (float) attributes, not "Byte Color".
+The conversion is the exact sRGB curve, also where the PBR shaders (5.9)
+take texture, vertex and light colours into linear light and encode their
+result, and where mip levels of colour textures are averaged (13.2).
 
 ### 5.8 Texture sampling
 
@@ -1424,8 +1427,8 @@ texture:
 
 | Key | Values | Default | Meaning |
 | --- | --- | --- | --- |
-| `compression` | `auto`, `none`, `bc1`, `bc2`, `bc3` | `auto` | `auto`: DXT1 without alpha, DXT5 with alpha. `none`: uncompressed 32-bit. `bc1`, `bc2`, `bc3`: DXT1, DXT3, DXT5. A compressed texture whose size is not a multiple of 4 stays uncompressed. |
-| `mipmaps` | bool | true | Generate mipmaps. |
+| `compression` | `auto`, `none`, `bc1`, `bc2`, `bc3` | `auto` | `auto`: DXT1 without alpha, DXT5 with alpha. `none`: uncompressed 32-bit. `bc1`, `bc2`, `bc3`: DXT1, DXT3, DXT5. A compressed texture whose size is not a multiple of 4 stays uncompressed, unless the loader takes its DDS (13.1). |
+| `mipmaps` | bool | true | Generate mipmaps: every level down to 1x1, each texel the mean of the 2x2 texels above it. Colour is averaged in linear light (5.7), `metallicRoughness` and `occlusion` textures as stored, normal maps as vectors made unit length again; alpha as stored. |
 | `rasterFormat` | string | | The vanilla format, for information. |
 | `filterMode`, `addressU`, `addressV` | RW numbers | from the sampler | The raster's RW filter mode (0-6) and addressing (0 none, 1 wrap, 2 mirror, 3 clamp, 4 border) as stored, in place of the sampler's (5.8). |
 
@@ -1433,9 +1436,14 @@ texture:
   `compression` is `none`; author them as ordinary RGB normal maps.
 - An image used by several materials: an explicit `compression` beats
   `auto`; between two explicit values the first material wins (warning).
-- A texture without a DDS the loader takes (13.1) is compressed when first
-  loaded and kept in `cache/textures/`, keyed by the PNG's SHA-256 and the
-  hints; deleting the folder only costs the time to compress again.
+  Its first use (5.8) decides whether it is colour, data or a normal map.
+- The loader takes the DDS that stands for the PNG (13.1) first; else a
+  compressed texture whose size is not a multiple of 4 stays uncompressed;
+  else it is compressed when first loaded and kept in `cache/textures/`,
+  keyed by the PNG's SHA-256, the hints and the version of the loader's
+  encoder, so a changed encoder compresses again. An entry is used only
+  with the format, size and levels it should have. Deleting the folder only
+  costs the time to compress again.
 - Built models (vehicles, peds, world objects, weapons and models loaded by
   name), texture dictionaries, animation packages and collision archives are
   kept in `cache/cooked/` and built again when an asset's files or the

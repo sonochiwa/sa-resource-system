@@ -115,6 +115,9 @@ struct TextureHint {
     bool mipmaps = true;
     // The normal slot: the raster holds X in alpha and Y in green (13.2).
     bool normalMap = false;
+    // The metallicRoughness and occlusion slots: linear values, whose mip
+    // levels average them as stored (13.2).
+    bool data = false;
     // The RW filter mode and addressing as stored, which replace the glTF
     // sampler's; -1 when absent.
     int filterMode = -1;

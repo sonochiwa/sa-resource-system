@@ -97,6 +97,7 @@
     <ClCompile Include="record_tests.cpp" />
     <ClCompile Include="render_tests.cpp" />
     <ClCompile Include="test_support.cpp" />
+    <ClCompile Include="texture_rule_tests.cpp" />
     <ClCompile Include="texture_tests.cpp" />
     <ClCompile Include="ui_tests.cpp" />
     <ClCompile Include="upgrade_tests.cpp" />
@@ -307,6 +308,9 @@
     <ClCompile Include="..\src\registry\vehicle_ide_line.cpp">
       <Filter>src\registry</Filter>
     </ClCompile>
+    <ClCompile Include="..\src\registry\content_scan.cpp">
+      <Filter>src\registry</Filter>
+    </ClCompile>
     <ClCompile Include="..\src\registry\upgrade_tables.cpp">
       <Filter>src\registry</Filter>
     </ClCompile>
@@ -319,7 +323,19 @@
     <ClCompile Include="..\src\texture\image.cpp">
       <Filter>src\texture</Filter>
     </ClCompile>
+    <ClCompile Include="..\src\texture\bcn_encoder.cpp">
+      <Filter>src\texture</Filter>
+    </ClCompile>
     <ClCompile Include="..\src\texture\image_uses.cpp">
+      <Filter>src\texture</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\texture\native_txd.cpp">
+      <Filter>src\texture</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\texture\texture_cache.cpp">
+      <Filter>src\texture</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\texture\txd_builder.cpp">
       <Filter>src\texture</Filter>
     </ClCompile>
     <ClCompile Include="..\src\texture\stb_image_impl.cpp">
@@ -478,6 +494,7 @@
     <ClInclude Include="record_tests.h" />
     <ClInclude Include="render_tests.h" />
     <ClInclude Include="test_support.h" />
+    <ClInclude Include="texture_rule_tests.h" />
     <ClInclude Include="texture_tests.h" />
     <ClInclude Include="ui_tests.h" />
     <ClInclude Include="upgrade_tests.h" />

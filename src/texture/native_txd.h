@@ -26,9 +26,9 @@ struct NativeTexture {
     std::vector<std::vector<uint8_t>> levels;
 };
 
-// A 32-bit raster: A8R8G8B8 when the image has alpha, else X8R8G8B8. With
-// mipmaps every level down to 1x1 is box-filtered from the one above.
-NativeTexture UncompressedTexture(const RgbaImage& image, bool mipmaps);
+// A 32-bit raster of the levels (image.h RasterLevels): A8R8G8B8 when the
+// image has alpha, else X8R8G8B8.
+NativeTexture UncompressedTexture(const std::vector<RgbaImage>& levels);
 
 // A DXT raster with the stored levels. The raster format follows the
 // Direct3D 9 TXDs of the game: DXT1 is 565, or 1555 with its transparent

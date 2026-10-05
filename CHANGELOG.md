@@ -53,6 +53,8 @@
 - Changed ped joints to keep the glb's child order, as the game's files do.
 - Changed loose PNG files to join the dictionary in the order `asset.json`
   `textures` lists them, the order of the game's files.
+- Changed generated mipmaps to average colour in linear light and to keep
+  normal map vectors at unit length.
 - Fixed vanilla textures being compressed again after `cache` was deleted:
   the converted content keeps them as DDS beside each PNG, and an edited PNG
   still wins. Run `convert` again to update `content\base`.
@@ -95,6 +97,10 @@
   `floatKeys` or a cutscene library, where the game compresses the clip.
 - Fixed the converter reading a modified `carmods.dat` differently from the
   game: section words, vehicles without parts and repeated mods lines.
+- Fixed `cache\textures` entries of an older encoder being used; entries
+  carry the encoder version and are checked before use.
+- Fixed PBR materials converting colours with a 2.2 power instead of the
+  sRGB curve the rest of the format uses.
 
 ## 0.1.0
 

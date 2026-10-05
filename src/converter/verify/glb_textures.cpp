@@ -9,6 +9,7 @@
 #include "model/gltf_document.h"
 #include "texture/cache_key.h"
 #include "texture/dds_file.h"
+#include "texture/image.h"
 #include "texture/texture_settings.h"
 
 #pragma warning(push, 3)
@@ -196,19 +197,14 @@ bool ReadImageFiles(const gltf::LoadedGlb& glb, const std::filesystem::path& glb
     return true;
 }
 
-size_t FullChain(uint32_t width, uint32_t height) {
-    size_t levels = 1;
-    for (; width > 1 || height > 1; ++levels) {
-        width = width > 1 ? width / 2 : 1;
-        height = height > 1 ? height / 2 : 1;
-    }
-    return levels;
-}
-
 // The raster the loader builds from an image file with an empty texture
 // cache: the DXT raster of the DDS that stands for the file, else the
 // compressed or uncompressed raster the hints ask for (format.md 13.1, 13.2).
 void LoaderRaster(const ImageFiles& files, const Hint& hint, TextureState& texture) {
+    const size_t levels =
+        hint.mipmaps ? texture::FullMipCount(static_cast<int>(texture.width),
+                                             static_cast<int>(texture.height))
+                     : 1;
     std::string compression = hint.compression;
     if (compression == "auto") {
         compression = texture.alpha ? "bc3" : "bc1";
@@ -227,11 +223,11 @@ void LoaderRaster(const ImageFiles& files, const Hint& hint, TextureState& textu
     if (!compressed || texture.width % 4 != 0 || texture.height % 4 != 0) {
         texture.rasterFormat = (texture.alpha ? kRasterFormat8888 : kRasterFormat888) |
                                (hint.mipmaps ? kRasterFormatMipmap : 0);
-        texture.levels = hint.mipmaps ? FullChain(texture.width, texture.height) : 1;
+        texture.levels = levels;
         return;
     }
     blocks.alpha = blocks.format == texture::BlockFormat::kBc1 && texture.alpha;
-    blocks.levels.resize(hint.mipmaps ? FullChain(texture.width, texture.height) : 1);
+    blocks.levels.resize(levels);
     texture.rasterFormat = texture::DxtRasterFormat(blocks);
     texture.levels = blocks.levels.size();
 }
