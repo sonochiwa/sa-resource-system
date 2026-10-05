@@ -1,5 +1,7 @@
 #pragma once
 
+#include "native/store_files.h"
+
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -8,14 +10,14 @@
 
 // <game>\cache\native: the native files, one per resource name (an asset key
 // and what was built from it, e.g. vehicles/infernus.txd), each named with
-// the stamp of its inputs. A file whose inputs or plugin build changed is
-// simply not found and is built again; the store keeps one older stamp per
-// name, so switching between two builds does not build everything twice.
+// the stamp of its inputs. A file whose inputs changed is simply not found
+// and is built again, and the new file replaces the old one. The cache holds
+// the files of one plugin build only (cache_claim.h).
 namespace native {
 
 // FNV-1a over everything a native file depends on, seeded with the plugin
 // build (the digest of its code and data, native/image_identity.h) and the
-// native format version.
+// cache format version.
 class Stamp {
 public:
     explicit Stamp(std::string_view purpose);
@@ -27,15 +29,12 @@ private:
     uint64_t value_;
 };
 
-// Lists the store. Runs once on the initialization thread, before the game
-// binds its streamed resources. Without the plugin build's identity the
-// store stays closed: nothing is found or written.
+// Claims the cache for the running build (cache_claim.h), deletes stale
+// caches on a thread of its own and lists the store. Runs once on the
+// initialization thread, before anything else uses the cache. Without the
+// plugin build's identity the cache is left alone and the store stays
+// closed: nothing is found or written.
 void OpenStore(const std::wstring& cacheDirectory);
-
-struct StoredFile {
-    std::wstring path;
-    uint64_t size = 0;
-};
 
 // The native file of a name and stamp, when it exists.
 bool Find(const std::string& name, uint64_t stamp, StoredFile& file);
@@ -63,8 +62,8 @@ struct Target {
 // its loader writes it after building the resource from content. The first
 // target set for a resource stays. A resource outside the streaming table
 // (a model loaded by name, whose slot changes with every request) takes a
-// negative ID below -1: it is built in the background like the others, and its
-// file is only bound at the next start.
+// negative ID below -1: it is built in the background like the others, and
+// its file is only bound at the next start.
 void SetTarget(int32_t streamingId, const std::string& name, uint64_t stamp);
 
 // The same for a resource with copies in several layers: the targets of the

@@ -248,6 +248,12 @@
     <ClCompile Include="..\src\native\image_identity.cpp">
       <Filter>src\native</Filter>
     </ClCompile>
+    <ClCompile Include="..\src\native\cache_claim.cpp">
+      <Filter>src\native</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\native\store_files.cpp">
+      <Filter>src\native</Filter>
+    </ClCompile>
     <ClCompile Include="..\src\core\byte_stream.cpp">
       <Filter>src\core</Filter>
     </ClCompile>

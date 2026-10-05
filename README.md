@@ -36,7 +36,8 @@ animation, collision and map files; only its data files, such as
   data with physically based shading; every other material keeps the stock
   look.
 - Compresses new textures and builds models, texture dictionaries and
-  animations once, and keeps the results in `cache` for later starts.
+  animations once, and keeps the results in `cache` for later starts; a new
+  version of the plugin replaces the whole cache at its first start.
 - Verifies the bytes it replaces before writing and refuses to patch any
   other executable.
 

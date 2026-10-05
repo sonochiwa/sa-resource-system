@@ -6,7 +6,10 @@
   everything in `content\base` up into `content`, or run `convert` and
   `convert-data` again.
 - Changed the folder of built models, dictionaries and animations from
-  `cache\cooked` to `cache\native`; delete `cache` once with the game closed.
+  `cache\cooked` to `cache\native`.
+- Changed the cache to hold one plugin build: another build, this version's
+  first start included, moves the old `cache` aside and deletes it in the
+  background, and a rebuilt file replaces the one it updates.
 
 ## 0.2.0
 

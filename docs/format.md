@@ -1500,9 +1500,15 @@ texture:
   costs the time to compress again.
 - Built models (vehicles, peds, world objects, weapons and models loaded by
   name), texture dictionaries, animation packages and collision archives are
-  kept in `cache/native/` and built again when an asset's files or the
-  plugin change. A copy of an asset that fails to build is remembered and
-  skipped, in favour of the next lower copy, until its files change.
+  kept in `cache/native/`, one file each, and built again when an asset's
+  files change; the new file replaces the old one. A copy of an asset that
+  fails to build is remembered and skipped, in favour of the next lower
+  copy, until its files change.
+- `cache/` belongs to one build of the plugin, which `cache/build.txt`
+  names. Another build (a new version, or a Debug build of the same one)
+  moves everything in `cache/` into a `cache/stale-*` folder at its start,
+  deletes that folder in the background and fills `cache/` anew; so does a
+  cache without `build.txt`.
 
 ### 13.3 Loose PNG files
 

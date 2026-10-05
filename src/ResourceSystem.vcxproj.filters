@@ -646,6 +646,12 @@
     <ClCompile Include="native\native_file.cpp">
       <Filter>native</Filter>
     </ClCompile>
+    <ClCompile Include="native\cache_claim.cpp">
+      <Filter>native</Filter>
+    </ClCompile>
+    <ClCompile Include="native\store_files.cpp">
+      <Filter>native</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="autotest\cutscene_dump.h">
@@ -1260,6 +1266,12 @@
       <Filter>native</Filter>
     </ClInclude>
     <ClInclude Include="native\native_file.h">
+      <Filter>native</Filter>
+    </ClInclude>
+    <ClInclude Include="native\cache_claim.h">
+      <Filter>native</Filter>
+    </ClInclude>
+    <ClInclude Include="native\store_files.h">
       <Filter>native</Filter>
     </ClInclude>
   </ItemGroup>

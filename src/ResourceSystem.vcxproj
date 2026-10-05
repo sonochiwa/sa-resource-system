@@ -326,6 +326,8 @@
     <ClCompile Include="native\native_store.cpp" />
     <ClCompile Include="native\image_identity.cpp" />
     <ClCompile Include="native\native_file.cpp" />
+    <ClCompile Include="native\cache_claim.cpp" />
+    <ClCompile Include="native\store_files.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="autotest\cutscene_dump.h" />
@@ -534,6 +536,8 @@
     <ClInclude Include="native\native_store.h" />
     <ClInclude Include="native\image_identity.h" />
     <ClInclude Include="native\native_file.h" />
+    <ClInclude Include="native\cache_claim.h" />
+    <ClInclude Include="native\store_files.h" />
   </ItemGroup>
   <ItemGroup>
     <FxCompile Include="render\shaders\pbr.ps.hlsl">

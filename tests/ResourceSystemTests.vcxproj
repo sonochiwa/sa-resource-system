@@ -127,6 +127,8 @@
     </ClCompile>
     <ClCompile Include="..\src\model\clump_record.cpp" />
     <ClCompile Include="..\src\native\image_identity.cpp" />
+    <ClCompile Include="..\src\native\cache_claim.cpp" />
+    <ClCompile Include="..\src\native\store_files.cpp" />
     <ClCompile Include="..\src\core\byte_stream.cpp" />
     <ClCompile Include="..\src\limits\handling_values.cpp" />
     <ClCompile Include="..\src\model\pbr_spec.cpp" />
