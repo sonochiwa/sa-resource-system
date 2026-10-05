@@ -13,7 +13,7 @@ from . import proxies
 bl_info = {
     "name": "GTA SA Resource System",
     "author": "sonochiwa",
-    "version": (0, 1, 0),
+    "version": (0, 2, 0),
     "blender": (5, 2, 0),
     "location": "File > Import/Export, 3D Viewport > Sidebar > GTA SA",
     "description": "Edit and export GTA San Andreas Resource System glb models",
