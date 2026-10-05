@@ -1,7 +1,7 @@
-#include "converter/convert/object_manifest.h"
+#include "converter/convert/object_data.h"
 
 #include "converter/ascii_text.h"
-#include "converter/convert/loose_textures.h"
+#include "converter/convert/unused_textures.h"
 #include "converter/json_writer.h"
 
 #include <string>
@@ -21,7 +21,7 @@ struct NamedFlag {
     bool base;
 };
 
-// SetAtomicModelInfoFlags and SetBaseModelInfoFlags (asset.schema.json objectFlag).
+// SetAtomicModelInfoFlags and SetBaseModelInfoFlags (gtasa-extras.schema.json objectFlag).
 constexpr NamedFlag kFlags[] = {
     {0x1, "road", false},
     {0x4, "drawLast", true},
@@ -104,7 +104,7 @@ bool IsUpgradePart(const ModelDefinition& definition) {
            definition.vehicleUpgrade;
 }
 
-const char* ObjectManifestType(const ModelDefinition& definition) {
+const char* ObjectAssetType(const ModelDefinition& definition) {
     return IsUpgradePart(definition) ? "upgrade" : ObjectKindName(definition.kind);
 }
 
@@ -137,13 +137,12 @@ std::vector<std::string> ObjectFlagNames(const ModelDefinition& definition, uint
     return names;
 }
 
-std::string BuildObjectManifest(const ModelDefinition& definition, uint32_t flags,
-                                const std::string& timePair, const std::string& lod,
-                                const std::vector<const TextureImage*>& looseTextures,
-                                const UpgradeInfo* upgrade, std::vector<std::string>& notes) {
-    JsonWriter json;
+std::string BuildObjectData(const ModelDefinition& definition, uint32_t flags,
+                            const std::string& timePair, const std::string& lodModel,
+                            const std::vector<const TextureImage*>& unusedTextures,
+                            const UpgradeInfo* upgrade, std::vector<std::string>& notes) {
+    JsonWriter json(true);
     json.BeginObject();
-    json.StringField("type", upgrade ? "upgrade" : ObjectKindName(definition.kind));
     json.IntField("legacyId", definition.id);
     json.StringField("textureDictionary", definition.txd);
     if (definition.kind != ObjectKind::Clump) {
@@ -174,17 +173,17 @@ std::string BuildObjectManifest(const ModelDefinition& definition, uint32_t flag
     if (definition.kind == ObjectKind::AnimatedObject || definition.kind == ObjectKind::Weapon) {
         WriteAnimationBlock(json, definition);
     }
-    if (!lod.empty()) {
-        json.StringField("lod", lod);
+    if (!lodModel.empty()) {
+        json.StringField("lodModel", lodModel);
     }
     if (upgrade) {
         WriteUpgrade(json, *upgrade);
     }
-    if (!looseTextures.empty()) {
-        WriteLooseTextureSettings(json, looseTextures);
+    if (!unusedTextures.empty()) {
+        WriteUnusedTextureSettings(json, unusedTextures);
     }
     json.EndObject();
-    return json.Text() + "\n";
+    return json.Text();
 }
 
 }

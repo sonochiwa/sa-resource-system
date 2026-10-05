@@ -1,6 +1,7 @@
 # Reading and writing the "gtasa" custom property, which the glTF exporter
 # writes as extras.gtasa. Objects (nodes), meshes and materials are the
-# owners; a path is a tuple of keys below "gtasa".
+# owners, and the root object for the asset data of each asset type; a path
+# is a tuple of keys below "gtasa".
 
 import ast
 
@@ -10,16 +11,56 @@ from . import schema
 
 KEY = "gtasa"
 
-OWNERS = ("object", "mesh", "material")
+# The owner kinds of the asset data, one per type: "asset_vehicle", ...
+ASSET_PREFIX = "asset_"
+
+OWNERS = ("object", "mesh", "material") + tuple(ASSET_PREFIX + t for t in schema.ASSET_TYPES)
 
 # The schema definition of each owner's gtasa object.
-DEFINITIONS = {"object": "node", "mesh": "mesh", "material": "material"}
+DEFINITIONS = {"object": "nodeKeys", "mesh": "mesh", "material": "material"}
+
+
+def definition(kind):
+    """The schema node an owner kind edits: a definition, or the asset keys
+    of a type for the asset kinds."""
+    if kind.startswith(ASSET_PREFIX):
+        return schema.asset_definition(kind[len(ASSET_PREFIX):])
+    return schema.definition(DEFINITIONS[kind])
+
+
+def root_object(context=None):
+    """The object with role root, which carries the asset data: the active
+    object when it has the role, else the first of the scene; None
+    without one."""
+    context = context or bpy.context
+    active = getattr(context, "object", None)
+    if active is not None and get(active, ("role",)) == "root":
+        return active
+    for obj in context.scene.objects:
+        if get(obj, ("role",)) == "root":
+            return obj
+    return None
+
+
+def asset_type(context=None):
+    """The asset type of the scene's root (format.md 3): from the category
+    folder the scene's glb goes in, and in objects from the data; None
+    without a root or a category."""
+    context = context or bpy.context
+    root = root_object(context)
+    category = context.scene.gtasa_category
+    if root is None or category == "NONE":
+        return None
+    return schema.asset_type(category, read(root) or {})
 
 
 def owner(kind, context=None):
     """The datablock the panel edits: the active object, its mesh data or its
-    active material; None when there is none."""
+    active material, or the root object for the asset data; None when there
+    is none."""
     context = context or bpy.context
+    if kind.startswith(ASSET_PREFIX):
+        return root_object(context)
     obj = getattr(context, "object", None) or context.view_layer.objects.active
     if obj is None:
         return None

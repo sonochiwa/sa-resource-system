@@ -7,7 +7,7 @@
 namespace limits {
 namespace {
 
-// One name per bit, lowest bit first (asset.schema.json modelFlag and
+// One name per bit, lowest bit first (gtasa-extras.schema.json modelFlag and
 // handlingFlag); nullptr marks a bit without a name.
 constexpr const char* kModelFlagNames[32] = {
     "isVan",          "isBus",          "isLow",          "isBig",
@@ -44,7 +44,7 @@ constexpr const char* kSuspensionNames[] = {"forceLevel", "dampingLevel", "highS
                                             "upperLimit", "lowerLimit",   "frontRearBias",
                                             "antiDiveMultiplier"};
 
-// The keys of the car line; any of them present means the manifest carries it.
+// The keys of the car line; any of them present means the data carries it.
 constexpr const char* kCarKeys[] = {
     "mass",         "turnMass",           "dragMultiplier",    "centreOfMass",
     "percentSubmerged", "tractionMultiplier", "tractionLoss",  "tractionBias",

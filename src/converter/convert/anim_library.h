@@ -15,7 +15,6 @@ constexpr const char* kAnimationsDir = "anims";
 
 struct AnimationConversion {
     std::filesystem::path glb;
-    std::filesystem::path manifest;
     size_t clips = 0;
     size_t channels = 0;
     KeyAdjustments adjustments;
@@ -23,11 +22,11 @@ struct AnimationConversion {
     std::vector<std::string> notes;
 };
 
-// <outDir>/content/anims/<name>
-std::filesystem::path AnimationLibraryDirectory(const std::filesystem::path& outDir,
-                                                const std::string& name);
+// <outDir>/content/anims/<name>.glb
+std::filesystem::path AnimationLibraryGlbPath(const std::filesystem::path& outDir,
+                                              const std::string& name);
 
-// Converts one IFP into <outDir>/content/anims/<name>/{asset.json, <name>.glb}:
+// Converts one IFP into <outDir>/content/anims/<name>.glb:
 // the stock ped skeleton plus a node for every other bone the file animates,
 // and one glTF animation per clip.
 bool ConvertAnimationLibrary(AnimationFiles& files, const PedSkeleton& skeleton,

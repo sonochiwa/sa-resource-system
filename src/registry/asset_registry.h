@@ -18,7 +18,7 @@ namespace registry {
 // checks, with the IDE line each model needs.
 class AssetRegistry {
 public:
-    // Reads every asset directory of the index. IDs of new paths come from
+    // Reads every asset of the index. IDs of new paths come from
     // (and go to) `ids`. Notes report rejected copies, fallbacks, conflicts
     // and allocations.
     void Build(vfs::FileIndex& index, vfs::IndexCache& cache, IdTable& ids,
@@ -34,9 +34,9 @@ public:
     // following new vehicles; -1 when the chain leaves the vehicles or ends
     // without one.
     int32_t VanillaVehicleParent(const Asset& asset) const;
-    // Moves the asset of a model ID to its next lower layer's copy (directory
-    // and glb); nullptr when it has none left. Manifest data registered from
-    // the selected copy stays.
+    // Moves the asset of a model ID to its next lower layer's copy of the glb;
+    // nullptr when it has none left. The data registered from the selected
+    // copy stays.
     const Asset* UseLowerSource(int32_t modelId);
 
 private:
@@ -46,8 +46,7 @@ private:
                        std::vector<Candidate>& candidates, std::vector<std::string>& notes);
     void AssignIds(std::vector<Candidate>& candidates, IdTable& ids,
                    std::vector<std::string>& notes);
-    void Finish(std::vector<Candidate>& candidates, vfs::IndexCache& cache,
-                std::vector<std::string>& notes);
+    void Finish(std::vector<Candidate>& candidates, std::vector<std::string>& notes);
     void Index();
 
     std::vector<Asset> assets_;

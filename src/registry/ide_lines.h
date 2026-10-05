@@ -8,18 +8,18 @@
 #include <string>
 #include <string_view>
 
-// Turns a manifest back into the IDE line the game's own per-line loader
-// (CFileLoader::LoadObject, LoadVehicleObject, ...) parses, so a model info
-// built from asset.json gets exactly the engine semantics of an IDE model.
+// Turns an asset's data back into the IDE line the game's own per-line
+// loader (CFileLoader::LoadObject, LoadVehicleObject, ...) parses, so a model
+// info built from a glb gets exactly the engine semantics of an IDE model.
 namespace registry {
 
 // Resolves an asset path to its model ID, -1 when unknown.
 using IdLookup = std::function<int32_t(std::string_view path)>;
 
 // Builds the columns after the texture dictionary column, space separated
-// as the game's LoadLine leaves them. Fails with a reason for a manifest the
-// line cannot express.
-bool BuildIdeTail(const core::JsonValue& manifest, AssetType type, const IdLookup& lookup,
+// as the game's LoadLine leaves them. Fails with a reason for data the line
+// cannot express.
+bool BuildIdeTail(const core::JsonValue& data, AssetType type, const IdLookup& lookup,
                   std::string& tail, std::string& error);
 
 // The complete line: "<id> <model> <txd> <tail>".

@@ -12,14 +12,15 @@
 // parsers under formats, which the inspection runs over every file and checks
 // for exact consumption.
 //
-// convert writes vanilla vehicles in the new format: a glTF binary per model
-// whose extras.gtasa carry what DFF frame names, magic material colours and
-// plugin chunks encoded, an asset.json built from the IDE, handling, carcols
-// and carmods lines, and vehicle.txd as shared PNG files. It also writes every
-// IFP the game loads as an animation library: the stock ped skeleton read from
-// male01 and one glTF animation per clip, keyed as the engine plays it. Peds
+// convert writes every model as one glTF binary: vanilla vehicles with
+// extras.gtasa that carry what DFF frame names, magic material colours and
+// plugin chunks encoded, the data the IDE, handling, carcols and carmods
+// lines held on the root node, and vehicle.txd as shared PNG files. It also
+// writes every IFP the game loads as an animation library: the stock ped
+// skeleton read from male01 and one glTF animation per clip, keyed as the
+// engine plays it. Peds
 // become a skinned mesh on joints that carry their bone IDs, with the DFF's
-// weights and inverse bind matrices, and an asset.json from the peds.ide line.
+// weights and inverse bind matrices, and the data of the peds.ide line.
 // Each clothes item of player.img becomes one glb with a skinned mesh per
 // body shape (normal, fat, ripped), vertices in vanilla order and tagged with
 // their vanilla index, and each clothes TXD a folder of PNG files.
@@ -30,13 +31,13 @@
 // loads bit-identical without any cache. The world objects (objs, tobj, anim,
 // hier) and weapons of every IDE file become a glb each with its atomic or
 // frame tree, 2dfx, breakable fragments, UV animations and the collision the
-// engine binds from the COL archives, an asset.json from the IDE line and the
-// IPL LOD links, and shared PNGs for every texture two or more models use;
+// engine binds from the COL archives, the data of the IDE line and the IPL
+// LOD links, and shared PNGs for every texture two or more models use;
 // --shard splits that work between processes by texture dictionary. The
 // collision keeps the vanilla face order, from which the loader compiles the
 // COL entries the engine loads. The grass models of models\grass become
 // loose glb files under plants.
-// Models the game loads only by name (cutscene.img, and the gta3.img specials
+// Models the game loads only by name (cutscene.img, and the gta3.img models
 // without the stock ped skeleton) become clumps whose frames keep their names
 // and bone IDs, and the cutscene definition and camera path files of cuts.img
 // are copied as data files.
@@ -58,11 +59,11 @@
 // texture dictionaries and animation blocks in.
 //
 // validate checks content made for the format, a mod folder, a zip, one
-// asset or one glb, without the game: asset.json against the embedded
-// schema, every extras.gtasa against its definition, and the loader's own
-// rules, run through the loader's code (vehicle tree, frame plan, meshes,
-// collision, registry), so it rejects what the game would reject and says
-// which node or material to fix.
+// asset or one glb, without the game: every extras.gtasa against its
+// definition in the embedded schema, the root node's asset data included,
+// and the loader's own rules, run through the loader's code (vehicle tree,
+// frame plan, meshes, collision, registry), so it rejects what the game
+// would reject and says which node or material to fix.
 
 #include "converter/convert/convert_command.h"
 #include "converter/convert/data_converter.h"
@@ -106,7 +107,7 @@ void PrintUsage() {
                  "  ResourceConverter verify <gameDir> <outDir> [--asset <selection>]... "
                  "[--shard <i>/<n>] [--glb <file>]\n"
                  "  ResourceConverter convert-data <gameDir> <outDir>\n"
-                 "  ResourceConverter validate <mod folder | mod.zip | asset folder | model.glb "
+                 "  ResourceConverter validate <mod folder | mod.zip | texture folder | model.glb "
                  "| game or mods folder> [--game <gameDir>] [--base <contentDir>] "
                  "[--verbose]\n"
                  "  <selection>: vehicles | anims | peds | texturesets | clothes | objects | "

@@ -1,17 +1,15 @@
 #include "converter/convert/cutscene_models.h"
 
 #include "converter/ascii_text.h"
+#include "converter/convert/asset_glb.h"
 #include "converter/convert/cutscene_scene.h"
 #include "converter/convert/dff_model.h"
-#include "converter/convert/loose_textures.h"
 #include "converter/convert/material_builder.h"
 #include "converter/convert/ped_bones.h"
 #include "converter/convert/ped_catalog.h"
-#include "converter/convert/ped_converter.h"
 #include "converter/convert/texture_binder.h"
+#include "converter/convert/unused_textures.h"
 #include "converter/convert/vehicle_converter.h"
-#include "converter/file_io.h"
-#include "converter/gltf/glb_writer.h"
 #include "converter/ide_catalog.h"
 #include "converter/json_writer.h"
 
@@ -90,8 +88,8 @@ bool ListNamedClumps(const std::filesystem::path& gameDir, std::vector<NamedClum
     }
     AddUnnamedDffs(cutscene, kCutsceneArchive, kCutsceneModelsDir, catalog, named, Skin::kAny,
                    clumps, skipped);
-    AddUnnamedDffs(peds, kPedArchive, kPedsDir, catalog, named, Skin::kOtherHierarchy, clumps,
-                   skipped);
+    AddUnnamedDffs(peds, kPedArchive, kNamedObjectsDir, catalog, named, Skin::kOtherHierarchy,
+                   clumps, skipped);
     AddUnnamedDffs(peds, kPedArchive, kNamedObjectsDir, catalog, named, Skin::kNone, clumps,
                    skipped);
     return true;
@@ -111,18 +109,16 @@ GameFiles* NamedClumpArchives::For(const std::filesystem::path& gameDir, const s
     return &files;
 }
 
-std::filesystem::path NamedClumpDirectory(const std::filesystem::path& outDir,
-                                          const NamedClumpSource& source) {
-    return outDir / std::filesystem::u8path(kBaseContentDir) /
-           std::filesystem::u8path(source.directory) / std::filesystem::u8path(source.model);
+std::filesystem::path NamedClumpGlbPath(const std::filesystem::path& outDir,
+                                        const NamedClumpSource& source) {
+    return AssetGlbPath(outDir, source.directory + "/" + source.model);
 }
 
-std::string BuildNamedClumpManifest(const std::vector<const TextureImage*>& looseTextures) {
-    JsonWriter json;
+std::string BuildNamedClumpData(const std::vector<const TextureImage*>& unusedTextures) {
+    JsonWriter json(true);
     json.BeginObject();
-    json.StringField("type", "clump");
     json.BoolField("loadedByName", true);
-    WriteLooseTextureSettings(json, looseTextures);
+    WriteUnusedTextureSettings(json, unusedTextures);
     json.EndObject();
     return json.Text();
 }
@@ -153,11 +149,7 @@ bool LoadNamedClumpTextures(GameFiles& archive, GameFiles& parents, LibrwSession
 }
 
 std::string SharedVehicleUri(const NamedClumpSource& source) {
-    std::string uri = "../";
-    for (const char c : source.directory) {
-        uri += c == '/' ? "../" : "";
-    }
-    return uri + "../" + kSharedVehicleTexturesDir + "/";
+    return UpToContent(source.directory + "/" + source.model) + kSharedVehicleTexturesDir + "/";
 }
 
 bool ConvertNamedClump(GameFiles& archive, GameFiles& parents, LibrwSession& session,
@@ -189,18 +181,17 @@ bool ConvertNamedClump(GameFiles& archive, GameFiles& parents, LibrwSession& ses
     }
     // Only the own dictionary's unused textures are kept; a parent's stay
     // with the parent.
-    std::vector<const TextureImage*> loose;
+    std::vector<const TextureImage*> unused;
     for (const TextureImage* texture : binder.UnusedModelTextures()) {
         if (texture < modelTextures.textures.data() + ownCount) {
-            loose.push_back(texture);
-            result.looseTextures.push_back(texture->name);
+            unused.push_back(texture);
+            result.unusedTextures.push_back(texture->name);
         }
     }
-    const std::filesystem::path directory = NamedClumpDirectory(outDir, source);
-    result.glb = directory / std::filesystem::u8path(source.model + ".glb");
-    return MakeDirectories(directory, error) && gltf::WriteGlb(document, result.glb, error) &&
-           WriteLooseTextures(loose, directory, error) &&
-           WriteFileText(directory / "asset.json", BuildNamedClumpManifest(loose), error);
+    result.glb = NamedClumpGlbPath(outDir, source);
+    return EmbedUnusedTextures(binder, unused, error) &&
+           AddAssetData(document, BuildNamedClumpData(unused), error) &&
+           WriteAssetGlb(document, result.glb, error);
 }
 
 }

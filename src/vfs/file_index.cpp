@@ -127,7 +127,8 @@ void CollectFiles(const DirectoryListings& listings, uint32_t layer,
 void FileIndex::Build(const std::vector<Layer>& layers, std::vector<std::string>& notes) {
     layers_ = layers;
     assets_.clear();
-    assetByKey_.clear();
+    directoryByKey_.clear();
+    glbByKey_.clear();
     loose_.clear();
     std::vector<std::wstring> roots;
     for (const Layer& layer : layers_) {
@@ -146,7 +147,7 @@ void FileIndex::WalkLayer(const DirectoryListings& listings, uint32_t layer,
                           std::vector<std::string>& notes) {
     DirectoryListing listing = Listing(listings, directory);
     if (listing.hasManifest && !prefix.empty()) {
-        AddAssetSource(listings, layer, directory, prefix, notes);
+        AddDirectorySource(listings, layer, directory, prefix, notes);
         return;
     }
     for (FileEntry& file : listing.files) {
@@ -155,6 +156,11 @@ void FileIndex::WalkLayer(const DirectoryListings& listings, uint32_t layer,
         if (!IsValidLogicalPath(file.path)) {
             notes.push_back("warning: " + layers_[layer].name + ": " + file.path +
                             " is not a valid logical path; ignored");
+            continue;
+        }
+        const AssetCategory category = AssetCategoryOf(file.path);
+        if (category != AssetCategory::kNone) {
+            AddGlbSource(layer, directory, std::move(file), category, notes);
             continue;
         }
         const std::string key = PathKey(file.path);
@@ -173,9 +179,9 @@ void FileIndex::WalkLayer(const DirectoryListings& listings, uint32_t layer,
     }
 }
 
-void FileIndex::AddAssetSource(const DirectoryListings& listings, uint32_t layer,
-                               const std::wstring& directory,
-                               const std::string& path, std::vector<std::string>& notes) {
+void FileIndex::AddDirectorySource(const DirectoryListings& listings, uint32_t layer,
+                                   const std::wstring& directory, const std::string& path,
+                                   std::vector<std::string>& notes) {
     if (!IsValidLogicalPath(path)) {
         notes.push_back("warning: " + layers_[layer].name + ": " + path +
                         " is not a valid logical path; asset ignored");
@@ -185,19 +191,41 @@ void FileIndex::AddAssetSource(const DirectoryListings& listings, uint32_t layer
     source.layer = layer;
     source.directory = directory;
     CollectFiles(listings, layer, directory, path, source.files);
+    AddSource(path, AssetCategory::kNone, std::move(source), notes);
+}
 
+void FileIndex::AddGlbSource(uint32_t layer, const std::wstring& directory, FileEntry glb,
+                             AssetCategory category, std::vector<std::string>& notes) {
+    const std::string path = AssetPathOf(glb.path);
+    if (!IsValidLogicalPath(path)) {
+        notes.push_back("warning: " + layers_[layer].name + ": " + glb.path +
+                        " does not name a valid asset path; ignored");
+        return;
+    }
+    AssetSource source;
+    source.layer = layer;
+    source.directory = directory;
+    source.files.push_back(std::move(glb));
+    AddSource(path, category, std::move(source), notes);
+}
+
+void FileIndex::AddSource(const std::string& path, AssetCategory category, AssetSource source,
+                          std::vector<std::string>& notes) {
+    std::map<std::string, size_t>& byKey =
+        category == AssetCategory::kNone ? directoryByKey_ : glbByKey_;
     const std::string key = PathKey(path);
-    auto found = assetByKey_.find(key);
-    if (found == assetByKey_.end()) {
-        assetByKey_.emplace(key, assets_.size());
+    auto found = byKey.find(key);
+    if (found == byKey.end()) {
+        byKey.emplace(key, assets_.size());
         AssetEntry entry;
         entry.path = path;
+        entry.category = category;
         entry.sources.push_back(std::move(source));
         assets_.push_back(std::move(entry));
         return;
     }
     AssetEntry& entry = assets_[found->second];
-    notes.push_back(path + ": " + layers_[layer].name + " replaces the asset from " +
+    notes.push_back(path + ": " + layers_[source.layer].name + " replaces the asset from " +
                     layers_[entry.sources.front().layer].name);
     entry.sources.insert(entry.sources.begin(), std::move(source));
 }
@@ -225,8 +253,8 @@ const AssetEntry* FileIndex::AssetContaining(std::string_view path) const {
             return nullptr;
         }
         key.resize(slash);
-        auto found = assetByKey_.find(key);
-        if (found != assetByKey_.end()) {
+        auto found = directoryByKey_.find(key);
+        if (found != directoryByKey_.end()) {
             return &assets_[found->second];
         }
     }

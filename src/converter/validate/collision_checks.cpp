@@ -132,7 +132,7 @@ void CheckWorldObjectCollision(const GlbCheck& glb) {
     ::collision::Model model;
     std::vector<uint8_t> bytes;
     std::string error;
-    // The entry's name is checked with the manifest (21 characters).
+    // The entry's name is checked with the asset data (21 characters).
     if (!::collision::BuildModel(glb.Document(), ::collision::kWorldObjectRules, model, error) ||
         !::collision::WriteCol3(std::string(), 0, model, bytes, error)) {
         glb.Out().Error(glb.File(), "the loader rejects the collision: " + error,

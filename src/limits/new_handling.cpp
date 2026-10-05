@@ -1,6 +1,5 @@
 #include "limits/new_handling.h"
 
-#include "core/file.h"
 #include "core/json.h"
 #include "core/log.h"
 #include "core/module.h"
@@ -9,6 +8,7 @@
 #include "game/handling_addresses.h"
 #include "limits/handling_table.h"
 #include "limits/handling_values.h"
+#include "registry/asset_reader.h"
 
 #include <cstring>
 #include <string>
@@ -30,15 +30,6 @@ int32_t VanillaHandlingId(const std::string& name) {
         }
     }
     return -1;
-}
-
-bool ReadManifest(const registry::Asset& asset, core::JsonValue& manifest) {
-    std::vector<uint8_t> bytes;
-    std::string error;
-    return core::ReadWholeFile(asset.directory + L"\\asset.json", bytes) &&
-           core::ParseJson(reinterpret_cast<const char*>(bytes.data()), bytes.size(), manifest,
-                           error) &&
-           manifest.IsObject();
 }
 
 void Convert(uintptr_t function, void* record) {
@@ -73,11 +64,11 @@ bool SameValues(const Record& a, const Record& b) {
                        sizeof(Record) - sizeof(int32_t)) == 0;
 }
 
-// One group: the manifest's, converted as cHandlingDataMgr converts a line
-// of the line's ID (convert 0 for groups it does not convert), or the
-// line's record when the manifest leaves the group out. The registry
-// rejected manifests with an incomplete group, so kIncomplete means the file
-// changed since the scan.
+// One group: the asset's, converted as cHandlingDataMgr converts a line of
+// the line's ID (convert 0 for groups it does not convert), or the line's
+// record when the asset leaves the group out. The registry rejected assets
+// with an incomplete group, so kIncomplete means the file changed since the
+// scan.
 template <typename Record, typename ReadFunction>
 bool TakeGroup(const core::JsonValue& handling, ReadFunction read, const Record* line,
                uintptr_t convert, int32_t lineId, Record& out, bool& has) {
@@ -103,8 +94,8 @@ bool TakeGroup(const core::JsonValue& handling, ReadFunction read, const Record*
     return false;
 }
 
-// The records of a vehicle: its manifest's groups over the line its IDE
-// column names (format.md 7.7).
+// The records of a vehicle: its groups over the line its IDE column names
+// (format.md 7.7).
 bool Build(const core::JsonValue& handling, int32_t lineId, HandlingSet& set) {
     bool hasCar = false;
     return TakeGroup(handling, ReadCarHandling, CarHandling(lineId),
@@ -133,19 +124,22 @@ struct Added {
 void Assign(const registry::Asset& asset, std::vector<Added>& added) {
     const int32_t modelId = asset.Id();
     const int32_t line = ModelHandlingId(modelId);
-    core::JsonValue manifest;
+    core::JsonValue data;
+    std::string error;
     const core::JsonValue* handling = nullptr;
     HandlingSet set;
-    if (line < 0 || line >= game::kVehicleHandlingCount || !ReadManifest(asset, manifest) ||
-        !(handling = manifest.Find("handling")) || !Build(*handling, line, set)) {
-        core::Log("limits: %s: asset.json cannot be read again; handling stays %s",
-                  asset.path.c_str(), asset.handlingName.c_str());
+    if (line < 0 || line >= game::kVehicleHandlingCount ||
+        !registry::ReadAssetData(asset, data, error) || !(handling = data.Find("handling")) ||
+        !Build(*handling, line, set)) {
+        core::Log("limits: %s: the glb's handling cannot be read again%s%s; handling stays %s",
+                  asset.path.c_str(), error.empty() ? "" : ": ", error.c_str(),
+                  asset.handlingName.c_str());
         return;
     }
     if (asset.handlingUse == registry::HandlingUse::kWriteLine) {
         if (ReplaceVanillaHandling(line, set)) {
-            core::Log("limits: %s: asset.json handling written over the %s line (mass %.1f, "
-                      "top speed %.4f, traction %.3f)",
+            core::Log("limits: %s: handling written over the %s line (mass %.1f, top speed "
+                      "%.4f, traction %.3f)",
                       asset.path.c_str(), asset.handlingName.c_str(), set.car.mass,
                       set.car.maxVelocity, set.car.tractionMultiplier);
         }
@@ -159,23 +153,25 @@ void Assign(const registry::Asset& asset, std::vector<Added>& added) {
     }
     SetModelHandlingId(modelId, handlingId);
     added.push_back({modelId, line});
-    core::Log("limits: %s: handling ID %d from asset.json over %s (mass %.1f, top speed %.4f, "
+    core::Log("limits: %s: handling ID %d from the glb over %s (mass %.1f, top speed %.4f, "
               "traction %.3f%s%s%s)",
               asset.path.c_str(), handlingId, asset.handlingName.c_str(), set.car.mass,
               set.car.maxVelocity, set.car.tractionMultiplier, set.hasBike ? ", bike" : "",
               set.hasFlying ? ", flying" : "", set.hasBoat ? ", boat" : "");
 }
 
-// Debug builds: every vanilla vehicle's asset.json must rebuild its
+// Debug builds: every vanilla vehicle's handling must rebuild its
 // handling.cfg records bit for bit, or the conversion above is wrong.
 void CheckVanillaHandling(const registry::Content& content) {
     int checked = 0;
     int identical = 0;
     for (const registry::Asset& asset : content.assets.Assets()) {
-        core::JsonValue manifest;
+        core::JsonValue data;
+        std::string error;
         const core::JsonValue* handling = nullptr;
         if (asset.type != registry::AssetType::kVehicle || asset.newId ||
-            !ReadManifest(asset, manifest) || !(handling = manifest.Find("handling"))) {
+            !registry::ReadAssetData(asset, data, error) ||
+            !(handling = data.Find("handling"))) {
             continue;
         }
         const int32_t id = VanillaHandlingId(asset.handlingName);
@@ -191,8 +187,7 @@ void CheckVanillaHandling(const registry::Content& content) {
                           (!BoatHandling(id) || SameValues(rebuilt.boat, *BoatHandling(id)));
         identical += same ? 1 : 0;
         if (!same) {
-            core::Log("limits: %s: asset.json handling differs from handling.cfg %s (car "
-                      "record byte %d)",
+            core::Log("limits: %s: handling differs from handling.cfg %s (car record byte %d)",
                       asset.path.c_str(), asset.handlingName.c_str(),
                       CarDifference(rebuilt.car, *CarHandling(id)));
         }

@@ -1,9 +1,9 @@
-#include "converter/convert/vehicle_manifest.h"
+#include "converter/convert/vehicle_data.h"
 
 #include "converter/ascii_text.h"
 #include "converter/convert/carmods_file.h"
-#include "converter/convert/handling_manifest.h"
-#include "converter/convert/loose_textures.h"
+#include "converter/convert/handling_data.h"
+#include "converter/convert/unused_textures.h"
 #include "converter/json_writer.h"
 
 #include <utility>
@@ -22,7 +22,7 @@ constexpr int kMaxColourIndex = 0xFF;
 
 struct ClassMapping {
     const char* ide;
-    const char* manifest;
+    const char* data;
 };
 
 constexpr ClassMapping kVehicleClasses[] = {
@@ -38,7 +38,7 @@ constexpr const char* kRuleNames[] = {"always", "onlyWhenRaining", "maybeHide", 
 bool WriteVehicleClass(JsonWriter& json, const std::string& ideClass, std::string& error) {
     for (const ClassMapping& mapping : kVehicleClasses) {
         if (ideClass == mapping.ide) {
-            json.StringField("vehicleClass", mapping.manifest);
+            json.StringField("vehicleClass", mapping.data);
             return true;
         }
     }
@@ -174,15 +174,14 @@ void WriteColorsAndUpgrades(JsonWriter& json, const VehicleDefinition& vehicle,
 
 }
 
-bool BuildVehicleManifest(const VehicleDefinition& vehicle, const HandlingDefinition& handling,
-                          vehicle::VehicleClass vehicleClass,
-                          const std::vector<const TextureImage*>& looseTextures, std::string& text,
-                          std::vector<std::string>& notes, std::string& error) {
-    JsonWriter json;
+bool BuildVehicleData(const VehicleDefinition& vehicle, const HandlingDefinition& handling,
+                      vehicle::VehicleClass vehicleClass,
+                      const std::vector<const TextureImage*>& unusedTextures, std::string& text,
+                      std::vector<std::string>& notes, std::string& error) {
+    JsonWriter json(true);
     json.BeginObject();
-    json.StringField("type", "vehicle");
     json.IntField("legacyId", vehicle.id);
-    json.StringField("vehicleType", vehicle::ManifestName(vehicleClass));
+    json.StringField("vehicleType", vehicle::VehicleTypeName(vehicleClass));
     json.StringField("gameName", vehicle.gameName);
     if (ToLowerAscii(vehicle.anims) == "null") {
         json.NullField("animationBlock");
@@ -199,10 +198,10 @@ bool BuildVehicleManifest(const VehicleDefinition& vehicle, const HandlingDefini
         return false;
     }
     WriteColorsAndUpgrades(json, vehicle, notes);
-    if (!WriteHandlingManifest(json, handling, error)) {
+    if (!WriteHandlingData(json, handling, error)) {
         return false;
     }
-    WriteLooseTextureSettings(json, looseTextures);
+    WriteUnusedTextureSettings(json, unusedTextures);
     json.EndObject();
     text = json.Text();
     return true;

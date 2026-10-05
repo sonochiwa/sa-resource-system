@@ -105,6 +105,19 @@ const cgltf_node* FindRoot(const cgltf_data* data, std::string& error) {
 
 }
 
+std::string StripBlenderSuffix(const std::string& name) {
+    const size_t dot = name.rfind('.');
+    if (dot == std::string::npos || dot + 4 != name.size()) {
+        return name;
+    }
+    for (size_t i = dot + 1; i < name.size(); ++i) {
+        if (name[i] < '0' || name[i] > '9') {
+            return name;
+        }
+    }
+    return name.substr(0, dot);
+}
+
 bool BuildGlbState(const gltf::LoadedGlb& glb, const std::filesystem::path& glbPath,
                    vehicle::VehicleClass vehicleClass, const std::string& modelName,
                    ModelState& state, std::vector<std::string>& problems, std::string& error) {
@@ -117,17 +130,18 @@ bool BuildGlbState(const gltf::LoadedGlb& glb, const std::filesystem::path& glbP
     state.collision.present = gtasa != nullptr && gtasa->Find("collisionBounds") != nullptr;
     std::vector<TreeNode> tree;
     std::vector<GeometryState> geometries;
-    Walker(glb.Data(), state, tree, geometries, problems).Visit(root, -1, convert::Matrix4{}, true);
+    Walker walker(glb.Data(), state, tree, geometries, problems);
+    walker.Visit(root, -1, convert::Matrix4{}, true);
     std::string collisionError;
-    if (state.collision.present &&
-        !CompileGlbCollision(glbPath, CollisionPath::kClumpChunk, state.collision, collisionError)) {
+    if (state.collision.present && !CompileGlbCollision(glbPath, CollisionPath::kClumpChunk,
+                                                        state.collision, collisionError)) {
         problems.push_back("the loader rejects the collision: " + collisionError);
     }
     LoaderFrames frames = BuildLoaderFrames(tree, geometries, vehicleClass, modelName, problems);
     state.frames = std::move(frames.frames);
     state.geometries = std::move(frames.geometries);
     ReadTextures(glb, glbPath, state.geometries, state.textures, problems);
-    ReadLooseTextures(glbPath.parent_path(), state.looseTextures, problems);
+    ReadUnusedTextures(glb, glbPath, state.unusedTextures, problems);
     ReadPaintjobs(glb, glbPath, state.paintjobs, problems);
     return true;
 }

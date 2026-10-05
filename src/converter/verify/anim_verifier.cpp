@@ -9,6 +9,7 @@
 #include "converter/formats/ifp.h"
 #include "converter/gltf/glb_reader.h"
 #include "converter/json_reader.h"
+#include "converter/verify/asset_data.h"
 
 #pragma warning(push, 3)
 #include <cgltf.h>
@@ -188,23 +189,19 @@ void VerifyClip(const formats::IfpClip& clip, const cgltf_animation& animation,
     ++report.clips;
 }
 
-void VerifyManifest(const std::filesystem::path& path, convert::AnimationOrigin origin,
-                    Report& report) {
-    std::vector<uint8_t> bytes;
+// The library's data on the root node (format.md 12.1).
+void VerifyData(const std::filesystem::path& path, convert::AnimationOrigin origin,
+                Report& report) {
     std::string error;
-    JsonValue manifest;
-    if (!ReadFileBytes(path, bytes, error) ||
-        !ParseJson(std::string(bytes.begin(), bytes.end()), manifest, error)) {
-        report.Problem("manifest", "asset.json: " + error);
+    JsonValue data;
+    if (!ReadAssetData(path, data, error)) {
+        report.Problem("asset data", error);
         return;
     }
     const bool preload = origin == convert::AnimationOrigin::Preloaded;
     const bool cutscene = origin == convert::AnimationOrigin::Cutscene;
-    if (manifest.StringOr("type", "") != "animationLibrary" ||
-        manifest.BoolOr("preload", false) != preload ||
-        manifest.BoolOr("cutscene", false) != cutscene) {
-        report.Problem("manifest",
-                       "asset.json: type, preload or cutscene is wrong");
+    if (data.BoolOr("preload", false) != preload || data.BoolOr("cutscene", false) != cutscene) {
+        report.Problem("asset data", "preload or cutscene is wrong");
     }
 }
 
@@ -262,10 +259,8 @@ bool VerifyAnimationLibrary(convert::AnimationFiles& files,
                             const std::filesystem::path& outDir,
                             const std::filesystem::path& glbOverride, AnimationTotals& totals) {
     const std::string label = std::string(convert::kAnimationsDir) + "/" + source.name;
-    const std::filesystem::path directory = convert::AnimationLibraryDirectory(outDir, source.name);
     const std::filesystem::path path =
-        glbOverride.empty() ? directory / std::filesystem::u8path(source.name + ".glb")
-                            : glbOverride;
+        glbOverride.empty() ? convert::AnimationLibraryGlbPath(outDir, source.name) : glbOverride;
     std::vector<uint8_t> bytes;
     formats::IfpFile ifp;
     gltf::LoadedGlb glb;
@@ -281,9 +276,7 @@ bool VerifyAnimationLibrary(convert::AnimationFiles& files,
         return false;
     }
     Report report;
-    if (glbOverride.empty()) {
-        VerifyManifest(directory / "asset.json", source.origin, report);
-    }
+    VerifyData(path, source.origin, report);
     VerifyDocument(*glb.Data(), ifp, report);
     PrintReport(label, report);
     const bool cutscene = source.origin == convert::AnimationOrigin::Cutscene;

@@ -29,8 +29,8 @@ std::string Hex(uint32_t value) {
     return text;
 }
 
-bool RadioColumns(const core::JsonValue& manifest, std::string& columns, std::string& error) {
-    const core::JsonValue* radio = manifest.Find("radio");
+bool RadioColumns(const core::JsonValue& data, std::string& columns, std::string& error) {
+    const core::JsonValue* radio = data.Find("radio");
     if (!radio || radio->Items().size() != 2) {
         error = "radio must list two stations";
         return false;
@@ -50,14 +50,14 @@ bool RadioColumns(const core::JsonValue& manifest, std::string& columns, std::st
 
 }  // namespace
 
-bool BuildPedTail(const core::JsonValue& manifest, std::string& tail, std::string& error) {
+bool BuildPedTail(const core::JsonValue& data, std::string& tail, std::string& error) {
     std::string pedType;
     std::string statType;
     std::string animGroup;
-    const core::JsonValue* voice = manifest.Find("voice");
-    if (!RequireString(manifest, "pedType", pedType, error) ||
-        !RequireString(manifest, "statType", statType, error) ||
-        !RequireString(manifest, "animGroup", animGroup, error)) {
+    const core::JsonValue* voice = data.Find("voice");
+    if (!RequireString(data, "pedType", pedType, error) ||
+        !RequireString(data, "statType", statType, error) ||
+        !RequireString(data, "animGroup", animGroup, error)) {
         return false;
     }
     if (!voice || !voice->IsObject()) {
@@ -67,13 +67,13 @@ bool BuildPedTail(const core::JsonValue& manifest, std::string& tail, std::strin
     uint32_t carGroups = 0;
     uint32_t flags = 0;
     std::string radio;
-    if (!NamesToBits(manifest.Find("carsCanDrive"), kCarGroups, std::size(kCarGroups), carGroups,
+    if (!NamesToBits(data.Find("carsCanDrive"), kCarGroups, std::size(kCarGroups), carGroups,
                      error) ||
-        !NamesToBits(manifest.Find("flags"), kPedFlags, std::size(kPedFlags), flags, error) ||
-        !RadioColumns(manifest, radio, error)) {
+        !NamesToBits(data.Find("flags"), kPedFlags, std::size(kPedFlags), flags, error) ||
+        !RadioColumns(data, radio, error)) {
         return false;
     }
-    const std::string block = AnimationBlockColumn(manifest, "animationBlock");
+    const std::string block = AnimationBlockColumn(data, "animationBlock");
     if (block.size() > 11) {
         error = "animationBlock longer than the 11 characters peds.ide reads";
         return false;

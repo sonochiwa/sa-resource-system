@@ -66,9 +66,12 @@ void CheckRoot(const GlbCheck& glb) {
         }
     }
     if (roots.empty()) {
-        glb.Out().Error(glb.File(), "no node has role root",
-                        "select the model's top node and set Role to root in the Resource "
-                        "System panel");
+        glb.Out().Error(glb.File(),
+                        "no node has role root, so the glb carries no asset data; the game "
+                        "does not load it (a glb exported without custom properties has none)",
+                        "export with File > Export > GTA SA Resource System (.glb), or with the "
+                        "glTF exporter's Include > Custom Properties on; in a new model, set "
+                        "Role to root on its top node in the GTA SA panel");
     }
     for (size_t i = 1; i < roots.size(); ++i) {
         glb.Out().Error(glb.Node(roots[i]), "a second node with role root (the first is " +
@@ -159,6 +162,9 @@ void CheckGlbFile(const CheckContext& context, const GlbSubject& subject) {
     CheckTextures(glb);
     CheckCollision(glb);
     CheckEffects(glb);
+    if (!glb.Root()) {
+        return;
+    }
     if (subject.type == "vehicle") {
         CheckVehicle(glb);
     } else if (!subject.type.empty()) {

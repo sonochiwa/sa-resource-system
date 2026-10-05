@@ -1,7 +1,7 @@
 #include "converter/convert/ui_texture_set.h"
 
 #include "converter/ascii_text.h"
-#include "converter/convert/loose_textures.h"
+#include "converter/convert/unused_textures.h"
 #include "converter/convert/texture_dds.h"
 #include "converter/convert/texture_hints.h"
 #include "converter/convert/vehicle_converter.h"

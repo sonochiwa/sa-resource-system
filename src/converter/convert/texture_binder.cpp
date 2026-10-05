@@ -92,6 +92,18 @@ int TextureBinder::ImageFor(const TextureImage& texture, bool isShared, std::str
     if (found != images.end()) {
         return found->second;
     }
+    const int index = AddImage(texture, isShared, error);
+    if (index >= 0) {
+        images.emplace(key, index);
+    }
+    return index;
+}
+
+bool TextureBinder::EmbedUnused(const TextureImage& texture, std::string& error) {
+    return AddImage(texture, false, error) >= 0;
+}
+
+int TextureBinder::AddImage(const TextureImage& texture, bool isShared, std::string& error) {
     gltf::Image image;
     image.name = texture.name;
     gltf::Image dds;
@@ -122,7 +134,6 @@ int TextureBinder::ImageFor(const TextureImage& texture, bool isShared, std::str
         document.images[static_cast<size_t>(index)].dds =
             static_cast<int>(document.images.size() - 1);
     }
-    images.emplace(key, index);
     return index;
 }
 

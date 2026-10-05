@@ -1,9 +1,8 @@
 #include "registry/asset_registry.h"
 
-#include "registry/glb_facts.h"
+#include "registry/asset_reader.h"
 #include "registry/handling_plan.h"
 #include "registry/ide_lines.h"
-#include "registry/manifest_reader.h"
 #include "vfs/logical_path.h"
 
 #include <set>
@@ -11,7 +10,7 @@
 namespace registry {
 
 struct AssetRegistry::Candidate {
-    ManifestRead read;
+    AssetRead read;
     // The ID the base layer pins for this path, -1 for a path new in a mod.
     int32_t inherited = -1;
     bool rejected = false;
@@ -37,14 +36,14 @@ std::string Describe(const Asset& asset) {
 
 // The base layer's copy of a path that mods replace, when it reads.
 bool ReadBaseCopy(const vfs::AssetEntry& entry, const std::vector<vfs::Layer>& layers,
-                  vfs::IndexCache& cache, ManifestRead& base) {
+                  vfs::IndexCache& cache, AssetRead& base) {
     std::string error;
     return entry.sources.size() >= 2 && entry.sources.back().layer == 0 &&
            ReadAssetSource(entry, entry.sources.size() - 1, layers, cache, base, error);
 }
 
-// The copies below the selected one whose manifests read and name a glb of
-// the same asset type.
+// The copies below the selected one whose data reads and whose glb gives the
+// same asset type.
 void AddLowerSources(const vfs::AssetEntry& entry, size_t selected,
                      const std::vector<vfs::Layer>& layers, vfs::IndexCache& cache,
                      Asset& asset) {
@@ -52,7 +51,7 @@ void AddLowerSources(const vfs::AssetEntry& entry, size_t selected,
         return;
     }
     for (size_t i = selected + 1; i < entry.sources.size(); ++i) {
-        ManifestRead read;
+        AssetRead read;
         std::string error;
         if (!ReadAssetSource(entry, i, layers, cache, read, error) ||
             read.asset.type != asset.type || read.asset.glbPath.empty()) {
@@ -68,11 +67,11 @@ void AddLowerSources(const vfs::AssetEntry& entry, size_t selected,
 void AssetRegistry::Build(vfs::FileIndex& index, vfs::IndexCache& cache, IdTable& ids,
                           std::vector<std::string>& notes) {
     assets_.clear();
-    PrefetchManifests(index, cache);
+    PrefetchAssetData(index, cache);
     std::vector<Candidate> candidates;
     SelectSources(index, cache, candidates, notes);
     AssignIds(candidates, ids, notes);
-    Finish(candidates, cache, notes);
+    Finish(candidates, notes);
     PlanHandling(assets_, notes);
     Index();
     BuildUpgradeTables(
@@ -84,7 +83,7 @@ void AssetRegistry::SelectSources(vfs::FileIndex& index, vfs::IndexCache& cache,
                                   std::vector<std::string>& notes) {
     const std::vector<vfs::Layer>& layers = index.Layers();
     for (vfs::AssetEntry& entry : index.Assets()) {
-        ManifestRead base;
+        AssetRead base;
         const bool hasBase = ReadBaseCopy(entry, layers, cache, base);
         // The ID the base copy pins, or -1.
         const int32_t inherited =
@@ -228,8 +227,7 @@ void AssetRegistry::AssignIds(std::vector<Candidate>& candidates, IdTable& ids,
     }
 }
 
-void AssetRegistry::Finish(std::vector<Candidate>& candidates, vfs::IndexCache& cache,
-                           std::vector<std::string>& notes) {
+void AssetRegistry::Finish(std::vector<Candidate>& candidates, std::vector<std::string>& notes) {
     std::map<std::string, int32_t> idByPath;
     for (const Candidate& candidate : candidates) {
         if (!candidate.rejected) {
@@ -247,7 +245,7 @@ void AssetRegistry::Finish(std::vector<Candidate>& candidates, vfs::IndexCache& 
         }
         std::string error;
         if (HasModelIds(asset) &&
-            !BuildIdeTail(candidate.read.manifest, asset.type, lookup, asset.ideTail, error)) {
+            !BuildIdeTail(candidate.read.data, asset.type, lookup, asset.ideTail, error)) {
             notes.push_back("error: " + Describe(asset) + ": " + error + "; the asset is absent");
             continue;
         }
@@ -257,22 +255,6 @@ void AssetRegistry::Finish(std::vector<Candidate>& candidates, vfs::IndexCache& 
                 notes.push_back("warning: " + Describe(asset) + ": basedOn " + asset.basedOn +
                                 " is not a known asset; ignored");
             }
-        }
-        if (asset.type == AssetType::kVehicle && !asset.glbPath.empty()) {
-            GlbFacts facts;
-            const std::string* cached =
-                cache.Find(asset.glbPath, asset.glbSize, asset.glbWriteTime,
-                           vfs::CacheKind::kGlbFacts);
-            if (!cached || !DecodeGlbFacts(*cached, facts)) {
-                if (!ReadGlbFacts(asset.glbPath, facts, error)) {
-                    notes.push_back("error: " + Describe(asset) + ": " + error +
-                                    "; the asset is absent");
-                    continue;
-                }
-                cache.Store(asset.glbPath, asset.glbSize, asset.glbWriteTime,
-                            vfs::CacheKind::kGlbFacts, EncodeGlbFacts(facts));
-            }
-            asset.paintjobs = facts.variants;
         }
         assets_.push_back(std::move(asset));
     }

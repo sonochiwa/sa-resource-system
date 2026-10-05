@@ -4,6 +4,10 @@
 #include <utility>
 #include <vector>
 
+namespace registry {
+class AssetRegistry;
+}  // namespace registry
+
 // Helpers for the unit tests of the virtual file system and the registry,
 // which run without the game.
 namespace tests {
@@ -33,5 +37,15 @@ std::string MakeGlb(const std::string& json);
 
 // A glb with a JSON and a BIN chunk; buffer 0 is the BIN chunk.
 std::string MakeGlb(const std::string& json, const std::string& binary);
+
+// A glb whose only node is the root of an asset: its extras.gtasa hold the
+// role and the members of `data`, the asset data (format.md 4). `members`
+// adds top-level members of the document.
+std::string AssetGlb(const std::string& data, const std::string& members = std::string());
+
+// Builds the registry of a game directory as the plugin does, from its
+// layers, the index cache and mods\ids.json, and saves both.
+void BuildRegistry(const std::wstring& game, registry::AssetRegistry& assets,
+                   std::vector<std::string>& notes);
 
 }  // namespace tests

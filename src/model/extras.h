@@ -1,12 +1,14 @@
 #pragma once
 
+#include "core/json.h"
+
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <string>
 #include <vector>
 
-// The extras.gtasa vocabulary of format version 1 that the loader reads.
+// The extras.gtasa vocabulary that the loader reads.
 namespace model {
 
 struct NodeExtras {
@@ -172,6 +174,13 @@ bool CheckFrameName(const std::string& name, std::string& error);
 NodeExtras ParseNodeExtras(const char* json);
 MeshExtras ParseMeshExtras(const char* json);
 MaterialExtras ParseMaterialExtras(const char* json);
+// The whole gtasa object of the root node: the asset's data (format.md 4);
+// a null value without one.
+core::JsonValue ParseRootData(const char* json);
+
+// Whether a textureRef is a uri (it holds a '/' or ends in .png) rather than
+// an image name.
+bool IsUriReference(const std::string& reference);
 
 // The name a textureRef resolves to: the file stem of a URI (UriTextureName),
 // or an image name with Blender's .NNN suffix removed.

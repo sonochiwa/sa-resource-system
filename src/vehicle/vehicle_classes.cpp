@@ -14,7 +14,7 @@ using PivotList = std::vector<PivotEntry>;
 struct ClassName {
     VehicleClass vehicleClass;
     const char* ideType;
-    const char* manifest;
+    const char* vehicleType;
 };
 
 constexpr ClassName kClassNames[] = {
@@ -292,9 +292,9 @@ bool ClassFromIdeType(const std::string& ideType, VehicleClass& vehicleClass) {
     return false;
 }
 
-bool ClassFromManifest(const std::string& vehicleType, VehicleClass& vehicleClass) {
+bool ClassFromVehicleType(const std::string& vehicleType, VehicleClass& vehicleClass) {
     for (const ClassName& name : kClassNames) {
-        if (vehicleType == name.manifest) {
+        if (vehicleType == name.vehicleType) {
             vehicleClass = name.vehicleClass;
             return true;
         }
@@ -302,13 +302,13 @@ bool ClassFromManifest(const std::string& vehicleType, VehicleClass& vehicleClas
     return false;
 }
 
-const char* ManifestName(VehicleClass vehicleClass) {
+const char* VehicleTypeName(VehicleClass vehicleClass) {
     for (const ClassName& name : kClassNames) {
         if (name.vehicleClass == vehicleClass) {
-            return name.manifest;
+            return name.vehicleType;
         }
     }
-    return kClassNames[0].manifest;
+    return kClassNames[0].vehicleType;
 }
 
 Table<PivotEntry> Pivots(VehicleClass vehicleClass) {

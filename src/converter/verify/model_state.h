@@ -108,8 +108,9 @@ struct ModelState {
     std::vector<FrameState> frames;
     std::vector<GeometryState> geometries;
     std::vector<TextureState> textures;
-    // Model dictionary textures no material names (loose PNG files in the glb).
-    std::vector<TextureState> looseTextures;
+    // Model dictionary textures no material names (glb images no material
+    // samples).
+    std::vector<TextureState> unusedTextures;
     CollisionImage collision;
     // The 2dfx entries the engine reads, as EffectKey text in stream order.
     std::vector<std::string> effects;

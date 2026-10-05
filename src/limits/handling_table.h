@@ -6,7 +6,7 @@
 
 // Handling records of new vehicles live in plugin memory under handling IDs
 // 210-255, past the four full arrays of cHandlingDataMgr, which stay where
-// they are; only a vanilla vehicle's asset.json changes their records. The
+// they are; only a vanilla vehicle's handling data changes their records. The
 // game indexes those arrays by handling ID at 16 sites and reaches bike
 // records at two more; each such instruction calls into plugin code that
 // returns the vanilla offset for IDs below 210 and the plugin record above.

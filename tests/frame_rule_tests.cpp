@@ -275,8 +275,8 @@ void TestClassTables() {
     VehicleClass vehicleClass = VehicleClass::kAutomobile;
     Check(vehicle::ClassFromIdeType("MTRUCK", vehicleClass) &&
               vehicleClass == VehicleClass::kMonsterTruck &&
-              std::string(vehicle::ManifestName(vehicleClass)) == "monsterTruck",
-          "the IDE type and the manifest name map to one class");
+              std::string(vehicle::VehicleTypeName(vehicleClass)) == "monsterTruck",
+          "the IDE type and the vehicleType name map to one class");
     const vehicle::PivotEntry* wheel =
         vehicle::FindPivotByFrame(VehicleClass::kAutomobile, "Wheel_RF_Dummy");
     Check(wheel != nullptr && wheel->mainWheel && std::string(wheel->meshFrame) == "wheel",

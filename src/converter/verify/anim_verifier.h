@@ -15,7 +15,7 @@ struct AnimationTotals {
 };
 
 // Reads a converted animation library back and checks it against the IFP:
-// the manifest; one animation per clip; per sequence one node that binds it
+// the asset data; one animation per clip; per sequence one node that binds it
 // with a LINEAR rotation channel and a translation channel exactly when the
 // sequence has translations, holding every key of the IFP; inputs that
 // increase strictly and rotations of the length glTF allows. Then compares

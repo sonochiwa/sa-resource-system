@@ -103,6 +103,9 @@ bool GltfDocument::Load(const std::wstring& path, std::string& error, const GlbV
     nodes_.reserve(data_->nodes_count);
     for (cgltf_size i = 0; i < data_->nodes_count; ++i) {
         nodes_.push_back(ParseNodeExtras(data_->nodes[i].extras.data));
+        if (nodes_.back().role == "root" && rootData_.Members().empty()) {
+            rootData_ = ParseRootData(data_->nodes[i].extras.data);
+        }
     }
     meshes_.reserve(data_->meshes_count);
     for (cgltf_size i = 0; i < data_->meshes_count; ++i) {

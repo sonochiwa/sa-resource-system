@@ -1,17 +1,17 @@
 #include "converter/convert/object_converter.h"
 
 #include "converter/ascii_text.h"
+#include "converter/convert/asset_glb.h"
 #include "converter/convert/cutscene_scene.h"
 #include "converter/convert/dff_model.h"
-#include "converter/convert/loose_textures.h"
 #include "converter/convert/material_builder.h"
-#include "converter/convert/object_manifest.h"
+#include "converter/convert/object_data.h"
 #include "converter/convert/object_scene.h"
 #include "converter/convert/texture_binder.h"
 #include "converter/convert/texture_dds.h"
+#include "converter/convert/unused_textures.h"
 #include "converter/convert/vehicle_converter.h"
 #include "converter/file_io.h"
-#include "converter/gltf/glb_writer.h"
 #include "vfs/logical_path.h"
 
 #include <algorithm>
@@ -49,11 +49,6 @@ bool MakeDirectories(const std::filesystem::path& directory, std::string& error)
     return true;
 }
 
-// From content/<asset path>/<model>.glb up to content.
-std::string UpToBase(const ModelDefinition& definition) {
-    return definition.kind == ObjectKind::Weapon ? "../../" : "../../../";
-}
-
 class ModelTextures {
 public:
     ModelTextures(ObjectContext& target, const ModelDefinition& object)
@@ -81,9 +76,10 @@ public:
                 TextureImage reference = *image;
                 reference.rgba.clear();
                 shared.textures.push_back(std::move(reference));
-                binder.SetSharedUri(resolved->name, UpToBase(definition) + kSharedTexturesDir +
-                                                        "/" + resolved->txd + "/" +
-                                                        resolved->name + ".png");
+                binder.SetSharedUri(resolved->name,
+                                    UpToContent(ObjectAssetPath(definition)) +
+                                        kSharedTexturesDir + "/" + resolved->txd + "/" +
+                                        resolved->name + ".png");
                 ++result.sharedTextures;
             } else {
                 own.textures.push_back(*image);
@@ -167,7 +163,7 @@ bool ReferencedTextures(ObjectContext& context, const ModelDefinition& definitio
 namespace {
 
 // Weapon TXD textures the HUD looks up by name (<model>icon, <model>crosshair),
-// written as loose PNGs beside the glb.
+// which no material samples.
 bool HudTextures(ObjectContext& context, const ModelDefinition& definition,
                  std::vector<const TextureImage*>& textures, std::string& error) {
     const std::vector<std::string>* names = context.textures.NamesOf(definition.txd);
@@ -203,12 +199,6 @@ bool IsConverted(const ObjectContext& context, const ModelDefinition* definition
     return definition != nullptr &&
            std::find(context.models.begin(), context.models.end(), definition) !=
                context.models.end();
-}
-
-std::filesystem::path ObjectAssetDirectory(const std::filesystem::path& outDir,
-                                           const ModelDefinition& definition) {
-    return outDir / std::filesystem::u8path(kBaseContentDir) /
-           std::filesystem::u8path(ObjectAssetPath(definition));
 }
 
 bool OpenObjectContext(const std::filesystem::path& gameDir, const std::filesystem::path& outDir,
@@ -256,7 +246,7 @@ bool ConvertObject(ObjectContext& context, const ModelDefinition& definition,
                    ObjectConversion& result, std::string& error) {
     // The model name is the last segment of the asset's path (format.md 2.3).
     if (!vfs::IsValidLogicalPath(ObjectAssetPath(definition))) {
-        error = "model name " + definition.name + " cannot be an asset folder name";
+        error = "model name " + definition.name + " cannot name a glb of the content";
         return false;
     }
     std::vector<uint8_t> dff;
@@ -309,18 +299,16 @@ bool ConvertObject(ObjectContext& context, const ModelDefinition& definition,
     if (!HudTextures(context, definition, hud, error)) {
         return false;
     }
-    result.looseTextures = hud.size();
+    result.unusedTextures = hud.size();
     const UpgradeInfo upgrade = context.upgrades.Info(definition.lower);
-    const std::string manifest = BuildObjectManifest(
+    const std::string data = BuildObjectData(
         definition, definition.flags,
         IsConverted(context, partner) ? ObjectAssetPath(*partner) : std::string(),
         IsConverted(context, lod) ? ObjectAssetPath(*lod) : std::string(), hud,
         IsUpgradePart(definition) ? &upgrade : nullptr, result.notes);
-    const std::filesystem::path directory = ObjectAssetDirectory(context.outDir, definition);
-    result.glb = directory / std::filesystem::u8path(definition.name + ".glb");
-    return MakeDirectories(directory, error) && gltf::WriteGlb(document, result.glb, error) &&
-           WriteFileText(directory / "asset.json", manifest, error) &&
-           WriteLooseTextures(hud, directory, error);
+    result.glb = AssetGlbPath(context.outDir, ObjectAssetPath(definition));
+    return EmbedUnusedTextures(binder, hud, error) && AddAssetData(document, data, error) &&
+           WriteAssetGlb(document, result.glb, error);
 }
 
 bool WriteSharedTextures(ObjectContext& context, const std::string& txd, size_t& written,

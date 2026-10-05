@@ -146,6 +146,12 @@ TextureHints ParseHints(const core::JsonValue* hints) {
 
 }  // namespace
 
+core::JsonValue ParseRootData(const char* json) {
+    core::JsonValue document;
+    const core::JsonValue* gtasa = Gtasa(json, document);
+    return gtasa ? *gtasa : core::JsonValue();
+}
+
 NodeExtras ParseNodeExtras(const char* json) {
     NodeExtras extras;
     core::JsonValue document;
@@ -250,11 +256,13 @@ MaterialExtras ParseMaterialExtras(const char* json) {
     return extras;
 }
 
+bool IsUriReference(const std::string& reference) {
+    return reference.find('/') != std::string::npos ||
+           (reference.size() > 4 && reference.compare(reference.size() - 4, 4, ".png") == 0);
+}
+
 std::string TextureRefName(const std::string& reference) {
-    const bool isUri = reference.find('/') != std::string::npos ||
-                       (reference.size() > 4 &&
-                        reference.compare(reference.size() - 4, 4, ".png") == 0);
-    return isUri ? UriTextureName(reference) : StripBlenderSuffix(reference);
+    return IsUriReference(reference) ? UriTextureName(reference) : StripBlenderSuffix(reference);
 }
 
 std::string UriTextureName(const std::string& uri) {

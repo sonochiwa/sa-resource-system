@@ -58,24 +58,24 @@ bool NeedsBikeRecord(const std::string& vehicleType) {
     return vehicleType == "bike" || vehicleType == "bmx" || vehicleType == "quad";
 }
 
-// True when a group of the manifest holds values the line lacks or holds
-// otherwise; groups the manifest leaves out come from the line.
-bool Differs(const HandlingDigests& manifest, const HandlingDigests& line) {
+// True when a group of the asset holds values the line lacks or holds
+// otherwise; groups the asset leaves out come from the line.
+bool Differs(const HandlingDigests& asset, const HandlingDigests& line) {
     for (size_t g = 0; g < kGroupCount; ++g) {
         const auto group = static_cast<HandlingGroup>(g);
-        if (manifest.Has(group) && (!line.Has(group) || manifest.values[g] != line.values[g])) {
+        if (asset.Has(group) && (!line.Has(group) || asset.values[g] != line.values[g])) {
             return true;
         }
     }
     return false;
 }
 
-HandlingDigests Merged(const HandlingDigests& line, const HandlingDigests& manifest) {
+HandlingDigests Merged(const HandlingDigests& line, const HandlingDigests& asset) {
     HandlingDigests result = line;
     for (size_t g = 0; g < kGroupCount; ++g) {
-        if (manifest.Has(static_cast<HandlingGroup>(g))) {
+        if (asset.Has(static_cast<HandlingGroup>(g))) {
             result.present |= Bit(g);
-            result.values[g] = manifest.values[g];
+            result.values[g] = asset.values[g];
         }
     }
     return result;
@@ -129,7 +129,7 @@ private:
 
     // A vehicle with a vanilla ID names its line: unchanged, written over
     // the line when no other vehicle uses it and the line has a record of
-    // every group the manifest gives, else records of its own.
+    // every group the asset gives, else records of its own.
     void PlanVanilla() {
         // The lines the base copies name, with their values; the registry
         // knows no other line of handling.cfg.

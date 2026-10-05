@@ -1,7 +1,8 @@
 // Unit tests of the parts of Resource System that run without the game: the
 // virtual file system (layers, load order, zip mods, whole-asset override,
-// the index cache), the asset registry (layer fallback, model IDs and
-// mods\ids.json, the IDE lines fed to the game's loaders), the animation
+// the index cache), the asset registry (the data on a glb's root node, layer
+// fallback, model IDs and mods\ids.json, the IDE lines fed to the game's
+// loaders, the handling plan), the animation
 // packages written from library glbs, the ped hierarchy derived from a joint
 // tree, the clothes keys and the clothing glb plan, ResourceConverter validate
 // with its JSON Schema subset, the PBR data path (material description,
@@ -16,7 +17,7 @@
 // legacy files the file audit looks for, the level files convert-data
 // rewrites, the upgrade parts the converter's model catalog takes from
 // carmods.dat, the folders that may hold texture sets and the DDS a PNG
-// carries, and the texture rules (sRGB curve, mip levels, encoder version,
+// carries, and the texture rules (sRGB curve, mip levels, encoder output,
 // texture names). Each test works in its own directory under %TEMP%; the
 // exit code is the failure count.
 
@@ -30,6 +31,7 @@
 #include "engine_tests.h"
 #include "frame_rule_tests.h"
 #include "frame_tests.h"
+#include "handling_tests.h"
 #include "mesh_tests.h"
 #include "model_tests.h"
 #include "ped_tests.h"
@@ -41,6 +43,7 @@
 #include "texture_tests.h"
 #include "ui_tests.h"
 #include "upgrade_tests.h"
+#include "validate_model_tests.h"
 #include "validate_tests.h"
 #include "vfs_tests.h"
 
@@ -49,6 +52,7 @@
 int main() {
     tests::RunVfsTests();
     tests::RunRegistryTests();
+    tests::RunHandlingTests();
     tests::RunUpgradeTests();
     tests::RunAnimationTests();
     tests::RunRenderTests();
@@ -57,6 +61,7 @@ int main() {
     tests::RunRecordTests();
     tests::RunSchemaTests();
     tests::RunValidateTests();
+    tests::RunValidateModelTests();
     tests::RunCollisionTests();
     tests::RunNativeTests();
     tests::RunModelTests();

@@ -40,9 +40,9 @@ int ConvertClumps(const AssetOptions& options, const std::vector<NamedClumpSourc
         }
         std::printf("%s/%s: %s (loaded by name)\n", source.directory.c_str(),
                     source.model.c_str(), PathToUtf8(result.glb).c_str());
-        for (const std::string& texture : result.looseTextures) {
-            std::printf("  note: texture %s is sampled by no material; written as %s.png\n",
-                        texture.c_str(), texture.c_str());
+        for (const std::string& texture : result.unusedTextures) {
+            std::printf("  note: texture %s is sampled by no material; embedded as an image\n",
+                        texture.c_str());
         }
         for (const std::string& note : result.notes) {
             std::printf("  note: %s\n", note.c_str());

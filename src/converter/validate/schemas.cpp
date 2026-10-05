@@ -23,11 +23,8 @@ bool LoadResourceText(int id, std::string& text, std::string& error) {
 }  // namespace
 
 bool LoadSchemas(Schemas& schemas, std::string& error) {
-    std::string asset;
     std::string extras;
-    return LoadResourceText(IDR_ASSET_SCHEMA, asset, error) &&
-           LoadResourceText(IDR_EXTRAS_SCHEMA, extras, error) &&
-           schemas.asset.Load(asset, error) && schemas.extras.Load(extras, error);
+    return LoadResourceText(IDR_EXTRAS_SCHEMA, extras, error) && schemas.extras.Load(extras, error);
 }
 
 }  // namespace validate

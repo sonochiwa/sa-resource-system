@@ -92,8 +92,8 @@ void TestGlbLinks() {
     Check(document.Dds(&data.images[0]) == &data.images[1] && document.IsDds(&data.images[1]) &&
               !document.IsDds(&data.images[0]) && document.Dds(&data.images[2]) == nullptr,
           "MSFT_texture_dds links the DDS image to its PNG");
-    Check(texture::ImageByName(document, "skin.dds") < 0 &&
-              texture::ImageByName(document, "env") == 2,
+    Check(texture::ReferencedImage(document, "skin.dds") < 0 &&
+              texture::ReferencedImage(document, "env") == 2,
           "extras references never name a DDS image");
     const std::vector<texture::ImageUse> uses = texture::CollectUses(document);
     Check(uses[0].used && uses[0].hint.compression == "bc1" && !uses[0].hint.mipmaps &&
@@ -169,18 +169,40 @@ void TestFilterModes() {
     Check(roundTrip, "every RW filter mode reads back from its glTF minFilter");
 }
 
-// format.md 13.3: the manifest's textures order first, then the file names.
-void TestLooseOrder() {
-    const std::vector<std::wstring> files = {L"Head8bit.png", L"b.png", L"torso8bit.png",
-                                             L"a.png"};
-    const std::vector<std::wstring> ordered =
-        texture::LoosePngOrder(files, {"torso8bit", "head8bit", "absent"});
-    Check(ordered == std::vector<std::wstring>{L"torso8bit.png", L"Head8bit.png", L"a.png",
-                                               L"b.png"},
-          "loose PNG files follow the manifest's textures, then their file names");
-    Check(texture::LoosePngOrder(files, {}) ==
-              std::vector<std::wstring>{L"a.png", L"b.png", L"Head8bit.png", L"torso8bit.png"},
-          "without textures the loose PNG files follow their file names");
+// format.md 13.3: an image no material samples takes its settings from the
+// asset data's textures, named without regard to case.
+void TestUnusedImages() {
+    const std::wstring path = TemporaryDirectory(L"unused_images") + L"\\icons.glb";
+    WriteFile(path, MakeGlb(R"({"asset":{"version":"2.0"},"scenes":[{"nodes":[0]}],"scene":0,)"
+                            R"("nodes":[{"extras":{"gtasa":{"role":"root","textures":)"
+                            R"({"ICON":{"filter":"nearest","mipmaps":false,)"
+                            R"("compression":"none"}}}}}],)"
+                            R"("images":[{"name":"base","uri":"base.png"},)"
+                            R"({"name":"icon","uri":"icon.png"},{"name":"plain","uri":"p.png"},)"
+                            R"({"name":"env","uri":"env.png"},{"name":"spec","uri":"spec.png"},)"
+                            R"({"name":"dual","uri":"dual.png"}],)"
+                            R"("textures":[{"source":0}],)"
+                            R"("materials":[{"pbrMetallicRoughness":)"
+                            R"({"baseColorTexture":{"index":0}},"extras":{"gtasa":)"
+                            R"({"envMap":{"mode":"wave","texture":"../textures/x/env.png"},)"
+                            R"("specular":{"factor":0.5,"texture":"spec"}}}},)"
+                            R"({"extras":{"gtasa":{"dualTexture":)"
+                            R"({"sourceBlend":5,"destinationBlend":6,"texture":"dual.png"}}}}]})"));
+    model::GltfDocument document;
+    std::string error;
+    Check(document.Load(path, error), "the glb loads: " + error);
+    const std::vector<texture::ImageUse> uses = texture::CollectUses(document);
+    Check(uses.size() == 6 && uses[0].used && !uses[1].used && !uses[2].used,
+          "the base image is sampled, the others no material names are not");
+    Check(uses.size() == 6 && !uses[3].used && uses[4].used && uses[5].used,
+          "an extras name takes the image of that name, a uri only the image of that file");
+    Check(uses.size() == 6 && uses[1].hint.compression == "none" &&
+              uses[1].hint.explicitCompression && !uses[1].hint.mipmaps &&
+              uses[1].sampling.exact && uses[1].sampling.filter == game::kFilterNearest,
+          "the unused image takes its textures entry");
+    Check(uses.size() == 6 && uses[2].hint.compression == "auto" && uses[2].hint.mipmaps &&
+              !uses[2].sampling.exact,
+          "an unused image without an entry keeps the defaults");
 }
 
 void TestTextureSetDds() {
@@ -246,7 +268,7 @@ void RunTextureTests() {
     TestGlbLinks();
     TestTextureArray();
     TestFilterModes();
-    TestLooseOrder();
+    TestUnusedImages();
     TestTextureSetDds();
 }
 

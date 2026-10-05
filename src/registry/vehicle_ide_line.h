@@ -7,12 +7,12 @@
 
 namespace registry {
 
-// vehicles.ide cars columns 4-15 from a vehicle manifest (format.md 4.2).
-// The handling column of a vehicle whose manifest names no handling.cfg line,
+// vehicles.ide cars columns 4-15 from a vehicle's data (format.md 4).
+// The handling column of a vehicle whose data names no handling.cfg line,
 // until the registry picks one.
 constexpr char kNoHandlingName[] = "-";
 
-bool BuildVehicleTail(const core::JsonValue& manifest, const IdLookup& lookup, std::string& tail,
+bool BuildVehicleTail(const core::JsonValue& data, const IdLookup& lookup, std::string& tail,
                       std::string& error);
 
 // The IDE column of a game name: 1-7 characters, each space written as _.

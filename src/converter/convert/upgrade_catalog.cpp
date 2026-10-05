@@ -31,7 +31,7 @@ constexpr PrefixSlot kPrefixes[] = {
     {"misc_a_", "miscA"},      {"misc_b_", "miscB"},      {"misc_c_", "miscC"},
 };
 
-// The shopping.dat shops of the mod garages (asset.schema.json upgradeGarage).
+// The shopping.dat shops of the mod garages (gtasa-extras.schema.json upgradeGarage).
 struct GarageShop {
     const char* shop;
     const char* garage;

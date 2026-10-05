@@ -10,14 +10,14 @@ and collision in COL files packed into IMG archives, with IDE lines and data
 files holding everything else. With Resource System the game reads:
 
 - one glTF binary file (`.glb`) per model, holding meshes, textures,
-  collision and 2D effects;
-- one `asset.json` per model instead of its IDE, handling and carcols lines;
+  collision and 2D effects, and on its root node the data of its IDE,
+  handling and carcols lines;
 - plain folders instead of IMG archives, so a mod is a folder, or a zip,
   that mirrors the converted content and replaces whole assets.
 
-You edit models in Blender or any glTF editor, edit `asset.json` in a text
-editor, and check the result with `ResourceConverter validate` before you
-start the game.
+You edit models and their data in Blender (the Resource System add-on has a
+panel for the data) or any glTF editor that keeps node extras, and check
+the result with `ResourceConverter validate` before you start the game.
 
 After the conversion the game reads none of its IMG archives or its DFF,
 TXD, IFP, COL, IDE and IPL files; everything comes from `content` and
@@ -31,11 +31,11 @@ the mods.
   ResourceConverter.exe
   scripts/ResourceSystem.asi
   content/                 converted content; never edit it
-    vehicles/infernus/
-      asset.json
-      infernus.glb
-    peds/male01/
-    anims/ped/
+    vehicles/infernus.glb
+    vehicles/upgrades/spl_a_l_b.glb
+    peds/male01.glb
+    anims/ped.glb
+    objects/vegepart/kb_planter+bush.glb
     ui/hud/                PNG files and asset.json
     textures/shared/vehicle/
   mods/
@@ -46,23 +46,27 @@ the mods.
   cache/                   rebuilt when deleted; delete it with the game closed
 ```
 
-A mod has the same folders as `content`. An asset is a folder with an
-`asset.json`; its logical path is the folder path inside the mod, for
-example `vehicles/infernus`. The last segment is the model name the game
+A mod has the same folders as `content`. An asset is one glb in the folder
+of its kind: `vehicles`, `vehicles/upgrades`, `peds`, `clothes/models`,
+`anims`, `weapons`, `objects` or `cutscene/models`. The folder decides what
+the glb is; in `objects` its data does (a draw distance makes an object,
+`timeOn` and `timeOff` a timed object, `animationBlock` an animated one).
+Its logical path is the file path inside the mod without `.glb`, for
+example `vehicles/infernus`. The file name is the model name the game
 uses:
 
 - at most 23 characters (animation libraries: 15);
 - no spaces, since the game splits its IDE lines at spaces (folders above
   it may hold them);
-- no commas and none of `< > : " | ? *` in any folder name, and no folder
+- no commas and none of `< > : " | ? *` in any file or folder name, and no
   name ending in a space or a dot (format section 2.2);
 - unique across all mods and the base content, ignoring case.
 
-The model file is `<model name>.glb` next to `asset.json`, or the file
-`asset.json` names in `model`. PNG files next to the glb are extra textures
-of the model's dictionary (icons, textures no material uses); their
-settings go in `asset.json` `textures`, whose order is the order they join
-the dictionary in.
+The glb carries everything: its data in the `gtasa` custom property of the
+root node, its own textures embedded (with the vanilla DDS of each), and
+the images no material uses, such as weapon icons, which join the model's
+dictionary too. Textures several models share stay PNG files under
+`textures/` that the glb names by `uri`.
 
 ## Mods, zips and load order
 
@@ -80,32 +84,30 @@ the dictionary in.
   {"order": ["base-fixes", "my-infernus", "new-cars.zip"]}
   ```
 
-- An asset is replaced whole: when a mod has `vehicles/infernus/asset.json`,
-  no file of `vehicles/infernus/` from a lower layer is used. Manifests and
-  models are never merged.
+- An asset is replaced whole: a mod's `vehicles/infernus.glb` replaces the
+  base glb with its data. Data and models are never merged.
 - A mod asset the game cannot use falls back to the same path in the next
   lower layer, and finally to the base content. An asset that no layer can
   build is not loaded.
 
 ## Replace a car
 
-1. Create `mods/my-infernus/vehicles/infernus/`.
-2. Copy `content/vehicles/infernus/asset.json` into it.
-3. In Blender, import `content/vehicles/infernus/infernus.glb` with
+1. In Blender, import `content/vehicles/infernus.glb` with
    **File > Import > GTA SA Resource System (.glb)**.
-4. Edit the model. Keep the `gtasa` data of the nodes and materials.
-5. Export with **File > Export > GTA SA Resource System (.glb)** to
-   `mods/my-infernus/vehicles/infernus/infernus.glb`.
-6. Run `ResourceConverter validate mods\my-infernus`. The add-on runs it
+2. Edit the model. Keep the `gtasa` data of the nodes and materials; the
+   **Asset** panel shows the car's data (handling, colours, flags).
+3. Export with **File > Export > GTA SA Resource System (.glb)** to
+   `mods/my-infernus/vehicles/infernus.glb`.
+4. Run `ResourceConverter validate mods\my-infernus`. The add-on runs it
    after each export when the converter path is set.
 
 The replacement keeps the vanilla model ID (411), so scripts, map files and
-servers still spawn it. `legacyId` in a replacing manifest may only repeat
-that ID.
+servers still spawn it. `legacyId` in a replacing glb may only repeat that
+ID.
 
 Shared vehicle textures (`vehiclegeneric256`, lights, plates) stay in
 `content/textures/shared/vehicle/`; the glb names them by a relative
-`uri` such as `../../textures/shared/vehicle/vehiclegeneric256.png`, which
+`uri` such as `../textures/shared/vehicle/vehiclegeneric256.png`, which
 resolves through all layers. The add-on keeps these references when you do
 not change the image; an image you paint over is embedded in the glb and
 belongs to your model only.
@@ -118,14 +120,15 @@ every image you do not change.
 
 ## Add a new car
 
-1. Create `mods/new-cars/vehicles/mycar/` with `mycar.glb` and
-   `asset.json`.
-2. Leave out `legacyId`, so the game gives the car a free ID and records it
-   in `mods/ids.json`:
+1. Model the car, or start from a vanilla one, and export it to
+   `mods/new-cars/vehicles/mycar.glb`.
+2. Set its data in the **Asset** panel, which writes the `gtasa` custom
+   property of the root node. Leave out `legacyId`, so the game gives the
+   car a free ID and records it in `mods/ids.json`:
 
    ```json
    {
-     "type": "vehicle",
+     "role": "root",
      "basedOn": "vehicles/infernus",
      "vehicleType": "automobile",
      "gameName": "MYCAR",
@@ -166,22 +169,22 @@ Vehicle glb rules the validator checks:
 ## Add a tuning part
 
 A tuning part is an `upgrade` asset. Start from a vanilla part of the same
-kind, for example `content/vehicles/upgrades/spl_a_l_b/` (the Elegy's
+kind, for example `content/vehicles/upgrades/spl_a_l_b.glb` (the Elegy's
 spoiler):
 
-1. Create `mods/my-parts/vehicles/upgrades/my_spoiler/` with
-   `my_spoiler.glb` and `asset.json`. Leave out `legacyId`; the part gets a
-   free ID like any new model.
+1. Export the part to `mods/my-parts/vehicles/upgrades/my_spoiler.glb`.
+   Leave out `legacyId`; the part gets a free ID like any new model.
 2. Model the part around its origin, which the game puts on the vehicle's
    mount for the slot (`ug_spoiler` for a spoiler). Meshes with
    `state: damaged` are its damaged look, with the `damageable` flag.
    Shared vehicle textures are named by `uri` as on a car; `plate: true`
    marks a number plate surface.
-3. Say where it goes, which vehicles take it and what the garages ask:
+3. Say in the **Asset** panel where it goes, which vehicles take it and
+   what the garages ask; the root's `gtasa` then holds:
 
    ```json
    {
-     "type": "upgrade",
+     "role": "root",
      "textureDictionary": "vehicle",
      "drawDistance": 100,
      "slot": "spoiler",
@@ -209,7 +212,7 @@ spoiler):
   `shop` the part is not sold; scripts and plugins can still fit it.
 - A new car lists the parts it takes in its own `upgrades`, vanilla or new.
   To give an existing part to another existing car, replace the part's
-  asset (copy its folder) and add the car to `vehicles`.
+  asset (copy its glb into the mod) and add the car to `vehicles`.
 - A car takes 16 parts besides hydraulics and stereo, and a wheel set holds
   15 wheels; validate reports parts past these limits. A part listed twice
   in `upgrades` is taken, and counted, twice.
@@ -221,16 +224,15 @@ spoiler):
 
 A new world object is an `object` asset, placed by an IPL file of the mod:
 
-1. Create `mods/my-map/objects/my-map/my_crate/` with `my_crate.glb` and
-   `asset.json`. Give the glb collision nodes (boxes, spheres or a
-   collision mesh, format section 11); without them the player walks
-   through the object.
+1. Export the model to `mods/my-map/objects/my-map/my_crate.glb`. Give it
+   collision nodes (boxes, spheres or a collision mesh, format section 11);
+   without them the player walks through the object.
 2. IPL lines give model IDs, so request a free ID in `legacyId`; validate
-   reports an ID that is taken:
+   reports an ID that is taken. The draw distance makes the glb an object:
 
    ```json
    {
-     "type": "object",
+     "role": "root",
      "legacyId": 19000,
      "drawDistance": 150
    }
@@ -250,8 +252,8 @@ A new world object is an `object` asset, placed by an IPL file of the mod:
 5. Run validate and start the game.
 
 The game streams the collision of new objects by the area their placements
-cover, one collision slot per asset folder, so keep one map area per
-folder. Two mods that both change `maps/gta.dat` replace each other's copy;
+cover, one collision slot per folder of their glbs, so keep one map area
+per folder. Two mods that both change `maps/gta.dat` replace each other's copy;
 merge their `IPL` lines into one mod.
 
 World object names hold at most 21 characters, the most a collision entry
@@ -264,7 +266,8 @@ face order; delete it from the collision section after editing the mesh
 ## Retexture the UI
 
 The HUD, fonts, menus, radar tiles, particles and loading screens are
-folders of PNG files:
+folders of PNG files, with an `asset.json` for what the folder stands for
+and how its textures are stored, since they have no glb to hold it:
 
 1. Copy the whole folder, for example `content/ui/hud/`, to
    `mods/my-hud/ui/hud/`, including its `asset.json`.
@@ -310,9 +313,12 @@ The add-on needs Blender 5.2 or later.
 
 Use **File > Import > GTA SA Resource System (.glb)** and **File > Export >
 GTA SA Resource System (.glb)**, not the plain glTF entries. They set the
-glTF options that keep the format's data: custom properties, vertex colour
-and custom attributes, lights, tangents, skins, material variants and one
-animation per action. After export the add-on restores what Blender
+glTF options that keep the format's data: custom properties (the export
+always writes them; without them the glb has no asset data and the game
+skips it), vertex colour and custom attributes, lights, tangents, skins,
+material variants, images no material uses and one animation per action.
+Both take the asset's folder from the file's path, so export into the
+folder of its kind. After export the add-on restores what Blender
 changes: textures that came from a shared file and were not edited are
 referenced by their `uri` again, the texture each image is first used by
 gets back its original filter, every texture whose image you did not change
@@ -326,6 +332,13 @@ vertices.
 
 Press **N** in the 3D viewport and open the **GTA SA** tab:
 
+- **Asset**: the data on the root node. **Folder** is the category folder
+  the glb goes in, which gives the type; the panel then lists that type's
+  keys: a vehicle's handling, colours (`12 1, 64 1`), class and flags, an
+  object's draw distance and flags, a library's `preload`, and so on. In
+  `objects`, **Change** turns the data into another kind of world object.
+  Lists of objects (`extraRules`, `wheelSets`) and `textures` are edited as
+  custom properties.
 - **Node**: the `gtasa` data of the active object: role, side, index,
   state, lod, dummy, upgrade mount, bone ID, and the collision, corona and
   effect sections. Each value offers the allowed values; the panel adds the
@@ -344,6 +357,7 @@ wm = bpy.context.window_manager
 wm.gtasa_object.role = "door"
 wm.gtasa_object.side = "rr"
 wm.gtasa_material.paint = "primary"
+wm.gtasa_asset_vehicle.handling.mass = 1500.0
 ```
 
 ## Check Scene
@@ -360,15 +374,16 @@ lose:
 - more than eight UV maps, shape keys, modifiers other than Armature, more
   than 4 bone weights per vertex;
 - a missing or duplicate `root`, values outside the allowed lists, unknown
-  keys, frame names over 23 and texture names over 31 characters.
+  keys (on the root an error, as validate reports it), frame names over 23
+  and texture names over 31 characters.
 
 ## Validate
 
 ```powershell
 .\ResourceConverter.exe validate mods\my-infernus
 .\ResourceConverter.exe validate mods\new-cars.zip
-.\ResourceConverter.exe validate mods\my-infernus\vehicles\infernus
-.\ResourceConverter.exe validate mods\my-infernus\vehicles\infernus\infernus.glb
+.\ResourceConverter.exe validate mods\my-infernus\vehicles\infernus.glb
+.\ResourceConverter.exe validate mods\my-hud\ui\hud
 .\ResourceConverter.exe validate .
 ```
 
@@ -387,8 +402,9 @@ is 0 when there are no errors.
 
 The plugin writes no log; `validate` is the place to look.
 
-- **The car looks vanilla.** The mod folder path is wrong (it must be
-  `mods/<mod>/vehicles/<model>/`), or the asset has an error and the game
+- **The car looks vanilla.** The mod's file path is wrong (it must be
+  `mods/<mod>/vehicles/<model>.glb`), the glb was exported without custom
+  properties and has no asset data, or the asset has an error and the game
   fell back to the base one: run validate.
 - **White or missing textures.** A `uri` does not resolve; validate lists
   it. Relative paths count from the glb's folder.

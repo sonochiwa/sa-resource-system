@@ -100,6 +100,7 @@
     <ClCompile Include="convert\anim_library.cpp" />
     <ClCompile Include="convert\anim_skeleton.cpp" />
     <ClCompile Include="convert\anim_sources.cpp" />
+    <ClCompile Include="convert\asset_glb.cpp" />
     <ClCompile Include="convert\asset_options.cpp" />
     <ClCompile Include="convert\carmods_file.cpp" />
     <ClCompile Include="convert\clothes_catalog.cpp" />
@@ -123,10 +124,10 @@
     <ClCompile Include="convert\frame_plan.cpp" />
     <ClCompile Include="convert\game_files.cpp" />
     <ClCompile Include="convert\handling_definition.cpp" />
-    <ClCompile Include="convert\handling_manifest.cpp" />
+    <ClCompile Include="convert\handling_data.cpp" />
     <ClCompile Include="convert\ipl_lods.cpp" />
     <ClCompile Include="convert\level_file.cpp" />
-    <ClCompile Include="convert\loose_textures.cpp" />
+    <ClCompile Include="convert\unused_textures.cpp" />
     <ClCompile Include="convert\material_builder.cpp" />
     <ClCompile Include="convert\material_semantics.cpp" />
     <ClCompile Include="convert\mesh_builder.cpp" />
@@ -136,7 +137,7 @@
     <ClCompile Include="convert\object_command.cpp" />
     <ClCompile Include="convert\object_converter.cpp" />
     <ClCompile Include="convert\object_effects.cpp" />
-    <ClCompile Include="convert\object_manifest.cpp" />
+    <ClCompile Include="convert\object_data.cpp" />
     <ClCompile Include="convert\object_scene.cpp" />
     <ClCompile Include="convert\object_textures.cpp" />
     <ClCompile Include="convert\upgrade_catalog.cpp" />
@@ -146,7 +147,7 @@
     <ClCompile Include="convert\ped_command.cpp" />
     <ClCompile Include="convert\ped_converter.cpp" />
     <ClCompile Include="convert\ped_definition.cpp" />
-    <ClCompile Include="convert\ped_manifest.cpp" />
+    <ClCompile Include="convert\ped_data.cpp" />
     <ClCompile Include="convert\ped_scene.cpp" />
     <ClCompile Include="convert\plant_command.cpp" />
     <ClCompile Include="convert\skeleton_extras.cpp" />
@@ -163,7 +164,7 @@
     <ClCompile Include="convert\ui_texture_set.cpp" />
     <ClCompile Include="convert\vehicle_converter.cpp" />
     <ClCompile Include="convert\vehicle_definition.cpp" />
-    <ClCompile Include="convert\vehicle_manifest.cpp" />
+    <ClCompile Include="convert\vehicle_data.cpp" />
     <ClCompile Include="convert\vehicle_scene.cpp" />
     <ClCompile Include="dff_validation.cpp" />
     <ClCompile Include="effect_validation.cpp" />
@@ -239,6 +240,7 @@
     <ClCompile Include="texture_usage.cpp" />
     <ClCompile Include="verify\anim_rebuild.cpp" />
     <ClCompile Include="verify\anim_verifier.cpp" />
+    <ClCompile Include="verify\asset_data.cpp" />
     <ClCompile Include="verify\clothes_compare.cpp" />
     <ClCompile Include="verify\clothes_glb.cpp" />
     <ClCompile Include="verify\clothes_verifier.cpp" />
@@ -256,6 +258,7 @@
     <ClCompile Include="verify\geometry_compare.cpp" />
     <ClCompile Include="verify\glb_collision.cpp" />
     <ClCompile Include="verify\glb_geometry.cpp" />
+    <ClCompile Include="verify\glb_image_files.cpp" />
     <ClCompile Include="verify\glb_state.cpp" />
     <ClCompile Include="verify\glb_textures.cpp" />
     <ClCompile Include="verify\loader_effects.cpp" />
@@ -635,6 +638,9 @@
     <ClCompile Include="..\vehicle\vehicle_tree.cpp">
       <ObjectFileName>$(IntDir)vehicle_%(Filename).obj</ObjectFileName>
     </ClCompile>
+    <ClCompile Include="..\vfs\asset_paths.cpp">
+      <ObjectFileName>$(IntDir)vfs_%(Filename).obj</ObjectFileName>
+    </ClCompile>
     <ClCompile Include="..\vfs\file_index.cpp">
       <ObjectFileName>$(IntDir)vfs_%(Filename).obj</ObjectFileName>
     </ClCompile>
@@ -671,7 +677,7 @@
     <ClCompile Include="..\registry\ide_lines.cpp">
       <ObjectFileName>$(IntDir)registry_%(Filename).obj</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="..\registry\manifest_reader.cpp">
+    <ClCompile Include="..\registry\asset_reader.cpp">
       <ObjectFileName>$(IntDir)registry_%(Filename).obj</ObjectFileName>
     </ClCompile>
     <ClCompile Include="..\registry\ped_ide_line.cpp">
@@ -718,6 +724,7 @@
     <ClInclude Include="convert\anim_library.h" />
     <ClInclude Include="convert\anim_skeleton.h" />
     <ClInclude Include="convert\anim_sources.h" />
+    <ClInclude Include="convert\asset_glb.h" />
     <ClInclude Include="convert\asset_options.h" />
     <ClInclude Include="convert\carmods_file.h" />
     <ClInclude Include="convert\clothes_catalog.h" />
@@ -742,10 +749,10 @@
     <ClInclude Include="convert\frame_plan.h" />
     <ClInclude Include="convert\game_files.h" />
     <ClInclude Include="convert\handling_definition.h" />
-    <ClInclude Include="convert\handling_manifest.h" />
+    <ClInclude Include="convert\handling_data.h" />
     <ClInclude Include="convert\ipl_lods.h" />
     <ClInclude Include="convert\level_file.h" />
-    <ClInclude Include="convert\loose_textures.h" />
+    <ClInclude Include="convert\unused_textures.h" />
     <ClInclude Include="convert\material_builder.h" />
     <ClInclude Include="convert\material_semantics.h" />
     <ClInclude Include="convert\mesh_builder.h" />
@@ -755,7 +762,7 @@
     <ClInclude Include="convert\object_command.h" />
     <ClInclude Include="convert\object_converter.h" />
     <ClInclude Include="convert\object_effects.h" />
-    <ClInclude Include="convert\object_manifest.h" />
+    <ClInclude Include="convert\object_data.h" />
     <ClInclude Include="convert\object_scene.h" />
     <ClInclude Include="convert\object_textures.h" />
     <ClInclude Include="convert\upgrade_catalog.h" />
@@ -765,7 +772,7 @@
     <ClInclude Include="convert\ped_command.h" />
     <ClInclude Include="convert\ped_converter.h" />
     <ClInclude Include="convert\ped_definition.h" />
-    <ClInclude Include="convert\ped_manifest.h" />
+    <ClInclude Include="convert\ped_data.h" />
     <ClInclude Include="convert\ped_scene.h" />
     <ClInclude Include="convert\plant_command.h" />
     <ClInclude Include="convert\skeleton_extras.h" />
@@ -782,7 +789,7 @@
     <ClInclude Include="convert\ui_texture_set.h" />
     <ClInclude Include="convert\vehicle_converter.h" />
     <ClInclude Include="convert\vehicle_definition.h" />
-    <ClInclude Include="convert\vehicle_manifest.h" />
+    <ClInclude Include="convert\vehicle_data.h" />
     <ClInclude Include="convert\vehicle_scene.h" />
     <ClInclude Include="dff_validation.h" />
     <ClInclude Include="effect_validation.h" />
@@ -841,6 +848,7 @@
     <ClInclude Include="texture_usage.h" />
     <ClInclude Include="verify\anim_rebuild.h" />
     <ClInclude Include="verify\anim_verifier.h" />
+    <ClInclude Include="verify\asset_data.h" />
     <ClInclude Include="verify\clothes_compare.h" />
     <ClInclude Include="verify\clothes_glb.h" />
     <ClInclude Include="verify\clothes_verifier.h" />
@@ -855,6 +863,7 @@
     <ClInclude Include="verify\ped_state.h" />
     <ClInclude Include="verify\ped_verifier.h" />
     <ClInclude Include="verify\ui_verifier.h" />
+    <ClInclude Include="verify\glb_image_files.h" />
     <ClInclude Include="verify\glb_parts.h" />
     <ClInclude Include="verify\glb_state.h" />
     <ClInclude Include="verify\loader_frames.h" />
@@ -941,6 +950,7 @@
     <ClInclude Include="..\vehicle\vehicle_collision.h" />
     <ClInclude Include="..\vehicle\vehicle_tree.h" />
     <ClInclude Include="..\vehicle\vehicle_effects.h" />
+    <ClInclude Include="..\vfs\asset_paths.h" />
     <ClInclude Include="..\vfs\file_index.h" />
     <ClInclude Include="..\vfs\index_cache.h" />
     <ClInclude Include="..\vfs\layers.h" />
@@ -953,7 +963,7 @@
     <ClInclude Include="..\registry\id_table.h" />
     <ClInclude Include="..\registry\ide_columns.h" />
     <ClInclude Include="..\registry\ide_lines.h" />
-    <ClInclude Include="..\registry\manifest_reader.h" />
+    <ClInclude Include="..\registry\asset_reader.h" />
     <ClInclude Include="..\registry\ped_ide_line.h" />
     <ClInclude Include="..\registry\vehicle_ide_line.h" />
     <ClInclude Include="..\registry\upgrade_tables.h" />
@@ -976,7 +986,6 @@
     <None Include="..\..\vendor\librw\src\base.err" />
     <None Include="..\..\vendor\librw\src\vgafont.inc" />
     <None Include="..\..\vendor\librw\LICENSE" />
-    <None Include="validate\schemas\asset.schema.json" />
     <None Include="validate\schemas\gtasa-extras.schema.json" />
     <None Include="..\..\vendor\miniz\LICENSE" />
     <None Include="..\..\LICENSE" />

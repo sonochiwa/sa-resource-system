@@ -35,7 +35,7 @@ struct Group {
 };
 
 // Served new world objects whose model has no collision model after every
-// archive loaded, by asset folder.
+// archive loaded, by the folder of their glbs.
 std::vector<Group> NewObjects(const registry::Content& content) {
     std::map<std::string, Group> groups;
     for (const registry::Asset& asset : content.assets.Assets()) {

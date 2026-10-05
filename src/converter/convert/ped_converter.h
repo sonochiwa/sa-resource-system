@@ -15,20 +15,19 @@ constexpr const char* kPedsDir = "peds";
 
 struct PedConversion {
     std::filesystem::path glb;
-    std::filesystem::path manifest;
-    // Textures of the ped's TXD that no material samples, written as PNG
-    // files beside the glb so the dictionary keeps them.
-    std::vector<std::string> looseTextures;
+    // Textures of the ped's TXD that no material samples, embedded as images
+    // of their own so the dictionary keeps them.
+    std::vector<std::string> unusedTextures;
     std::vector<std::string> notes;
 };
 
-// Converts one ped into <outDir>/content/peds/<model>/: asset.json, the
-// glb with the skinned mesh, the skeleton and the textures the materials
-// sample, and PNG files for the TXD's other textures.
+// Converts one ped into <outDir>/content/peds/<model>.glb: the skinned
+// mesh, the skeleton, the textures the materials sample, the TXD's other
+// textures and the asset data.
 bool ConvertPed(GameFiles& files, LibrwSession& session, const PedSource& source,
                 const std::filesystem::path& outDir, PedConversion& result, std::string& error);
 
-// The asset directory of a ped.
-std::filesystem::path PedDirectory(const std::filesystem::path& outDir, const std::string& model);
+// The glb of a ped.
+std::filesystem::path PedGlbPath(const std::filesystem::path& outDir, const std::string& model);
 
 }

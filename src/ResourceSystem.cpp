@@ -1,14 +1,16 @@
 // The game loads every model from RenderWare DFF and TXD files inside IMG
 // archives, and a mod can only replace those binary files whole. Resource
-// System loads models from glTF 2.0 files and JSON manifests in a content
-// folder instead, and turns them back into the RenderWare objects the engine
-// expects, so the rest of the game runs unchanged.
+// System loads models from glTF 2.0 files in a content folder instead, each
+// carrying its model's data on its root node, and turns them back into the
+// RenderWare objects the engine expects, so the rest of the game runs
+// unchanged.
 //
 // Content lives in a layered virtual file system: content, then every
 // mod folder or zip under mods\, where a mod replaces a whole asset or adds
-// a new one. The scan of the layers builds the asset registry: each
-// asset.json becomes the IDE line the game's own loader parses, and a new
-// asset gets a model ID that mods\ids.json keeps. When the game loads its
+// a new one. The scan of the layers builds the asset registry: the data of
+// each glb, read from its JSON chunk alone, becomes the IDE line the game's
+// own loader parses, and a new asset gets a model ID that mods\ids.json
+// keeps. When the game loads its
 // level, default.dat and gta.dat come from the virtual file system and name
 // its object type, map and collision files; the asset lines replace the
 // IDE lines of the models they cover, and new models get their model infos

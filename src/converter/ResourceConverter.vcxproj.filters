@@ -57,6 +57,9 @@
     <ClCompile Include="convert\anim_library.cpp">
       <Filter>convert</Filter>
     </ClCompile>
+    <ClCompile Include="convert\asset_glb.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
     <ClCompile Include="convert\anim_skeleton.cpp">
       <Filter>convert</Filter>
     </ClCompile>
@@ -132,7 +135,7 @@
     <ClCompile Include="convert\handling_definition.cpp">
       <Filter>convert</Filter>
     </ClCompile>
-    <ClCompile Include="convert\handling_manifest.cpp">
+    <ClCompile Include="convert\handling_data.cpp">
       <Filter>convert</Filter>
     </ClCompile>
     <ClCompile Include="convert\ipl_lods.cpp">
@@ -141,7 +144,7 @@
     <ClCompile Include="convert\level_file.cpp">
       <Filter>convert</Filter>
     </ClCompile>
-    <ClCompile Include="convert\loose_textures.cpp">
+    <ClCompile Include="convert\unused_textures.cpp">
       <Filter>convert</Filter>
     </ClCompile>
     <ClCompile Include="convert\material_builder.cpp">
@@ -171,7 +174,7 @@
     <ClCompile Include="convert\object_effects.cpp">
       <Filter>convert</Filter>
     </ClCompile>
-    <ClCompile Include="convert\object_manifest.cpp">
+    <ClCompile Include="convert\object_data.cpp">
       <Filter>convert</Filter>
     </ClCompile>
     <ClCompile Include="convert\object_scene.cpp">
@@ -201,7 +204,7 @@
     <ClCompile Include="convert\ped_definition.cpp">
       <Filter>convert</Filter>
     </ClCompile>
-    <ClCompile Include="convert\ped_manifest.cpp">
+    <ClCompile Include="convert\ped_data.cpp">
       <Filter>convert</Filter>
     </ClCompile>
     <ClCompile Include="convert\ped_scene.cpp">
@@ -252,7 +255,7 @@
     <ClCompile Include="convert\vehicle_definition.cpp">
       <Filter>convert</Filter>
     </ClCompile>
-    <ClCompile Include="convert\vehicle_manifest.cpp">
+    <ClCompile Include="convert\vehicle_data.cpp">
       <Filter>convert</Filter>
     </ClCompile>
     <ClCompile Include="convert\vehicle_scene.cpp">
@@ -385,6 +388,9 @@
     <ClCompile Include="verify\anim_verifier.cpp">
       <Filter>verify</Filter>
     </ClCompile>
+    <ClCompile Include="verify\asset_data.cpp">
+      <Filter>verify</Filter>
+    </ClCompile>
     <ClCompile Include="verify\clothes_compare.cpp">
       <Filter>verify</Filter>
     </ClCompile>
@@ -434,6 +440,9 @@
       <Filter>verify</Filter>
     </ClCompile>
     <ClCompile Include="verify\glb_geometry.cpp">
+      <Filter>verify</Filter>
+    </ClCompile>
+    <ClCompile Include="verify\glb_image_files.cpp">
       <Filter>verify</Filter>
     </ClCompile>
     <ClCompile Include="verify\glb_state.cpp">
@@ -769,6 +778,9 @@
     <ClCompile Include="..\vehicle\vehicle_tree.cpp">
       <Filter>vehicle</Filter>
     </ClCompile>
+    <ClCompile Include="..\vfs\asset_paths.cpp">
+      <Filter>vfs</Filter>
+    </ClCompile>
     <ClCompile Include="..\vfs\file_index.cpp">
       <Filter>vfs</Filter>
     </ClCompile>
@@ -805,7 +817,7 @@
     <ClCompile Include="..\registry\ide_lines.cpp">
       <Filter>registry</Filter>
     </ClCompile>
-    <ClCompile Include="..\registry\manifest_reader.cpp">
+    <ClCompile Include="..\registry\asset_reader.cpp">
       <Filter>registry</Filter>
     </ClCompile>
     <ClCompile Include="..\registry\ped_ide_line.cpp">
@@ -861,6 +873,9 @@
       <Filter>convert</Filter>
     </ClInclude>
     <ClInclude Include="convert\anim_library.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\asset_glb.h">
       <Filter>convert</Filter>
     </ClInclude>
     <ClInclude Include="convert\anim_skeleton.h">
@@ -941,7 +956,7 @@
     <ClInclude Include="convert\handling_definition.h">
       <Filter>convert</Filter>
     </ClInclude>
-    <ClInclude Include="convert\handling_manifest.h">
+    <ClInclude Include="convert\handling_data.h">
       <Filter>convert</Filter>
     </ClInclude>
     <ClInclude Include="convert\ipl_lods.h">
@@ -950,7 +965,7 @@
     <ClInclude Include="convert\level_file.h">
       <Filter>convert</Filter>
     </ClInclude>
-    <ClInclude Include="convert\loose_textures.h">
+    <ClInclude Include="convert\unused_textures.h">
       <Filter>convert</Filter>
     </ClInclude>
     <ClInclude Include="convert\material_builder.h">
@@ -980,7 +995,7 @@
     <ClInclude Include="convert\object_effects.h">
       <Filter>convert</Filter>
     </ClInclude>
-    <ClInclude Include="convert\object_manifest.h">
+    <ClInclude Include="convert\object_data.h">
       <Filter>convert</Filter>
     </ClInclude>
     <ClInclude Include="convert\object_scene.h">
@@ -1010,7 +1025,7 @@
     <ClInclude Include="convert\ped_definition.h">
       <Filter>convert</Filter>
     </ClInclude>
-    <ClInclude Include="convert\ped_manifest.h">
+    <ClInclude Include="convert\ped_data.h">
       <Filter>convert</Filter>
     </ClInclude>
     <ClInclude Include="convert\ped_scene.h">
@@ -1061,7 +1076,7 @@
     <ClInclude Include="convert\vehicle_definition.h">
       <Filter>convert</Filter>
     </ClInclude>
-    <ClInclude Include="convert\vehicle_manifest.h">
+    <ClInclude Include="convert\vehicle_data.h">
       <Filter>convert</Filter>
     </ClInclude>
     <ClInclude Include="convert\vehicle_scene.h">
@@ -1190,6 +1205,9 @@
     <ClInclude Include="verify\anim_verifier.h">
       <Filter>verify</Filter>
     </ClInclude>
+    <ClInclude Include="verify\asset_data.h">
+      <Filter>verify</Filter>
+    </ClInclude>
     <ClInclude Include="verify\clothes_compare.h">
       <Filter>verify</Filter>
     </ClInclude>
@@ -1230,6 +1248,9 @@
       <Filter>verify</Filter>
     </ClInclude>
     <ClInclude Include="verify\ui_verifier.h">
+      <Filter>verify</Filter>
+    </ClInclude>
+    <ClInclude Include="verify\glb_image_files.h">
       <Filter>verify</Filter>
     </ClInclude>
     <ClInclude Include="verify\glb_parts.h">
@@ -1488,6 +1509,9 @@
     <ClInclude Include="..\vehicle\vehicle_effects.h">
       <Filter>vehicle</Filter>
     </ClInclude>
+    <ClInclude Include="..\vfs\asset_paths.h">
+      <Filter>vfs</Filter>
+    </ClInclude>
     <ClInclude Include="..\vfs\file_index.h">
       <Filter>vfs</Filter>
     </ClInclude>
@@ -1524,7 +1548,7 @@
     <ClInclude Include="..\registry\ide_lines.h">
       <Filter>registry</Filter>
     </ClInclude>
-    <ClInclude Include="..\registry\manifest_reader.h">
+    <ClInclude Include="..\registry\asset_reader.h">
       <Filter>registry</Filter>
     </ClInclude>
     <ClInclude Include="..\registry\ped_ide_line.h">
@@ -1579,9 +1603,6 @@
     </None>
     <None Include="..\..\vendor\librw\LICENSE">
       <Filter>vendor\librw</Filter>
-    </None>
-    <None Include="validate\schemas\asset.schema.json">
-      <Filter>validate\schemas</Filter>
     </None>
     <None Include="validate\schemas\gtasa-extras.schema.json">
       <Filter>validate\schemas</Filter>

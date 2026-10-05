@@ -424,7 +424,7 @@
     <ClCompile Include="registry\level_hooks.cpp">
       <Filter>registry</Filter>
     </ClCompile>
-    <ClCompile Include="registry\manifest_reader.cpp">
+    <ClCompile Include="registry\asset_reader.cpp">
       <Filter>registry</Filter>
     </ClCompile>
     <ClCompile Include="registry\model_feed.cpp">
@@ -552,6 +552,9 @@
     </ClCompile>
     <ClCompile Include="vehicle\vehicle_tree.cpp">
       <Filter>vehicle</Filter>
+    </ClCompile>
+    <ClCompile Include="vfs\asset_paths.cpp">
+      <Filter>vfs</Filter>
     </ClCompile>
     <ClCompile Include="vfs\content_index.cpp">
       <Filter>vfs</Filter>
@@ -1073,7 +1076,7 @@
     <ClInclude Include="registry\level_hooks.h">
       <Filter>registry</Filter>
     </ClInclude>
-    <ClInclude Include="registry\manifest_reader.h">
+    <ClInclude Include="registry\asset_reader.h">
       <Filter>registry</Filter>
     </ClInclude>
     <ClInclude Include="registry\model_feed.h">
@@ -1189,6 +1192,9 @@
     </ClInclude>
     <ClInclude Include="vehicle\vehicle_tree.h">
       <Filter>vehicle</Filter>
+    </ClInclude>
+    <ClInclude Include="vfs\asset_paths.h">
+      <Filter>vfs</Filter>
     </ClInclude>
     <ClInclude Include="vfs\content_index.h">
       <Filter>vfs</Filter>

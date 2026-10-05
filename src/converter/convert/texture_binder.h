@@ -35,12 +35,16 @@ public:
     // (object textures are shared from the folder of the dictionary that held
     // them). Uris are written with their %XX escapes (vfs::EncodeUri).
     void SetSharedUri(const std::string& name, const std::string& uri);
-    // The model dictionary's textures that no image of the glb embeds: glTF
-    // carries images only through materials.
+    // The model dictionary's textures that no image of the glb embeds yet.
     std::vector<const TextureImage*> UnusedModelTextures() const;
+    // Embeds a texture no material samples as an image of its own, PNG and DDS
+    // (format.md 13.3), after the images added so far, even when an image of
+    // its name names a shared file.
+    bool EmbedUnused(const TextureImage& texture, std::string& error);
 
 private:
     int ImageFor(const TextureImage& texture, bool shared, std::string& error);
+    int AddImage(const TextureImage& texture, bool shared, std::string& error);
     int TextureOf(const TextureImage& texture, bool isShared, std::string& error);
     int SamplerFor(uint32_t filterAddressing);
     std::string SharedUri(const TextureImage& texture) const;

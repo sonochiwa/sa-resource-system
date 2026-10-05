@@ -64,9 +64,9 @@ int ConvertPedAssets(const AssetOptions& options) {
         loadedByName += source.loadedByName ? 1 : 0;
         std::printf("%s/%s: %s%s\n", kPedsDir, source.model.c_str(),
                     PathToUtf8(result.glb).c_str(), source.loadedByName ? " (loaded by name)" : "");
-        for (const std::string& texture : result.looseTextures) {
-            std::printf("  note: texture %s is sampled by no material; written as %s.png\n",
-                        texture.c_str(), texture.c_str());
+        for (const std::string& texture : result.unusedTextures) {
+            std::printf("  note: texture %s is sampled by no material; embedded as an image\n",
+                        texture.c_str());
         }
         for (const std::string& note : result.notes) {
             std::printf("  note: %s\n", note.c_str());

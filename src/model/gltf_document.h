@@ -39,6 +39,9 @@ public:
     const NodeExtras& Node(const cgltf_node* node) const;
     const MeshExtras& Mesh(const cgltf_mesh* mesh) const;
     const MaterialExtras& Material(const cgltf_material* material) const;
+    // The extras.gtasa of the first node with role root: the asset's data
+    // (format.md 4); a null value without such a node.
+    const core::JsonValue& RootData() const { return rootData_; }
 
     // The node's world transform in glTF axes.
     Mat4 World(const cgltf_node* node) const;
@@ -66,6 +69,7 @@ private:
     std::vector<NodeExtras> nodes_;
     std::vector<MeshExtras> meshes_;
     std::vector<MaterialExtras> materials_;
+    core::JsonValue rootData_;
     std::vector<int> dds_;
     std::vector<bool> isDds_;
 };

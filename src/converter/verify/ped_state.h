@@ -55,7 +55,7 @@ void BuildPedReference(const convert::SourceModel& model,
 // boneId, frames relative to the root, the hierarchy the loader derives from
 // the joint tree, the skinned mesh's atomic on its nearest frame ancestor (the
 // clump root when it has none), the textures with rasters as the loader
-// builds them from the content, and the loose PNG files beside the glb.
+// builds them from the content, and the images no material samples.
 bool BuildPedGlbState(const gltf::LoadedGlb& glb, const std::filesystem::path& glbPath,
                       PedState& state, std::vector<std::string>& problems,
                       std::string& error);

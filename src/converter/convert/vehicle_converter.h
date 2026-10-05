@@ -14,18 +14,17 @@ namespace convert {
 constexpr const char* kBaseContentDir = "content";
 constexpr const char* kVehiclesDir = "vehicles";
 constexpr const char* kSharedVehicleTexturesDir = "textures/shared/vehicle";
-// Shared textures as seen from content/vehicles/<model>/<model>.glb.
-constexpr const char* kSharedVehicleTextureUri = "../../textures/shared/vehicle/";
+// Shared textures as seen from content/vehicles/<model>.glb.
+constexpr const char* kSharedVehicleTextureUri = "../textures/shared/vehicle/";
 
 struct VehicleConversion {
     std::filesystem::path glb;
-    std::filesystem::path manifest;
     // Changes to the vanilla structure and data the format does not carry.
     std::vector<std::string> notes;
 };
 
 // Converts one vehicle (model name from vehicles.ide) into
-// <outDir>/content/vehicles/<model>/{asset.json, <model>.glb}.
+// <outDir>/content/vehicles/<model>.glb.
 bool ConvertVehicle(GameFiles& files, LibrwSession& session, const TextureDictionary& shared,
                     const std::string& model, const std::filesystem::path& outDir,
                     VehicleConversion& result, std::string& error);

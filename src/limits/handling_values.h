@@ -5,14 +5,15 @@
 
 #include <string>
 
-// The handling object of a vehicle's asset.json (format.md 7.7, appendix A) read into
-// the records handling.cfg lines load into: every column as the game's line
-// parser stores it, before cHandlingDataMgr converts car and bike records to
-// game units. engineAcceleration is scaled by 0.4 as the line parser scales it.
+// The handling object of a vehicle's data (format.md 7.7, appendix A) read
+// into the records handling.cfg lines load into: every column as the game's
+// line parser stores it, before cHandlingDataMgr converts car and bike
+// records to game units. engineAcceleration is scaled by 0.4 as the line
+// parser scales it.
 namespace limits {
 
 enum class HandlingValues {
-    // The manifest carries none of the part's columns.
+    // The data carries none of the part's columns.
     kAbsent,
     kComplete,
     // Some columns are present, others missing or invalid; `error` says which.

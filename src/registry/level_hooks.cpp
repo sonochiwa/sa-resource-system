@@ -66,7 +66,7 @@ void __cdecl LoadObjectTypesHook(const char* path) {
     g_loadObjectTypes(path);
     const size_t replaced = ReplacedLineCount() - before;
     if (replaced != 0) {
-        core::Log("registry: %s: %u lines replaced by asset.json", name.c_str(),
+        core::Log("registry: %s: %u lines replaced by the glbs' data", name.c_str(),
                   static_cast<unsigned>(replaced));
     }
 }

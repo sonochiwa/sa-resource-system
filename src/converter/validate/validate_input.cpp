@@ -1,6 +1,7 @@
 #include "converter/validate/validate_input.h"
 
 #include "core/module.h"
+#include "vfs/asset_paths.h"
 #include "vfs/logical_path.h"
 #include "vfs/zip_extract.h"
 
@@ -129,34 +130,42 @@ bool ResolveZip(const fs::path& zip, ValidationInput& input, std::string& error)
     return true;
 }
 
-void ResolveAssetDirectory(const fs::path& dir, ValidationInput& input) {
+// A texture folder: the directory that holds asset.json.
+void ResolveTextureFolder(const fs::path& dir, ValidationInput& input) {
     fs::path root;
     std::string path;
     if (!InferLogicalPath(dir, root, path)) {
         root = dir.parent_path();
         path = core::Narrow(dir.filename().wstring());
         input.notes.push_back("warning: " + core::Narrow(dir.wstring()) +
-                              " is not inside a content folder (vehicles, peds, objects, ...); "
-                              "checked as " + path);
+                              " is not inside a content folder (ui, textures, ...); checked as " +
+                              path);
     }
     AddTarget(core::Narrow(root.filename().wstring()), root, input);
     input.assetPath = path;
-    input.description = "asset " + path;
+    input.description = "texture folder " + path;
 }
 
+// An asset glb is checked as the asset its path names (format.md 3); a glb
+// outside the category folders on its own.
 void ResolveGlb(const fs::path& glb, ValidationInput& input) {
     fs::path root;
     std::string path;
-    input.looseGlb = glb.wstring();
-    if (InferLogicalPath(glb.parent_path() / "x", root, path)) {
+    if (InferLogicalPath(glb, root, path) &&
+        vfs::AssetCategoryOf(path) != vfs::AssetCategory::kNone) {
         AddTarget(core::Narrow(root.filename().wstring()), root, input);
-        input.looseGlbPath = vfs::ParentPath(path).empty()
-                                 ? core::Narrow(glb.filename().wstring())
-                                 : std::string(vfs::ParentPath(path)) + "/" +
-                                       core::Narrow(glb.filename().wstring());
+        input.assetPath = vfs::AssetPathOf(path);
+        input.description = "asset " + input.assetPath;
+        return;
+    }
+    input.looseGlb = glb.wstring();
+    if (InferLogicalPath(glb, root, path)) {
+        AddTarget(core::Narrow(root.filename().wstring()), root, input);
+        input.looseGlbPath = path;
         input.targets.clear();
     }
-    input.description = "glb " + core::Narrow(glb.filename().wstring()) + " without asset.json";
+    input.description = "glb " + core::Narrow(glb.filename().wstring()) +
+                        " outside the category folders";
 }
 
 }  // namespace
@@ -192,20 +201,16 @@ bool ResolveInput(const InputOptions& options, ValidationInput& input, std::stri
         return ResolveZip(path, input, error);
     }
     if (extension == ".glb") {
-        if (fs::exists(path.parent_path() / "asset.json", ignored)) {
-            ResolveAssetDirectory(path.parent_path(), input);
-        } else {
-            ResolveGlb(path, input);
-        }
+        ResolveGlb(path, input);
         return true;
     }
     const fs::path dir = extension == ".json" ? path.parent_path() : path;
     if (fs::exists(dir / "asset.json", ignored)) {
-        ResolveAssetDirectory(dir, input);
+        ResolveTextureFolder(dir, input);
         return true;
     }
     if (!IsDirectory(dir)) {
-        error = core::Narrow(path.wstring()) + " is not a mod folder, zip, asset folder or glb";
+        error = core::Narrow(path.wstring()) + " is not a mod folder, zip, texture folder or glb";
         return false;
     }
     AddTarget(core::Narrow(dir.filename().wstring()), dir, input);

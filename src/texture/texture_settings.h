@@ -4,10 +4,9 @@
 
 #include <cstdint>
 #include <string>
-#include <vector>
 
-// The sampling of textureSettings (asset.schema.json): the filter and wrap
-// values of loose PNG files and texture folders.
+// The sampling of textureSettings (gtasa-extras.schema.json): the filter and
+// wrap values of images no material samples and of texture folders.
 namespace texture {
 
 // A filter or wrap value as text: its name, or a number as its decimal
@@ -20,11 +19,9 @@ std::string SettingText(const core::JsonValue* value, const std::string& fallbac
 uint32_t SettingsFilterAddressing(const std::string& filter, const std::string& wrapU,
                                   const std::string& wrapV, bool mipmaps);
 
-// The loose PNG files of an asset folder in the order the dictionary gets them
-// (format.md 13.3): the ones `listed` (the members of the manifest's
-// "textures" object) names, in its order, then the others by file name.
-// Names compare without regard to case.
-std::vector<std::wstring> LoosePngOrder(std::vector<std::wstring> files,
-                                        const std::vector<std::string>& listed);
+// The settings an asset's data gives an image of its glb (format.md 13.3):
+// the member of its "textures" object named like the image, compared without
+// regard to case; nullptr without one.
+const core::JsonValue* ImageSettings(const core::JsonValue& data, const std::string& name);
 
 }  // namespace texture

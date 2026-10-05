@@ -12,6 +12,7 @@ from bpy_extras.io_utils import ExportHelper, ImportHelper
 from . import checker
 from . import glb_file
 from . import gtasa_data
+from . import schema
 from . import settings
 from . import shared_faces
 
@@ -104,6 +105,7 @@ class GTASA_OT_import_glb(bpy.types.Operator, ImportHelper):
             return result
         _remove_dds_images(images_before)
         noted, carried = _note_images(self.filepath, images_before)
+        context.scene.gtasa_category = schema.category_of_path(self.filepath) or "NONE"
         if split:
             self.report({"INFO"}, "%d faces that repeat another face's vertices got vertices "
                         "of their own, so Blender keeps them" % split)
@@ -165,6 +167,12 @@ class GTASA_OT_export_glb(bpy.types.Operator, ExportHelper):
         # A glb imported with Blender's own importer keeps the gtasa data
         # that importer could not store as text (repair_words).
         gtasa_data.repair_words()
+        category = schema.category_of_path(self.filepath)
+        if category:
+            context.scene.gtasa_category = category
+        else:
+            self.report({"WARNING"}, "the glb is in no category folder (vehicles, peds, "
+                        "objects, ...), so the game does not load it as an asset")
         if self.check_first:
             for level, subject, message in checker.check_scene(context.scene):
                 self.report({"WARNING"}, level.lower() + ": " + subject + ": " + message)
@@ -188,7 +196,7 @@ class GTASA_OT_export_glb(bpy.types.Operator, ExportHelper):
 
 
 class GTASA_OT_validate_file(bpy.types.Operator, ImportHelper):
-    """Run ResourceConverter validate on a glb, asset folder, mod folder or zip"""
+    """Run ResourceConverter validate on a glb, a texture folder's asset.json, a mod or a zip"""
     bl_idname = "gtasa.validate_file"
     bl_label = "Validate File"
 

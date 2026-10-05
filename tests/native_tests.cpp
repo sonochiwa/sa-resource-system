@@ -96,7 +96,7 @@ void TestCacheClaim() {
     const std::wstring cache = game + L"\\cache";
     const std::wstring texture = cache + L"\\textures\\ab\\entry.dds";
     const std::wstring native = cache + L"\\native\\vehicles\\infernus.txd.0000000000000001";
-    WriteFile(game + L"\\content\\vehicles\\infernus\\asset.json", "{}");
+    WriteFile(game + L"\\content\\vehicles\\infernus.glb", "glb");
 
     Check(native::ClaimCache(cache, 1) && Exists(cache + L"\\build.txt"),
           "native: a new cache directory gets build.txt");
@@ -123,7 +123,7 @@ void TestCacheClaim() {
 
     native::DeleteStaleCaches(cache);
     Check(StaleFolders(cache).empty() && Exists(cache + L"\\build.txt") &&
-              Exists(game + L"\\content\\vehicles\\infernus\\asset.json"),
+              Exists(game + L"\\content\\vehicles\\infernus.glb"),
           "native: stale folders are deleted and nothing else");
 }
 

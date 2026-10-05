@@ -2,6 +2,7 @@
 
 #include "converter/validate/collision_checks.h"
 #include "converter/validate/schema_text.h"
+#include "registry/vehicle_ide_line.h"
 #include "vehicle/frame_names.h"
 
 #include <algorithm>
@@ -305,17 +306,19 @@ void CheckPaint(const GlbCheck& glb) {
     for (cgltf_size i = 0; i < data.materials_count; ++i) {
         paint = paint || !glb.Document().Material(&data.materials[i]).paint.empty();
     }
-    const core::JsonValue* manifest = glb.Subject().manifest;
-    const core::JsonValue* colors = manifest ? manifest->Find("colors") : nullptr;
+    const core::JsonValue* asset = glb.AssetData();
+    const core::JsonValue* colors = asset ? asset->Find("colors") : nullptr;
     const size_t combinations = colors ? colors->Items().size() : 0;
     if (paint && combinations == 0) {
-        glb.Out().Warning(glb.File(), "paint materials but no colors in asset.json; the car "
+        glb.Out().Warning(glb.File(), "paint materials but no colors in the root data; the car "
                                       "spawns in palette colour 0",
-                          "add colour combinations to asset.json colors");
+                          "add colour combinations to the root node's colors");
     }
     if (combinations > kMaxColourCombinations) {
-        glb.Out().Warning("asset.json", std::to_string(combinations) +
-                                            " colour combinations; the engine uses the first 8");
+        glb.Out().Warning(glb.Node(glb.Root()), std::to_string(combinations) +
+                                                    " colour combinations in colors; the engine "
+                                                    "uses the first 8",
+                          "remove the combinations after the eighth");
     }
 }
 
@@ -343,10 +346,19 @@ std::string OfferedCombinations(VehicleClass vehicleClass, const std::string& ro
 }
 
 void CheckVehicle(const GlbCheck& glb) {
-    const core::JsonValue* manifest = glb.Subject().manifest;
-    const std::string className = manifest ? manifest->StringOr("vehicleType", "") : "";
+    const core::JsonValue* asset = glb.AssetData();
+    const std::string className = asset ? asset->StringOr("vehicleType", "") : "";
+    const std::string gameName = asset ? asset->StringOr("gameName", "") : "";
+    std::string column;
+    std::string nameError;
+    // The IDE line splits its columns at spaces (registry/vehicle_ide_line.h).
+    if (registry::IdeGameName(gameName, column, nameError) && column != gameName) {
+        glb.Out().Info(glb.Node(glb.Root()), "gameName \"" + gameName +
+                                                 "\" goes into the IDE line as " + column +
+                                                 ", which the game reads back with spaces");
+    }
     VehicleClass vehicleClass = VehicleClass::kAutomobile;
-    if (!vehicle::ClassFromManifest(className, vehicleClass) || !glb.Root()) {
+    if (!vehicle::ClassFromVehicleType(className, vehicleClass) || !glb.Root()) {
         return;
     }
     bool rolesValid = true;

@@ -3,13 +3,10 @@
 #include "converter/ascii_text.h"
 #include "converter/convert/texture_library.h"
 #include "converter/convert/vehicle_converter.h"
-#include "converter/file_io.h"
 #include "converter/gltf/glb_reader.h"
+#include "converter/verify/glb_image_files.h"
 #include "game/texture_types.h"
 #include "model/gltf_document.h"
-#include "texture/cache_key.h"
-#include "texture/dds_file.h"
-#include "texture/image.h"
 #include "texture/texture_settings.h"
 #include "vfs/logical_path.h"
 
@@ -26,10 +23,6 @@ namespace verify {
 
 namespace {
 
-constexpr uint32_t kRasterFormat8888 = 0x0500;
-constexpr uint32_t kRasterFormat888 = 0x0600;
-constexpr uint32_t kRasterFormatMipmap = 0x8000;
-
 uint32_t Addressing(cgltf_wrap_mode wrap) {
     switch (wrap) {
     case cgltf_wrap_mode_mirrored_repeat:
@@ -40,36 +33,6 @@ uint32_t Addressing(cgltf_wrap_mode wrap) {
         return 1;
     }
 }
-
-// Texture hints of one slot (format.md 13.2); -1 for the RW values a slot
-// does not carry.
-struct Hint {
-    std::string compression = "auto";
-    bool explicitCompression = false;
-    bool mipmaps = true;
-    int filterMode = -1;
-    int addressU = -1;
-    int addressV = -1;
-};
-
-struct ImageSource {
-    const cgltf_image* image = nullptr;
-    // The DDS image MSFT_texture_dds names for the image (format.md 13.1).
-    const cgltf_image* dds = nullptr;
-    // The file an extras reference names by uri (object textures shared from a
-    // dictionary's folder) when no image of the glb holds the texture.
-    std::string uri;
-    const cgltf_sampler* sampler = nullptr;
-    bool used = false;
-    Hint hint;
-};
-
-// An image file and the DDS the loader reads with it.
-struct ImageFiles {
-    std::vector<uint8_t> file;
-    std::vector<uint8_t> dds;
-    bool hasDds = false;
-};
 
 Hint ReadHint(const JsonValue* gtasa, const char* slot) {
     Hint hint;
@@ -118,8 +81,11 @@ std::map<std::string, ImageSource> CollectSources(const cgltf_data* data) {
     const std::vector<int> dds = model::DdsImages(*data);
     std::set<int> ddsImages(dds.begin(), dds.end());
     for (size_t i = 0; i < data->images_count; ++i) {
-        if (ddsImages.count(static_cast<int>(i)) == 0) {
-            ImageSource& source = sources[ToLowerAscii(model::ImageTextureName(&data->images[i]))];
+        // Of two images of one name (a named clump's uri image of a shared
+        // vehicle texture and its own texture of that name, which no material
+        // samples) the materials name the first.
+        ImageSource& source = sources[ToLowerAscii(model::ImageTextureName(&data->images[i]))];
+        if (ddsImages.count(static_cast<int>(i)) == 0 && source.image == nullptr) {
             source.image = &data->images[i];
             source.dds = dds[i] >= 0 ? &data->images[dds[i]] : nullptr;
         }
@@ -130,8 +96,9 @@ std::map<std::string, ImageSource> CollectSources(const cgltf_data* data) {
         const JsonValue* gtasa = ReadGtasaExtras(material.extras, storage);
         const cgltf_texture* texture = material.pbr_metallic_roughness.base_color_texture.texture;
         if (texture != nullptr && texture->image != nullptr) {
-            NoteUse(sources[ToLowerAscii(model::ImageTextureName(texture->image))],
-                    texture->sampler, ReadHint(gtasa, "baseColor"));
+            ImageSource& source = sources[ToLowerAscii(model::ImageTextureName(texture->image))];
+            NoteUse(source, texture->sampler, ReadHint(gtasa, "baseColor"));
+            source.slotUse = true;
         }
         const auto find = [&](const char* key) {
             return gtasa != nullptr ? gtasa->Find(key) : nullptr;
@@ -149,89 +116,24 @@ std::map<std::string, ImageSource> CollectSources(const cgltf_data* data) {
             const std::string reference = slot != nullptr ? slot->StringOr(key, "") : "";
             if (!reference.empty()) {
                 ImageSource& source = sources[ToLowerAscii(model::TextureRefName(reference))];
-                if (reference.find('/') != std::string::npos) {
+                if (model::IsUriReference(reference)) {
                     source.uri = reference;
                 }
                 NoteUse(source, nullptr, ReadHint(gtasa, name));
             }
         }
     }
+    // A uri names its file, not an image that only shares its name
+    // (texture::ReferencedImage); the engine finds the name in the
+    // dictionaries, so an image a material slot samples still stands for it.
+    for (auto& [name, source] : sources) {
+        if (!source.uri.empty() && !source.slotUse && source.image != nullptr &&
+            !SameFile(source.image->uri, source.uri)) {
+            source.image = nullptr;
+            source.dds = nullptr;
+        }
+    }
     return sources;
-}
-
-bool ReadImageFile(const gltf::LoadedGlb& glb, const std::filesystem::path& glbPath,
-                   const cgltf_image* image, const std::string& uri, std::vector<uint8_t>& file,
-                   std::string& error) {
-    if (image != nullptr && image->buffer_view != nullptr) {
-        file = glb.ImageBytes(static_cast<size_t>(image - glb.Data()->images));
-        return true;
-    }
-    return ReadFileBytes(glbPath.parent_path() / std::filesystem::u8path(vfs::DecodeUri(uri)),
-                         file, error);
-}
-
-// The DDS next to a PNG file: the same path ending in .dds.
-std::filesystem::path SiblingDds(const std::filesystem::path& png) {
-    std::filesystem::path dds = png;
-    return ToLowerAscii(PathToUtf8(png.extension())) == ".png" ? dds.replace_extension(".dds")
-                                                              : std::filesystem::path();
-}
-
-// The image file and its DDS as the loader reads them (format.md 13.1): the
-// DDS the image's texture names, else for a PNG file the one next to it.
-bool ReadImageFiles(const gltf::LoadedGlb& glb, const std::filesystem::path& glbPath,
-                    const ImageSource& source, const std::string& uri, ImageFiles& files,
-                    std::string& error) {
-    if (!ReadImageFile(glb, glbPath, source.image, uri, files.file, error)) {
-        return false;
-    }
-    std::string ignored;
-    if (source.dds != nullptr) {
-        const std::string ddsUri = source.dds->uri != nullptr ? source.dds->uri : "";
-        files.hasDds = ReadImageFile(glb, glbPath, source.dds, ddsUri, files.dds, ignored);
-    } else if (source.image == nullptr || source.image->buffer_view == nullptr) {
-        const std::filesystem::path dds =
-            SiblingDds(glbPath.parent_path() / std::filesystem::u8path(vfs::DecodeUri(uri)));
-        std::error_code code;
-        files.hasDds = !dds.empty() && std::filesystem::exists(dds, code) &&
-                       ReadFileBytes(dds, files.dds, ignored);
-    }
-    return true;
-}
-
-// The raster the loader builds from an image file with an empty texture
-// cache: the DXT raster of the DDS that stands for the file, else the
-// compressed or uncompressed raster the hints ask for (format.md 13.1, 13.2).
-void LoaderRaster(const ImageFiles& files, const Hint& hint, TextureState& texture) {
-    const size_t levels =
-        hint.mipmaps ? texture::FullMipCount(static_cast<int>(texture.width),
-                                             static_cast<int>(texture.height))
-                     : 1;
-    std::string compression = hint.compression;
-    if (compression == "auto") {
-        compression = texture.alpha ? "bc3" : "bc1";
-    }
-    texture::BlockImage blocks;
-    const bool compressed = texture::BlockFormatOf(compression, blocks.format);
-    const std::string hash = texture::ContentHash(files.file.data(), files.file.size());
-    if (compressed && files.hasDds &&
-        texture::FitDds(files.dds, files.file, hash, blocks.format, hint.mipmaps, blocks) ==
-            texture::DdsFit::kUsable) {
-        texture.rasterFormat = texture::DxtRasterFormat(blocks);
-        texture.levels = blocks.levels.size();
-        texture.blocks = std::move(blocks.levels);
-        return;
-    }
-    if (!compressed || texture.width % 4 != 0 || texture.height % 4 != 0) {
-        texture.rasterFormat = (texture.alpha ? kRasterFormat8888 : kRasterFormat888) |
-                               (hint.mipmaps ? kRasterFormatMipmap : 0);
-        texture.levels = levels;
-        return;
-    }
-    blocks.alpha = blocks.format == texture::BlockFormat::kBc1 && texture.alpha;
-    blocks.levels.resize(levels);
-    texture.rasterFormat = texture::DxtRasterFormat(blocks);
-    texture.levels = blocks.levels.size();
 }
 
 bool LoadTexture(const gltf::LoadedGlb& glb, const std::filesystem::path& glbPath,
@@ -258,58 +160,126 @@ std::string Setting(const JsonValue* settings, const char* key, const char* fall
     return value != nullptr && value->IsString() ? value->text : fallback;
 }
 
-// The filter and addressing of asset.json textureSettings (format.md 13.3).
+// The filter and addressing of textureSettings (format.md 13.3).
 uint32_t SettingsFilter(const JsonValue* settings, bool mipmaps) {
     return texture::SettingsFilterAddressing(Setting(settings, "filter", "linear"),
                                              Setting(settings, "wrapU", "repeat"),
                                              Setting(settings, "wrapV", "repeat"), mipmaps);
 }
 
+// The first image of a name that is no DDS, as the loader finds the image an
+// extras reference names; -1 for none.
+int ImageNamed(const cgltf_data* data, const std::vector<bool>& isDds, const std::string& name) {
+    for (size_t i = 0; i < data->images_count; ++i) {
+        if (!isDds[i] && SameName(model::ImageTextureName(&data->images[i]), name)) {
+            return static_cast<int>(i);
+        }
+    }
+    return -1;
 }
 
-void ReadLooseTextures(const std::filesystem::path& directory,
-                       std::vector<TextureState>& textures, std::vector<std::string>& problems) {
-    JsonValue manifest;
-    std::vector<uint8_t> text;
-    std::string error;
-    if (ReadFileBytes(directory / "asset.json", text, error) &&
-        !ParseJson(std::string(text.begin(), text.end()), manifest, error)) {
-        problems.push_back("asset.json: " + error);
+// The image an extras reference names, as texture::ReferencedImage finds it:
+// for a name the first image of that name, for a uri the image of that file.
+int ReferencedIndex(const cgltf_data* data, const std::vector<bool>& isDds,
+                    const std::string& reference) {
+    if (!model::IsUriReference(reference)) {
+        return ImageNamed(data, isDds, model::TextureRefName(reference));
     }
-    const JsonValue* settings = manifest.Find("textures");
-    std::error_code code;
-    std::vector<std::wstring> pngs;
-    for (const auto& entry : std::filesystem::directory_iterator(directory, code)) {
-        if (ToLowerAscii(PathToUtf8(entry.path().extension())) == ".png") {
-            pngs.push_back(entry.path().filename().wstring());
+    for (size_t i = 0; i < data->images_count; ++i) {
+        if (!isDds[i] && SameFile(data->images[i].uri, reference)) {
+            return static_cast<int>(i);
         }
     }
-    // The loader's order (format.md 13.3).
-    const std::vector<std::string> listed =
-        settings != nullptr ? settings->memberNames : std::vector<std::string>();
-    for (const std::wstring& file : texture::LoosePngOrder(pngs, listed)) {
-        const std::filesystem::directory_entry entry(directory / file, code);
-        TextureState texture;
-        texture.name = PathToUtf8(entry.path().stem());
-        texture.own = true;
-        const JsonValue* entrySettings =
-            settings != nullptr ? settings->Find(texture.name) : nullptr;
-        Hint hint;
-        if (entrySettings != nullptr) {
-            hint.compression = entrySettings->StringOr("compression", "auto");
-            hint.mipmaps = entrySettings->BoolOr("mipmaps", true);
+    return -1;
+}
+
+// Per image, whether a material samples it: a texture slot of the material
+// or a texture its extras name (texture::CollectUses).
+std::vector<bool> SampledImages(const cgltf_data* data, const std::vector<bool>& isDds) {
+    std::vector<bool> sampled(data->images_count, false);
+    for (size_t i = 0; i < data->materials_count; ++i) {
+        const cgltf_material& material = data->materials[i];
+        for (const cgltf_texture_view* view :
+             {&material.pbr_metallic_roughness.base_color_texture,
+              &material.pbr_metallic_roughness.metallic_roughness_texture,
+              &material.normal_texture, &material.occlusion_texture,
+              &material.emissive_texture}) {
+            if (view->texture != nullptr && view->texture->image != nullptr) {
+                sampled[static_cast<size_t>(view->texture->image - data->images)] = true;
+            }
         }
-        ImageFiles files;
-        if (!ReadFileBytes(entry.path(), files.file, error) ||
-            !convert::DecodePng(files.file, texture.width, texture.height, texture.rgba,
-                                texture.alpha, error)) {
-            problems.push_back("loose texture " + texture.name + ": " + error);
+        JsonValue storage;
+        const JsonValue* gtasa = ReadGtasaExtras(material.extras, storage);
+        const auto find = [&](const char* key) {
+            return gtasa != nullptr ? gtasa->Find(key) : nullptr;
+        };
+        const std::pair<const JsonValue*, const char*> references[] = {
+            {find("envMap"), "texture"},      {find("specular"), "texture"},
+            {find("dualTexture"), "texture"}, {find("bumpMap"), "texture"},
+            {find("bumpMap"), "bumpedTexture"}};
+        for (const auto& [slot, key] : references) {
+            const std::string reference = slot != nullptr ? slot->StringOr(key, "") : "";
+            const int image = reference.empty() ? -1 : ReferencedIndex(data, isDds, reference);
+            if (image >= 0) {
+                sampled[static_cast<size_t>(image)] = true;
+            }
+        }
+    }
+    return sampled;
+}
+
+}
+
+void ReadUnusedTextures(const gltf::LoadedGlb& glb, const std::filesystem::path& glbPath,
+                        std::vector<TextureState>& textures, std::vector<std::string>& problems) {
+    const cgltf_data* data = glb.Data();
+    const std::vector<int> dds = model::DdsImages(*data);
+    std::vector<bool> isDds(data->images_count, false);
+    for (const int link : dds) {
+        if (link >= 0) {
+            isDds[static_cast<size_t>(link)] = true;
+        }
+    }
+    const JsonValue* settings = nullptr;
+    JsonValue storage;
+    for (size_t i = 0; i < data->nodes_count && settings == nullptr; ++i) {
+        const JsonValue* gtasa = ReadGtasaExtras(data->nodes[i].extras, storage);
+        settings = gtasa != nullptr && gtasa->StringOr("role", "") == "root"
+                       ? gtasa->Find("textures")
+                       : nullptr;
+    }
+    const std::vector<bool> sampled = SampledImages(data, isDds);
+    // The loader's order (format.md 13.3): the images in file order.
+    for (size_t i = 0; i < data->images_count; ++i) {
+        if (isDds[i] || sampled[i]) {
             continue;
         }
-        const std::filesystem::path dds = SiblingDds(entry.path());
-        files.hasDds = std::filesystem::exists(dds, code) && ReadFileBytes(dds, files.dds, error);
-        texture.filterAddressing = SettingsFilter(entrySettings, hint.mipmaps);
-        LoaderRaster(files, hint, texture);
+        TextureState texture;
+        texture.name = model::ImageTextureName(&data->images[i]);
+        texture.own = true;
+        const JsonValue* entry = nullptr;
+        for (size_t m = 0; settings != nullptr && m < settings->memberNames.size(); ++m) {
+            entry = SameName(settings->memberNames[m], texture.name) ? &settings->memberValues[m]
+                                                                      : entry;
+        }
+        ImageSource source;
+        source.image = &data->images[i];
+        source.dds = dds[i] >= 0 ? &data->images[dds[i]] : nullptr;
+        if (entry != nullptr) {
+            source.hint.compression = entry->StringOr("compression", "auto");
+            source.hint.mipmaps = entry->BoolOr("mipmaps", true);
+        }
+        ImageFiles files;
+        std::string error;
+        const std::string uri = source.image->uri != nullptr ? source.image->uri : "";
+        if (!ReadImageFiles(glb, glbPath, source, uri, files, error) ||
+            !convert::DecodePng(files.file, texture.width, texture.height, texture.rgba,
+                                texture.alpha, error)) {
+            problems.push_back("unused texture " + texture.name + ": " + error);
+            continue;
+        }
+        texture.filterAddressing = SettingsFilter(entry, source.hint.mipmaps);
+        LoaderRaster(files, source.hint, texture);
         textures.push_back(std::move(texture));
     }
 }
@@ -335,24 +305,11 @@ uint32_t LoaderFilter(const cgltf_sampler* sampler, bool mipmaps) {
     return filter | u << 8 | v << 12;
 }
 
-std::string StripBlenderSuffix(const std::string& name) {
-    const size_t dot = name.rfind('.');
-    if (dot == std::string::npos || dot + 4 != name.size()) {
-        return name;
-    }
-    for (size_t i = dot + 1; i < name.size(); ++i) {
-        if (name[i] < '0' || name[i] > '9') {
-            return name;
-        }
-    }
-    return name.substr(0, dot);
-}
-
 namespace {
 
 // The shared vehicle texture of a name only an extras reference gives: a
-// vehicle glb sits two directories below content, a cutscene model
-// three (cutscene/models/<name>).
+// vehicle glb sits one directory below content, a cutscene model two
+// (cutscene/models).
 std::string SharedTextureUri(const std::filesystem::path& glbPath, const std::string& name) {
     std::string uri = convert::kSharedVehicleTextureUri + name + ".png";
     for (const char* up : {"", "../"}) {

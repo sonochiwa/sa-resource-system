@@ -93,7 +93,7 @@ void TestZipExtraction() {
     const std::string big(100000, 'x');
     for (int level : {0, 6}) {
         const std::wstring zip = root + L"\\mod" + std::to_wstring(level) + L".zip";
-        Check(WriteZip(zip, {{"vehicles/a/asset.json", "{}"}, {"data/big.txt", big}}, level),
+        Check(WriteZip(zip, {{"vehicles/a.glb", "glb"}, {"data/big.txt", big}}, level),
               "test zip written");
         const std::wstring target = root + L"\\out" + std::to_wstring(level);
         std::string error;
@@ -117,21 +117,29 @@ void TestZipExtraction() {
 std::wstring MakeGame() {
     const std::wstring game = TemporaryDirectory(L"game");
     const std::wstring base = game + L"\\content";
-    WriteFile(base + L"\\vehicles\\infernus\\asset.json", "base");
-    WriteFile(base + L"\\vehicles\\infernus\\infernus.glb", "glb");
-    WriteFile(base + L"\\vehicles\\infernus\\extra.png", "png");
+    WriteFile(base + L"\\vehicles\\infernus.glb", "glb");
+    WriteFile(base + L"\\vehicles\\upgrades\\spl_a_l_b.glb", "part");
+    WriteFile(base + L"\\plants\\grass0_1.glb", "plant");
+    WriteFile(base + L"\\ui\\hud\\asset.json", "base hud");
+    WriteFile(base + L"\\ui\\hud\\radardisc.png", "png");
     WriteFile(base + L"\\data\\handling.cfg", "base handling");
     WriteFile(base + L"\\maps\\la\\LAe.IPL", "ipl");
-    WriteFile(game + L"\\mods\\cars\\vehicles\\infernus\\asset.json", "mod");
-    WriteFile(game + L"\\mods\\cars\\vehicles\\infernus\\infernus.glb", "mod glb");
+    WriteFile(game + L"\\mods\\cars\\vehicles\\infernus.glb", "mod glb");
     WriteFile(game + L"\\mods\\cars\\data\\handling.cfg", "mod handling");
-    WriteFile(game + L"\\mods\\cars\\vehicles\\bullet\\bullet.png", "partial");
-    WriteFile(base + L"\\vehicles\\bullet\\asset.json", "base bullet");
+    WriteFile(game + L"\\mods\\cars\\ui\\hud\\fist.png", "partial");
     WriteZip(game + L"\\mods\\zipped.zip",
-             {{"zipped/vehicles/newcar/asset.json", "new"}, {"zipped/data/handling.cfg", "zip"}},
-             6);
+             {{"zipped/vehicles/newcar.glb", "new"}, {"zipped/data/handling.cfg", "zip"}}, 6);
     WriteFile(game + L"\\mods\\load-order.json", "{\"order\": [\"zipped.zip\", \"cars\"]}");
     return game;
+}
+
+const vfs::AssetEntry* FindAsset(const vfs::FileIndex& index, const std::string& path) {
+    for (const vfs::AssetEntry& entry : index.Assets()) {
+        if (entry.path == path) {
+            return &entry;
+        }
+    }
+    return nullptr;
 }
 
 void TestFileIndex() {
@@ -152,20 +160,29 @@ void TestFileIndex() {
     Check(AnyNoteContains(notes, "data/handling.cfg: cars overrides zipped.zip"),
           "the override is logged");
 
-    const vfs::AssetEntry* infernus = index.AssetContaining("vehicles/infernus/infernus.glb");
-    Check(infernus && infernus->sources.size() == 2 && infernus->sources[0].layer == 2,
-          "an asset lists its layers highest first");
-    Check(index.Find("vehicles/infernus/extra.png") == nullptr,
-          "a replaced asset hides the lower layer's other files");
-    const vfs::FileEntry* glb = index.Find("vehicles/infernus/infernus.glb");
-    Check(glb && ReadFile(glb->physical) == "mod glb", "asset files come from the selected layer");
-    Check(index.Find("vehicles/bullet/bullet.png") == nullptr,
-          "a loose file inside another layer's asset is ignored");
-    Check(index.Find("vehicles/newcar/asset.json") != nullptr, "zip assets are indexed");
+    const vfs::AssetEntry* infernus = FindAsset(index, "vehicles/infernus");
+    Check(infernus && infernus->sources.size() == 2 && infernus->sources[0].layer == 2 &&
+              infernus->category == vfs::AssetCategory::kVehicles && !infernus->IsDirectory(),
+          "an asset glb is an asset that lists its layers highest first");
+    const vfs::FileEntry* glb =
+        infernus && !infernus->sources.empty() ? &infernus->sources[0].files.front() : nullptr;
+    Check(glb && ReadFile(glb->physical) == "mod glb", "the highest layer's glb comes first");
+    const vfs::AssetEntry* part = FindAsset(index, "vehicles/upgrades/spl_a_l_b");
+    Check(part && part->category == vfs::AssetCategory::kUpgrades,
+          "upgrade parts are assets of their own folder");
+    Check(FindAsset(index, "plants/grass0_1") == nullptr &&
+              index.Find("plants/grass0_1.glb") != nullptr,
+          "a glb outside the category folders is a plain file");
+    const vfs::AssetEntry* hud = index.AssetContaining("ui/hud/radardisc.png");
+    Check(hud && hud->IsDirectory() && hud->path == "ui/hud",
+          "a folder with asset.json is a texture folder");
+    Check(index.Find("ui/hud/fist.png") == nullptr,
+          "a loose file inside another layer's texture folder is ignored");
+    Check(FindAsset(index, "vehicles/newcar") != nullptr, "zip assets are indexed");
     Check(index.LooseFilesUnder("maps").size() == 1, "loose files are listed by prefix");
     std::string logical;
     Check(index.LogicalPathOf(glb ? glb->physical : L"", logical) &&
-              logical == "vehicles/infernus/infernus.glb",
+              logical == "vehicles/infernus.glb",
           "a physical path maps back to its logical path");
 }
 

@@ -300,7 +300,7 @@ void CompareEngine(const convert::SourceModel& model, const std::filesystem::pat
     std::string error;
     vehicle::VehicleClass vehicleClass = vehicle::VehicleClass::kAutomobile;
     if (layout == LoaderLayout::kVehicle &&
-        !vehicle::ClassFromManifest(vehicleType, vehicleClass)) {
+        !vehicle::ClassFromVehicleType(vehicleType, vehicleClass)) {
         report.differences.push_back("engine: unknown vehicleType " + vehicleType);
         return;
     }

@@ -152,9 +152,6 @@ void CheckPedPipeline(const GlbCheck& glb) {
 }  // namespace
 
 void CheckPed(const GlbCheck& glb) {
-    if (glb.Subject().manifest && (glb.Subject().manifest->BoolOr("slot", false))) {
-        return;
-    }
     if (SkinnedMeshes(glb) == 0) {
         glb.Out().Error(glb.File(), "a ped needs a skinned mesh",
                         "parent the mesh to the armature with an Armature modifier and export "

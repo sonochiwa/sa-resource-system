@@ -7,7 +7,8 @@
 #include <vector>
 
 // What `validate <path>` checks: the path decides between a whole mods
-// directory, one mod (folder or zip), one asset directory and a single glb.
+// directory, one mod (folder or zip), one asset (its glb, or a texture
+// folder) and a glb outside the category folders.
 // The layers put the checked content above the base content, so texture
 // uris, model names, IDs and basedOn resolve as in the game.
 namespace validate {
@@ -26,9 +27,9 @@ struct ValidationInput {
     // The layers whose assets are checked; the others are context.
     std::vector<uint32_t> targets;
     bool hasBase = false;
-    // One asset directory: only this logical path is checked.
+    // One asset: only this asset path is checked.
     std::string assetPath;
-    // A glb without asset.json: checked on its own.
+    // A glb outside the category folders: checked on its own.
     std::wstring looseGlb;
     // Its logical path when the folder layout gives one, else empty.
     std::string looseGlbPath;

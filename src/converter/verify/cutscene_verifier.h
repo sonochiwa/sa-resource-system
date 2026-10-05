@@ -17,8 +17,8 @@ namespace verify {
 // Reads a converted named clump's glb back and compares it with the vanilla
 // DFF and TXD: frames with their names, parents and rest transforms, the
 // atomics' geometry and materials, every texture, the HAnim nodes in order
-// with their frames and bone IDs, the inverse bind matrices, and asset.json.
-// glbOverride replaces the converted glb. Prints the comparison; true when
+// with their frames and bone IDs, the inverse bind matrices, and the asset
+// data. glbOverride replaces the converted glb. Prints the comparison; true when
 // nothing unexplained differs.
 bool VerifyNamedClump(convert::GameFiles& archive, convert::GameFiles& parents,
                       LibrwSession& session, const convert::TextureDictionary& vehicleTextures,

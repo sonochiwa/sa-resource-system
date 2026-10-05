@@ -97,6 +97,7 @@
     <ClCompile Include="effect_tests.cpp" />
     <ClCompile Include="frame_rule_tests.cpp" />
     <ClCompile Include="clothes_tests.cpp" />
+    <ClCompile Include="handling_tests.cpp" />
     <ClCompile Include="mesh_tests.cpp" />
     <ClCompile Include="model_tests.cpp" />
     <ClCompile Include="ResourceSystemTests.cpp" />
@@ -134,6 +135,8 @@
     <ClCompile Include="..\src\model\pbr_spec.cpp" />
     <ClCompile Include="..\src\model\tangents.cpp" />
     <ClCompile Include="schema_tests.cpp" />
+    <ClCompile Include="validate_model_tests.cpp" />
+    <ClCompile Include="validate_support.cpp" />
     <ClCompile Include="validate_tests.cpp" />
     <ClCompile Include="..\src\converter\validate\asset_checks.cpp" />
     <ClCompile Include="..\src\converter\validate\dds_checks.cpp" />
@@ -171,6 +174,7 @@
     <ClCompile Include="..\src\vehicle\vehicle_collision.cpp" />
     <ClCompile Include="..\src\vehicle\vehicle_effects.cpp" />
     <ClCompile Include="..\src\vehicle\vehicle_tree.cpp" />
+    <ClCompile Include="..\src\vfs\asset_paths.cpp" />
     <ClCompile Include="..\src\vfs\dictionary_owner.cpp" />
     <ClCompile Include="..\src\vfs\file_index.cpp" />
     <ClCompile Include="..\src\vfs\index_cache.cpp" />
@@ -185,7 +189,7 @@
     <ClCompile Include="..\src\registry\id_table.cpp" />
     <ClCompile Include="..\src\registry\ide_columns.cpp" />
     <ClCompile Include="..\src\registry\ide_lines.cpp" />
-    <ClCompile Include="..\src\registry\manifest_reader.cpp" />
+    <ClCompile Include="..\src\registry\asset_reader.cpp" />
     <ClCompile Include="..\src\registry\ped_ide_line.cpp" />
     <ClCompile Include="..\src\registry\vehicle_ide_line.cpp" />
     <ClCompile Include="..\src\registry\content_scan.cpp" />
@@ -279,6 +283,7 @@
     <ClInclude Include="frame_tests.h" />
     <ClInclude Include="engine_tests.h" />
     <ClInclude Include="ped_tests.h" />
+    <ClInclude Include="handling_tests.h" />
     <ClInclude Include="mesh_tests.h" />
     <ClInclude Include="model_tests.h" />
     <ClInclude Include="registry_tests.h" />
@@ -290,6 +295,8 @@
     <ClInclude Include="ui_tests.h" />
     <ClInclude Include="upgrade_tests.h" />
     <ClInclude Include="resource.h" />
+    <ClInclude Include="validate_model_tests.h" />
+    <ClInclude Include="validate_support.h" />
     <ClInclude Include="validate_tests.h" />
     <ClInclude Include="vfs_tests.h" />
   </ItemGroup>

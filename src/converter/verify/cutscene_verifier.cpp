@@ -7,6 +7,7 @@
 #include "converter/convert/vehicle_converter.h"
 #include "converter/file_io.h"
 #include "converter/gltf/glb_reader.h"
+#include "converter/verify/asset_data.h"
 #include "converter/verify/clump_state.h"
 #include "converter/verify/engine_compare.h"
 #include "converter/verify/ped_compare.h"
@@ -38,17 +39,17 @@ bool BuildReference(convert::GameFiles& archive, convert::GameFiles& parents,
     return true;
 }
 
-std::vector<const convert::TextureImage*> LooseTextures(const convert::TextureDictionary& textures,
-                                                        const ClumpState& reference) {
-    std::vector<const convert::TextureImage*> loose;
+std::vector<const convert::TextureImage*> UnusedTextures(const convert::TextureDictionary& textures,
+                                                         const ClumpState& reference) {
+    std::vector<const convert::TextureImage*> unused;
     for (const convert::TextureImage& image : textures.textures) {
-        for (const TextureState& texture : reference.skinned.model.looseTextures) {
+        for (const TextureState& texture : reference.skinned.model.unusedTextures) {
             if (SameName(texture.name, image.name)) {
-                loose.push_back(&image);
+                unused.push_back(&image);
             }
         }
     }
-    return loose;
+    return unused;
 }
 
 void CompareNodes(const ClumpState& reference, const ClumpState& converted,
@@ -74,15 +75,15 @@ void CompareNodes(const ClumpState& reference, const ClumpState& converted,
                              " nodes with their frames and bone IDs");
 }
 
-void CompareManifest(const std::vector<const convert::TextureImage*>& loose,
-                     const std::filesystem::path& path, CompareReport& report) {
-    std::vector<uint8_t> bytes;
-    std::string error;
-    if (!ReadFileBytes(path, bytes, error) ||
-        std::string(bytes.begin(), bytes.end()) != convert::BuildNamedClumpManifest(loose)) {
-        report.differences.push_back("asset.json differs from the named clump manifest");
+void CompareData(const std::vector<const convert::TextureImage*>& unused,
+                 const std::filesystem::path& glbPath, CompareReport& report) {
+    JsonValue data;
+    std::string difference;
+    if (!ReadAssetData(glbPath, data, difference) ||
+        !SameAssetData(data, convert::BuildNamedClumpData(unused), difference)) {
+        report.differences.push_back("asset data: " + difference);
     }
-    report.summary.push_back("asset.json: clump loaded by name");
+    report.summary.push_back("asset data: clump loaded by name");
 }
 
 void Print(const CompareReport& report, const std::vector<std::string>& problems) {
@@ -109,10 +110,8 @@ bool VerifyNamedClump(convert::GameFiles& archive, convert::GameFiles& parents,
                       const convert::NamedClumpSource& source,
                       const std::filesystem::path& outDir,
                       const std::filesystem::path& glbOverride) {
-    const std::filesystem::path directory = convert::NamedClumpDirectory(outDir, source);
     const std::filesystem::path glbPath =
-        glbOverride.empty() ? directory / std::filesystem::u8path(source.model + ".glb")
-                            : glbOverride;
+        glbOverride.empty() ? convert::NamedClumpGlbPath(outDir, source) : glbOverride;
     std::printf("verify %s/%s: %s\n", source.directory.c_str(), source.model.c_str(),
                 PathToUtf8(glbPath).c_str());
     convert::SourceModel model;
@@ -134,7 +133,7 @@ bool VerifyNamedClump(convert::GameFiles& archive, convert::GameFiles& parents,
     report.explained.insert(report.explained.begin(), explanations.begin(), explanations.end());
     CompareNodes(reference, converted, report);
     CompareEngine(model, glbPath, LoaderLayout::kNamedClump, source.model, "", report);
-    CompareManifest(LooseTextures(textures, reference), directory / "asset.json", report);
+    CompareData(UnusedTextures(textures, reference), glbPath, report);
     std::string colourError;
     if (!convert::CheckColourRoundTrip(colourError)) {
         report.differences.push_back("colour space: " + colourError);

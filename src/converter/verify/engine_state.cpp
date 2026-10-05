@@ -129,7 +129,7 @@ bool PlanVehicle(const model::GltfDocument& document, const std::string& modelNa
     vehicle::VehicleClass vehicleClass = vehicle::VehicleClass::kAutomobile;
     vehicle::VehicleTree tree;
     vehicle::VehiclePlan plan;
-    if (!vehicle::ClassFromManifest(vehicleType, vehicleClass)) {
+    if (!vehicle::ClassFromVehicleType(vehicleType, vehicleClass)) {
         error = "unknown vehicleType " + vehicleType;
         return false;
     }
@@ -290,8 +290,8 @@ EngineClump DffEngineClump(const convert::SourceModel& model) {
     for (const convert::SourceAtomic& atomic : model.atomics) {
         if (atomic.geometry >= 0 &&
             static_cast<size_t>(atomic.geometry) < model.geometries.size()) {
-            clump.atomics.push_back(
-                {atomic.frame, DffGeometry(model.geometries[static_cast<size_t>(atomic.geometry)])});
+            const size_t geometry = static_cast<size_t>(atomic.geometry);
+            clump.atomics.push_back({atomic.frame, DffGeometry(model.geometries[geometry])});
         }
     }
     return clump;

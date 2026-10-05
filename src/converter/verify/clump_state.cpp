@@ -213,7 +213,7 @@ void BuildClumpReference(const convert::SourceModel& model,
     convert::TextureDictionary own;
     own.textures.assign(modelTextures.textures.begin(),
                         modelTextures.textures.begin() + static_cast<std::ptrdiff_t>(ownCount));
-    DescribeLooseTextures(result.textures, own, result.looseTextures);
+    DescribeUnusedTextures(result.textures, own, result.unusedTextures);
     for (int frame : skeleton.nodeFrames) {
         const convert::SourceFrame& source = model.frames[static_cast<size_t>(frame)];
         state.skinned.boneIds.push_back(source.hanim.id);
@@ -311,7 +311,7 @@ bool BuildClumpGlbState(const gltf::LoadedGlb& glb, const std::filesystem::path&
         ReadSkin(*skin, skinned, root, state);
     }
     ReadTextures(glb, glbPath, result.geometries, result.textures, problems);
-    ReadLooseTextures(glbPath.parent_path(), result.looseTextures, problems);
+    ReadUnusedTextures(glb, glbPath, result.unusedTextures, problems);
     return true;
 }
 

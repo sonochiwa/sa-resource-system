@@ -1,11 +1,11 @@
 #include "converter/convert/clothes_converter.h"
 
+#include "converter/convert/asset_glb.h"
 #include "converter/convert/clothes_scene.h"
 #include "converter/convert/material_builder.h"
 #include "converter/convert/texture_binder.h"
 #include "converter/convert/vehicle_converter.h"
 #include "converter/file_io.h"
-#include "converter/gltf/glb_writer.h"
 #include "converter/json_writer.h"
 
 namespace convert {
@@ -16,10 +16,9 @@ constexpr const char* kGenerator = "ResourceConverter";
 
 }
 
-std::filesystem::path ClothesItemDirectory(const std::filesystem::path& outDir,
-                                           const std::string& item) {
-    return outDir / std::filesystem::u8path(kBaseContentDir) /
-           std::filesystem::u8path(kClothesModelsDir) / std::filesystem::u8path(item);
+std::filesystem::path ClothesItemGlbPath(const std::filesystem::path& outDir,
+                                         const std::string& item) {
+    return AssetGlbPath(outDir, std::string(kClothesModelsDir) + "/" + item);
 }
 
 std::filesystem::path ClothesTextureDirectory(const std::filesystem::path& outDir,
@@ -28,10 +27,9 @@ std::filesystem::path ClothesTextureDirectory(const std::filesystem::path& outDi
            std::filesystem::u8path(kClothesTexturesDir) / std::filesystem::u8path(name);
 }
 
-std::string BuildClothesManifest(const ClothesUse& use) {
-    JsonWriter json;
+std::string BuildClothesData(const ClothesUse& use) {
+    JsonWriter json(true);
     json.BeginObject();
-    json.StringField("type", "clothing");
     if (!use.parts.empty() || !use.textures.empty() || !use.cutsceneModel.empty()) {
         json.BeginObjectField("clothes");
         if (!use.parts.empty()) {
@@ -54,7 +52,7 @@ std::string BuildClothesManifest(const ClothesUse& use) {
         json.EndObject();
     }
     json.EndObject();
-    return json.Text() + "\n";
+    return json.Text();
 }
 
 bool ConvertClothesItem(ClothesArchive& archive, LibrwSession& session, const std::string& item,
@@ -74,11 +72,9 @@ bool ConvertClothesItem(ClothesArchive& archive, LibrwSession& session, const st
     if (!BuildClothesScene(model, item, materials, document, result.notes, error)) {
         return false;
     }
-    const std::filesystem::path directory = ClothesItemDirectory(outDir, item);
-    result.glb = directory / std::filesystem::u8path(item + ".glb");
-    result.manifest = directory / "asset.json";
-    return MakeDirectories(directory, error) && gltf::WriteGlb(document, result.glb, error) &&
-           WriteFileText(result.manifest, BuildClothesManifest(use), error);
+    result.glb = ClothesItemGlbPath(outDir, item);
+    return AddAssetData(document, BuildClothesData(use), error) &&
+           WriteAssetGlb(document, result.glb, error);
 }
 
 bool ReadClothesTexture(ClothesArchive& archive, LibrwSession& session, const std::string& name,

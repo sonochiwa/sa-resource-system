@@ -71,7 +71,7 @@ struct EngineClump {
 
 EngineClump DffEngineClump(const convert::SourceModel& model);
 
-// vehicleType is asset.json's (vehicles only). A clump object with a skin is
+// vehicleType is the root data's (vehicles only). A clump object with a skin is
 // laid out as a named clump; layout then says so.
 bool LoaderEngineClump(const std::filesystem::path& glbPath, LoaderLayout& layout,
                        const std::string& modelName, const std::string& vehicleType,

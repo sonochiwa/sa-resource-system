@@ -291,7 +291,7 @@ void BuildPedReference(const convert::SourceModel& model,
     state.model.geometries.push_back(std::move(geometry));
     const convert::TextureDictionary noShared;
     DescribeTextures(state.model.geometries, noShared, modelTextures, state.model.textures);
-    DescribeLooseTextures(state.model.textures, modelTextures, state.model.looseTextures);
+    DescribeUnusedTextures(state.model.textures, modelTextures, state.model.unusedTextures);
     const formats::Skin& skin = model.geometries[0].skin;
     for (const convert::StockBone& bone : convert::kStockBones) {
         state.boneIds.push_back(bone.boneId);
@@ -337,7 +337,7 @@ bool BuildPedGlbState(const gltf::LoadedGlb& glb, const std::filesystem::path& g
     state.model.geometries.push_back(ReadGeometry(
         meshNode->mesh, ReadGtasaExtras(meshNode->mesh->extras, storage), problems, boneOfJoint));
     ReadTextures(glb, glbPath, state.model.geometries, state.model.textures, problems);
-    ReadLooseTextures(glbPath.parent_path(), state.model.looseTextures, problems);
+    ReadUnusedTextures(glb, glbPath, state.model.unusedTextures, problems);
     ReadInverseBinds(skin, boneIds, state);
     return true;
 }

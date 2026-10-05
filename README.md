@@ -7,12 +7,13 @@ IMG archives.
 The stock game keeps every model, texture, animation and collision file in
 RenderWare binaries packed into IMG archives, so a mod has to overwrite files
 inside those archives, and two mods that touch the same file collide. The
-plugin reads the same content from glTF 2.0 models, JSON manifests and PNG
-images that `ResourceConverter.exe` converts once from your own copy of the
-game, and from mod folders and zips dropped into `mods`. After the
-conversion the game opens none of its IMG archives or loose model, texture,
-animation, collision and map files; only its data files, such as
-`handling.cfg`, `carcols.dat` and `main.scm`, are still read from `data`.
+plugin reads the same content from glTF 2.0 models, one file per model with
+its game data inside, and PNG images that `ResourceConverter.exe` converts
+once from your own copy of the game, and from mod folders and zips dropped
+into `mods`. After the conversion the game opens none of its IMG archives
+or loose model, texture, animation, collision and map files; only its data
+files, such as `handling.cfg`, `carcols.dat` and `main.scm`, are still read
+from `data`.
 
 ## Features
 
@@ -27,7 +28,7 @@ animation, collision and map files; only its data files, such as
 - New models get a free model ID automatically, kept in `mods\ids.json`.
 - New tuning parts fit the vehicles or wheel sets they name and are sold in
   the mod garages; new map objects collide like the game's own.
-- New vehicles take their handling from their manifest and can behave as a
+- New vehicles take their handling from their model file and can behave as a
   stock vehicle for sounds, sirens, weapons and other special features.
 - An asset a mod breaks falls back to the next lower mod, then to the
   converted original; one that no layer can build is left out instead of

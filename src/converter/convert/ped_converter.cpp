@@ -1,15 +1,12 @@
 #include "converter/convert/ped_converter.h"
 
+#include "converter/convert/asset_glb.h"
 #include "converter/convert/dff_model.h"
-#include "converter/convert/loose_textures.h"
 #include "converter/convert/material_builder.h"
-#include "converter/convert/ped_manifest.h"
+#include "converter/convert/ped_data.h"
 #include "converter/convert/ped_scene.h"
 #include "converter/convert/texture_binder.h"
-#include "converter/convert/vehicle_converter.h"
-#include "converter/file_io.h"
-#include "converter/gltf/glb_writer.h"
-
+#include "converter/convert/unused_textures.h"
 
 namespace convert {
 
@@ -25,20 +22,19 @@ void NoteSource(const SourceModel& source, std::vector<std::string>& notes) {
     NoteClumpLights(source, notes);
 }
 
-bool BuildManifest(const PedSource& source, const std::vector<const TextureImage*>& loose,
-                   std::string& manifest, std::string& error) {
+bool BuildData(const PedSource& source, const std::vector<const TextureImage*>& unused,
+               std::string& data, std::string& error) {
     if (source.loadedByName) {
-        manifest = BuildLoadedByNameManifest(loose);
+        data = BuildLoadedByNameData(unused);
         return true;
     }
-    return BuildPedManifest(source.definition, loose, manifest, error);
+    return BuildPedData(source.definition, unused, data, error);
 }
 
 }
 
-std::filesystem::path PedDirectory(const std::filesystem::path& outDir, const std::string& model) {
-    return outDir / std::filesystem::u8path(kBaseContentDir) / std::filesystem::u8path(kPedsDir) /
-           std::filesystem::u8path(model);
+std::filesystem::path PedGlbPath(const std::filesystem::path& outDir, const std::string& model) {
+    return AssetGlbPath(outDir, std::string(kPedsDir) + "/" + model);
 }
 
 bool ConvertPed(GameFiles& files, LibrwSession& session, const PedSource& source,
@@ -62,20 +58,17 @@ bool ConvertPed(GameFiles& files, LibrwSession& session, const PedSource& source
     if (!BuildPedScene(model, source.model, materials, document, result.notes, error)) {
         return false;
     }
-    const std::vector<const TextureImage*> loose = binder.UnusedModelTextures();
-    std::string manifest;
-    if (!BuildManifest(source, loose, manifest, error)) {
+    const std::vector<const TextureImage*> unused = binder.UnusedModelTextures();
+    std::string data;
+    if (!BuildData(source, unused, data, error)) {
         return false;
     }
-    for (const TextureImage* texture : loose) {
-        result.looseTextures.push_back(texture->name);
+    for (const TextureImage* texture : unused) {
+        result.unusedTextures.push_back(texture->name);
     }
-    const std::filesystem::path directory = PedDirectory(outDir, source.model);
-    result.glb = directory / std::filesystem::u8path(source.model + ".glb");
-    result.manifest = directory / "asset.json";
-    return MakeDirectories(directory, error) && gltf::WriteGlb(document, result.glb, error) &&
-           WriteLooseTextures(loose, directory, error) &&
-           WriteFileText(result.manifest, manifest, error);
+    result.glb = PedGlbPath(outDir, source.model);
+    return EmbedUnusedTextures(binder, unused, error) && AddAssetData(document, data, error) &&
+           WriteAssetGlb(document, result.glb, error);
 }
 
 }

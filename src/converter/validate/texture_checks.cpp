@@ -40,11 +40,6 @@ uint32_t BigEndian(const uint8_t* bytes) {
            (static_cast<uint32_t>(bytes[2]) << 8) | bytes[3];
 }
 
-bool IsUriReference(const std::string& reference) {
-    return reference.find('/') != std::string::npos ||
-           (reference.size() > 4 && reference.compare(reference.size() - 4, 4, ".png") == 0);
-}
-
 // A uri resolves against the glb's logical directory through every layer
 // (format.md 13.1); without a logical path, against the glb's folder.
 UriState ResolveUri(const GlbCheck& glb, const std::string& uri, std::wstring& physical) {
@@ -97,6 +92,25 @@ void ReportUri(const GlbCheck& glb, UriState state, const std::string& subject,
     }
 }
 
+// The loader reads a uri image anywhere in the content, but a model's built
+// dictionary in the cache follows the files under textures/ only (format.md
+// 13.1).
+void CheckUriFolder(const GlbCheck& glb, const std::string& subject, const std::string& uri) {
+    constexpr char kTextures[] = "textures/";
+    const std::string& logical = glb.Subject().logicalPath;
+    std::string target;
+    if (logical.empty() ||
+        !vfs::ResolveRelative(vfs::ParentPath(logical), vfs::DecodeUri(uri), target) ||
+        vfs::PathKey(target).compare(0, sizeof(kTextures) - 1, kTextures) == 0) {
+        return;
+    }
+    glb.Out().Warning(subject,
+                      "uri " + uri + " names " + target + ", which lies outside textures/: the "
+                      "game keeps the model's built dictionary until the glb or a file under "
+                      "textures/ changes, so an edit of this file shows only after that",
+                      "move the image under textures/ or embed it in the glb");
+}
+
 ImageState ReadImage(const GlbCheck& glb, const cgltf_image& image) {
     ImageState state;
     std::vector<uint8_t>& bytes = state.bytes;
@@ -114,6 +128,7 @@ ImageState ReadImage(const GlbCheck& glb, const cgltf_image& image) {
         if (uriState != UriState::kFound || !core::ReadWholeFile(physical, bytes)) {
             return state;
         }
+        CheckUriFolder(glb, subject, uri);
     }
     if (SniffImage(bytes.data(), bytes.size()) == ImageFormat::kUnknown) {
         glb.Out().Error(subject, "the image is neither PNG nor JPEG",
@@ -126,38 +141,18 @@ ImageState ReadImage(const GlbCheck& glb, const cgltf_image& image) {
     return state;
 }
 
-// A loose PNG of the asset folder named like an image joins the dictionary
-// after the glb's images and so replaces it (format.md 13.3), unless it is
-// the very file the image names by uri. A named clump's dictionary leaves
-// its uri images out: they name vehicle.txd textures (format.md 9.3).
-void CheckLooseNamesake(const GlbCheck& glb, const cgltf_image& image, const std::string& name) {
-    const GlbSubject& subject = glb.Subject();
-    const bool namedClump = subject.type == "clump" && subject.manifest &&
-                            subject.manifest->BoolOr("loadedByName", false);
-    if (subject.logicalPath.empty() || (image.uri && namedClump)) {
-        return;
-    }
-    const std::string& logical = subject.logicalPath;
-    const vfs::FileEntry* loose =
-        glb.Context().index.Find(std::string(vfs::ParentPath(logical)) + "/" + name + ".png");
-    std::wstring physical;
-    if (!loose || (image.uri && ResolveUri(glb, image.uri, physical) == UriState::kFound &&
-                   _wcsicmp(physical.c_str(), loose->physical.c_str()) == 0)) {
-        return;
-    }
-    glb.Out().Warning(glb.Image(&image),
-                      "the asset's loose " + name + ".png has the image's texture name and "
-                      "replaces it in the dictionary",
-                      "rename the PNG file or the image");
-}
-
 // Texture names hold game::kMaxTextureName characters; of two textures of
 // one name the game finds the one read last (format.md 13.1).
 void CheckNames(const GlbCheck& glb) {
     const cgltf_data& data = glb.Data();
+    // A named clump's dictionary leaves its uri images out: they name
+    // vehicle.txd textures (format.md 9.3).
+    const core::JsonValue* asset = glb.AssetData();
+    const bool namedClump = glb.Subject().type == "clump" && asset &&
+                            asset->BoolOr("loadedByName", false);
     std::map<std::string, size_t> seen;
     for (cgltf_size i = 0; i < data.images_count; ++i) {
-        if (glb.Document().IsDds(&data.images[i])) {
+        if (glb.Document().IsDds(&data.images[i]) || (namedClump && data.images[i].uri)) {
             continue;
         }
         const std::string name = model::ImageTextureName(&data.images[i]);
@@ -184,7 +179,6 @@ void CheckNames(const GlbCheck& glb) {
                               "give each image its own name");
             found->second = i;
         }
-        CheckLooseNamesake(glb, data.images[i], name);
     }
 }
 
@@ -253,8 +247,8 @@ int CheckReference(const GlbCheck& glb, const cgltf_material& material, const ch
     if (reference.empty()) {
         return -1;
     }
-    const int image = texture::ImageByName(glb.Document(), reference);
-    if (image >= 0 || !IsUriReference(reference)) {
+    const int image = texture::ReferencedImage(glb.Document(), reference);
+    if (image >= 0 || !model::IsUriReference(reference)) {
         if (image < 0) {
             glb.Out().Warning(glb.Material(&material),
                               std::string(slot) + " texture " + reference +
@@ -268,6 +262,9 @@ int CheckReference(const GlbCheck& glb, const cgltf_material& material, const ch
     std::wstring physical;
     const UriState state = ResolveUri(glb, reference, physical);
     ReportUri(glb, state, glb.Material(&material), reference);
+    if (state == UriState::kFound) {
+        CheckUriFolder(glb, glb.Material(&material), reference);
+    }
     std::vector<uint8_t> png;
     std::vector<uint8_t> dds;
     if (state == UriState::kFound && core::ReadWholeFile(physical, png) &&
@@ -276,6 +273,41 @@ int CheckReference(const GlbCheck& glb, const cgltf_material& material, const ch
                  hint.compression, hint.mipmaps, false);
     }
     return -1;
+}
+
+// The asset data's "textures" sets the images no material samples (format.md
+// 13.3); an entry for any other name does nothing.
+void CheckImageSettings(const GlbCheck& glb) {
+    const core::JsonValue* asset = glb.AssetData();
+    const core::JsonValue* textures = asset ? asset->Find("textures") : nullptr;
+    if (!textures || !textures->IsObject()) {
+        return;
+    }
+    const cgltf_data& data = glb.Data();
+    const std::vector<texture::ImageUse> uses = texture::CollectUses(glb.Document());
+    for (const auto& [name, value] : textures->Members()) {
+        // The entry sets every image of its name no material samples (a
+        // named clump keeps its own copy of a shared texture it names by uri).
+        bool named = false;
+        bool unused = false;
+        for (cgltf_size i = 0; i < data.images_count; ++i) {
+            if (!glb.Document().IsDds(&data.images[i]) &&
+                _stricmp(model::ImageTextureName(&data.images[i]).c_str(), name.c_str()) == 0) {
+                named = true;
+                unused = unused || !uses[i].used;
+            }
+        }
+        if (!named) {
+            glb.Out().Warning(glb.Node(glb.Root()),
+                              "textures." + name + " names no image of the glb; ignored",
+                              "embed the image or remove the entry");
+        } else if (!unused) {
+            glb.Out().Warning(glb.Node(glb.Root()),
+                              "textures." + name + ": a material samples the image, so its "
+                              "sampler and texture hints decide; the entry is ignored",
+                              "remove the entry");
+        }
+    }
 }
 
 }  // namespace
@@ -319,6 +351,7 @@ void CheckTextures(const GlbCheck& glb) {
     }
     CheckNames(glb);
     const std::vector<bool> carried = CheckImageDds(glb, images);
+    CheckImageSettings(glb);
     // The first material's hint of each image decides; later explicit
     // values that differ are ignored (format.md 13.2).
     std::map<int, std::pair<std::string, const cgltf_material*>> chosen;

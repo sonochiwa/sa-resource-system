@@ -23,9 +23,9 @@ bool LoadClump(game::RwStream* stream, int32_t modelId);
 bool PlanPedRecord(const model::GltfDocument& document, const std::string& modelName,
                    model::ClumpRecord& record, std::string& error);
 
-// The TXD file of a ped asset's TXD slot, built from the glb's images and the
-// loose PNG files beside it; empty for other slots and on failure. The glb is
-// read from its file unless the streamed copy is given.
+// The TXD file of a ped asset's TXD slot, built from the glb's images; empty
+// for other slots and on failure. The glb is read from its file unless the
+// streamed copy is given.
 std::vector<uint8_t> BuildTxd(int32_t txdIndex, const model::GlbView& glb);
 
 // The native files of a ped model and of its dictionary, built off the main

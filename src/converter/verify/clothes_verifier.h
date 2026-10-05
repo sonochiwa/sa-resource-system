@@ -12,7 +12,7 @@ namespace verify {
 // Compares a converted clothes item with its player.img DFF, per body shape:
 // vertices, normals, texture coordinates, skin indices and weights in
 // vanilla order, normal's triangles and materials, the hierarchy and inverse
-// bind matrices, and the asset.json. glbOverride checks another glb (a
+// bind matrices, and the asset data. glbOverride checks another glb (a
 // Blender export) instead of the converted one.
 bool VerifyClothesItem(convert::ClothesArchive& archive, LibrwSession& session,
                        const std::string& item, const convert::ClothesUse& use,

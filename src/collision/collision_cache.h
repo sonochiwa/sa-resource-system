@@ -29,7 +29,7 @@ bool IsWorldObject(registry::AssetType type);
 uint64_t AssetCollisionStamp(const registry::Content& content, const registry::Asset& asset);
 
 // The COL3 entry of a world object under the given name (at most
-// kMaxEntryName characters, which SplitArchive and the manifest reader
+// kMaxEntryName characters, which SplitArchive and the asset reader
 // ensure) and model ID, compiled from the glb of the asset's current copy,
 // else of the first lower layer's copy that compiles (format.md 2.2); a
 // model without collision when no copy compiles.

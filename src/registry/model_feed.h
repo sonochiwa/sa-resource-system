@@ -7,7 +7,7 @@
 #include <functional>
 
 // Model infos of served assets are built by the game's own IDE line loaders
-// from lines generated out of asset.json. A vanilla IDE line of a served
+// from lines generated out of the glbs' data. A vanilla IDE line of a served
 // model is replaced in place, so its timing and texture dictionary stay
 // vanilla; models no IDE line names (new assets, or vanilla ones whose IDE
 // file is gone) are fed when LoadLevel starts its one-time setup, before

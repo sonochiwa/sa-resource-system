@@ -62,7 +62,7 @@ std::string LineFor(const Asset& asset, int32_t id, const std::string& vanillaTx
 
 // A vanilla IDE line of a served model is replaced by the asset's line, fed
 // to the loader of the asset's type; the vanilla texture dictionary name is
-// kept unless the manifest names one.
+// kept unless the asset names one.
 int32_t Replace(size_t index, const char* line) {
     int id = -1;
     char name[64] = {};
@@ -120,7 +120,7 @@ void FeedRemaining(const Content& content) {
         }
     }
     for (const auto& [type, count] : counts) {
-        core::Log("registry: %s models from asset.json: %u replaced IDE lines, %u added",
+        core::Log("registry: %s models from the glbs: %u replaced IDE lines, %u added",
                   type.c_str(), static_cast<unsigned>(count.first),
                   static_cast<unsigned>(count.second));
     }

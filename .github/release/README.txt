@@ -12,8 +12,10 @@ Installation
     .\ResourceConverter.exe convert . .
     .\ResourceConverter.exe convert-data . content
 
-  Then start the game. Mods go into the mods folder of the game directory;
-  check one with:
+  Then start the game. When the release notes of an update ask to convert
+  again, delete the content folder first and run both commands. Mods go
+  into the mods folder of the game directory; each model is one .glb file
+  that carries its game data. Check a mod with:
 
     .\ResourceConverter.exe validate mods\<mod>
 

@@ -17,9 +17,8 @@ namespace native {
 std::string AssetNativeName(const registry::Asset& asset, const char* suffix);
 
 // The stamp of a native file of the asset's current copy: the plugin build,
-// the suffix and every file of that copy's directory (path, size, write
-// time). withTextures adds the loose files under textures/ that uri images
-// of a glb may name.
+// the suffix and that copy's glb (size and write time). withTextures adds
+// the loose files under textures/, which a glb's uri images name.
 uint64_t AssetStamp(const registry::Content& content, const registry::Asset& asset,
                     const char* suffix, bool withTextures);
 

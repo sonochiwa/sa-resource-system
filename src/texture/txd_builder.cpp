@@ -1,15 +1,12 @@
 #include "texture/txd_builder.h"
 
 #include "core/file.h"
-#include "core/json.h"
 #include "core/log.h"
-#include "core/module.h"
 #include "game/texture_types.h"
 #include "registry/content_scan.h"
 #include "texture/image_uses.h"
 #include "texture/native_txd.h"
 #include "texture/texture_cache.h"
-#include "texture/texture_settings.h"
 #include "vfs/logical_path.h"
 
 #include <windows.h>
@@ -38,29 +35,6 @@ uint32_t FilterAddressing(const ImageUse& use) {
         filter = mipmaps ? game::kFilterLinearMipLinear : game::kFilterLinear;
     }
     return (filter & 0xFF) | (s.addressU & 0xF) << 8 | (s.addressV & 0xF) << 12;
-}
-
-// The settings of a loose PNG in asset.json "textures" (asset.schema.json
-// textureSettings); defaults without an entry.
-ImageUse LooseUse(const core::JsonValue* settings) {
-    ImageUse use;
-    if (!settings || !settings->IsObject()) {
-        return use;
-    }
-    const std::string compression = settings->StringOr("compression", "auto");
-    use.hint.explicitCompression = compression == "none" || compression == "bc1" ||
-                                   compression == "bc2" || compression == "bc3";
-    use.hint.compression = use.hint.explicitCompression ? compression : "auto";
-    use.hint.mipmaps = settings->BoolOr("mipmaps", true);
-    const uint32_t word = SettingsFilterAddressing(
-        SettingText(settings->Find("filter"), "linear"),
-        SettingText(settings->Find("wrapU"), "repeat"),
-        SettingText(settings->Find("wrapV"), "repeat"), use.hint.mipmaps);
-    use.sampling.filter = word & 0xFF;
-    use.sampling.exact = true;
-    use.sampling.addressU = word >> 8 & 0xF;
-    use.sampling.addressV = word >> 12 & 0xF;
-    return use;
 }
 
 // A uri, its %XX escapes decoded, resolves against the glb's directory and
@@ -187,7 +161,8 @@ public:
                 const std::string name = model::TextureRefName(*reference);
                 ImageFile file;
                 if (reference->find('/') != std::string::npos && !Known(name) &&
-                    !source_->providedElsewhere(name) && ImageByName(*document_, *reference) < 0 &&
+                    !source_->providedElsewhere(name) &&
+                    ReferencedImage(*document_, *reference) < 0 &&
                     ReadUriImage(*reference, *source_, file)) {
                     Add(name, file, ImageUse{true, HintedSampling(nullptr, *hint), *hint});
                 }
@@ -228,39 +203,6 @@ public:
         }
     }
 
-    // Loose PNG files take their settings and their order from the asset's
-    // manifest.
-    void AddLoosePngs() {
-        const std::wstring& directory = source_->glbDirectory;
-        const std::vector<std::wstring> files = core::ListFiles(directory, L"*.png");
-        core::JsonValue manifest;
-        std::vector<uint8_t> text;
-        std::string error;
-        if (!files.empty() && core::ReadWholeFile(directory + L"\\asset.json", text) &&
-            !core::ParseJson(reinterpret_cast<const char*>(text.data()), text.size(), manifest,
-                             error)) {
-            core::Log("asset.json: %s", error.c_str());
-        }
-        const core::JsonValue* settings = manifest.Find("textures");
-        std::vector<std::string> listed;
-        if (settings) {
-            for (const auto& member : settings->Members()) {
-                listed.push_back(member.first);
-            }
-        }
-        for (const std::wstring& name : LoosePngOrder(files, listed)) {
-            const std::wstring stem = name.substr(0, name.size() - 4);
-            const std::string textureName = core::Narrow(stem);
-            ImageFile file;
-            file.path = directory + L"\\" + name;
-            if (!Known(textureName) && core::ReadWholeFile(file.path, file.bytes)) {
-                const std::wstring dds = directory + L"\\" + stem + L".dds";
-                file.hasDds = core::FileExists(dds) && core::ReadWholeFile(dds, file.dds);
-                Add(textureName, file,
-                    LooseUse(settings ? settings->Find(textureName.c_str()) : nullptr));
-            }
-        }
-    }
 
     std::vector<uint8_t> Finish(const char* what) const {
         std::vector<uint8_t> file = WriteTxd(textures_);
@@ -280,7 +222,7 @@ public:
 
 private:
     // Where a name of the dictionary came from: the glb that added it and
-    // the file a uri or loose PNG named.
+    // the file a uri named.
     struct Origin {
         size_t part = 0;
         std::wstring path;
@@ -303,7 +245,7 @@ private:
     // holds at most game::kMaxTextureName characters. Of two textures of one
     // name from the same glb the later replaces the earlier (format.md 13.1),
     // as the game finds the texture of a name read last; the same file again
-    // (a loose PNG a uri image names) is the same texture.
+    // (a copy of the file a uri image names) is the same texture.
     bool Admits(const std::string& name, const std::wstring& path) const {
         if (name.empty() || name.size() > game::kMaxTextureName) {
             core::Log("texture name %s: empty or longer than %u characters; left out",
@@ -383,12 +325,10 @@ std::vector<uint8_t> BuildOwnedDictionary(const model::GltfDocument& document,
     Builder builder(document, source);
     builder.AddImages();
     builder.AddCopies();
-    builder.AddLoosePngs();
     for (const DictionaryPart& member : members) {
         builder.Bind(*member.document, member.source);
         builder.AddImages();
         builder.AddExtrasUris();
-        builder.AddLoosePngs();
     }
     return builder.Finish(members.empty() ? "model dictionary" : "shared model dictionary");
 }
@@ -410,7 +350,6 @@ std::vector<uint8_t> BuildSharedDictionary(const std::vector<DictionaryPart>& pa
         builder.Bind(*part.document, part.source);
         builder.AddImages();
         builder.AddExtrasUris();
-        builder.AddLoosePngs();
     }
     return builder.Finish("shared dictionary");
 }

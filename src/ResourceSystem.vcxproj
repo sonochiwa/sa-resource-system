@@ -227,7 +227,7 @@
     <ClCompile Include="registry\ide_lines.cpp" />
     <ClCompile Include="registry\level_file.cpp" />
     <ClCompile Include="registry\level_hooks.cpp" />
-    <ClCompile Include="registry\manifest_reader.cpp" />
+    <ClCompile Include="registry\asset_reader.cpp" />
     <ClCompile Include="registry\model_feed.cpp" />
     <ClCompile Include="registry\ped_ide_line.cpp" />
     <ClCompile Include="registry\vehicle_ide_line.cpp" />
@@ -275,6 +275,7 @@
     <ClCompile Include="vehicle\vehicle_materials.cpp" />
     <ClCompile Include="vehicle\vehicle_record.cpp" />
     <ClCompile Include="vehicle\vehicle_tree.cpp" />
+    <ClCompile Include="vfs\asset_paths.cpp" />
     <ClCompile Include="vfs\content_index.cpp" />
     <ClCompile Include="vfs\data_binding.cpp" />
     <ClCompile Include="vfs\dictionary_owner.cpp" />
@@ -471,7 +472,7 @@
     <ClInclude Include="registry\ide_lines.h" />
     <ClInclude Include="registry\level_file.h" />
     <ClInclude Include="registry\level_hooks.h" />
-    <ClInclude Include="registry\manifest_reader.h" />
+    <ClInclude Include="registry\asset_reader.h" />
     <ClInclude Include="registry\model_feed.h" />
     <ClInclude Include="registry\ped_ide_line.h" />
     <ClInclude Include="registry\vehicle_ide_line.h" />
@@ -510,6 +511,7 @@
     <ClInclude Include="vehicle\vehicle_materials.h" />
     <ClInclude Include="vehicle\vehicle_record.h" />
     <ClInclude Include="vehicle\vehicle_tree.h" />
+    <ClInclude Include="vfs\asset_paths.h" />
     <ClInclude Include="vfs\content_index.h" />
     <ClInclude Include="vfs\data_binding.h" />
     <ClInclude Include="vfs\dictionary_owner.h" />

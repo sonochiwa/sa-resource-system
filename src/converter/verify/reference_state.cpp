@@ -117,7 +117,7 @@ void BuildReferenceState(const convert::SourceModel& model,
     state.frames = std::move(frames.frames);
     state.geometries = std::move(frames.geometries);
     DescribeTextures(state.geometries, shared, modelTextures, state.textures);
-    DescribeLooseTextures(state.textures, modelTextures, state.looseTextures);
+    DescribeUnusedTextures(state.textures, modelTextures, state.unusedTextures);
     if (model.hasCollision) {
         state.collision = DescribeCollision(model.collision, CollisionPath::kClumpChunk);
     }

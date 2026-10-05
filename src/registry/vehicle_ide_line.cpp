@@ -9,7 +9,7 @@ namespace registry {
 namespace {
 
 struct TypeToken {
-    const char* manifest;
+    const char* data;
     const char* ide;
 };
 
@@ -42,11 +42,11 @@ std::string LowerAscii(std::string text) {
     return text;
 }
 
-bool TypeColumn(const core::JsonValue& manifest, std::string& column, bool& bike,
+bool TypeColumn(const core::JsonValue& data, std::string& column, bool& bike,
                 std::string& error) {
-    const std::string type = manifest.StringOr("vehicleType", "");
+    const std::string type = data.StringOr("vehicleType", "");
     for (const TypeToken& token : kVehicleTypes) {
-        if (type == token.manifest) {
+        if (type == token.data) {
             column = token.ide;
             bike = type == "bike" || type == "bmx";
             return true;
@@ -59,9 +59,9 @@ bool TypeColumn(const core::JsonValue& manifest, std::string& column, bool& bike
 // Rule A lives in bits 12-15 with its extras in bits 0-11, rule B in bits
 // 28-31 with its extras in bits 16-27; each extra nibble is the zero-based
 // extra index, F for none.
-bool CompRules(const core::JsonValue& manifest, uint32_t& rules, std::string& error) {
+bool CompRules(const core::JsonValue& data, uint32_t& rules, std::string& error) {
     rules = 0;
-    const core::JsonValue* list = manifest.Find("extraRules");
+    const core::JsonValue* list = data.Find("extraRules");
     if (!list) {
         return true;
     }
@@ -92,10 +92,10 @@ bool CompRules(const core::JsonValue& manifest, uint32_t& rules, std::string& er
 
 // Columns 12-15: wheel model (bike steer angle for bikes), wheel scales and
 // the wheel upgrade class, with the parser's defaults when absent.
-bool WheelColumns(const core::JsonValue& manifest, bool bike, const IdLookup& lookup,
+bool WheelColumns(const core::JsonValue& data, bool bike, const IdLookup& lookup,
                   std::string& columns, std::string& error) {
     const core::JsonValue empty;
-    const core::JsonValue* wheels = manifest.Find("wheels");
+    const core::JsonValue* wheels = data.Find("wheels");
     const core::JsonValue& source = wheels ? *wheels : empty;
     std::string first = "-1";
     if (bike) {
@@ -116,21 +116,21 @@ bool WheelColumns(const core::JsonValue& manifest, bool bike, const IdLookup& lo
 
 }  // namespace
 
-bool BuildVehicleTail(const core::JsonValue& manifest, const IdLookup& lookup, std::string& tail,
+bool BuildVehicleTail(const core::JsonValue& data, const IdLookup& lookup, std::string& tail,
                       std::string& error) {
     std::string type;
     bool bike = false;
     std::string gameName;
     std::string vehicleClass;
     double frequency = 0.0;
-    const core::JsonValue* handling = manifest.Find("handling");
+    const core::JsonValue* handling = data.Find("handling");
     // A new vehicle may omit legacyName; the registry then names a line for
     // the IDE column (registry/handling_plan.h).
     std::string handlingName = handling ? handling->StringOr("legacyName", "") : "";
-    if (!TypeColumn(manifest, type, bike, error) ||
-        !RequireString(manifest, "gameName", gameName, error) ||
-        !RequireString(manifest, "vehicleClass", vehicleClass, error) ||
-        !RequireNumber(manifest, "frequency", frequency, error)) {
+    if (!TypeColumn(data, type, bike, error) ||
+        !RequireString(data, "gameName", gameName, error) ||
+        !RequireString(data, "vehicleClass", vehicleClass, error) ||
+        !RequireNumber(data, "frequency", frequency, error)) {
         return false;
     }
     if (!handling || !handling->IsObject() || handlingName.size() > kMaxHandlingName) {
@@ -147,8 +147,8 @@ bool BuildVehicleTail(const core::JsonValue& manifest, const IdLookup& lookup, s
     }
     uint32_t rules = 0;
     std::string wheels;
-    if (!CompRules(manifest, rules, error) ||
-        !WheelColumns(manifest, bike, lookup, wheels, error)) {
+    if (!CompRules(data, rules, error) ||
+        !WheelColumns(data, bike, lookup, wheels, error)) {
         return false;
     }
     if (handlingName.empty()) {
@@ -157,9 +157,9 @@ bool BuildVehicleTail(const core::JsonValue& manifest, const IdLookup& lookup, s
     char ruleText[16];
     std::snprintf(ruleText, sizeof(ruleText), "%x", rules);
     tail = type + " " + handlingName + " " + gameColumn + " " +
-           AnimationBlockColumn(manifest, "animationBlock") + " " + LowerAscii(vehicleClass) +
+           AnimationBlockColumn(data, "animationBlock") + " " + LowerAscii(vehicleClass) +
            " " + std::to_string(static_cast<int>(frequency)) + " " +
-           std::to_string(static_cast<uint32_t>(manifest.NumberOr("legacyFlags", 0.0))) + " " +
+           std::to_string(static_cast<uint32_t>(data.NumberOr("legacyFlags", 0.0))) + " " +
            ruleText + " " + wheels;
     return true;
 }

@@ -7,13 +7,14 @@
 
 namespace validate {
 
-// Checks one layer's copy of an asset directory: asset.json against the
-// schema and the manifest rules the schema cannot state, the model glb, the
-// loose PNG files and, for texture sets, the PNG folder.
+// Checks one layer's copy of an asset: a glb, its root data against the
+// schema of its type included (format.md 3, 4), or a texture folder's
+// asset.json and PNG files (format.md 13.4).
 void CheckAssetSource(const CheckContext& context, const vfs::AssetEntry& entry,
                       const vfs::AssetSource& source);
 
-// Checks a glb that has no asset.json: everything but the type rules.
+// Checks a glb outside the category folders: everything but its type's rules
+// and data.
 void CheckLooseGlb(const CheckContext& context, const std::wstring& physical,
                    const std::string& logicalPath);
 

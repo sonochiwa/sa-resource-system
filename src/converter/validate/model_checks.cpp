@@ -22,8 +22,8 @@ constexpr size_t kMaxVertices = 65535;
 constexpr size_t kMaxClipName = 23;
 
 bool HasFlag(const GlbCheck& glb, const char* flag) {
-    const core::JsonValue* manifest = glb.Subject().manifest;
-    const core::JsonValue* flags = manifest ? manifest->Find("flags") : nullptr;
+    const core::JsonValue* asset = glb.AssetData();
+    const core::JsonValue* flags = asset ? asset->Find("flags") : nullptr;
     for (const core::JsonValue& item : flags ? flags->Items() : std::vector<core::JsonValue>()) {
         if (item.AsString("") == flag) {
             return true;
@@ -57,9 +57,8 @@ void CheckRoles(const GlbCheck& glb, std::initializer_list<const char*> allowed)
 }
 
 bool NamedClump(const GlbCheck& glb) {
-    const core::JsonValue* manifest = glb.Subject().manifest;
-    return glb.Subject().type == "clump" && manifest &&
-           manifest->BoolOr("loadedByName", false);
+    const core::JsonValue* asset = glb.AssetData();
+    return glb.Subject().type == "clump" && asset && asset->BoolOr("loadedByName", false);
 }
 
 // Vehicle material keys do nothing on other models, except named clumps
@@ -128,7 +127,7 @@ void CheckObject(const GlbCheck& glb, bool worldObject) {
     }
     if (!damageable && damaged > 0) {
         glb.Out().Warning(glb.File(), "damaged meshes without the damageable flag are ignored",
-                          "add damageable to asset.json flags");
+                          "add damageable to the root node's flags");
     }
     for (size_t count : {normal, damaged}) {
         if (count > kMaxVertices) {
@@ -174,8 +173,8 @@ void CheckLibraryPackage(const GlbCheck& glb) {
                                        " scale channels that hold 1 or shape-key channels are "
                                        "ignored");
     }
-    const core::JsonValue* manifest = glb.Subject().manifest;
-    const bool cutscene = manifest && manifest->BoolOr("cutscene", false);
+    const core::JsonValue* asset = glb.AssetData();
+    const bool cutscene = asset && asset->BoolOr("cutscene", false);
     if (cutscene || library.floatKeys) {
         // The game's ANPK loader compresses every clip unless its caller lists
         // the clip, and only the cutscene manager passes a list (format.md

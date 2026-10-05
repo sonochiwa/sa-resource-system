@@ -323,36 +323,34 @@ void Run(const std::wstring& path, Result& result) {
     validate::ReleaseInput(input);
 }
 
-// A world object glb with the images and materials given as JSON members.
-std::string ObjectGlb(const std::string& members) {
-    return MakeGlb(R"({"asset":{"version":"2.0"},"scenes":[{"nodes":[0]}],"scene":0,)"
-                   R"("nodes":[{"name":"thing","extras":{"gtasa":{"role":"root"}}}],)" +
-                   members + "}");
-}
-
-void WriteObject(const std::wstring& mod, const std::wstring& name, const std::string& glb) {
-    const std::wstring directory = mod + L"\\objects\\" + name;
-    WriteFile(directory + L"\\asset.json", R"({"type":"object"})");
-    WriteFile(directory + L"\\" + name + L".glb", glb);
-}
-
-// What validate says about texture names, 16-bit PNGs and specular data.
+// What validate says about texture names, image settings, uris outside
+// textures, 16-bit PNGs and specular data.
 void TestValidate() {
     const std::wstring mod = TemporaryDirectory(L"validate_texture_rules");
-    WriteObject(mod, L"names",
-                ObjectGlb(R"("images":[{"name":"same","uri":"a.png"},{"name":"same",)"
-                          R"("uri":"b.png"},{"name":"loose","uri":"a.png"},{"name":")" +
-                          std::string(32, 'x') + R"(","uri":"a.png"}],)"
-                          R"("textures":[{"source":0}])"));
+    WriteFile(mod + L"\\objects\\area\\names.glb",
+              AssetGlb(R"({"drawDistance":100,"textures":{"unused":{"filter":"nearest"},)"
+                       R"("drawn":{"filter":"nearest"},"absent":{"filter":"nearest"}}})",
+                       R"("images":[{"name":"drawn","uri":"../../textures/x/a.png"},)"
+                       R"({"name":"same","uri":"../../textures/x/a.png"},)"
+                       R"({"name":"same","uri":"../../textures/x/b.png"},)"
+                       R"({"name":"unused","uri":"../../textures/x/a.png"},{"name":")" +
+                           std::string(32, 'x') + R"(","uri":"../../textures/x/a.png"}],)"
+                           R"("textures":[{"source":0}],)"
+                           R"("materials":[{"pbrMetallicRoughness":)"
+                           R"({"baseColorTexture":{"index":0}}}])"));
     std::string deep = TestPng(8, 8);
     deep[24] = 16;
-    WriteFile(mod + L"\\objects\\names\\a.png", deep);
-    WriteFile(mod + L"\\objects\\names\\b.png", TestPng(8, 8));
-    WriteFile(mod + L"\\objects\\names\\loose.png", TestPng(8, 8));
-    WriteObject(mod, L"shiny",
-                ObjectGlb(R"("materials":[{"name":"off","extras":{"gtasa":{"specular":)"
-                          R"({"factor":0,"texture":"vehiclespecdot64"}}}},)"
-                          R"({"name":"bare","extras":{"gtasa":{"specular":{"factor":0.5}}}}])"));
+    WriteFile(mod + L"\\textures\\x\\a.png", deep);
+    WriteFile(mod + L"\\textures\\x\\b.png", TestPng(8, 8));
+    WriteFile(mod + L"\\objects\\area\\beside.glb",
+              AssetGlb(R"({"drawDistance":100})",
+                       R"("images":[{"name":"beside","uri":"beside.png"}])"));
+    WriteFile(mod + L"\\objects\\area\\beside.png", TestPng(8, 8));
+    WriteFile(mod + L"\\objects\\area\\shiny.glb",
+              AssetGlb(R"({"drawDistance":100})",
+                       R"("materials":[{"name":"off","extras":{"gtasa":{"specular":)"
+                       R"({"factor":0,"texture":"vehiclespecdot64"}}}},)"
+                       R"({"name":"bare","extras":{"gtasa":{"specular":{"factor":0.5}}}}])"));
     WriteFile(mod + L"\\clothes\\textures\\hat\\" + std::wstring(32, L'y') + L".png",
               TestPng(8, 8));
     Result result;
@@ -361,8 +359,12 @@ void TestValidate() {
           "two images of one name are reported" + result.Dump());
     Check(result.Has(Severity::kWarning, "longer than 31 characters; the loader leaves it out"),
           "a long image name is reported" + result.Dump());
-    Check(result.Has(Severity::kWarning, "loose loose.png has the image's texture name"),
-          "a loose PNG named like an image is reported" + result.Dump());
+    Check(result.Has(Severity::kWarning, "textures.absent names no image of the glb") &&
+              result.Has(Severity::kWarning, "textures.drawn: a material samples the image") &&
+              !result.Has(Severity::kWarning, "textures.unused"),
+          "textures entries set only the images no material samples" + result.Dump());
+    Check(result.Has(Severity::kWarning, "which lies outside textures/"),
+          "a uri image outside textures is reported" + result.Dump());
     Check(result.Has(Severity::kInfo, "16-bit PNG"), "a 16-bit PNG is noted" + result.Dump());
     Check(result.Has(Severity::kInfo, "specular factor 0"),
           "specular data of factor 0 is noted" + result.Dump());

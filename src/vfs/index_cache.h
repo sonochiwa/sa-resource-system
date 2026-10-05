@@ -4,9 +4,10 @@
 #include <map>
 #include <string>
 
-// cache\index.bin: what the scan read from each file (manifest text, facts
-// taken from a glb), keyed by physical path and valid while the file keeps
-// its size and write time. Deleting the file only makes the next start read
+// cache\index.bin: what the scan read from each file (the asset.json text of
+// a texture folder, the facts taken from the JSON chunk of a glb, its root
+// data included), keyed by physical path and valid while the file keeps its
+// size and write time. Deleting the file only makes the next start read
 // every file again.
 namespace vfs {
 

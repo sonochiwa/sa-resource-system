@@ -1,4 +1,4 @@
-#include "converter/convert/handling_manifest.h"
+#include "converter/convert/handling_data.h"
 
 #include <cmath>
 #include <cstdint>
@@ -239,8 +239,7 @@ void WriteFlying(JsonWriter& json, const std::vector<std::string>& flying) {
 
 }
 
-bool WriteHandlingManifest(JsonWriter& json, const HandlingDefinition& handling,
-                           std::string& error) {
+bool WriteHandlingData(JsonWriter& json, const HandlingDefinition& handling, std::string& error) {
     json.BeginObjectField("handling");
     json.StringField("legacyName", handling.id);
     if (!WriteCarColumns(json, handling.car, error)) {

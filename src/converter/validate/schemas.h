@@ -6,13 +6,13 @@
 
 namespace validate {
 
-// The format's schemas: asset.json and extras.gtasa.
+// The format's schema: extras.gtasa, the root node's asset data included, and
+// the asset.json of texture folders.
 struct Schemas {
-    JsonSchema asset;
     JsonSchema extras;
 };
 
-// Loads both schemas from the RCDATA resources of the running executable.
+// Loads the schema from the RCDATA resource of the running executable.
 bool LoadSchemas(Schemas& schemas, std::string& error);
 
 }  // namespace validate

@@ -1,17 +1,16 @@
 # GTA SA Resource Format
 
 The Resource System replaces the game's DFF, TXD, IFP, COL and IMG files with
-glTF 2.0 binary files (`.glb`), one JSON manifest per asset (`asset.json`)
-and plain folders. A mod is a folder or a zip of such assets; it replaces a
-vanilla asset by using the same path, or adds a new one under a new path.
+glTF 2.0 binary files (`.glb`) and plain folders. Every asset is one glb that
+carries its data on its root node. A mod is a folder or a zip of such files;
+it replaces a vanilla asset by using the same path, or adds a new one under a
+new path.
 
-Companion files:
-[`asset.schema.json`](../src/converter/validate/schemas/asset.schema.json)
-(the manifest) and
-[`gtasa-extras.schema.json`](../src/converter/validate/schemas/gtasa-extras.schema.json)
-(the GTA data inside glb files), both JSON Schema 2020-12.
-`ResourceConverter validate` checks a mod against them and against the rules
-below (section 16).
+Companion file:
+[`gtasa-extras.schema.json`](../src/converter/validate/schemas/gtasa-extras.schema.json),
+JSON Schema 2020-12: the GTA data inside glb files, with the asset data of
+each type, and the manifest of texture folders. `ResourceConverter validate`
+checks a mod against it and against the rules below (section 16).
 
 ## 1. Game layout
 
@@ -55,8 +54,9 @@ none of its IMG archives, DFF, TXD, IFP, COL, IDE or IPL files:
 ### 2.2 Paths and replacement
 
 - Every asset has a logical path such as `vehicles/infernus` or
-  `peds/male01`: its folder path inside the mod. The path is its identity:
-  the same path in a higher layer replaces it.
+  `peds/male01`: the path of its glb inside the mod without `.glb`
+  (`vehicles/infernus.glb`). The path is its identity: the same path in a
+  higher layer replaces it.
 - Paths are segments of printable ASCII separated by `/`, compared
   case-insensitively. A segment cannot be `.` or `..` or end with a space or
   a dot, and holds none of `< > : " | ? *`: a mod is the same as a folder or
@@ -65,25 +65,29 @@ none of its IMG archives, DFF, TXD, IFP, COL, IDE or IPL files:
   that name paths and models (`CFileLoader::LoadLine`, 0x536F80). ASCII only,
   since a zip without the UTF-8 flag stores other characters in code page
   437.
-- An asset directory is a folder that contains `asset.json`. It is replaced
-  whole: when a mod provides `vehicles/infernus/asset.json`, no file of
-  `vehicles/infernus/` from lower layers is used. There is no merging of
-  manifests or glb content.
-- Other files (texture folders without manifest, map and path files) are
-  replaced file by file. A loose file placed inside another layer's asset
-  directory is ignored (warning).
-- If a mod's manifest is invalid, the next lower layer's asset is used (the
-  vanilla one for a base path). If its glb cannot be built when the game loads
-  it, the next lower layer's copy of the asset is built instead; when no copy
-  builds, the model or dictionary is not loaded (the game does not ask for
-  it again, and whatever uses it stays invisible) and an animation library's
-  block stays empty; no vanilla file is read instead. The plugin writes no log;
-  `ResourceConverter validate` reports the errors behind both (section 16).
+- An asset glb is replaced whole, with its data and embedded images: there
+  is no merging of data or glb content. The files a glb names by `uri`
+  (shared textures under `textures/`, 13.1) are files of their own.
+- A texture folder, a folder that contains `asset.json` (13.4), is replaced
+  whole: when a mod provides `ui/hud/asset.json`, no file of `ui/hud/` from
+  lower layers is used.
+- Other files (shared textures, map and path files) are replaced file by
+  file. A loose file placed inside another layer's texture folder is ignored
+  (warning).
+- If a mod's asset data is invalid or missing, the next lower layer's asset
+  is used (the vanilla one for a base path). If its glb cannot be built when
+  the game loads it, the next lower layer's copy of the asset is built
+  instead; when no copy builds, the model or dictionary is not loaded (the
+  game does not ask for it again, and whatever uses it stays invisible) and
+  an animation library's block stays empty; no vanilla file is read instead.
+  The plugin writes no log; `ResourceConverter validate` reports the errors
+  behind both (section 16).
 
 ### 2.3 Names and IDs
 
-- The model name is the last path segment, as the game's files write it
-  (`objects/dynamic2/CJ_FIREBIN_(L0)`), at most 23 characters (21 for world
+- The model name is the last path segment, the glb's file name without
+  `.glb`, as the game's files write it
+  (`objects/dynamic2/CJ_FIREBIN_(L0).glb`), at most 23 characters (21 for world
   objects, the most a collision entry stores; 15 for animation libraries),
   without spaces, since the game splits IDE lines at spaces
   (`CFileLoader::LoadObject`, 0x5B3C60), and unique across all mods. Engine
@@ -101,54 +105,73 @@ none of its IMG archives, DFF, TXD, IFP, COL, IDE or IPL files:
 
 ## 3. Asset types
 
-| `type` | Vanilla source | Base path | The glb holds |
+An asset is one glb: `<category>/<name>.glb`. Its category folder gives its
+type; below `objects/` its data does (section 4).
+
+| Type | Vanilla source | Base file | The glb holds |
 | --- | --- | --- | --- |
-| `vehicle` | vehicles.ide `cars` | `vehicles/<model>/` | Vehicle parts with roles, collision, paintjobs (7) |
-| `ped` | peds.ide | `peds/<model>/` | One skinned mesh on the 32-bone ped skeleton (8.1) |
-| `clothing` | player.img | `clothes/models/<item>/` | Three body-shape meshes (8.2) |
-| `animationLibrary` | IFP files | `anims/<name>/` | A skeleton and one animation per clip (12) |
-| `textureSet` | model-less TXDs | `ui/...`, `textures/...` | no glb: a folder of PNG files (13.4) |
-| `weapon` | default.ide `weap` | `weapons/<model>/` | Weapon mesh and weapon roles (9.1) |
-| `object`, `timedObject` | IDE `objs`, `tobj` | `objects/<ide file>/<model>/` | Render meshes, damaged meshes, collision, effects (9.2) |
-| `upgrade` | veh_mods.ide, carmods.dat | `vehicles/upgrades/<model>/` | A vehicle upgrade part: meshes and damaged meshes as an object's (7.4) |
-| `animatedObject` | IDE `anim` | `objects/<ide file>/<model>/` | A frame hierarchy the animation targets by name, optionally skinned (9.2) |
-| `clump` | IDE `hier`, models loaded by name | `objects/...`, `objects/named/<name>/`, `cutscene/models/<name>/` | A frame hierarchy, optionally skinned (9.3) |
+| `vehicle` | vehicles.ide `cars` | `vehicles/<model>.glb` | Vehicle parts with roles, collision, paintjobs (7) |
+| `upgrade` | veh_mods.ide, carmods.dat | `vehicles/upgrades/<model>.glb` | A vehicle upgrade part: meshes and damaged meshes as an object's (7.4) |
+| `ped` | peds.ide | `peds/<model>.glb` | One skinned mesh on the 32-bone ped skeleton (8.1) |
+| `clothing` | player.img | `clothes/models/<item>.glb` | Three body-shape meshes (8.2) |
+| `animationLibrary` | IFP files | `anims/<name>.glb` | A skeleton and one animation per clip (12) |
+| `weapon` | default.ide `weap` | `weapons/<model>.glb` | Weapon mesh and weapon roles (9.1) |
+| `object`, `timedObject` | IDE `objs`, `tobj` | `objects/<ide file>/<model>.glb` | Render meshes, damaged meshes, collision, effects (9.2) |
+| `animatedObject` | IDE `anim` | `objects/<ide file>/<model>.glb` | A frame hierarchy the animation targets by name, optionally skinned (9.2) |
+| `clump` | IDE `hier`, models loaded by name | `objects/<ide file>/<model>.glb`, `objects/named/<name>.glb`, `cutscene/models/<name>.glb` | A frame hierarchy, optionally skinned (9.3) |
+| `textureSet` | model-less TXDs | `ui/...`, `textures/...` | no glb: a folder of PNG files with `asset.json` (13.4) |
+
+- A glb anywhere below a category folder is an asset of its type:
+  subfolders are free (`objects/<ide file>/`, `vehicles/my-pack/`), and
+  `vehicles/upgrades/` is the upgrade parts' folder, not a vehicle's. The
+  model name is the file name (2.3).
+- Below `objects/` the keys of the data decide: `timeOn` or `timeOff` make a
+  `timedObject`, `animationBlock` an `animatedObject`, `drawDistance` an
+  `object`, and data with none of them is a `clump`. `cutscene/models/` holds
+  clumps only.
+- A glb outside the category folders (`plants/`, 9.2) is a plain file of
+  the content, not an asset.
+- The glb holds everything of the asset: the model, its data (section 4)
+  and its textures, embedded as PNG images, each with the DDS made from it
+  (13.1). Images several assets share stay PNG files under `textures/` that
+  the glbs name by `uri`. Images no material samples (weapon HUD icons, a
+  ped's `head8bit`) are embedded too and join the model's dictionary (13.3).
 
 Other content that is plain files:
 
 | Path | Content |
 | --- | --- |
-| `clothes/textures/<txd>/<texture>.png` | Clothes texture dictionaries (8.2) |
+| `textures/shared/<txd>/<texture>.png` | Textures of an object texture dictionary that several glbs name by uri (9.2) |
 | `textures/shared/vehicle/<name>.png` | The shared vehicle textures (vehicle.txd), a texture folder (13.4) |
+| `clothes/textures/<txd>/<texture>.png` | Clothes texture dictionaries (8.2) |
 | `plants/<name>.glb` | The grass models the game scatters over the ground (atomic models as 9.2, textures from `textures/grass/`) |
 | `maps/default.dat`, `maps/gta.dat`, `maps/streaming.json` | The level files and the registration order (section 14) |
 | `maps/.../*.ide`, `maps/.../*.ipl`, `maps/coll/*.col` | Object type, map and loaded-at-start collision files the level files name (section 14) |
 | `collision/*.col`, `paths/nodes*.dat`, `recordings/*.rrr`, `scripts/*.scm` | Streamed data in the game's own formats |
 | `cutscene/<name>/<name>.cut`, `.dat` | Cutscene files in the game's text format |
 
-Inside an asset directory:
+## 4. Asset data
 
-| File | Meaning |
-| --- | --- |
-| `asset.json` | The manifest. Required. |
-| `<name>.glb` | The model; another file name can be set with `model`. |
-| `*.png` | Loose textures added to the model's texture dictionary under their file name, with settings from `asset.json` `textures` (13.3): weapon icons, textures no material uses. |
-
-## 4. asset.json
-
-Every manifest has a `type`. The schema lists every key, its range and the
+The data of an asset is the `extras.gtasa` object of its glb's root node
+(5.3), beside the root's node keys (`role`, `collisionBounds`, `floatKeys`,
+6.1). In Blender it is the root object's custom property `gtasa`, which the
+add-on edits in its panel (15.2). The schema defines the data of each type
+as `$defs/<type>` (`#/$defs/vehicle`, ...) with every key, its range and the
 vanilla values; this section gives the overview.
+
+A glb in which no node has `role: root` carries no data and is not loaded;
+validate reports it as an error. The stock Blender exporter drops every
+`extras.gtasa` unless Include > Custom Properties is on; the add-on's
+exporter always writes them.
 
 ### 4.1 Keys of every type
 
 | Key | Meaning |
 | --- | --- |
-| `type` | The asset type (section 3). |
-| `model` | glb file name in the asset folder. Default `<name>.glb`. |
 | `legacyId` | The vanilla model ID (written by the converter); on a new path a requested ID. |
 | `basedOn` | Asset path of an existing asset whose engine behaviour a new model copies (vehicles: 7.7). |
 | `textureDictionary` | Texture dictionary the model uses (objects and weapons); shared by every model that names it. |
-| `textures` | Settings of the loose PNG files (13.3). |
+| `textures` | Settings of the images no material samples (13.3). |
 
 ### 4.2 Keys by type
 
@@ -164,10 +187,9 @@ vanilla values; this section gives the overview.
 | `clump` | `loadedByName` for cutscene models (9.3) |
 | `clothing` | `clothes` (informative) |
 | `animationLibrary` | `preload`, `cutscene` |
-| `textureSet` | `legacyTxd`, `defaults`, `textures` |
 
-Informative keys the game does not use: `lod`, `timePair`, `animation`,
-`race`, `clothes`.
+Informative keys the game does not use: `lodModel` (the IDE file's LOD
+model of an object), `timePair`, `animation`, `race`, `clothes`.
 
 `flags` names the IDE flag bits the model type reads; `legacyFlags` holds
 the other bits of the IDE flags column as one integer (a bit the type reads
@@ -176,24 +198,36 @@ reads), so the game gets the IDE value unchanged; a bit a name of `flags`
 covers for the type is an error there. `drawDistance` takes any value the
 IDE holds.
 
-Example (`vehicles/infernus/asset.json`, shortened):
+Example (the root node of `vehicles/infernus.glb`, shortened):
 
 ```json
 {
-  "type": "vehicle",
-  "legacyId": 411,
-  "vehicleType": "automobile",
-  "gameName": "INFERNU",
-  "animationBlock": null,
-  "vehicleClass": "executive",
-  "frequency": 5,
-  "colors": [[12, 1], [64, 1], [123, 1]],
-  "handling": { "legacyName": "INFERNUS", "mass": 1400.0, "turnMass": 2725.3 }
+  "name": "infernus",
+  "children": [1, 2, 3],
+  "extras": {
+    "gtasa": {
+      "role": "root",
+      "legacyId": 411,
+      "vehicleType": "automobile",
+      "gameName": "INFERNU",
+      "animationBlock": null,
+      "vehicleClass": "executive",
+      "frequency": 5,
+      "colors": [[12, 1], [64, 1], [123, 1]],
+      "handling": {
+        "legacyName": "INFERNUS", "mass": 1400.0, "turnMass": 2725.3
+      }
+    }
+  }
 }
 ```
 
-The shortened `handling` is for illustration; a complete manifest has every
-car handling key.
+The shortened `handling` is for illustration; complete data has every car
+handling key.
+
+The game reads the data from the glb's JSON chunk alone when it starts and
+keeps it in `cache/index.bin` with the file's size and time, so a changed glb
+is read again and an unchanged one is not opened.
 
 ## 5. glb conventions
 
@@ -208,16 +242,17 @@ car handling key.
   `extensionsRequired` rejects the file; Draco and meshopt compression are not
   supported.
 - GTA data lives in `extras.gtasa` on nodes, meshes, materials, animations
-  and animation samplers (section 6). In Blender this is the custom property
-  `gtasa`. Extras on images, textures, samplers and texture references are
-  never read (Blender drops them).
+  and animation samplers (section 6); the root node's holds the asset data
+  (section 4). In Blender this is the custom property `gtasa`. Extras on
+  images, textures, samplers and texture references are never read (Blender
+  drops them).
 
 ### 5.2 Axes and units
 
 - glTF is Y-up; the game is Z-up: GTA (x, y, z) = glTF (x, -z, y). Blender
   shows GTA axes, and its exporter converts.
 - 1 unit = 1 metre, time in seconds.
-- Every vector inside `extras.gtasa` and `asset.json` is in GTA axes.
+- Every vector inside `extras.gtasa` is in GTA axes.
 - A frame keeps its node's whole transform relative to its parent frame:
   translation, rotation, scale, shear and mirroring, as a DFF frame does. A
   mesh node that is not a frame takes the transforms between it and its
@@ -257,9 +292,10 @@ car handling key.
 
 ### 5.3 Root and hierarchy
 
-- Exactly one node has `extras.gtasa.role = "root"`. Transforms are taken
-  relative to it; its own transform is ignored. Wrapper nodes above it
-  (Blender adds an armature node) are dropped.
+- Exactly one node has `extras.gtasa.role = "root"`; its `extras.gtasa`
+  also holds the asset data (section 4). Transforms are taken relative to
+  it; its own transform is ignored. Wrapper nodes above it (Blender adds an
+  armature node) are dropped.
 - The model is the root's subtree plus, for skinned models, the skinned
   meshes and the joints of their skins. Other nodes with a mesh, GTA data or a
   light are ignored (warning).
@@ -466,7 +502,9 @@ game's fog. Every other material keeps the stock look.
 ## 6. `extras.gtasa` vocabulary
 
 Full types, ranges and defaults are in `gtasa-extras.schema.json`. Unknown
-keys are ignored with a warning. Keys starting with `gltf2_` are Blender's.
+keys are ignored with a warning; on the root of an asset they are errors,
+since a misspelt key of the data changes what the game loads (section 4).
+Keys starting with `gltf2_` are Blender's.
 
 ### 6.1 Node keys
 
@@ -557,7 +595,7 @@ The loader rejects values the engine cannot run, and validate reports them:
 | `dirt` | bool | Dirt texture (needs a dirt fix such as SilentPatch). |
 | `tagLayer` | bool | Graffiti tag layer of tag objects. |
 | `surfaceProperties` | `{ambient, diffuse, specular}` | Engine surface factors, default 1. |
-| `envMap` | `{mode, texture, coefficient, framebufferAlpha, scale, transScale, shininess}` | Environment reflection. `mode` is required: `wave` (scrolling shine) or `camera` (camera-relative shine). `texture` names an image of the glb; without it vehicles use a plain white texture. `scale`, `transScale` and `shininess` default to the game's values [1, 1], [1, 1] and 1. |
+| `envMap` | `{mode, texture, coefficient, framebufferAlpha, scale, transScale, shininess}` | Environment reflection. `mode` is required: `wave` (scrolling shine) or `camera` (camera-relative shine). `texture` names an image of the glb, or a file by uri; without it vehicles use a plain white texture. `scale`, `transScale` and `shininess` default to the game's values [1, 1], [1, 1] and 1. |
 | `reflection` | `{scale, transScale, shininess}` | Reflection values of a material without `envMap` (kept for vanilla data). |
 | `specular` | `{factor, texture}` | Vehicle specular highlight, as stored: a factor of 0 or no texture included. The plugin's stream reader (0x5D9880) keeps the data only with a factor other than 0 and a texture `RwTextureRead` finds; the loader hands the values to that reader, and validate notes a factor of 0 and warns about a factor without a texture. |
 | `dualTexture` | `{texture, sourceBlend, destinationBlend}` | MatFX dual texture: a second texture drawn with UV set 1, RW blend functions as numbers. |
@@ -576,7 +614,9 @@ the vanilla bytes. `dualTexture` excludes `envMap` and `bumpMap`, as MatFX
 has no such combination. A texture name in `envMap`, `specular`,
 `dualTexture` or `bumpMap` that no image of the glb has is looked up in the
 model's dictionaries by name; vanilla names no dictionary holds are kept,
-and the game finds no texture for them, as for the DFF.
+and the game finds no texture for them, as for the DFF. A uri there names a
+file (13.1), not an image of the same name: an image of the glb takes the
+reference only when it names that file by uri.
 
 ### 6.5 Animation keys
 
@@ -591,7 +631,7 @@ and the game finds no texture for them, as for the DFF.
 
 ### 7.1 Parts and members
 
-- `asset.json` `vehicleType` selects the class table (7.2); a role not in it
+- The data's `vehicleType` selects the class table (7.2); a role not in it
   is an error.
 - A part is identified by `role`, `side`, `index`, `motion`, `dummy` and
   `upgradeSlot`. One part may have several role nodes that differ in `state`
@@ -624,7 +664,7 @@ and the game finds no texture for them, as for the DFF.
   main wheel are drawn on that wheel only; meshes on other wheels are drawn in
   addition to the copy. Bikes and BMX draw each wheel's own meshes.
 - Extras: `role: extra`, `index` 1-6, at most 6; `extraRules` in
-  `asset.json` refer to these indices. All meshes of one extra form one
+  the data refer to these indices. All meshes of one extra form one
   model. The game puts an extra on the chassis frame (frame ID 1), or the
   root for boats, trains, trailers and RC helicopters and planes, with its
   frame matrix (`CVehicleModelInfo::CreateInstance`); the loader gives it
@@ -824,7 +864,7 @@ A mount belongs to its nearest ancestor part with a component ID, else to the
 chassis; the upgrade moves with that part. The nitro bottle is drawn only
 when a `nitro` mount exists. Meshes on a mount are ignored with a warning.
 
-Upgrade parts are `upgrade` assets under `vehicles/upgrades/<model>/`: the
+Upgrade parts are `upgrade` assets, `vehicles/upgrades/<model>.glb`: the
 veh_mods.ide models that carmods.dat names. The game makes a model a part
 only through carmods.dat (its link, mods and wheel lines, plus `hydralics`
 and `stereo`), so a veh_mods.ide model it never names is an ordinary object;
@@ -833,7 +873,7 @@ the converter writes the two vanilla ones, the Slamvan bonnets
 `objects/veh_mods/`. A part's glb is built as an object's (9.2): the
 meshes merge into the part, the `state: damaged` ones into its damaged
 version (with the `damageable` flag); `plate: true` marks a plate surface.
-The manifest replaces carmods.dat and the car mod lines of shopping.dat:
+Their data replaces carmods.dat and the car mod lines of shopping.dat:
 
 | Key | Meaning |
 | --- | --- |
@@ -905,7 +945,7 @@ ignored.
   Resource System add-on does it). A vanilla paintjob TXD gives its variant
   the one texture the game applies, the last of the file; the converter
   drops the others and paintjob TXDs past the fourth (note).
-- Colour combinations are `asset.json` `colors`: pairs (a carcols.dat `car`
+- Colour combinations are the data's `colors`: pairs (a carcols.dat `car`
   line) or quadruples (a `car4` line) of palette indices 0-255 into the
   `col` table of `data/carcols.dat`, all of one length; anything else is an
   error. The game uses the first 8, as it reads 8 from a carcols.dat line
@@ -938,7 +978,7 @@ RC Bandit's speeds and the reverse speed of two-wheelers).
 | Vanilla ID (a mod at a vanilla path) | `handling.legacyName`, required: a line (at most 13 characters) that a vehicle of `content` names, the only lines the plugin knows. |
 | New path (new ID) | `handling.legacyName`, which must name such a line; without it, the line of the `basedOn` vehicle, followed through new vehicles. A new vehicle without either, or whose `basedOn` vehicle names no such line, is an error. |
 
-The manifest's `handling` holds up to four groups:
+The data's `handling` holds up to four groups:
 
 | Group | Keys |
 | --- | --- |
@@ -964,7 +1004,7 @@ The manifest's `handling` holds up to four groups:
   then new vehicles in load order. Any further such vehicle is an error and
   is not loaded.
 - A bike, BMX or quad reads a bike record, which only the bike lines of
-  handling.cfg have: its line must be one, or the manifest gives
+  handling.cfg have: its line must be one, or the data gives
   `handling.bike`.
 
 `basedOn` on a new vehicle names an existing vehicle asset; the chain is
@@ -999,10 +1039,10 @@ specifics and cheats stay tied to the vanilla model IDs.
   the game builds bones from animations (5.2).
 - At most 4 bone weights per vertex.
 - Ped collision is the game's: collision nodes are ignored.
-- Textures: the glb's images plus loose PNG files next to it (for example the
-  player's `head8bit` and `torso8bit`), with settings from `asset.json`
-  `textures`. The hand-signal skin texture is found by the ped's name, as in
-  vanilla.
+- Textures: the glb's images, also those no material samples (for example
+  the player's `head8bit` and `torso8bit`, with settings from the data's
+  `textures`, 13.3). The hand-signal skin texture is found by the ped's
+  name, as in vanilla.
 
 The stock bones, in the order the game keeps them:
 
@@ -1046,8 +1086,8 @@ The stock bones, in the order the game keeps them:
 The game blends each clothing item between a normal, a fat and a muscular
 body per vertex, so an item is three meshes with the same vertices.
 
-- `clothes/models/<item>/`: a `clothing` manifest and one glb. The item name
-  is the name clothes.dat, shopping.dat, cheats and gang speech use.
+- `clothes/models/<item>.glb`: a `clothing` asset. The item name is the
+  name clothes.dat, shopping.dat, cheats and gang speech use.
 - Exactly three skinned meshes with `bodyShape` `normal`, `fat` and `ripped`.
   They must have the same vertex count, the same materials per primitive and
   the same triangles; the game uses the triangles of `normal` only.
@@ -1063,13 +1103,13 @@ body per vertex, so an item is three meshes with the same vertices.
   into it (warning).
 - Materials are untextured: the game composites the item's textures itself.
 - Textures: `clothes/textures/<txd>/<texture>.png`, one folder per clothes
-  texture dictionary, no manifest. The game uses the first texture of a
+  texture dictionary, no `asset.json`. The game uses the first texture of a
   dictionary and looks up body textures by name (`torso`, `torso_fat`,
   `torso_ripped`, `legs...`, `face`); the loader adds the files in descending
   name order, as the vanilla dictionaries are stored, and leaves out names
   over 31 characters (13.1; validate warns). Clothes textures are always
   uncompressed with point filtering. Folders merge file by file across mods.
-- The optional `clothes` object of the manifest (`parts`, `textures`,
+- The optional `clothes` object of the data (`parts`, `textures`,
   `cutsceneModel`) records what clothes.dat and shopping.dat say about the
   item; the game reads those files, not this object.
 
@@ -1085,8 +1125,8 @@ body per vertex, so an item is three meshes with the same vertices.
 
 - The root may carry the main mesh. Every node is a frame (5.3); each mesh
   stays separate.
-- HUD icon and crosshair: `<model>icon.png`, `<model>crosshair.png` next to
-  the glb.
+- HUD icon and crosshair: images `<model>icon` and `<model>crosshair` of
+  the glb that no material samples (13.3).
 - Weapon behaviour stays in `data/weapon.dat`, which refers to the model ID.
 
 ### 9.2 World objects
@@ -1124,7 +1164,7 @@ body per vertex, so an item is three meshes with the same vertices.
   (`BreakObject_c::Init`, 0x59E750), so the converter drops the breakable
   data of clump models with a note, and the loader ignores `role: breakable`
   nodes of every clump, named clumps included (validate warns).
-- Texture dictionaries are shared: models whose manifests name the same
+- Texture dictionaries are shared: models whose data name the same
   `textureDictionary` share one dictionary built from all of them, in model
   ID order, each name from the first glb that adds it. When the name is a
   vehicle's or ped's model, the dictionary is that model's own, with the
@@ -1145,9 +1185,11 @@ body per vertex, so an item is three meshes with the same vertices.
 ### 9.3 Named models and cutscene models
 
 Models without an ID that scripts and cutscenes load by name: special
-characters and cutscene props and characters. Their manifest sets
+characters and cutscene props and characters. Their data sets
 `loadedByName: true` on a `ped` (a special character with the 32-bone ped
-skeleton) or a `clump`.
+skeleton, `peds/<name>.glb`) or a `clump`: `cutscene/models/<name>.glb` for
+the models of cutscene.img, `objects/named/<name>.glb` for the other ones,
+skinned special characters without the stock skeleton included.
 
 - The model name is the name the script or the `.cut` file requests.
 - `clump`: the root, every node below it and the skin's joints are frames,
@@ -1173,7 +1215,7 @@ skeleton) or a `clump`.
   in the model's own dictionary before the parent's, the same texels.
 
 Cutscene files are `cutscene/<name>/<name>.cut` and `<name>.dat` in the
-game's text format, and the animation library `anims/<name>/` with
+game's text format, and the animation library `anims/<name>.glb` with
 `cutscene: true`.
 
 ## 10. Effects (2dfx)
@@ -1310,18 +1352,18 @@ contact limits and which faces its plants grow on first.
   lower layer's copy of the asset (2.2), and has none when no copy compiles;
   `validate` reports the error.
 - New world objects, which no collision file names, get theirs in extra
-  collision slots, one per asset folder (`objects/my-map/...`) while the
-  game's 255 slots last, the rest sharing the last one. Each slot streams by
-  the area its objects' IPL placements cover, like the game's own files, so
-  keep one map area per folder. A new object without collision nodes gets
-  an empty collision model.
+  collision slots, one per folder of their glbs (`objects/my-map/`) while
+  the game's 255 slots last, the rest sharing the last one. Each slot
+  streams by the area its objects' IPL placements cover, like the game's own
+  files, so keep one map area per folder. A new object without collision
+  nodes gets an empty collision model.
 
 ## 12. Animation libraries
 
 ### 12.1 Library
 
-- `anims/<name>/`: an `animationLibrary` manifest and `<name>.glb`. The name
-  is the animation block name (at most 15 characters) that peds.ide,
+- `anims/<name>.glb`: an `animationLibrary` asset. The name is the
+  animation block name (at most 15 characters) that peds.ide,
   vehicles.ide, animgrp.dat and scripts use. A new name adds a new block.
 - `preload: true`: the library replaces `anim/ped.ifp` (loaded at start).
   `cutscene: true`: a cutscene's animation, loaded by the cutscene by name.
@@ -1417,11 +1459,17 @@ outputs.
   referenced by `uri`.
 - Texture alpha comes from the image: a PNG with an alpha channel or a `tRNS`
   chunk has alpha; other PNGs and JPEGs have none.
+- The converter embeds every image of an asset in its glb, except the
+  textures several assets share (9.2), which stay PNG files under
+  `textures/` that the glbs name by `uri`.
 - A `uri` is relative to the glb's folder, with URI escapes such as `%20`
-  for a space in a path. A file the mod lacks is looked up
-  in lower layers by the same path, so a mod can use base textures, for
-  example `../../textures/shared/vehicle/vehiclegeneric256.png` from a
-  vehicle folder. A uri may not leave the content folder.
+  for a space in a path. A file the mod lacks is looked up in lower layers
+  by the same path, so a mod can use base textures, for example
+  `../textures/shared/vehicle/vehiclegeneric256.png` from a vehicle glb. A
+  uri may not leave the content folder.
+- A uri names a file under `textures/`. A built texture dictionary is kept
+  until its glb or a file under `textures/` changes (13.2), so an edit of an
+  image file elsewhere shows only after that; validate warns.
 - The texture name is the image name (embedded) or the file name without
   extension (uri). Some names matter to the game: weapon icons, the ped
   hand-signal skin, clothes textures, the shared vehicle textures.
@@ -1430,16 +1478,15 @@ outputs.
   (0x7F38A0), and that keeps 31 characters of a longer name, which
   materials, looking textures up by their whole name, would never find. The
   loader leaves a texture with a longer name out of every dictionary (model
-  textures, loose PNGs, texture folders, clothes); validate warns.
+  textures, texture folders, clothes); validate warns.
 - Names compare without regard to case. Of two textures of one name in a
   dictionary the game finds the one read last: `RwTexDictionaryGtaStreamRead`
   (0x730FC0) adds each texture with `RwTexDictionaryAddTexture` (0x7F3980),
   which links it at the head of the dictionary's list, and
   `RwTexDictionaryFindNamedTexture` (0x7F39F0) walks the list from the head.
   So in a model's dictionary a later image of the glb replaces an earlier
-  one of the same name, and a loose PNG (13.3) replaces an image; validate
-  warns. The converter takes the texture the game finds and notes the
-  hidden ones.
+  one of the same name; validate warns. The converter takes the texture the
+  game finds and notes the hidden ones.
 
 A PNG may carry a DDS: the block-compressed texture made from it. Converted
 content carries one for every vanilla DXT texture, holding the vanilla
@@ -1453,9 +1500,9 @@ block of the last level that has data.
 - The DDS of an image of the glb is the image that `MSFT_texture_dds` names
   on a texture whose `source` is the PNG: embedded (`image/vnd-ms.dds`) or
   by `uri`. A DDS image is no texture of its own.
-- The DDS of a PNG file (a `uri` image without `MSFT_texture_dds`, a loose
-  PNG, a PNG in a texture folder, a file an `envMap` or `specular`
-  reference names) is the file of the same name ending in `.dds` next to it;
+- The DDS of a PNG file (a `uri` image without `MSFT_texture_dds`, a PNG in
+  a texture folder, a file an `envMap` or `specular` reference names) is the
+  file of the same name ending in `.dds` next to it;
   one named by a `uri` is looked up through the layers like the PNG.
 - The DDS records the PNG it was made from: its header's first reserved
   words (`dwReserved1`) hold the characters `PNGH` and the SHA-256 of the
@@ -1494,9 +1541,10 @@ texture:
 - Built models (vehicles, peds, world objects, weapons and models loaded by
   name), texture dictionaries, animation packages and collision archives are
   kept in `cache/native/`, one file each, and built again when an asset's
-  files change; the new file replaces the old one. A copy of an asset that
-  fails to build is remembered and skipped, in favour of the next lower
-  copy, until its files change.
+  glb changes, a texture dictionary also when a file under `textures/` does;
+  the new file replaces the old one. A copy of an asset that fails to build is
+  remembered and skipped, in favour of the next lower copy, until its files
+  change.
 - `cache/` belongs to one build of the plugin, which `cache/build.txt`
   names. Another build (a new version, or a Debug build of the same one)
   moves everything in `cache/` into a `cache/stale-*` folder at its start,
@@ -1504,19 +1552,19 @@ texture:
   cache without `build.txt`. So nothing in `cache/` carries a version of its
   own: every file in it is one this build wrote.
 
-### 13.3 Loose PNG files
+### 13.3 Images no material samples
 
-PNG files directly in an asset folder join the model's texture dictionary
-under their file names, each with its DDS when a `<name>.dds` is next to it
-(13.1), after the glb's images: first the ones `asset.json` `textures` names,
-in its order, then the others by file name. A loose PNG named like an image
-of the glb replaces that image (13.1), unless it is the file the image names
-by `uri`. The order matters where the
-game takes a dictionary's first texture, as the hand objects of gang signs
-do with a ped dictionary that holds no texture named after the ped (the
-`CHandObject` constructor's `GetFirstTexture` call, 0x59EF7A); the converter
-lists the textures in the vanilla dictionary order. Their settings are
-`asset.json` `textures.<name>`:
+An image of the glb that no material samples (neither a texture slot nor a
+texture its extras name, 6.4) still joins the model's texture dictionary
+under its name, with its DDS (13.1): weapon HUD icons, a ped's `head8bit`
+and `torso8bit`, textures of a vanilla dictionary no material uses. The
+dictionary holds the glb's images in image order, so the converter writes
+these images after the sampled ones in the vanilla dictionary order. The
+order matters where the game takes a dictionary's first texture, as the
+hand objects of gang signs do with a ped dictionary that holds no texture
+named after the ped (the `CHandObject` constructor's `GetFirstTexture` call,
+0x59EF7A). Their settings are the data's `textures.<name>` (names compare
+without regard to case):
 
 | Key | Values | Default |
 | --- | --- | --- |
@@ -1526,11 +1574,18 @@ lists the textures in the vanilla dictionary order. Their settings are
 | `compression` | as 13.2 | `auto` |
 | `rasterFormat` | as 13.2 | |
 
+An entry for an image a material samples is ignored, since the material's
+sampler and texture hints decide, and an entry that names no image of the
+glb is ignored; validate warns about both.
+
 ### 13.4 Texture folders
 
 HUD, fonts, menus, radar tiles, particles and other textures without a model
 are folders of PNG files (file name = texture name), each with its DDS when
-a `<name>.dds` is next to it (13.1), and a `textureSet` manifest:
+a `<name>.dds` is next to it (13.1). Having no glb to carry data, a folder
+holds it in `asset.json`, a `textureSet` manifest (`#/$defs/textureSet` of
+the schema): the vanilla dictionary it stands for and the raster and
+sampling settings of its textures, which no PNG holds.
 
 ```json
 {
@@ -1557,8 +1612,8 @@ a `<name>.dds` is next to it (13.1), and a `textureSet` manifest:
   `IPL maps/la/lae.ipl`, `IDE maps/la/LAe.IDE`,
   `COLFILE 0 maps/coll/WEAPONS.COL`); a line with a vanilla path reads that
   file of the game as before.
-- The IDE files under `maps/` keep the game's text format. The `asset.json`
-  of a model replaces its line; the `txdp` (texture parents) and `2dfx`
+- The IDE files under `maps/` keep the game's text format. The data of a
+  model's glb replaces its line; the `txdp` (texture parents) and `2dfx`
   sections and the lines of models without a file (special character and
   cutscene slots) are read from the IDE file.
 - `maps/streaming.json` holds `resources`, the streamed files in the vanilla
@@ -1586,12 +1641,17 @@ installed as described in the [modding guide](modding.md#install-the-blender-add
 
 - File > Import > GTA SA Resource System (.glb) and File > Export > GTA SA
   Resource System (.glb) use the right glTF options. Always use them instead of
-  the plain glTF importer and exporter: the add-on keeps shared textures
-  referenced by `uri`, restores the filter Blender changes on the texture of
-  each image's first use, the one the loader samples it with (5.8), gives
-  every texture whose PNG is unchanged its DDS back (13.1), and turns off the
-  importer option that crashes on files without materials (animation
-  libraries).
+  the plain glTF importer and exporter: the add-on always writes the custom
+  properties, which hold the asset data (section 4), keeps shared textures
+  referenced by `uri`, keeps the images no material samples (13.3),
+  restores the filter Blender changes on the texture of each image's first
+  use, the one the loader samples it with (5.8), gives every texture whose
+  PNG is unchanged its DDS back (13.1), and turns off the importer option
+  that crashes on files without materials (animation libraries). With the
+  plain exporter, turn on Include > Custom Properties, or the glb carries no
+  asset data.
+- Import and export take the category folder (section 3) from the file's
+  path; export the glb into the category folder of its type.
 - Export runs Check Scene first and, when the path to `ResourceConverter.exe`
   is set in the add-on preferences, validates the file.
 
@@ -1605,11 +1665,16 @@ merging vertices, Blender bone heuristic, custom properties imported.
 
 ### 15.2 Editing GTA data
 
-The sidebar tab "GTA SA" edits `extras.gtasa` of the active object (Node),
-its mesh (Mesh) and its material (Material) from the schema: drop-downs for
-enums, flag lists, vectors and nested groups; keys a role does not allow are
-hidden. "Add GTA SA data" gives an object an empty `gtasa` to fill in.
-`uvAnimations` is edited as a custom property.
+The sidebar tab "GTA SA" edits the asset data on the root object (Asset)
+and `extras.gtasa` of the active object (Node), its mesh (Mesh) and its
+material (Material) from the schema: drop-downs for enums, flag lists,
+vectors and nested groups; keys a role does not allow are hidden. The Asset
+panel shows the category folder, the type it gives and the keys of that
+type (handling, colours, flags, draw distance, `preload`, ...); in
+`objects` it changes the type of a world object by adding the keys the type
+needs and removing the others. "Add GTA SA data" gives an object an empty
+`gtasa` to fill in. `uvAnimations`, `extraRules`, `wheelSets` and
+`textures` are edited as custom properties.
 
 ### 15.3 Things Blender changes
 
@@ -1640,8 +1705,10 @@ hidden. "Add GTA SA data" gives an object an empty `gtasa` to fill in.
 ResourceConverter validate <path> [--game <gameDir>] [--verbose]
 ```
 
-`<path>` is a mod folder, a mod zip, an asset folder, an `asset.json`, a glb,
-or the game folder (every mod in load order). Without `--game`, the game
+`<path>` is a mod folder, a mod zip, a glb, a texture folder or its
+`asset.json`, or the game folder (every mod in load order). A glb in a
+category folder is checked as its asset (section 3); one outside them is
+checked without its type's rules (warning). Without `--game`, the game
 folder is the nearest folder above the path that contains `content`.
 
 The report lists per asset:
@@ -1656,7 +1723,7 @@ to build models, so its errors are the ones the game would reject.
 
 ## Appendix A. handling.cfg columns
 
-Where each handling.cfg column goes in `asset.json` `handling`. The schema
+Where each handling.cfg column goes in the vehicle data's `handling`. The schema
 gives each key's range and the vanilla values.
 
 | Line | Columns | Manifest key |
@@ -1687,6 +1754,6 @@ gives each key's range and the vanilla values.
 | `^` anim group | all | stays in `data/handling.cfg` (global table; `animGroup` refers to it) |
 
 Boats reinterpret some car columns (J bank force, K rudder turn force, L speed
-steer falloff, ...); the manifest keeps car names so values are unchanged.
+steer falloff, ...); the data keeps car names so values are unchanged.
 Schema ranges include every vanilla value; each description gives the vanilla
 range (210 car, 12 boat, 13 bike, 24 flying lines).

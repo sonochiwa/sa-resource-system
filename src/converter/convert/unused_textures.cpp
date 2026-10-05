@@ -1,6 +1,5 @@
-#include "converter/convert/loose_textures.h"
+#include "converter/convert/unused_textures.h"
 
-#include "converter/convert/texture_dds.h"
 #include "converter/convert/texture_hints.h"
 
 #include <cctype>
@@ -40,18 +39,18 @@ void WriteSettingValue(JsonWriter& json, const char* key, const std::string& val
     }
 }
 
-bool WriteLooseTextures(const std::vector<const TextureImage*>& textures,
-                        const std::filesystem::path& directory, std::string& error) {
+bool EmbedUnusedTextures(TextureBinder& binder,
+                         const std::vector<const TextureImage*>& textures, std::string& error) {
     for (const TextureImage* texture : textures) {
-        if (!WriteTextureFiles(*texture, directory, texture->name, error)) {
+        if (!binder.EmbedUnused(*texture, error)) {
             return false;
         }
     }
     return true;
 }
 
-void WriteLooseTextureSettings(JsonWriter& json,
-                               const std::vector<const TextureImage*>& textures) {
+void WriteUnusedTextureSettings(JsonWriter& json,
+                                const std::vector<const TextureImage*>& textures) {
     if (textures.empty()) {
         return;
     }

@@ -34,7 +34,9 @@ struct ImageUse {
 
 // Per image of the document: the first material sets the sampler and
 // mipmaps; an explicit compression beats auto, and among explicit ones the
-// first material wins. DDS images stay unused.
+// first material wins. An image no material samples takes its settings
+// from the asset data's "textures" (format.md 13.3) and stays unused, as
+// DDS images do.
 std::vector<ImageUse> CollectUses(const model::GltfDocument& document);
 
 // What the texels of a texture with the hint hold (RasterLevels).
@@ -52,7 +54,8 @@ std::vector<ExtrasTexture> ExtrasTextures(const model::MaterialExtras& extras);
 Sampling HintedSampling(const cgltf_sampler* sampler, const model::TextureHint& hint);
 
 // The image an extras texture reference names, never a DDS image; -1 when
-// none does.
-int ImageByName(const model::GltfDocument& document, const std::string& reference);
+// none does. A name names the image of that name; a uri names a file, so
+// only an image that names the same file by uri (format.md 6.4).
+int ReferencedImage(const model::GltfDocument& document, const std::string& reference);
 
 }  // namespace texture

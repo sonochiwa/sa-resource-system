@@ -70,15 +70,22 @@ def _check_mesh(obj, findings):
                          "export keeps the 4 largest (Weights > Limit Total)"))
 
 
-def _check_values(owner_kind, datablock, subject, findings):
+def _check_values(owner_kind, datablock, subject, findings, asset_types=()):
+    """Unknown keys and enum values of a gtasa object. The root's also holds
+    the asset data of its type (asset_types: the type, or every type while
+    it is not known); an unknown key of a known type is an error, as validate
+    reports it (format.md 6)."""
     data = gtasa_data.read(datablock)
     if data is None:
         return
-    definition = schema.definition(gtasa_data.DEFINITIONS[owner_kind])
-    for key in schema.unknown_keys(definition, data):
-        findings.append(("WARNING", subject, "unknown key %s in gtasa (ignored)" % key))
+    known = dict(schema.properties(gtasa_data.definition(owner_kind)))
+    for asset_type in asset_types:
+        known.update(schema.asset_definition(asset_type)["properties"])
+    level = "ERROR" if len(asset_types) == 1 else "WARNING"
+    for key in schema.unknown_keys({"properties": known}, data):
+        findings.append((level, subject, "unknown key %s in gtasa (ignored)" % key))
     for key, value in data.items():
-        rule = schema.properties(definition).get(key)
+        rule = known.get(key)
         allowed = schema.enum_values(rule) if rule else None
         if allowed is not None and value not in allowed:
             findings.append(("ERROR", subject, "%s %r is not one of %s"
@@ -89,12 +96,21 @@ def check_scene(scene):
     findings = []
     roots = [o.name for o in scene.objects if gtasa_data.get(o, ("role",)) == "root"]
     if not roots:
-        findings.append(("ERROR", scene.name, "no object has role root"))
+        findings.append(("ERROR", scene.name, "no object has role root, so the glb carries no "
+                         "asset data and the game does not load it"))
     elif len(roots) > 1:
         findings.append(("ERROR", scene.name, "several objects have role root: " +
                          ", ".join(roots)))
+    asset_types = schema.ASSET_TYPES
+    if scene.gtasa_category == "NONE":
+        findings.append(("WARNING", scene.name, "no category folder is set (Asset panel), so "
+                         "the root's asset data is not checked"))
+    elif roots:
+        asset_types = (schema.asset_type(scene.gtasa_category,
+                                         gtasa_data.read(scene.objects[roots[0]]) or {}),)
     for obj in scene.objects:
-        _check_values("object", obj, obj.name, findings)
+        _check_values("object", obj, obj.name, findings,
+                      asset_types if obj.name in roots[:1] else ())
         data = gtasa_data.read(obj)
         name = obj.name.rsplit(".", 1)[0] if obj.name[-4:-3] == "." else obj.name
         data_node = data is not None and any(k in data for k in ("collision", "corona", "effect"))

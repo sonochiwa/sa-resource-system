@@ -16,7 +16,7 @@
 namespace ui {
 namespace {
 
-// asset.schema.json textureSettings after the defaults are applied.
+// gtasa-extras.schema.json textureSettings after the defaults are applied.
 struct Settings {
     std::string compression = "auto";
     bool mipmaps = false;

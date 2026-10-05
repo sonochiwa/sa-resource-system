@@ -46,7 +46,7 @@ core::JsonValue Parse(const char* text) {
 }
 
 void CheckObject(const GlbCheck& glb, const core::JsonValue* gtasa, const char* pointer,
-                 const std::string& subject) {
+                 const std::string& subject, bool unknownKeysAreErrors = false) {
     if (!gtasa) {
         return;
     }
@@ -56,7 +56,7 @@ void CheckObject(const GlbCheck& glb, const core::JsonValue* gtasa, const char* 
         return;
     }
     ReportSchemaIssues(glb.Context().schemas.extras, *gtasa, pointer, "extras.gtasa", subject,
-                       false, glb.Out());
+                       unknownKeysAreErrors, glb.Out());
 }
 
 // A road sign stores four line slots: the shown lines, then hiddenLines.
@@ -169,9 +169,18 @@ void ReportSchemaIssues(const JsonSchema& schema, const core::JsonValue& value,
 
 void CheckExtras(const GlbCheck& glb) {
     const cgltf_data& data = glb.Data();
+    // The root also holds the asset's data, whose keys its type decides
+    // (format.md 4); without a type only its node keys are checked. A
+    // misspelt key of the data changes what the game loads (an object
+    // without drawDistance is a clump), so unknown keys there are errors.
+    const std::string& type = glb.Subject().type;
+    const std::string root = type.empty() ? "#/$defs/nodeKeys" : "#/$defs/" + type;
     for (cgltf_size i = 0; i < data.nodes_count; ++i) {
-        CheckObject(glb, glb.NodeGtasa(&data.nodes[i]), "#/$defs/node", glb.Node(&data.nodes[i]));
-        CheckRoadsign(glb, glb.NodeGtasa(&data.nodes[i]), glb.Node(&data.nodes[i]));
+        const cgltf_node* node = &data.nodes[i];
+        const bool isRoot = node == glb.Root();
+        CheckObject(glb, glb.NodeGtasa(node), isRoot ? root.c_str() : "#/$defs/node",
+                    glb.Node(node), isRoot && !type.empty());
+        CheckRoadsign(glb, glb.NodeGtasa(node), glb.Node(node));
     }
     for (cgltf_size i = 0; i < data.meshes_count; ++i) {
         const core::JsonValue extras = Parse(data.meshes[i].extras.data);

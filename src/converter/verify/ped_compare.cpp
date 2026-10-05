@@ -260,7 +260,7 @@ CompareReport ComparePeds(const PedState& reference, const PedState& converted) 
     AlignAtomicFrame(left, right, explained);
     AlignBindSpace(left, right, explained);
     AlignSingleLevelFilters(left.model.textures, right.model.textures, explained);
-    AlignSingleLevelFilters(left.model.looseTextures, right.model.looseTextures, explained);
+    AlignSingleLevelFilters(left.model.unusedTextures, right.model.unusedTextures, explained);
     const size_t leftDegenerate = RemoveDegenerateTriangles(left);
     const size_t rightDegenerate = RemoveDegenerateTriangles(right);
     if (leftDegenerate != rightDegenerate) {

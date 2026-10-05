@@ -22,10 +22,11 @@ void DescribeTextures(const std::vector<GeometryState>& geometries,
                       std::vector<TextureState>& textures);
 
 // The model dictionary's textures that no material resolves to (the shared
-// dictionary comes first): the converter keeps them as loose PNG files.
-void DescribeLooseTextures(const std::vector<TextureState>& used,
-                           const convert::TextureDictionary& modelTextures,
-                           std::vector<TextureState>& loose);
+// dictionary comes first): the converter embeds them as images no material
+// samples.
+void DescribeUnusedTextures(const std::vector<TextureState>& used,
+                            const convert::TextureDictionary& modelTextures,
+                            std::vector<TextureState>& unused);
 
 // A vanilla TXD texture as the engine holds it: the TXD's filter and
 // addressing, raster format and mip levels, alpha and pixels.

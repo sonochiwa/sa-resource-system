@@ -4,11 +4,11 @@
 #include "converter/convert/dff_model.h"
 #include "converter/convert/ped_command.h"
 #include "converter/convert/ped_converter.h"
-#include "converter/convert/ped_manifest.h"
+#include "converter/convert/ped_data.h"
 #include "converter/convert/ped_scene.h"
-#include "converter/convert/vehicle_converter.h"
 #include "converter/file_io.h"
 #include "converter/gltf/glb_reader.h"
+#include "converter/verify/asset_data.h"
 #include "converter/verify/engine_compare.h"
 #include "converter/verify/ped_compare.h"
 #include "converter/verify/ped_state.h"
@@ -37,39 +37,39 @@ bool BuildReference(convert::GameFiles& files, LibrwSession& session,
     return true;
 }
 
-// The TXD textures the reference keeps as loose files, in TXD order.
-std::vector<const convert::TextureImage*> LooseTextures(const convert::TextureDictionary& textures,
-                                                        const PedState& reference) {
-    std::vector<const convert::TextureImage*> loose;
+// The TXD textures no material of the reference samples, in TXD order.
+std::vector<const convert::TextureImage*> UnusedTextures(const convert::TextureDictionary& textures,
+                                                         const PedState& reference) {
+    std::vector<const convert::TextureImage*> unused;
     for (const convert::TextureImage& image : textures.textures) {
-        for (const TextureState& texture : reference.model.looseTextures) {
+        for (const TextureState& texture : reference.model.unusedTextures) {
             if (SameName(texture.name, image.name)) {
-                loose.push_back(&image);
+                unused.push_back(&image);
             }
         }
     }
-    return loose;
+    return unused;
 }
 
-void CompareManifest(const convert::PedSource& source,
-                     const std::vector<const convert::TextureImage*>& loose,
-                     const std::filesystem::path& path, CompareReport& report) {
+void CompareData(const convert::PedSource& source,
+                 const std::vector<const convert::TextureImage*>& unused,
+                 const std::filesystem::path& glbPath, CompareReport& report) {
     std::string expected;
     std::string error;
     if (source.loadedByName) {
-        expected = convert::BuildLoadedByNameManifest(loose);
-    } else if (!convert::BuildPedManifest(source.definition, loose, expected, error)) {
-        report.differences.push_back("asset.json: " + error);
+        expected = convert::BuildLoadedByNameData(unused);
+    } else if (!convert::BuildPedData(source.definition, unused, expected, error)) {
+        report.differences.push_back("asset data: " + error);
         return;
     }
-    std::vector<uint8_t> bytes;
-    if (!ReadFileBytes(path, bytes, error) ||
-        std::string(bytes.begin(), bytes.end()) != expected) {
-        report.differences.push_back("asset.json does not match the peds.ide line");
+    JsonValue data;
+    if (!ReadAssetData(glbPath, data, error) || !SameAssetData(data, expected, error)) {
+        report.differences.push_back("asset data: " + error +
+                                     (source.loadedByName ? "" : " (peds.ide line)"));
     }
-    report.summary.push_back("asset.json: " + std::string(source.loadedByName
-                                                              ? "loaded by name"
-                                                              : "peds.ide columns"));
+    report.summary.push_back("asset data: " + std::string(source.loadedByName
+                                                               ? "loaded by name"
+                                                               : "peds.ide columns"));
 }
 
 void Print(const CompareReport& report, const std::vector<std::string>& problems) {
@@ -93,10 +93,8 @@ void Print(const CompareReport& report, const std::vector<std::string>& problems
 
 bool VerifyPed(convert::GameFiles& files, LibrwSession& session, const convert::PedSource& source,
                const std::filesystem::path& outDir, const std::filesystem::path& glbOverride) {
-    const std::filesystem::path directory = convert::PedDirectory(outDir, source.model);
     const std::filesystem::path glbPath =
-        glbOverride.empty() ? directory / std::filesystem::u8path(source.model + ".glb")
-                            : glbOverride;
+        glbOverride.empty() ? convert::PedGlbPath(outDir, source.model) : glbOverride;
     std::printf("verify %s/%s: %s\n", convert::kPedsDir, source.model.c_str(),
                 PathToUtf8(glbPath).c_str());
     convert::SourceModel model;
@@ -117,7 +115,7 @@ bool VerifyPed(convert::GameFiles& files, LibrwSession& session, const convert::
     CompareReport report = ComparePeds(reference, converted);
     CompareEngine(model, glbPath, LoaderLayout::kPed, source.model, "", report);
     report.explained.insert(report.explained.begin(), explanations.begin(), explanations.end());
-    CompareManifest(source, LooseTextures(textures, reference), directory / "asset.json", report);
+    CompareData(source, UnusedTextures(textures, reference), glbPath, report);
     std::string colourError;
     if (!convert::CheckColourRoundTrip(colourError)) {
         report.differences.push_back("colour space: " + colourError);

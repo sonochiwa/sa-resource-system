@@ -1,7 +1,7 @@
-#include "converter/convert/ped_manifest.h"
+#include "converter/convert/ped_data.h"
 
 #include "converter/ascii_text.h"
-#include "converter/convert/loose_textures.h"
+#include "converter/convert/unused_textures.h"
 #include "converter/json_writer.h"
 
 #include <iterator>
@@ -10,13 +10,13 @@ namespace convert {
 
 namespace {
 
-// peds.ide column 7 bit names, bit 0 first (asset schema pedCarGroup).
+// peds.ide column 7 bit names, bit 0 first (gtasa-extras.schema.json pedCarGroup).
 constexpr const char* kCarGroups[] = {
     "normal", "poorFamily", "richFamily", "executive", "worker",     "big",     "taxi",
     "moped",  "motorbike",  "leisureBoat", "workerBoat", "bicycle", "onFoot",
 };
 
-// peds.ide radio values 0-12 (asset schema radio).
+// peds.ide radio values 0-12 (gtasa-extras.schema.json radio).
 constexpr const char* kRadioStations[] = {
     "playbackFm", "kRose", "kDst",         "bounceFm",     "sfUr", "radioLosSantos", "radioX",
     "csr",        "kJahWest", "masterSounds", "wctr", "userTracks", "off",
@@ -60,9 +60,9 @@ bool IsVoiceName(const std::string& name) {
 
 }
 
-bool BuildPedManifest(const PedDefinition& definition,
-                      const std::vector<const TextureImage*>& looseTextures, std::string& manifest,
-                      std::string& error) {
+bool BuildPedData(const PedDefinition& definition,
+                  const std::vector<const TextureImage*>& unusedTextures, std::string& data,
+                  std::string& error) {
     if ((definition.flags & ~kBuysDrugs) != 0) {
         error = "flags " + FormatHex(definition.flags, 4) + " have bits without a name";
         return false;
@@ -72,9 +72,8 @@ bool BuildPedManifest(const PedDefinition& definition,
                 " is not a voice table name";
         return false;
     }
-    JsonWriter json;
+    JsonWriter json(true);
     json.BeginObject();
-    json.StringField("type", "ped");
     json.IntField("legacyId", definition.id);
     json.StringField("pedType", definition.pedType);
     json.StringField("statType", definition.statType);
@@ -100,18 +99,17 @@ bool BuildPedManifest(const PedDefinition& definition,
     json.StringField("min", definition.voiceMin);
     json.StringField("max", definition.voiceMax);
     json.EndObject();
-    WriteLooseTextureSettings(json, looseTextures);
+    WriteUnusedTextureSettings(json, unusedTextures);
     json.EndObject();
-    manifest = json.Text();
+    data = json.Text();
     return true;
 }
 
-std::string BuildLoadedByNameManifest(const std::vector<const TextureImage*>& looseTextures) {
-    JsonWriter json;
+std::string BuildLoadedByNameData(const std::vector<const TextureImage*>& unusedTextures) {
+    JsonWriter json(true);
     json.BeginObject();
-    json.StringField("type", "ped");
     json.BoolField("loadedByName", true);
-    WriteLooseTextureSettings(json, looseTextures);
+    WriteUnusedTextureSettings(json, unusedTextures);
     json.EndObject();
     return json.Text();
 }

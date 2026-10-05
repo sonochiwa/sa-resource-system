@@ -143,10 +143,10 @@ void DescribeTextures(const std::vector<GeometryState>& geometries,
 }
 
 // The model dictionary's textures that no material resolves to (vehicle.txd
-// comes first): the converter keeps them as loose PNG files.
-void DescribeLooseTextures(const std::vector<TextureState>& used,
-                           const convert::TextureDictionary& modelTextures,
-                           std::vector<TextureState>& loose) {
+// comes first): the converter embeds them as images no material samples.
+void DescribeUnusedTextures(const std::vector<TextureState>& used,
+                            const convert::TextureDictionary& modelTextures,
+                            std::vector<TextureState>& unused) {
     std::set<std::string> names;
     for (const TextureState& texture : used) {
         if (texture.own) {
@@ -155,7 +155,7 @@ void DescribeLooseTextures(const std::vector<TextureState>& used,
     }
     for (const convert::TextureImage& image : modelTextures.textures) {
         if (names.count(ToLowerAscii(image.name)) == 0) {
-            loose.push_back(DescribeTexture(image));
+            unused.push_back(DescribeTexture(image));
         }
     }
 }

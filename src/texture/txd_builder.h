@@ -31,12 +31,13 @@ struct DictionarySource {
 };
 
 // Builds a model's texture dictionary as a TXD file (format.md 13): the glb's
-// images, embedded or by uri, under their names, the copies, and the loose
-// PNG files of the glb's directory, in that order; of two textures of one
-// name the later replaces the earlier, and names over 31 characters are left
-// out (format.md 13.1). Raster format and mip levels follow the texture hints
-// through the texture cache; filter and addressing come from the sampler of
-// the first material that uses the image. Empty on failure.
+// images, embedded or by uri, under their names in image order, then the
+// copies; of two textures of one name the later replaces the earlier, and
+// names over 31 characters are left out (format.md 13.1). Raster format and
+// mip levels follow the texture hints through the texture cache; filter and
+// addressing come from the sampler of the first material that uses the image,
+// and for an image no material uses from the asset data's "textures"
+// (format.md 13.3). Empty on failure.
 std::vector<uint8_t> BuildDictionary(const model::GltfDocument& document,
                                      const DictionarySource& source);
 
@@ -47,8 +48,8 @@ struct DictionaryPart {
 };
 
 // A dictionary several glbs share, as world objects share the engine's TXDs:
-// each glb's images, the environment and specular textures its materials
-// name by uri, and its loose PNG files. The first glb to add a name wins.
+// each glb's images, then the environment and specular textures its
+// materials name by uri. The first glb to add a name wins.
 // Empty without parts or on failure.
 std::vector<uint8_t> BuildSharedDictionary(const std::vector<DictionaryPart>& parts);
 

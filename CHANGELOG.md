@@ -2,9 +2,17 @@
 
 ## 0.3.0
 
-- Changed the converted content from `content\base` to `content`: move
-  everything in `content\base` up into `content`, or run `convert` and
-  `convert-data` again.
+- Added an Asset panel to the Blender add-on that edits a model's data on
+  its root node.
+- Changed every asset but texture folders into one glb, `<folder>\<name>.glb`,
+  whose root node holds the data `asset.json` held and which embeds its
+  textures; delete `content` and run `convert` and `convert-data` again.
+- Changed validate to report a glb without data on its root node, or with
+  an unknown key in that data, as an error.
+- Changed the `lod` key of objects to `lodModel`, and named models that are
+  no peds from `peds` to `objects\named`.
+- Changed the converted content from `content\base` to `content`; delete
+  `content` and convert again.
 - Changed the folder of built models, dictionaries and animations from
   `cache\cooked` to `cache\native`.
 - Changed the cache to hold one plugin build: another build, this version's
@@ -12,6 +20,9 @@
   background, and a rebuilt file replaces the one it updates.
 - Removed `formatVersion` from the content and from `mods\ids.json`; run
   `convert` and `convert-data` again.
+- Removed PNG files beside a model, the `model` and `type` keys and the
+  `slot` key of peds: images no material uses are part of the glb, and the
+  folder gives the type.
 
 ## 0.2.0
 

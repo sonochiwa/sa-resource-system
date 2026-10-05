@@ -132,7 +132,7 @@ void CheckTextureSetDictionaries(const ValidationInput& input, const vfs::FileIn
         ui::TextureSet set;
         std::string error;
         const vfs::AssetSource& source = entry.sources.front();
-        if (!ui::IsTextureSetLocation(entry.path) ||
+        if (!entry.IsDirectory() || !ui::IsTextureSetLocation(entry.path) ||
             !ui::ReadTextureSet(source.directory, entry.path, set, error)) {
             continue;
         }

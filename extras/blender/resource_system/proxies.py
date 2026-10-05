@@ -1,12 +1,14 @@
 # Property groups generated from the schema that edit the gtasa custom
-# property of the active object, its mesh and its active material. They hold
-# no data of their own: every get and set goes to the custom property, so
-# what the panel shows is exactly what the glTF exporter writes. They live on
-# the window manager, which the exporter never reads.
+# property of the active object, its mesh and its active material, and the
+# asset data on the root object, one group per asset type. They hold no data
+# of their own: every get and set goes to the custom property, so what the
+# panel shows is exactly what the glTF exporter writes. They live on the
+# window manager, which the exporter never reads.
 #
 #   wm = bpy.context.window_manager
 #   wm.gtasa_object.role = "door"; wm.gtasa_object.side = "rr"
 #   wm.gtasa_material.paint = "primary"
+#   wm.gtasa_asset_vehicle.handling.mass = 1400.0
 
 import re
 
@@ -188,6 +190,30 @@ def _lines_property(kind, path, definition, key, node):
         get=get, set=set_)
 
 
+def _intlists_property(kind, path, definition, key, node):
+    """A list of integer lists (vehicle colour combinations) as text: lists
+    separated by commas, numbers by spaces."""
+    store = _setter(kind, path, definition, key)
+
+    def get(self):
+        value = _owner_values(kind, path).get(key)
+        if not isinstance(value, list):
+            return ""
+        return ", ".join(" ".join(str(v) for v in item) for item in value
+                         if isinstance(item, list))
+
+    def set_(self, text):
+        try:
+            lists = [[int(v) for v in part.split()] for part in text.split(",") if part.strip()]
+        except ValueError:
+            return
+        store(self, lists or None)
+
+    return bpy.props.StringProperty(
+        name=key, description=node.get("description", "") +
+        " Lists are separated by commas, numbers by spaces.", get=get, set=set_)
+
+
 def _variants(node):
     """Subtype definitions selected by a const property (effect type)."""
     found = {}
@@ -221,6 +247,8 @@ def build_group(kind, path, node):
                                                  child_kind == "intvector")
         elif child_kind == "lines":
             annotations[name] = _lines_property(kind, path, definition, key, child)
+        elif child_kind == "intlists":
+            annotations[name] = _intlists_property(kind, path, definition, key, child)
         elif child_kind == "object":
             sub = build_group(kind, path + (key,), child)
             annotations[name] = bpy.props.PointerProperty(type=sub)
@@ -240,7 +268,7 @@ def build_group(kind, path, node):
 def register():
     roots = {}
     for kind in gtasa_data.OWNERS:
-        roots[kind] = build_group(kind, (), schema.definition(gtasa_data.DEFINITIONS[kind]))
+        roots[kind] = build_group(kind, (), gtasa_data.definition(kind))
     for cls in _classes:
         bpy.utils.register_class(cls)
     for kind, cls in roots.items():

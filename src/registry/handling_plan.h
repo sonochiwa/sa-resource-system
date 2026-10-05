@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-// The handling rules of format.md 7.7, decided from the manifests alone, so
+// The handling rules of format.md 7.7, decided from the assets' data alone, so
 // the game and ResourceConverter validate reach the same result. Every
 // vehicle's IDE column names a handling.cfg line: CFileLoader::
 // LoadVehicleObject (0x5B6F30) looks it up with cHandlingDataMgr::
@@ -18,9 +18,9 @@
 // line of its basedOn vehicle.
 namespace registry {
 
-// Reads the groups of a manifest's handling object into their digests. A
-// group that is present but lacks a key or holds an unusable value rejects
-// the manifest: the handling.cfg parser has no default for a column.
+// Reads the groups of a handling object into their digests. A group that is
+// present but lacks a key or holds an unusable value rejects the asset: the
+// handling.cfg parser has no default for a column.
 bool ReadHandlingDigests(const core::JsonValue& handling, HandlingDigests& digests,
                          std::string& error);
 

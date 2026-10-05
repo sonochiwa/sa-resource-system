@@ -28,13 +28,13 @@ namespace {
 
 std::set<int32_t> g_loadedFromAsset;
 
-// The model info of an asset: a vehicle whose IDE type is the manifest's class.
+// The model info of an asset: a vehicle whose IDE type is its data's class.
 void* SupportedModelInfo(const vfs::VehicleAsset& asset, VehicleClass& vehicleClass) {
     void* modelInfo = game::ModelInfo(asset.legacyId);
     if (!modelInfo || !game::IsVehicleModel(modelInfo)) {
         return nullptr;
     }
-    if (!ClassFromManifest(asset.vehicleType, vehicleClass) ||
+    if (!ClassFromVehicleType(asset.vehicleType, vehicleClass) ||
         static_cast<int32_t>(vehicleClass) != game::VehicleType(modelInfo)) {
         core::Log("%s: vehicleType %s does not match the vehicles.ide type",
                   asset.modelName.c_str(), asset.vehicleType.c_str());
@@ -43,7 +43,7 @@ void* SupportedModelInfo(const vfs::VehicleAsset& asset, VehicleClass& vehicleCl
     return modelInfo;
 }
 
-// Manifest colours replace carcols.dat, as CVehicleModelInfo::
+// The asset data's colours replace carcols.dat, as CVehicleModelInfo::
 // LoadVehicleColours would set them from one car or car4 line: the first
 // eight combinations (it reads eight from a line), pairs with tertiary and
 // quaternary 0. The registry accepted only byte indices in pairs or

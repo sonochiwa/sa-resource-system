@@ -1,6 +1,9 @@
 #include "texture/image_uses.h"
 
 #include "core/log.h"
+#include "model/extras.h"
+#include "texture/texture_settings.h"
+#include "vfs/logical_path.h"
 
 #include <cstring>
 #include <utility>
@@ -33,6 +36,30 @@ Sampling FromSampler(const cgltf_sampler* sampler) {
     sampling.addressU = Address(sampler->wrap_s);
     sampling.addressV = Address(sampler->wrap_t);
     return sampling;
+}
+
+// The use of an image no material samples: its entry of the asset data's
+// "textures" (gtasa-extras.schema.json textureSettings); defaults without
+// one.
+ImageUse UnusedImageUse(const core::JsonValue* settings) {
+    ImageUse use;
+    if (!settings || !settings->IsObject()) {
+        return use;
+    }
+    const std::string compression = settings->StringOr("compression", "auto");
+    use.hint.explicitCompression = compression == "none" || compression == "bc1" ||
+                                   compression == "bc2" || compression == "bc3";
+    use.hint.compression = use.hint.explicitCompression ? compression : "auto";
+    use.hint.mipmaps = settings->BoolOr("mipmaps", true);
+    const uint32_t word = SettingsFilterAddressing(
+        SettingText(settings->Find("filter"), "linear"),
+        SettingText(settings->Find("wrapU"), "repeat"),
+        SettingText(settings->Find("wrapV"), "repeat"), use.hint.mipmaps);
+    use.sampling.filter = word & 0xFF;
+    use.sampling.exact = true;
+    use.sampling.addressU = word >> 8 & 0xF;
+    use.sampling.addressV = word >> 12 & 0xF;
+    return use;
 }
 
 void NoteUse(std::vector<ImageUse>& uses, size_t image, const cgltf_sampler* sampler,
@@ -85,12 +112,18 @@ Sampling HintedSampling(const cgltf_sampler* sampler, const model::TextureHint& 
     return sampling;
 }
 
-int ImageByName(const model::GltfDocument& document, const std::string& reference) {
+int ReferencedImage(const model::GltfDocument& document, const std::string& reference) {
     const cgltf_data& data = document.data();
+    const bool uri = model::IsUriReference(reference);
+    const std::string key = uri ? vfs::PathKey(vfs::DecodeUri(reference)) : std::string();
     const std::string name = model::TextureRefName(reference);
     for (cgltf_size i = 0; i < data.images_count && !name.empty(); ++i) {
-        if (!document.IsDds(&data.images[i]) &&
-            _stricmp(model::ImageTextureName(&data.images[i]).c_str(), name.c_str()) == 0) {
+        const cgltf_image& image = data.images[i];
+        if (document.IsDds(&image)) {
+            continue;
+        }
+        if (uri ? image.uri && vfs::PathKey(vfs::DecodeUri(image.uri)) == key
+                : _stricmp(model::ImageTextureName(&image).c_str(), name.c_str()) == 0) {
             return static_cast<int>(i);
         }
     }
@@ -119,10 +152,16 @@ std::vector<ImageUse> CollectUses(const model::GltfDocument& document) {
             }
         }
         for (const auto& [reference, hint] : ExtrasTextures(extras)) {
-            const int image = ImageByName(document, *reference);
+            const int image = ReferencedImage(document, *reference);
             if (image >= 0) {
                 NoteUse(uses, static_cast<size_t>(image), nullptr, *hint);
             }
+        }
+    }
+    for (cgltf_size i = 0; i < data.images_count; ++i) {
+        if (!uses[i].used && !document.IsDds(&data.images[i])) {
+            uses[i] = UnusedImageUse(
+                ImageSettings(document.RootData(), model::ImageTextureName(&data.images[i])));
         }
     }
     return uses;

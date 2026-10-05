@@ -43,7 +43,7 @@ int RunValidate(const std::vector<std::wstring>& args) {
     std::string error;
     if (!ParseArguments(args, options, verbose, error)) {
         std::fprintf(stderr, "error: %s\nUsage: ResourceConverter validate <mod folder | mod.zip "
-                             "| asset folder | model.glb | game or mods folder> [--game <dir>] "
+                             "| texture folder | model.glb | game or mods folder> [--game <dir>] "
                              "[--base <dir>] [--verbose]\n",
                      error.c_str());
         return 1;

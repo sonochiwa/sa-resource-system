@@ -4,8 +4,8 @@
 #include <string_view>
 #include <vector>
 
-// A parsed JSON value. The verifier reads glTF extras and asset manifests back
-// with it, so object members keep their file order.
+// A parsed JSON value. The verifier reads glTF extras and texture folder
+// manifests back with it, so object members keep their file order.
 class JsonValue {
 public:
     enum class Type {

@@ -5,6 +5,7 @@
 #include "converter/convert/clothes_converter.h"
 #include "converter/convert/clothes_scene.h"
 #include "converter/file_io.h"
+#include "converter/verify/asset_data.h"
 #include "converter/verify/clothes_compare.h"
 #include "converter/verify/clothes_glb.h"
 
@@ -23,15 +24,16 @@ constexpr uint32_t kClothesTextureFilter = 0x1101;
 constexpr uint32_t kFormatA8R8G8B8 = 21;
 constexpr uint32_t kFormatX8R8G8B8 = 22;
 
-void CompareManifest(const convert::ClothesUse& use, const std::filesystem::path& path,
-                     Report& report) {
-    std::vector<uint8_t> bytes;
-    std::string error;
-    if (!ReadFileBytes(path, bytes, error) ||
-        std::string(bytes.begin(), bytes.end()) != convert::BuildClothesManifest(use)) {
-        report.differences.push_back("asset.json does not match shopping.dat and clothes.dat");
+void CompareData(const convert::ClothesUse& use, const std::filesystem::path& glbPath,
+                 Report& report) {
+    JsonValue data;
+    std::string difference;
+    if (!ReadAssetData(glbPath, data, difference) ||
+        !SameAssetData(data, convert::BuildClothesData(use), difference)) {
+        report.differences.push_back("asset data: " + difference +
+                                     " (shopping.dat and clothes.dat uses)");
     } else {
-        report.summary.push_back("asset.json: clothing, shopping.dat and clothes.dat uses");
+        report.summary.push_back("asset data: shopping.dat and clothes.dat uses");
     }
 }
 
@@ -84,9 +86,8 @@ bool VerifyClothesItem(convert::ClothesArchive& archive, LibrwSession& session,
                        const std::string& item, const convert::ClothesUse& use,
                        const std::filesystem::path& outDir,
                        const std::filesystem::path& glbOverride) {
-    const std::filesystem::path directory = convert::ClothesItemDirectory(outDir, item);
     const std::filesystem::path glbPath =
-        glbOverride.empty() ? directory / std::filesystem::u8path(item + ".glb") : glbOverride;
+        glbOverride.empty() ? convert::ClothesItemGlbPath(outDir, item) : glbOverride;
     std::printf("verify %s/%s: %s\n", convert::kClothesModelsDir, item.c_str(),
                 PathToUtf8(glbPath).c_str());
     std::vector<uint8_t> dff;
@@ -104,7 +105,7 @@ bool VerifyClothesItem(convert::ClothesArchive& archive, LibrwSession& session,
     if (problems.empty()) {
         CompareClothes(vanilla, glb, report);
     }
-    CompareManifest(use, directory / "asset.json", report);
+    CompareData(use, glbPath, report);
     return Print(report, problems);
 }
 

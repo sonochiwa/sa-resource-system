@@ -62,9 +62,9 @@ struct Table {
 
 // vehicles.ide type column (car, mtruck, ...), compared case-insensitively.
 bool ClassFromIdeType(const std::string& ideType, VehicleClass& vehicleClass);
-// asset.json vehicleType, and the vehicleType of a class.
-bool ClassFromManifest(const std::string& vehicleType, VehicleClass& vehicleClass);
-const char* ManifestName(VehicleClass vehicleClass);
+// The data's vehicleType, and the vehicleType of a class.
+bool ClassFromVehicleType(const std::string& vehicleType, VehicleClass& vehicleClass);
+const char* VehicleTypeName(VehicleClass vehicleClass);
 
 Table<PivotEntry> Pivots(VehicleClass vehicleClass);
 Table<DummyEntry> Dummies(VehicleClass vehicleClass);

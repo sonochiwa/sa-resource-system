@@ -29,25 +29,13 @@ std::string CopyName(const registry::Asset& asset, const std::string& layerName,
     return asset.key + "@" + layerName + "." + suffix;
 }
 
-// Every file of the layer's copy of the asset directory, or the glb alone
-// when the index has no such copy.
+// The layer's copy of the asset is its glb; the images it names by uri lie
+// under textures (format.md 13.1).
 uint64_t CopyStamp(const registry::Content& content, const registry::Asset& asset,
                    uint32_t layer, uint64_t glbSize, uint64_t glbWriteTime, const char* suffix,
                    bool withTextures) {
     Stamp stamp(suffix);
-    stamp.Add(asset.key).Add(layer);
-    const vfs::AssetEntry* entry = content.files.AssetContaining(asset.path + "/asset.json");
-    const vfs::AssetSource* copy = nullptr;
-    for (size_t i = 0; entry && i < entry->sources.size() && !copy; ++i) {
-        copy = entry->sources[i].layer == layer ? &entry->sources[i] : nullptr;
-    }
-    if (copy) {
-        for (const vfs::FileEntry& file : copy->files) {
-            stamp.Add(file.path).Add(file.size).Add(file.writeTime);
-        }
-    } else {
-        stamp.Add(glbSize).Add(glbWriteTime);
-    }
+    stamp.Add(asset.key).Add(layer).Add(glbSize).Add(glbWriteTime);
     if (withTextures) {
         stamp.Add(TexturesStamp(content));
     }

@@ -13,9 +13,9 @@ namespace object {
 
 // The TXD file for a texture dictionary slot the virtual image streams
 // because its models all come from object or weapon assets
-// (vfs/model_binding.h): every image of their glbs (embedded or by uri), the
-// files their material extras reference and the loose PNGs of their asset
-// folders (weapon HUD icons), each once by name, through the texture cache
+// (vfs/model_binding.h): every image of their glbs (embedded or by uri, and
+// those no material samples such as weapon HUD icons) and the files their
+// material extras reference, each once by name, through the texture cache
 // as the texture hints ask. Empty for any other slot, and when no glb of
 // the slot loads. The streaming hooks store the file, stamped with every
 // member asset (vfs/model_binding.cpp).

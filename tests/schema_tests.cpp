@@ -137,7 +137,7 @@ void TestText() {
 }
 
 const char kVehicle[] = R"({
-  "type": "vehicle", "vehicleType": "automobile", "gameName": "TESTCAR",
+  "vehicleType": "automobile", "gameName": "TESTCAR",
   "vehicleClass": "executive", "frequency": 1, "basedOn": "vehicles/infernus",
   "colors": [[1, 1]],
   "handling": {"legacyName":"INFERNUS","mass":1400,"turnMass":2725.3,"dragMultiplier":1.5,
@@ -152,61 +152,117 @@ const char kVehicle[] = R"({
 })";
 
 void TestHandlingGroups(const validate::Schemas& schemas) {
-    const char* partial = R"({"type":"vehicle","vehicleType":"automobile",
+    const char* partial = R"({"vehicleType":"automobile",
         "gameName":"TESTCAR","vehicleClass":"executive","frequency":1,%s
         "handling":{%s"mass":1500,"transmission":{"maxVelocity":250}}})";
     char text[512];
+    const auto vehicle = [&schemas, &text] {
+        return Issues(schemas.extras, "#/$defs/vehicle", text);
+    };
     // Whether a group is complete is the registry's check (format.md 7.7);
     // the schema checks each key.
     std::snprintf(text, sizeof(text), partial, "", "\"legacyName\":\"INFERNUS\",");
-    Check(Issues(schemas.asset, "#", text).empty(),
-          "a partial car group over a legacyName line passes the schema" +
-              Dump(Issues(schemas.asset, "#", text)));
+    Check(vehicle().empty(),
+          "a partial car group over a legacyName line passes the schema" + Dump(vehicle()));
     std::snprintf(text, sizeof(text), partial, "\"basedOn\":\"vehicles/infernus\",", "");
-    Check(Issues(schemas.asset, "#", text).empty(),
-          "a partial car group over basedOn passes the schema");
+    Check(vehicle().empty(), "a partial car group over basedOn passes the schema");
     std::snprintf(text, sizeof(text), partial, "", "");
-    const auto lineless = Issues(schemas.asset, "#", text);
+    const auto lineless = vehicle();
     Check(Has(lineless, "", "matches none of the allowed forms"),
           "a vehicle without legacyName or basedOn names no handling line" + Dump(lineless));
     std::snprintf(text, sizeof(text), partial, "", "\"legacyName\":\"ABCDEFGHIJKLMN\",");
-    Check(Has(Issues(schemas.asset, "#", text), "handling.legacyName", "at most 13"),
+    Check(Has(vehicle(), "handling.legacyName", "at most 13"),
           "legacyName holds 13 characters");
     std::snprintf(text, sizeof(text), partial, "\"basedOn\":\"mod.v2/infernus\",", "");
-    Check(Issues(schemas.asset, "#", text).empty(), "a path segment may contain a dot");
+    Check(vehicle().empty(), "a path segment may contain a dot");
     std::snprintf(text, sizeof(text), partial, "\"basedOn\":\"vehicles/../infernus\",", "");
-    Check(!Issues(schemas.asset, "#", text).empty(), "a .. segment is rejected");
+    Check(!vehicle().empty(), "a .. segment is rejected");
+}
+
+// The root data of an asset type (format.md 4): the asset keys and the
+// node keys of a root.
+void TestRootData(const validate::Schemas& schemas) {
+    Check(Issues(schemas.extras, "#/$defs/vehicle", kVehicle).empty(),
+          "a complete vehicle passes" + Dump(Issues(schemas.extras, "#/$defs/vehicle", kVehicle)));
+    const auto wrong = Issues(schemas.extras, "#/$defs/object",
+                              R"({"drawDistance":100,"flags":["damagable"],"colour":1})");
+    Check(Has(wrong, "flags[0]", "did you mean \"damageable\"") && Has(wrong, "colour", "unknown"),
+          "object data issues" + Dump(wrong));
+    Check(Issues(schemas.extras, "#/$defs/object",
+                 R"({"role":"root","drawDistance":50,"collisionBounds":{"min":[0,0,0],)"
+                 R"("max":[1,1,1],"center":[0,0,0],"radius":1}})")
+              .empty(),
+          "the root's node keys sit beside the asset data");
+    Check(Issues(schemas.extras, "#/$defs/object",
+                 R"({"drawDistance":50,"textures":{"icon":{"compression":"none"}}})")
+              .empty(),
+          "settings of an image no material samples on an object");
+    // The type comes from the folder, the model is the glb, and lod is the
+    // node key (vlo) that the root's subtree inherits.
+    for (const char* gone : {"type", "formatVersion", "model", "modelName", "lod"}) {
+        const std::string text = std::string(R"({"drawDistance":50,")") + gone + R"(":"x"})";
+        Check(Has(Issues(schemas.extras, "#/$defs/object", text), gone, ""),
+              std::string(gone) + " is no key of the root data");
+    }
+    Check(Issues(schemas.extras, "#/$defs/object",
+                 R"({"drawDistance":50,"lodModel":"objects/x/y"})")
+              .empty(),
+          "the LOD model of an object is lodModel");
+    Check(Has(Issues(schemas.extras, "#/$defs/node", R"({"drawDistance":50})"), "drawDistance",
+              "unknown"),
+          "asset keys belong on the root only");
+    Check(Issues(schemas.extras, "#/$defs/object",
+                 R"x({"drawDistance":50,"basedOn":"objects/my area/CJ_FIREBIN_(L0)"})x")
+              .empty(),
+          "paths hold spaces, + and parentheses");
+    Check(Has(Issues(schemas.extras, "#/$defs/object",
+                     R"({"drawDistance":50,"basedOn":"objects/a,b"})"),
+              "basedOn", "pattern") &&
+              Has(Issues(schemas.extras, "#/$defs/object",
+                         R"({"drawDistance":50,"basedOn":"objects/a. /b"})"),
+                  "basedOn", "pattern"),
+          "a comma or a segment ending in a space or a dot is no path");
+    Check(Issues(schemas.extras, "#/$defs/animatedObject",
+                 R"({"drawDistance":2.5,"animationBlock":null,"flags":["drawLast"],)"
+                 R"("legacyFlags":32})")
+              .empty(),
+          "a draw distance below 4 and legacyFlags on an animated object");
+    Check(Issues(schemas.extras, "#/$defs/animationLibrary",
+                 R"({"role":"root","floatKeys":true,"cutscene":true})")
+                  .empty() &&
+              !Issues(schemas.extras, "#/$defs/node", R"({"floatKeys":true})").empty() &&
+              !Issues(schemas.extras, "#/$defs/vehicle", R"({"floatKeys":true})").empty(),
+          "floatKeys on the root of an animation library only");
+    Check(Has(Issues(schemas.extras, "#/$defs/ped", R"({"loadedByName":true,"legacyId":5})"), "",
+              "must not have"),
+          "a ped loaded by name has no ID");
+}
+
+void TestUpgradeData(const validate::Schemas& schemas) {
+    const auto part = Issues(schemas.extras, "#/$defs/upgrade",
+                             R"({"legacyId":1025,"textureDictionary":"vehicle",)"
+                             R"("drawDistance":100,"slot":"wheel",)"
+                             R"("wheelSets":[{"set":0,"position":9},{"set":1}],)"
+                             R"("shop":{"price":1000,"garages":["transfender"],)"
+                             R"("nameTag":"GENWH6"}})");
+    Check(part.empty(), "an upgrade part passes" + Dump(part));
+    const auto spoiler = Issues(schemas.extras, "#/$defs/upgrade",
+                                R"({"drawDistance":100,"slot":"spoiler",)"
+                                R"("vehicles":["vehicles/elegy"],"wheelSets":[{"set":0}],)"
+                                R"("shop":{"price":10,"garages":["garage"],"name":"Wing"}})");
+    Check(Has(spoiler, "", "must not have \"wheelSets\"") &&
+              Has(spoiler, "shop.garages[0]", "not an allowed value"),
+          "wheel sets only on wheels, garages by name" + Dump(spoiler));
+    Check(Has(Issues(schemas.extras, "#/$defs/upgrade", R"({"drawDistance":100})"), "",
+              "missing required key \"slot\""),
+          "an upgrade part needs a slot");
 }
 
 void TestEmbeddedSchemas() {
     validate::Schemas schemas;
     std::string error;
-    Check(validate::LoadSchemas(schemas, error), "embedded schemas load: " + error);
-    Check(Issues(schemas.asset, "#", kVehicle).empty(),
-          "a complete vehicle manifest passes" + Dump(Issues(schemas.asset, "#", kVehicle)));
-    const auto wrong = Issues(schemas.asset, "#", R"({"type":"object",
-        "drawDistance":100,"flags":["damagable"],"colour":1})");
-    Check(Has(wrong, "flags[0]", "did you mean \"damageable\"") && Has(wrong, "colour", "unknown"),
-          "object manifest issues" + Dump(wrong));
-    Check(Issues(schemas.asset, "#", R"j({"type":"object","drawDistance":50,
-        "textures":{"icon":{"compression":"none"}}})j").empty(),
-          "loose texture settings on an object");
-    Check(Has(Issues(schemas.asset, "#", R"j({"type":"object",
-        "drawDistance":50,"modelName":"CJ_BIN_(L0)"})j"), "modelName", "unknown"),
-          "modelName is gone: the folder name is the model name");
-    Check(Issues(schemas.asset, "#", R"j({"type":"object","drawDistance":50,
-        "basedOn":"objects/my area/CJ_FIREBIN_(L0)","model":"kb_planter+bush.glb"})j")
-              .empty(),
-          "paths and glb names hold spaces, + and parentheses");
-    Check(Has(Issues(schemas.asset, "#", R"({"type":"object",
-        "drawDistance":50,"basedOn":"objects/a,b"})"), "basedOn", "pattern") &&
-              Has(Issues(schemas.asset, "#", R"({"type":"object",
-        "drawDistance":50,"basedOn":"objects/a. /b"})"), "basedOn", "pattern"),
-          "a comma or a segment ending in a space or a dot is no path");
-    Check(Issues(schemas.asset, "#", R"({"type":"animatedObject",
-        "drawDistance":2.5,"animationBlock":null,"flags":["drawLast"],"legacyFlags":32})")
-              .empty(),
-          "a draw distance below 4 and legacyFlags on an animated object");
+    Check(validate::LoadSchemas(schemas, error), "embedded schema loads: " + error);
+    TestRootData(schemas);
     const auto dummy = Issues(schemas.extras, "#/$defs/node", R"({"role":"dummy"})");
     Check(Has(dummy, "", "missing required key \"dummy\""), "dummy role needs dummy" +
                                                                 Dump(dummy));
@@ -231,20 +287,7 @@ void TestEmbeddedSchemas() {
               "collision", "missing required key \"radius\""),
           "a sphere needs a radius");
     TestHandlingGroups(schemas);
-    const auto part = Issues(schemas.asset, "#", R"({"type":"upgrade",
-        "legacyId":1025,"textureDictionary":"vehicle","drawDistance":100,"slot":"wheel",
-        "wheelSets":[{"set":0,"position":9},{"set":1}],
-        "shop":{"price":1000,"garages":["transfender"],"nameTag":"GENWH6"}})");
-    Check(part.empty(), "an upgrade part manifest passes" + Dump(part));
-    const auto spoiler = Issues(schemas.asset, "#", R"({"type":"upgrade",
-        "drawDistance":100,"slot":"spoiler","vehicles":["vehicles/elegy"],
-        "wheelSets":[{"set":0}],"shop":{"price":10,"garages":["garage"],"name":"Wing"}})");
-    Check(Has(spoiler, "", "must not have \"wheelSets\"") &&
-              Has(spoiler, "shop.garages[0]", "not an allowed value"),
-          "wheel sets only on wheels, garages by name" + Dump(spoiler));
-    Check(Has(Issues(schemas.asset, "#", R"({"type":"upgrade",
-        "drawDistance":100})"), "", "missing required key \"slot\""),
-          "an upgrade part needs a slot");
+    TestUpgradeData(schemas);
     Check(Issues(schemas.extras, "#/$defs/animation", R"({"compressed":false})").empty() &&
               Issues(schemas.extras, "#/$defs/animationSampler", R"({"start":0.5,
                   "storedTimes":[[1,0.5]],"storedValues":[[2,0,"0x7FC00000",0,1]]})")
@@ -254,11 +297,6 @@ void TestEmbeddedSchemas() {
                   R"({"storedValues":[[2,"nan",0,0,1]]})")
                .empty(),
           "a stored float is a number or 0x and eight hex digits");
-    Check(Issues(schemas.extras, "#/$defs/node",
-                 R"({"role":"root","floatKeys":true})")
-                  .empty() &&
-              !Issues(schemas.extras, "#/$defs/node", R"({"floatKeys":true})").empty(),
-          "floatKeys on the root only");
     Check(Issues(schemas.extras, "#/$defs/material",
                  R"({"textureHints":{"normal":{"compression":"bc3"},"emissive":{}}})")
               .empty(),
@@ -276,9 +314,9 @@ void TestEmbeddedSchemas() {
                      R"("envMap":{"mode":"wave"}})"),
               "", "must not have"),
           "the dual texture combines with no other MatFX effect");
-    Check(Issues(schemas.asset, "#", R"({"type":"textureSet",)"
-                                     R"("legacyTxd":"models/hud.txd","defaults":{"filter":2,)"
-                                     R"("wrapU":"border","wrapV":"none"}})")
+    Check(Issues(schemas.extras, "#/$defs/textureSet",
+                 R"({"type":"textureSet","legacyTxd":"models/hud.txd","defaults":{"filter":2,)"
+                 R"("wrapU":"border","wrapV":"none"}})")
               .empty(),
           "texture settings take RW numbers, none and border");
 }

@@ -12,14 +12,13 @@ namespace convert {
 
 struct ClothesConversion {
     std::filesystem::path glb;
-    std::filesystem::path manifest;
     // The texture folder.
     std::filesystem::path png;
     std::vector<std::string> notes;
 };
 
-// Converts one player.img DFF into <outDir>/content/clothes/models/<item>/:
-// the glb with its three body-shape meshes and a clothing asset.json.
+// Converts one player.img DFF into <outDir>/content/clothes/models/<item>.glb:
+// its three body-shape meshes and the clothing's data.
 bool ConvertClothesItem(ClothesArchive& archive, LibrwSession& session, const std::string& item,
                         const ClothesUse& use, const std::filesystem::path& outDir,
                         ClothesConversion& result, std::string& error);
@@ -32,12 +31,12 @@ bool ConvertClothesTexture(ClothesArchive& archive, LibrwSession& session,
                            const std::string& name, const std::filesystem::path& outDir,
                            ClothesConversion& result, std::string& error);
 
-// The manifest of an item: type clothing and, for reference, what shopping.dat
-// and clothes.dat say about it.
-std::string BuildClothesManifest(const ClothesUse& use);
+// The asset data of an item: for reference, what shopping.dat and
+// clothes.dat say about it.
+std::string BuildClothesData(const ClothesUse& use);
 
-std::filesystem::path ClothesItemDirectory(const std::filesystem::path& outDir,
-                                           const std::string& item);
+std::filesystem::path ClothesItemGlbPath(const std::filesystem::path& outDir,
+                                         const std::string& item);
 std::filesystem::path ClothesTextureDirectory(const std::filesystem::path& outDir,
                                               const std::string& name);
 

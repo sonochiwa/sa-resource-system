@@ -2,11 +2,9 @@
 
 #include "game/texture_types.h"
 
-#include <algorithm>
 #include <cctype>
 #include <cstdlib>
-#include <cwctype>
-#include <iterator>
+#include <cstring>
 
 namespace texture {
 namespace {
@@ -35,20 +33,6 @@ uint32_t Mode(const std::string& text, const char* const (&names)[Count], uint32
     return fallback;
 }
 
-// Whether the file is "<name>.png", the name compared without regard to case.
-bool IsPngOf(const std::wstring& file, const std::string& name) {
-    if (file.size() != name.size() + 4) {
-        return false;
-    }
-    for (size_t i = 0; i < name.size(); ++i) {
-        const auto letter = static_cast<wint_t>(std::tolower(static_cast<unsigned char>(name[i])));
-        if (std::towlower(file[i]) != letter) {
-            return false;
-        }
-    }
-    return true;
-}
-
 }  // namespace
 
 std::string SettingText(const core::JsonValue* value, const std::string& fallback) {
@@ -71,23 +55,17 @@ uint32_t SettingsFilterAddressing(const std::string& filter, const std::string& 
     return (mode & 0xFF) | (u & 0xF) << 8 | (v & 0xF) << 12;
 }
 
-std::vector<std::wstring> LoosePngOrder(std::vector<std::wstring> files,
-                                        const std::vector<std::string>& listed) {
-    std::sort(files.begin(), files.end(), [](const std::wstring& a, const std::wstring& b) {
-        return _wcsicmp(a.c_str(), b.c_str()) < 0;
-    });
-    std::vector<std::wstring> ordered;
-    for (const std::string& name : listed) {
-        const auto found = std::find_if(files.begin(), files.end(), [&](const std::wstring& f) {
-            return IsPngOf(f, name);
-        });
-        if (found != files.end()) {
-            ordered.push_back(*found);
-            files.erase(found);
+const core::JsonValue* ImageSettings(const core::JsonValue& data, const std::string& name) {
+    const core::JsonValue* textures = data.Find("textures");
+    if (!textures) {
+        return nullptr;
+    }
+    for (const auto& [key, value] : textures->Members()) {
+        if (_stricmp(key.c_str(), name.c_str()) == 0) {
+            return &value;
         }
     }
-    ordered.insert(ordered.end(), files.begin(), files.end());
-    return ordered;
+    return nullptr;
 }
 
 }  // namespace texture

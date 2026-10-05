@@ -1,6 +1,7 @@
 #include "converter/verify/vehicle_verifier.h"
 
 #include "converter/ascii_text.h"
+#include "converter/convert/asset_glb.h"
 #include "converter/convert/colour_space.h"
 #include "converter/convert/dff_model.h"
 #include "converter/convert/frame_plan.h"
@@ -10,6 +11,7 @@
 #include "converter/file_io.h"
 #include "converter/gltf/glb_reader.h"
 #include "converter/json_reader.h"
+#include "converter/verify/asset_data.h"
 #include "converter/verify/dff_state.h"
 #include "converter/verify/engine_compare.h"
 #include "converter/verify/glb_state.h"
@@ -25,21 +27,17 @@ namespace {
 // CVehicleModelInfo::m_anRemapTxds holds four paintjobs (AddRemap, 0x4C86D0).
 constexpr size_t kMaxPaintjobs = 4;
 
-// The class the loader reads: asset.json vehicleType.
-bool ReadManifestClass(const std::filesystem::path& manifest, vehicle::VehicleClass& vehicleClass,
-                       std::string& type, std::string& error) {
-    std::vector<uint8_t> bytes;
-    if (!ReadFileBytes(manifest, bytes, error)) {
+// The class the loader reads: the vehicleType of the root node's data.
+bool ReadDataClass(const std::filesystem::path& glb, vehicle::VehicleClass& vehicleClass,
+                   std::string& type, std::string& error) {
+    JsonValue data;
+    if (!ReadAssetData(glb, data, error)) {
+        error = PathToUtf8(glb) + ": " + error;
         return false;
     }
-    JsonValue json;
-    if (!ParseJson(std::string(bytes.begin(), bytes.end()), json, error)) {
-        error = PathToUtf8(manifest) + ": " + error;
-        return false;
-    }
-    type = json.StringOr("vehicleType", "");
-    if (!vehicle::ClassFromManifest(type, vehicleClass)) {
-        error = PathToUtf8(manifest) + ": unknown vehicleType '" + type + "'";
+    type = data.StringOr("vehicleType", "");
+    if (!vehicle::ClassFromVehicleType(type, vehicleClass)) {
+        error = PathToUtf8(glb) + ": unknown vehicleType '" + type + "'";
         return false;
     }
     return true;
@@ -107,11 +105,10 @@ void Print(const CompareReport& report, const std::vector<std::string>& problems
 bool VerifyVehicle(convert::GameFiles& files, LibrwSession& session,
                    const convert::TextureDictionary& shared, const std::string& model,
                    const std::filesystem::path& outDir, const std::filesystem::path& glbOverride) {
-    const std::filesystem::path directory =
-        outDir / std::filesystem::u8path(convert::kBaseContentDir) /
-        std::filesystem::u8path(convert::kVehiclesDir) / std::filesystem::u8path(model);
     const std::filesystem::path glbPath =
-        glbOverride.empty() ? directory / std::filesystem::u8path(model + ".glb") : glbOverride;
+        glbOverride.empty()
+            ? convert::AssetGlbPath(outDir, std::string(convert::kVehiclesDir) + "/" + model)
+            : glbOverride;
     std::printf("verify vehicles/%s: %s\n", model.c_str(), PathToUtf8(glbPath).c_str());
     convert::VehicleDefinition definition;
     vehicle::VehicleClass vehicleClass = vehicle::VehicleClass::kAutomobile;
@@ -125,7 +122,7 @@ bool VerifyVehicle(convert::GameFiles& files, LibrwSession& session,
     std::string error;
     const bool loaded =
         convert::LoadVehicleDefinition(files, model, definition, error) &&
-        ReadManifestClass(directory / "asset.json", vehicleClass, vehicleType, error) &&
+        ReadDataClass(glbPath, vehicleClass, vehicleType, error) &&
         BuildReference(files, session, shared, definition, vehicleClass, source, reference,
                        report.explained, error) &&
         glb.Load(glbPath, error) &&

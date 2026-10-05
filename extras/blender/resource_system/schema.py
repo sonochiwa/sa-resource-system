@@ -46,6 +46,73 @@ def properties(node):
     return resolve(node).get("properties", {})
 
 
+# The category folders of asset glbs, longer ones first (format.md 3), and
+# the type each gives; below objects/ the data gives it.
+CATEGORIES = (
+    ("vehicles/upgrades", "upgrade"),
+    ("cutscene/models", "clump"),
+    ("clothes/models", "clothing"),
+    ("vehicles", "vehicle"),
+    ("weapons", "weapon"),
+    ("objects", None),
+    ("anims", "animationLibrary"),
+    ("peds", "ped"),
+)
+ASSET_TYPES = ("vehicle", "upgrade", "ped", "clothing", "animationLibrary", "weapon", "object",
+               "timedObject", "animatedObject", "clump")
+OBJECT_TYPES = ("object", "timedObject", "animatedObject", "clump")
+
+
+def category_of_path(path):
+    """The category folder a glb file lies in: the nearest folder above it
+    that is one, or None."""
+    folders = path.replace("\\", "/").lower().split("/")[:-1]
+    for end in range(len(folders), 0, -1):
+        for category, _ in CATEGORIES:
+            segments = category.split("/")
+            if folders[max(0, end - len(segments)):end] == segments:
+                return category
+    return None
+
+
+def asset_type(category, data):
+    """The type the game gives an asset glb (format.md 3): its category's,
+    and below objects/ the one the keys of its data name; None outside the
+    category folders."""
+    for folder, type_name in CATEGORIES:
+        if folder == category and type_name:
+            return type_name
+    if category != "objects":
+        return None
+    if "timeOn" in data or "timeOff" in data:
+        return "timedObject"
+    if "animationBlock" in data:
+        return "animatedObject"
+    return "object" if "drawDistance" in data else "clump"
+
+
+def node_keys():
+    return set(properties(definition("nodeKeys")))
+
+
+def asset_definition(type_name):
+    """The asset keys of a type's root data (format.md 4): the properties of
+    its definition and of the definitions it includes, without the node
+    keys, which the Node panel edits; with its if/then rules."""
+    node = definition(type_name)
+    merged = {}
+    rules = []
+    for part in node.get("allOf", []):
+        if "$ref" in part and not part["$ref"].endswith("/nodeKeys"):
+            merged.update(properties(part))
+        elif "if" in part:
+            rules.append(part)
+    merged.update(node.get("properties", {}))
+    return {"type": "object", "description": node.get("description", ""),
+            "properties": merged, "required": list(node.get("required", [])),
+            "allOf": rules}
+
+
 def enum_values(node):
     """The allowed values of an enum or const property, or None. A property
     that also takes a stored integer without a name (anyOf) offers its names;
@@ -62,9 +129,13 @@ def enum_values(node):
     return None
 
 
+MAX_FLAGS = 31
+
+
 def kind(node):
     """What editor a property gets: enum, flags, bool, int, float, string,
-    vector, intvector, lines, object or unsupported."""
+    vector, intvector, lines, intlists, object or unsupported (a map keyed
+    by name, a list of objects)."""
     node = resolve(node)
     if enum_values(node) is not None:
         return "enum"
@@ -80,18 +151,26 @@ def kind(node):
     if types == "string":
         return "string"
     if types == "object":
+        if not node.get("properties") and isinstance(node.get("additionalProperties"), dict):
+            return "unsupported"
         return "object"
     if types == "array":
         items = resolve(node.get("items", {}))
+        names = enum_values(items)
         fixed = node.get("minItems") is not None and node.get("minItems") == node.get("maxItems")
-        if enum_values(items) is not None and node.get("uniqueItems"):
+        # A flag set holds 31 names: Blender's enum values are signed 32-bit
+        # integers, one bit per name. Longer lists (modelFlags) are lines.
+        if names is not None and node.get("uniqueItems") and len(names) <= MAX_FLAGS:
             return "flags"
         if fixed and items.get("type") == "number":
             return "vector"
         if fixed and items.get("type") == "integer":
             return "intvector"
-        if items.get("type") == "string":
+        if items.get("type") == "string" or (names and all(isinstance(n, str) for n in names)):
             return "lines"
+        if (items.get("type") == "array" and
+                resolve(items.get("items", {})).get("type") == "integer"):
+            return "intlists"
     return "unsupported"
 
 
@@ -189,6 +268,8 @@ def default_value(node):
     if k in ("vector", "intvector"):
         size = node["minItems"]
         return [0] * size if k == "intvector" else [0.0] * size
+    if k == "intlists":
+        return []
     if k in ("flags", "lines"):
         return [""] if k == "lines" and node.get("minItems") else []
     if k == "object":

@@ -4,12 +4,12 @@
 
 #include <cstdint>
 
-// Handling from asset.json (format.md 7.7): the registry decided from the
-// manifests which vehicles keep their line, which write over it and which
-// get records of their own (registry/handling_plan.h). Each group of
-// asset.json handling (the car line, bike, flying, boat) is built as
+// Handling from the vehicle glbs (format.md 7.7): the registry decided from
+// their data which vehicles keep their line, which write over it and which
+// get records of their own (registry/handling_plan.h). Each group of a
+// vehicle's handling (the car line, bike, flying, boat) is built as
 // handling.cfg's parser and cHandlingDataMgr would build it for the line the
-// vehicle's IDE column names; a group the manifest leaves out is the line's.
+// vehicle's IDE column names; a group the vehicle leaves out is the line's.
 // Own records live under the added handling IDs (limits/handling_table.h).
 namespace limits {
 

@@ -28,9 +28,8 @@ struct GlbSubject {
     // Logical path of the glb file; empty when the layout does not give one.
     std::string logicalPath;
     std::string fileName;
-    // asset.json of the asset, or nullptr.
-    const core::JsonValue* manifest = nullptr;
-    // asset.json type; empty when unknown.
+    // The asset type its category folder and data give (format.md 3); empty
+    // for a glb outside the category folders.
     std::string type;
     std::string modelName;
 };
@@ -59,6 +58,8 @@ public:
 
     // The node with role root; nullptr when there is none or more than one.
     const cgltf_node* Root() const { return root_; }
+    // The root node's extras.gtasa, which holds the asset's data, or nullptr.
+    const core::JsonValue* AssetData() const { return root_ ? NodeGtasa(root_) : nullptr; }
     // True for the root's subtree plus skinned meshes and their joints.
     bool InModel(const cgltf_node* node) const;
     // The node's transform relative to the root, GTA axes.

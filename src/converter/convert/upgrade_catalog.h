@@ -13,7 +13,7 @@
 namespace convert {
 
 struct UpgradeInfo {
-    // An asset.schema.json upgradeSlot; empty when the name has no known prefix.
+    // An gtasa-extras.schema.json upgradeSlot; empty when the name has no known prefix.
     std::string slot;
     // The model the carmods.dat link section pairs the part with, lower case.
     std::string linked;
@@ -22,7 +22,7 @@ struct UpgradeInfo {
     bool priced = false;
     int price = 0;
     std::string nameTag;
-    // asset.schema.json upgradeGarage names of the shops that list it.
+    // gtasa-extras.schema.json upgradeGarage names of the shops that list it.
     std::vector<std::string> garages;
 };
 

@@ -18,7 +18,7 @@ struct NamedBit {
 // A number as the IDE parsers read it back without loss (%.9g keeps a float).
 std::string FormatNumber(double value);
 
-// ORs the bits of every name in a manifest array; an unknown name fails.
+// ORs the bits of every name in an array of the data; an unknown name fails.
 bool NamesToBits(const core::JsonValue* names, const NamedBit* table, size_t count,
                  uint32_t& bits, std::string& error);
 
@@ -26,12 +26,12 @@ bool NamesToBits(const core::JsonValue* names, const NamedBit* table, size_t cou
 int IndexOfName(std::string_view name, const char* const* names, size_t count);
 
 // An animationBlock value as the IDE writes it: the name or "null".
-std::string AnimationBlockColumn(const core::JsonValue& manifest, const char* key);
+std::string AnimationBlockColumn(const core::JsonValue& data, const char* key);
 
 // A required number member; fails naming the key when it is missing.
-bool RequireNumber(const core::JsonValue& manifest, const char* key, double& value,
+bool RequireNumber(const core::JsonValue& data, const char* key, double& value,
                    std::string& error);
-bool RequireString(const core::JsonValue& manifest, const char* key, std::string& value,
+bool RequireString(const core::JsonValue& data, const char* key, std::string& value,
                    std::string& error);
 
 }  // namespace registry

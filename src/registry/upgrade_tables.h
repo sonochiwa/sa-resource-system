@@ -29,7 +29,7 @@ enum class Garage : uint8_t { kTransfender, kLocoLowCo, kWheelArchAngels, kCount
 const char* GarageName(Garage garage);
 const char* GarageShop(Garage garage);
 
-// A slot of asset.schema.json upgradeSlot: the engine's CarMod (an upgrade
+// A slot of gtasa-extras.schema.json upgradeSlot: the engine's CarMod (an upgrade
 // mount, or the component ID a replacement part stands for) and whether the
 // part replaces a vehicle part. False for an unknown name.
 bool UpgradeSlotMod(std::string_view slot, uint8_t& carMod, bool& replacesPart);

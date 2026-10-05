@@ -43,6 +43,26 @@ bool ParseType(std::string_view name, AssetType& type) {
     return false;
 }
 
+AssetType TypeOf(vfs::AssetCategory category, const core::JsonValue& data) {
+    switch (category) {
+    case vfs::AssetCategory::kVehicles: return AssetType::kVehicle;
+    case vfs::AssetCategory::kUpgrades: return AssetType::kUpgrade;
+    case vfs::AssetCategory::kPeds: return AssetType::kPed;
+    case vfs::AssetCategory::kClothes: return AssetType::kClothing;
+    case vfs::AssetCategory::kAnimations: return AssetType::kAnimationLibrary;
+    case vfs::AssetCategory::kWeapons: return AssetType::kWeapon;
+    case vfs::AssetCategory::kCutsceneModels: return AssetType::kClump;
+    default: break;
+    }
+    if (data.Find("timeOn") || data.Find("timeOff")) {
+        return AssetType::kTimedObject;
+    }
+    if (data.Find("animationBlock")) {
+        return AssetType::kAnimatedObject;
+    }
+    return data.Find("drawDistance") ? AssetType::kObject : AssetType::kClump;
+}
+
 const char* IdeSection(AssetType type) {
     const size_t index = static_cast<size_t>(type);
     return index < static_cast<size_t>(AssetType::kCount) ? kTypes[index].ideSection : nullptr;

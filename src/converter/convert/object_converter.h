@@ -37,7 +37,7 @@ struct ObjectContext {
     // IDE lines of those kinds whose DFF is in neither archive.
     std::vector<const ModelDefinition*> withoutDff;
     // The skinned clumps among the models, written as clumps loaded by name
-    // are (format.md 9.3) with their object manifest.
+    // are (format.md 9.3) with their object data.
     std::vector<const ModelDefinition*> skinned;
     // Lower-case texture references of each model's DFF.
     std::map<int32_t, std::vector<std::string>> references;
@@ -51,11 +51,11 @@ struct ObjectConversion {
     std::vector<std::string> notes;
     size_t embeddedTextures = 0;
     size_t sharedTextures = 0;
-    size_t looseTextures = 0;
+    size_t unusedTextures = 0;
 };
 
-// Converts one model into <outDir>/content/<asset path>/{asset.json,
-// <model>.glb} plus, for weapons, the HUD icon and crosshair PNGs.
+// Converts one model into <outDir>/content/<asset path>.glb, a weapon's HUD
+// icon and crosshair included.
 bool ConvertObject(ObjectContext& context, const ModelDefinition& definition,
                    ObjectConversion& result, std::string& error);
 
@@ -80,9 +80,5 @@ bool WriteSharedTextures(ObjectContext& context, const std::string& txd, size_t&
 // True when the model is one the conversion writes (timePair and lod name
 // only such assets).
 bool IsConverted(const ObjectContext& context, const ModelDefinition* definition);
-
-// The directory of a model's asset under the output tree.
-std::filesystem::path ObjectAssetDirectory(const std::filesystem::path& outDir,
-                                           const ModelDefinition& definition);
 
 }

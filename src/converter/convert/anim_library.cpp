@@ -2,9 +2,7 @@
 
 #include "converter/ascii_text.h"
 #include "converter/convert/anim_document.h"
-#include "converter/convert/vehicle_converter.h"
-#include "converter/file_io.h"
-#include "converter/gltf/glb_writer.h"
+#include "converter/convert/asset_glb.h"
 #include "converter/json_writer.h"
 
 #include <algorithm>
@@ -19,10 +17,9 @@ constexpr const char* kGenerator = "ResourceConverter";
 constexpr size_t kMaxBlockName = 15;
 constexpr size_t kMaxClipName = 23;
 
-std::string BuildManifest(AnimationOrigin origin) {
-    JsonWriter json;
+std::string BuildData(AnimationOrigin origin) {
+    JsonWriter json(true);
     json.BeginObject();
-    json.StringField("type", "animationLibrary");
     if (origin == AnimationOrigin::Preloaded) {
         json.BoolField("preload", true);
     } else if (origin == AnimationOrigin::Cutscene) {
@@ -91,10 +88,9 @@ void NoteAdjustments(const KeyAdjustments& adjustments, size_t durationChanges,
 
 }
 
-std::filesystem::path AnimationLibraryDirectory(const std::filesystem::path& outDir,
-                                                const std::string& name) {
-    return outDir / std::filesystem::u8path(kBaseContentDir) /
-           std::filesystem::u8path(kAnimationsDir) / std::filesystem::u8path(name);
+std::filesystem::path AnimationLibraryGlbPath(const std::filesystem::path& outDir,
+                                              const std::string& name) {
+    return AssetGlbPath(outDir, std::string(kAnimationsDir) + "/" + name);
 }
 
 bool ConvertAnimationLibrary(AnimationFiles& files, const PedSkeleton& skeleton,
@@ -136,11 +132,9 @@ bool ConvertAnimationLibrary(AnimationFiles& files, const PedSkeleton& skeleton,
         result.notes.push_back(std::to_string(builder.NamedNodes()) +
                                " nodes bind sequences without a bone ID by name");
     }
-    const std::filesystem::path directory = AnimationLibraryDirectory(outDir, source.name);
-    result.glb = directory / std::filesystem::u8path(source.name + ".glb");
-    result.manifest = directory / "asset.json";
-    return MakeDirectories(directory, error) && gltf::WriteGlb(document, result.glb, error) &&
-           WriteFileText(result.manifest, BuildManifest(source.origin), error);
+    result.glb = AnimationLibraryGlbPath(outDir, source.name);
+    return AddAssetData(document, BuildData(source.origin), error) &&
+           WriteAssetGlb(document, result.glb, error);
 }
 
 }

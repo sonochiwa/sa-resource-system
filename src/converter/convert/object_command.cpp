@@ -2,7 +2,7 @@
 
 #include "converter/convert/colour_space.h"
 #include "converter/convert/object_converter.h"
-#include "converter/convert/object_manifest.h"
+#include "converter/convert/object_data.h"
 #include "converter/verify/object_verifier.h"
 
 #include <windows.h>
@@ -146,7 +146,7 @@ int ConvertObjectAssets(const AssetOptions& options) {
     int failures = 0;
     size_t embedded = 0;
     size_t shared = 0;
-    size_t loose = 0;
+    size_t hud = 0;
     for (const ModelDefinition* definition : selected) {
         ObjectConversion result;
         error.clear();
@@ -158,7 +158,7 @@ int ConvertObjectAssets(const AssetOptions& options) {
         }
         embedded += result.embeddedTextures;
         shared += result.sharedTextures;
-        loose += result.looseTextures;
+        hud += result.unusedTextures;
         std::printf("%s: %d, %zu embedded and %zu shared textures\n", path.c_str(), definition->id,
                     result.embeddedTextures, result.sharedTextures);
         for (const std::string& note : result.notes) {
@@ -170,8 +170,8 @@ int ConvertObjectAssets(const AssetOptions& options) {
         }
     }
     std::printf("%zu model(s), %d failed; textures: %zu embedded, %zu shared references, "
-                "%zu shared files, %zu HUD files; %llu ms\n",
-                selected.size(), failures, embedded, shared, sharedWritten, loose,
+                "%zu shared files, %zu HUD images; %llu ms\n",
+                selected.size(), failures, embedded, shared, sharedWritten, hud,
                 GetTickCount64() - start);
     if (options.verify) {
         PrintVerification(verification);

@@ -12,7 +12,7 @@ namespace verify {
 // Reads a converted ped's glb back and compares it with the vanilla DFF and
 // TXD: frames and their bone IDs, parents and rest transforms, vertices with
 // their skin weights (within 1e-4) and bone indices, triangles, materials,
-// every texture, the inverse bind matrices, and asset.json against the
+// every texture, the inverse bind matrices, and the asset data against the
 // peds.ide line. Weights that differ only by the normalisation the engine
 // applies at load are explained. glbOverride replaces the converted glb.
 // Prints the comparison; true when nothing unexplained differs.

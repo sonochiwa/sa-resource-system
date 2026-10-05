@@ -165,11 +165,11 @@ void CompareTextures(const std::vector<TextureState>& reference,
                              ", names, filters, rasters, alpha and pixels");
 }
 
-// The loose textures join the dictionary after the glb's images in the
-// loader's order (format.md 13.3); the game takes a dictionary's first texture
-// where a ped's holds none named after it.
-void CompareLooseOrder(const std::vector<TextureState>& reference,
-                       const std::vector<TextureState>& converted, CompareReport& report) {
+// The images no material samples join the dictionary in image order, after
+// the sampled ones the converter writes first (format.md 13.3); the game
+// takes a dictionary's first texture where a ped's holds none named after it.
+void CompareUnusedOrder(const std::vector<TextureState>& reference,
+                        const std::vector<TextureState>& converted, CompareReport& report) {
     std::vector<std::string> left;
     std::vector<std::string> right;
     for (const TextureState& texture : reference) {
@@ -183,7 +183,7 @@ void CompareLooseOrder(const std::vector<TextureState>& reference,
         for (size_t i = 0; i < left.size(); ++i) {
             text += (i ? ", " : "") + left[i] + " / " + right[i];
         }
-        report.differences.push_back("loose texture order (DFF / loader): " + text);
+        report.differences.push_back("unused texture order (DFF / loader): " + text);
     }
 }
 
@@ -213,8 +213,8 @@ void CompareStates(const ModelState& reference, const ModelState& converted,
                    CompareReport& report) {
     CompareFrames(reference, converted, report);
     CompareTextures(reference.textures, converted.textures, "texture", report);
-    CompareTextures(reference.looseTextures, converted.looseTextures, "loose texture", report);
-    CompareLooseOrder(reference.looseTextures, converted.looseTextures, report);
+    CompareTextures(reference.unusedTextures, converted.unusedTextures, "unused texture", report);
+    CompareUnusedOrder(reference.unusedTextures, converted.unusedTextures, report);
     ComparePaintjobs(reference, converted, report);
     CompareCollisionImages(reference.collision, converted.collision, report.differences,
                            report.explained,

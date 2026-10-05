@@ -6,7 +6,7 @@
 
 namespace registry {
 
-// peds.ide columns 4-14 from a ped manifest (format.md 4.2).
-bool BuildPedTail(const core::JsonValue& manifest, std::string& tail, std::string& error);
+// peds.ide columns 4-14 from a ped's data (format.md 4).
+bool BuildPedTail(const core::JsonValue& data, std::string& tail, std::string& error);
 
 }  // namespace registry

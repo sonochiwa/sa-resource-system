@@ -6,9 +6,9 @@
 #include "converter/validate/texture_checks.h"
 #include "core/file.h"
 #include "core/module.h"
-#include "game/addresses.h"
 #include "game/texture_types.h"
-#include "registry/vehicle_ide_line.h"
+#include "registry/asset.h"
+#include "registry/glb_facts.h"
 #include "ui/texture_sets.h"
 #include "vfs/logical_path.h"
 
@@ -31,8 +31,8 @@ std::string Stem(const std::string& name) {
     return dot == std::string::npos ? name : name.substr(0, dot);
 }
 
-// Files directly inside the asset directory, by name relative to it.
-struct AssetFiles {
+// Files directly inside the texture folder, by name relative to it.
+struct FolderFiles {
     std::vector<std::pair<std::string, const vfs::FileEntry*>> files;
 
     const vfs::FileEntry* Find(const std::string& name) const {
@@ -45,46 +45,24 @@ struct AssetFiles {
     }
 };
 
-AssetFiles ListFiles(const vfs::AssetEntry& entry, const vfs::AssetSource& source) {
-    AssetFiles listing;
+FolderFiles ListFiles(const vfs::AssetEntry& entry, const vfs::AssetSource& source) {
+    FolderFiles listing;
     for (const vfs::FileEntry& file : source.files) {
         listing.files.emplace_back(file.path.substr(entry.path.size() + 1), &file);
     }
     return listing;
 }
 
-// The registry rejects colours that are no bytes in pairs or quadruples;
-// the loader keeps the first eight combinations (vehicle/vehicle_loader.cpp)
-// and writes a game name's spaces as _ (registry/vehicle_ide_line.h).
-void CheckVehicleManifest(const core::JsonValue& manifest, Report& report) {
-    const core::JsonValue* colors = manifest.Find("colors");
-    if (colors && colors->Items().size() > game::kVehicleColourSlots) {
-        report.Warning(kManifestName,
-                       "colors has " + std::to_string(colors->Items().size()) +
-                           " combinations; the game keeps the first " +
-                           std::to_string(game::kVehicleColourSlots),
-                       "remove the combinations after the eighth");
-    }
-    const std::string gameName = manifest.StringOr("gameName", "");
-    std::string column;
-    std::string error;
-    if (registry::IdeGameName(gameName, column, error) && column != gameName) {
-        report.Info(kManifestName, "gameName \"" + gameName + "\" goes into the IDE line as " +
-                                       column + ", which the game reads back with spaces");
-    }
-}
-
-// The compression and mipmaps a PNG of the asset loads with: a texture
-// folder's defaults and entry, mipmaps off by default, or a model's
-// asset.json textures entry (format.md 13.3, 13.4).
+// The compression and mipmaps a PNG of a texture folder loads with: the
+// folder's defaults, then its entry, mipmaps off by default (format.md
+// 13.4).
 void PngSettings(const core::JsonValue& manifest, const std::string& texture,
                  std::string& compression, bool& mipmaps) {
-    const bool folder = manifest.StringOr("type", "") == "textureSet";
     const core::JsonValue* textures = manifest.Find("textures");
-    const core::JsonValue* entries[] = {folder ? manifest.Find("defaults") : nullptr,
+    const core::JsonValue* entries[] = {manifest.Find("defaults"),
                                         textures ? textures->Find(texture.c_str()) : nullptr};
     compression = "auto";
-    mipmaps = !folder;
+    mipmaps = false;
     for (const core::JsonValue* entry : entries) {
         if (entry && entry->IsObject()) {
             compression = entry->StringOr("compression", compression.c_str());
@@ -93,9 +71,9 @@ void PngSettings(const core::JsonValue& manifest, const std::string& texture,
     }
 }
 
-// PNG files next to the glb (or in a texture set folder), the DDS beside
-// each and the settings asset.json keys by their names.
-void CheckPngFiles(const AssetFiles& files, const core::JsonValue& manifest, Report& report) {
+// The PNG files of a texture folder, the DDS beside each and the settings
+// asset.json keys by their names.
+void CheckPngFiles(const FolderFiles& files, const core::JsonValue& manifest, Report& report) {
     std::set<std::string> textures;
     for (const auto& [name, file] : files.files) {
         if (name.find('/') != std::string::npos || Extension(name) != ".png") {
@@ -128,13 +106,13 @@ void CheckPngFiles(const AssetFiles& files, const core::JsonValue& manifest, Rep
                                               : std::vector<std::pair<std::string,
                                                                       core::JsonValue>>()) {
         if (textures.count(vfs::PathKey(name)) == 0) {
-            report.Warning(kManifestName, "textures." + name + " names no PNG file of the asset",
+            report.Warning(kManifestName, "textures." + name + " names no PNG file of the folder",
                            "add " + name + ".png or remove the entry");
         }
     }
 }
 
-void CheckOtherFiles(const AssetFiles& files, const std::string& model, Report& report) {
+void CheckOtherFiles(const FolderFiles& files, Report& report) {
     for (const auto& [name, file] : files.files) {
         const std::string extension = Extension(name);
         if (vfs::PathKey(name) == kManifestName || extension == ".png" ||
@@ -144,10 +122,7 @@ void CheckOtherFiles(const AssetFiles& files, const std::string& model, Report& 
         if (extension == ".dds") {
             report.Warning(name, "no PNG of that name: a DDS is used only with its PNG",
                            "add " + Stem(name) + ".png or delete the DDS");
-        } else if (extension == ".glb" && vfs::PathKey(name) != vfs::PathKey(model)) {
-            report.Warning(name, "not the model file (" + model + "); unused",
-                           "delete it, or name it in asset.json model");
-        } else if (extension != ".glb") {
+        } else {
             report.Info(name, "not used by the loader");
         }
     }
@@ -175,6 +150,54 @@ void CheckTextureSet(const vfs::AssetEntry& entry, const vfs::AssetSource& sourc
     }
 }
 
+// A folder with asset.json is a texture folder (format.md 13.4); any other
+// asset is one glb that carries its data.
+void CheckTextureFolder(const CheckContext& context, const vfs::AssetEntry& entry,
+                        const vfs::AssetSource& source) {
+    Report& report = context.report;
+    const FolderFiles files = ListFiles(entry, source);
+    const vfs::FileEntry* manifestFile = files.Find(kManifestName);
+    std::vector<uint8_t> bytes;
+    if (!manifestFile || !core::ReadWholeFile(manifestFile->physical, bytes)) {
+        report.Error(kManifestName, "cannot be read");
+        return;
+    }
+    const std::string text(bytes.begin(), bytes.end());
+    core::JsonValue manifest;
+    std::string error;
+    if (!core::ParseJson(text.data(), text.size(), manifest, error)) {
+        report.Error(kManifestName, DescribeJsonError(text, error),
+                     "fix the syntax: quotes around keys and strings, commas between entries, "
+                     "no trailing comma");
+        return;
+    }
+    if (manifest.StringOr("type", "") != registry::TypeName(registry::AssetType::kTextureSet)) {
+        report.Error(kManifestName,
+                     "asset.json belongs only in texture folders; the loader ignores this "
+                     "folder",
+                     "make the model one glb, " + entry.path + ".glb, with this data on its "
+                     "root node (format.md 3, 4): export it with the Resource System add-on");
+        return;
+    }
+    ReportSchemaIssues(context.schemas.extras, manifest, "#/$defs/textureSet", "", kManifestName,
+                       true, report);
+    CheckPngFiles(files, manifest, report);
+    CheckOtherFiles(files, report);
+    CheckTextureSet(entry, source, report);
+}
+
+// The type the registry gives the glb (format.md 3): its folder's, and in
+// objects the one its data names.
+std::string GlbType(const vfs::AssetEntry& entry, const vfs::FileEntry& glb) {
+    registry::GlbFacts facts;
+    core::JsonValue data;
+    std::string error;
+    if (registry::ReadGlbFacts(glb.physical, facts, error)) {
+        registry::ParseAssetData(facts, data, error);
+    }
+    return registry::TypeName(registry::TypeOf(entry.category, data));
+}
+
 }  // namespace
 
 std::string DescribeJsonError(const std::string& text, const std::string& error) {
@@ -195,47 +218,17 @@ std::string DescribeJsonError(const std::string& text, const std::string& error)
 
 void CheckAssetSource(const CheckContext& context, const vfs::AssetEntry& entry,
                       const vfs::AssetSource& source) {
-    Report& report = context.report;
-    const AssetFiles files = ListFiles(entry, source);
-    const vfs::FileEntry* manifestFile = files.Find(kManifestName);
-    std::vector<uint8_t> bytes;
-    if (!manifestFile || !core::ReadWholeFile(manifestFile->physical, bytes)) {
-        report.Error(kManifestName, "cannot be read");
+    if (entry.IsDirectory()) {
+        CheckTextureFolder(context, entry, source);
         return;
     }
-    const std::string text(bytes.begin(), bytes.end());
-    core::JsonValue manifest;
-    std::string error;
-    if (!core::ParseJson(text.data(), text.size(), manifest, error)) {
-        report.Error(kManifestName, DescribeJsonError(text, error),
-                     "fix the syntax: quotes around keys and strings, commas between entries, "
-                     "no trailing comma");
-        return;
-    }
-    ReportSchemaIssues(context.schemas.asset, manifest, "#", "", kManifestName, true, report);
-    const std::string type = manifest.StringOr("type", "");
-    if (type == "vehicle") {
-        CheckVehicleManifest(manifest, report);
-    }
-    CheckPngFiles(files, manifest, report);
-    const std::string modelName(vfs::LastSegment(entry.path));
-    const std::string model = manifest.StringOr("model", (modelName + ".glb").c_str());
-    CheckOtherFiles(files, type == "textureSet" ? std::string() : model, report);
-    if (type == "textureSet") {
-        CheckTextureSet(entry, source, report);
-        return;
-    }
-    const vfs::FileEntry* glb = files.Find(model);
-    if (manifest.BoolOr("slot", false) || !glb) {
-        return;
-    }
+    const vfs::FileEntry& glb = source.files.front();
     GlbSubject subject;
-    subject.physical = glb->physical;
-    subject.logicalPath = entry.path + "/" + model;
-    subject.fileName = model;
-    subject.manifest = &manifest;
-    subject.type = type;
-    subject.modelName = modelName;
+    subject.physical = glb.physical;
+    subject.logicalPath = glb.path;
+    subject.fileName = std::string(vfs::LastSegment(glb.path));
+    subject.type = GlbType(entry, glb);
+    subject.modelName = std::string(vfs::LastSegment(entry.path));
     CheckGlbFile(context, subject);
 }
 
@@ -246,10 +239,10 @@ void CheckLooseGlb(const CheckContext& context, const std::wstring& physical,
     subject.logicalPath = logicalPath;
     subject.fileName = core::Narrow(physical.substr(physical.find_last_of(L"\\/") + 1));
     subject.modelName = Stem(subject.fileName);
-    context.report.Warning(subject.fileName, "no asset.json next to the glb: the rules of the "
-                                             "asset type (vehicle roles, ped skeleton, ...) are "
-                                             "not checked",
-                           "export into the asset folder that holds asset.json");
+    context.report.Warning(subject.fileName,
+                           "the glb is in no category folder (vehicles, peds, objects, ...), so "
+                           "neither its asset type nor the data of its root node is checked",
+                           "export it into the category folder of its type inside the mod");
     CheckGlbFile(context, subject);
 }
 

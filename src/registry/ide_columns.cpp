@@ -42,15 +42,15 @@ int IndexOfName(std::string_view name, const char* const* names, size_t count) {
     return -1;
 }
 
-std::string AnimationBlockColumn(const core::JsonValue& manifest, const char* key) {
-    const core::JsonValue* block = manifest.Find(key);
+std::string AnimationBlockColumn(const core::JsonValue& data, const char* key) {
+    const core::JsonValue* block = data.Find(key);
     return block && block->IsString() && !block->AsString("").empty() ? block->AsString("")
                                                                         : "null";
 }
 
-bool RequireNumber(const core::JsonValue& manifest, const char* key, double& value,
+bool RequireNumber(const core::JsonValue& data, const char* key, double& value,
                    std::string& error) {
-    const core::JsonValue* member = manifest.Find(key);
+    const core::JsonValue* member = data.Find(key);
     if (!member || !member->IsNumber()) {
         error = std::string("missing number ") + key;
         return false;
@@ -59,9 +59,9 @@ bool RequireNumber(const core::JsonValue& manifest, const char* key, double& val
     return true;
 }
 
-bool RequireString(const core::JsonValue& manifest, const char* key, std::string& value,
+bool RequireString(const core::JsonValue& data, const char* key, std::string& value,
                    std::string& error) {
-    const core::JsonValue* member = manifest.Find(key);
+    const core::JsonValue* member = data.Find(key);
     if (!member || !member->IsString()) {
         error = std::string("missing string ") + key;
         return false;

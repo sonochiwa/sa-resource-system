@@ -1,5 +1,6 @@
-# The "GTA SA" sidebar tab of the 3D viewport: the gtasa data of the active
-# object, its mesh and its active material, drawn from the schema.
+# The "GTA SA" sidebar tab of the 3D viewport: the asset data on the root
+# object, and the gtasa data of the active object, its mesh and its active
+# material, drawn from the schema.
 
 import bpy
 
@@ -12,7 +13,6 @@ ROLE_KEYS = {
     "dummy": ("dummy",),
     "upgradeSlot": ("upgradeMount",),
     "collisionBounds": ("root",),
-    "floatKeys": ("root",),
     "breakable": ("breakable",),
     "motion": ("mainRotor", "tailRotor", "propeller"),
 }
@@ -38,7 +38,7 @@ class GTASA_OT_add_key(bpy.types.Operator):
         if datablock is None:
             return {"CANCELLED"}
         path = tuple(self.path.split(".")) if self.path else ()
-        node = schema.definition(gtasa_data.DEFINITIONS[self.owner])
+        node = gtasa_data.definition(self.owner)
         for key in path:
             node = schema.properties(node)[key]
         if not path:
@@ -50,7 +50,7 @@ class GTASA_OT_add_key(bpy.types.Operator):
             for key in list(value) if isinstance(value, dict) else ():
                 schema.apply_rules(node, value, key)
             parent[path[-1]] = value
-            parent_node = schema.definition(gtasa_data.DEFINITIONS[self.owner])
+            parent_node = gtasa_data.definition(self.owner)
             for key in path[:-1]:
                 parent_node = schema.properties(parent_node)[key]
             removed = schema.apply_rules(parent_node, parent, path[-1])
@@ -139,17 +139,84 @@ def proxies_variants(group):
     return [(name[len("variant_"):], name) for name in names if name.startswith("variant_")]
 
 
-def draw_unknown(layout, datablock, definition):
+def draw_unknown(layout, datablock, definition, also_known=()):
     values = gtasa_data.read(datablock) or {}
-    unknown = schema.unknown_keys(definition, values)
+    unknown = [k for k in schema.unknown_keys(definition, values) if k not in also_known]
     if unknown:
         layout.label(text="Unknown keys (ignored): " + ", ".join(unknown), icon="ERROR")
+
+
+def asset_keys(context):
+    """The asset keys the root's data may hold: its type's, or every type's
+    while the type is not known."""
+    type_name = gtasa_data.asset_type(context)
+    names = (type_name,) if type_name else schema.ASSET_TYPES
+    keys = set()
+    for name in names:
+        keys |= set(schema.asset_definition(name)["properties"])
+    return keys
+
+
+class GTASA_OT_set_object_type(bpy.types.Operator):
+    """Make the root's data another type of world object: add the keys it needs, drop others"""
+    bl_idname = "gtasa.set_object_type"
+    bl_label = "Object Type"
+    bl_options = {"REGISTER", "UNDO"}
+
+    type: bpy.props.EnumProperty(items=[(t, t, "") for t in schema.OBJECT_TYPES])
+
+    def execute(self, context):
+        root = gtasa_data.root_object(context)
+        if root is None:
+            return {"CANCELLED"}
+        target = schema.asset_definition(self.type)
+        allowed = set(target["properties"]) | schema.node_keys()
+        removed = []
+
+        def change(data):
+            for key in [k for k in data if k not in allowed and not k.startswith("gltf2_")]:
+                del data[key]
+                removed.append(key)
+            for key in target["required"]:
+                if key not in data:
+                    data[key] = schema.default_value(target["properties"][key])
+
+        gtasa_data.update(root, (), change)
+        if removed:
+            self.report({"INFO"}, "removed " + ", ".join(removed))
+        return {"FINISHED"}
 
 
 class GTASA_PT_base(bpy.types.Panel):
     bl_space_type = "VIEW_3D"
     bl_region_type = "UI"
     bl_category = "GTA SA"
+
+
+class GTASA_PT_asset(GTASA_PT_base):
+    bl_idname = "GTASA_PT_asset"
+    bl_label = "Asset"
+
+    def draw(self, context):
+        layout = self.layout
+        layout.prop(context.scene, "gtasa_category", text="Folder")
+        root = gtasa_data.root_object(context)
+        if root is None:
+            layout.label(text="No object has role root", icon="ERROR")
+            return
+        layout.label(text=root.name, icon="OBJECT_DATA")
+        type_name = gtasa_data.asset_type(context)
+        if type_name is None:
+            layout.label(text="Set the folder the glb goes in")
+            return
+        row = layout.row()
+        row.label(text="Type: " + type_name)
+        if context.scene.gtasa_category == "objects":
+            row.operator_menu_enum("gtasa.set_object_type", "type", text="Change")
+        kind = gtasa_data.ASSET_PREFIX + type_name
+        group = getattr(context.window_manager, "gtasa_" + kind)
+        draw_group(layout, group, kind, root, ())
+        draw_unknown(layout, root, group.gtasa_schema, schema.node_keys())
 
 
 class GTASA_PT_object(GTASA_PT_base):
@@ -180,7 +247,9 @@ class GTASA_PT_object(GTASA_PT_base):
             row.label(text=key)
             _button(row, "gtasa.clear_key", "object", (key,), icon="X")
             draw_object(box, getattr(group, key), "object", obj, (key,))
-        draw_unknown(layout, obj, group.gtasa_schema)
+        # The root's asset keys are the Asset panel's.
+        draw_unknown(layout, obj, group.gtasa_schema,
+                     asset_keys(context) if role == "root" else ())
         _button(layout, "gtasa.clear_key", "object", (), "Remove GTA SA data", "TRASH")
 
 
@@ -227,11 +296,18 @@ class GTASA_PT_tools(GTASA_PT_base):
         column.operator("gtasa.validate_file", icon="CHECKMARK")
 
 
-classes = (GTASA_OT_add_key, GTASA_OT_clear_key, GTASA_PT_object, GTASA_PT_mesh,
-           GTASA_PT_material, GTASA_PT_tools)
+classes = (GTASA_OT_add_key, GTASA_OT_clear_key, GTASA_OT_set_object_type, GTASA_PT_asset,
+           GTASA_PT_object, GTASA_PT_mesh, GTASA_PT_material, GTASA_PT_tools)
 
 
 def register():
+    # The category folder the scene's glb goes in, which gives the asset its
+    # type; import and export set it from the file's path.
+    bpy.types.Scene.gtasa_category = bpy.props.EnumProperty(
+        name="Folder", description="The category folder of the glb, which decides its asset "
+        "type (format.md 3)",
+        items=[("NONE", "none", "Not an asset: a glb outside the category folders")] +
+              [(folder, folder, "") for folder, _ in schema.CATEGORIES])
     for cls in classes:
         bpy.utils.register_class(cls)
 
@@ -239,3 +315,4 @@ def register():
 def unregister():
     for cls in reversed(classes):
         bpy.utils.unregister_class(cls)
+    del bpy.types.Scene.gtasa_category

@@ -7,8 +7,8 @@
 
 namespace core {
 
-// A parsed JSON document node. Manifests and glTF extras are small, so the
-// whole tree is kept in memory.
+// A parsed JSON document node. Asset data, texture folder manifests and glTF
+// extras are small, so the whole tree is kept in memory.
 class JsonValue {
 public:
     enum class Kind { kNull, kBool, kNumber, kString, kArray, kObject };

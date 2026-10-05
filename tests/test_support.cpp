@@ -1,5 +1,11 @@
 #include "test_support.h"
 
+#include "registry/asset_registry.h"
+#include "registry/id_table.h"
+#include "vfs/file_index.h"
+#include "vfs/index_cache.h"
+#include "vfs/layers.h"
+
 #include "miniz.h"
 
 #include <windows.h>
@@ -127,6 +133,33 @@ std::string MakeGlb(const std::string& json, const std::string& binary) {
     const uint32_t length = static_cast<uint32_t>(glb.size());
     glb.replace(8, sizeof(length), reinterpret_cast<const char*>(&length), sizeof(length));
     return glb;
+}
+
+std::string AssetGlb(const std::string& data, const std::string& members) {
+    const size_t open = data.find('{');
+    const size_t close = data.rfind('}');
+    std::string inner = open != std::string::npos && close > open
+                            ? data.substr(open + 1, close - open - 1)
+                            : std::string();
+    inner.erase(0, inner.find_first_not_of(" \n"));
+    return MakeGlb(R"({"asset":{"version":"2.0"},"scenes":[{"nodes":[0]}],"scene":0,)"
+                   R"("nodes":[{"name":"root","extras":{"gtasa":{"role":"root")" +
+                   (inner.empty() ? std::string() : "," + inner) + "}}}]" +
+                   (members.empty() ? std::string() : "," + members) + "}");
+}
+
+void BuildRegistry(const std::wstring& game, registry::AssetRegistry& assets,
+                   std::vector<std::string>& notes) {
+    const std::vector<vfs::Layer> layers = vfs::DiscoverLayers(game, game + L"\\cache", notes);
+    vfs::FileIndex index;
+    index.Build(layers, notes);
+    vfs::IndexCache cache;
+    cache.Load(game + L"\\cache\\index.bin");
+    registry::IdTable ids;
+    ids.Load(game + L"\\mods\\ids.json", notes);
+    assets.Build(index, cache, ids, notes);
+    cache.Save(game + L"\\cache\\index.bin");
+    ids.Save(game + L"\\mods\\ids.json");
 }
 
 }  // namespace tests
