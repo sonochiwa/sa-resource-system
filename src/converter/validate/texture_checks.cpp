@@ -21,6 +21,9 @@ constexpr uint8_t kJpegSignature[] = {0xFF, 0xD8, 0xFF};
 // Signature, IHDR length and type, then width and height big-endian.
 constexpr size_t kPngWidthOffset = 16;
 constexpr size_t kPngHeaderSize = 24;
+// IHDR bit depth, after width and height.
+constexpr size_t kPngBitDepthOffset = 24;
+constexpr uint8_t kSixteenBits = 16;
 constexpr uint32_t kBlockSize = 4;
 
 enum class UriState { kFound, kMissing, kOutsideRoot, kDataUri };
@@ -119,6 +122,7 @@ ImageState ReadImage(const GlbCheck& glb, const cgltf_image& image) {
     }
     state.readable = true;
     PngSize(bytes.data(), bytes.size(), state.width, state.height);
+    NotePngDepth(glb.Out(), subject, bytes);
     return state;
 }
 
@@ -295,6 +299,14 @@ bool PngSize(const uint8_t* bytes, size_t size, uint32_t& width, uint32_t& heigh
     width = BigEndian(bytes + kPngWidthOffset);
     height = BigEndian(bytes + kPngWidthOffset + 4);
     return true;
+}
+
+void NotePngDepth(Report& report, const std::string& subject, const std::vector<uint8_t>& png) {
+    if (png.size() > kPngBitDepthOffset &&
+        SniffImage(png.data(), png.size()) == ImageFormat::kPng &&
+        png[kPngBitDepthOffset] == kSixteenBits) {
+        report.Info(subject, "16-bit PNG: the loader keeps the high byte of each sample");
+    }
 }
 
 void CheckTextures(const GlbCheck& glb) {

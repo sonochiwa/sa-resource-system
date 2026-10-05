@@ -560,7 +560,7 @@ The loader rejects values the engine cannot run, and validate reports them:
 | `surfaceProperties` | `{ambient, diffuse, specular}` | Engine surface factors, default 1. |
 | `envMap` | `{mode, texture, coefficient, framebufferAlpha, scale, transScale, shininess}` | Environment reflection. `mode` is required: `wave` (scrolling shine) or `camera` (camera-relative shine). `texture` names an image of the glb; without it vehicles use a plain white texture. `scale`, `transScale` and `shininess` default to the game's values [1, 1], [1, 1] and 1. |
 | `reflection` | `{scale, transScale, shininess}` | Reflection values of a material without `envMap` (kept for vanilla data). |
-| `specular` | `{factor, texture}` | Vehicle specular highlight, as stored: a factor of 0 or no texture included. |
+| `specular` | `{factor, texture}` | Vehicle specular highlight, as stored: a factor of 0 or no texture included. The plugin's stream reader (0x5D9880) keeps the data only with a factor other than 0 and a texture `RwTextureRead` finds; the loader hands the values to that reader, and validate notes a factor of 0 and warns about a factor without a texture. |
 | `dualTexture` | `{texture, sourceBlend, destinationBlend}` | MatFX dual texture: a second texture drawn with UV set 1, RW blend functions as numbers. |
 | `bumpMap` | `{coefficient, texture, bumpedTexture}` | MatFX bump map; with `envMap` the MatFX bump environment map. |
 | `uvAnimations` | up to 8 `{name, slot, duration, keys[{time, uv[6]}]}` | UV animations of the material; `slot` (0-7) is the plugin slot, default the position. A slot plays one animation, as the UV Animation PLG names one per slot: a second entry for a slot is an error, and the loader keeps the first. An entry without `keys` is a name only, as a DFF that names an animation its dictionary does not hold: the engine's reader then makes a placeholder of that name with two identity keys over one second (0x7CBE00), and the loader asks it for the same. |
@@ -1396,8 +1396,9 @@ outputs.
 
 ### 13.1 Images
 
-- PNG (8-bit gray, RGB, RGBA, palette; 16-bit is reduced to 8) or baseline
-  JPEG, embedded or referenced by `uri`.
+- PNG (8-bit gray, RGB, RGBA, palette; of a 16-bit sample the loader keeps
+  the high byte, which validate notes) or baseline JPEG, embedded or
+  referenced by `uri`.
 - Texture alpha comes from the image: a PNG with an alpha channel or a `tRNS`
   chunk has alpha; other PNGs and JPEGs have none.
 - A `uri` is relative to the glb's folder, with URI escapes such as `%20`

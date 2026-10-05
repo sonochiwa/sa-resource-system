@@ -340,7 +340,7 @@ void WriteObject(const std::wstring& mod, const std::wstring& name, const std::s
     WriteFile(directory + L"\\" + name + L".glb", glb);
 }
 
-// What validate says about texture names.
+// What validate says about texture names, 16-bit PNGs and specular data.
 void TestValidate() {
     const std::wstring mod = TemporaryDirectory(L"validate_texture_rules");
     WriteObject(mod, L"names",
@@ -348,9 +348,15 @@ void TestValidate() {
                           R"("uri":"b.png"},{"name":"loose","uri":"a.png"},{"name":")" +
                           std::string(32, 'x') + R"(","uri":"a.png"}],)"
                           R"("textures":[{"source":0}])"));
-    WriteFile(mod + L"\\objects\\names\\a.png", TestPng(8, 8));
+    std::string deep = TestPng(8, 8);
+    deep[24] = 16;
+    WriteFile(mod + L"\\objects\\names\\a.png", deep);
     WriteFile(mod + L"\\objects\\names\\b.png", TestPng(8, 8));
     WriteFile(mod + L"\\objects\\names\\loose.png", TestPng(8, 8));
+    WriteObject(mod, L"shiny",
+                ObjectGlb(R"("materials":[{"name":"off","extras":{"gtasa":{"specular":)"
+                          R"({"factor":0,"texture":"vehiclespecdot64"}}}},)"
+                          R"({"name":"bare","extras":{"gtasa":{"specular":{"factor":0.5}}}}])"));
     WriteFile(mod + L"\\clothes\\textures\\hat\\" + std::wstring(32, L'y') + L".png",
               TestPng(8, 8));
     Result result;
@@ -361,6 +367,11 @@ void TestValidate() {
           "a long image name is reported" + result.Dump());
     Check(result.Has(Severity::kWarning, "loose loose.png has the image's texture name"),
           "a loose PNG named like an image is reported" + result.Dump());
+    Check(result.Has(Severity::kInfo, "16-bit PNG"), "a 16-bit PNG is noted" + result.Dump());
+    Check(result.Has(Severity::kInfo, "specular factor 0"),
+          "specular data of factor 0 is noted" + result.Dump());
+    Check(result.Has(Severity::kWarning, "specular has a factor but no texture"),
+          "specular data without a texture is reported" + result.Dump());
     Check(result.Has(Severity::kWarning, std::string(32, 'y') + ".png"),
           "a long clothes texture name is reported" + result.Dump());
 }

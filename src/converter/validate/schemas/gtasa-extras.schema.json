@@ -464,7 +464,7 @@
           }
         },
         "specular": {
-          "description": "Vehicle specular highlight (Specular Material plugin 0x253F2F6). The loader gives the material the plugin data as stored, a factor of 0 or no texture included.",
+          "description": "Vehicle specular highlight (Specular Material plugin 0x253F2F6). The loader gives the material the plugin data as stored, a factor of 0 or no texture included; the game's reader keeps it only with a factor other than 0 and a texture it finds (format.md 6.4).",
           "type": "object",
           "additionalProperties": false,
           "required": ["factor"],

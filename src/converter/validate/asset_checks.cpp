@@ -113,6 +113,7 @@ void CheckPngFiles(const AssetFiles& files, const core::JsonValue& manifest, Rep
                                  "out",
                            "rename the file");
         }
+        NotePngDepth(report, name, bytes);
         const vfs::FileEntry* ddsFile = files.Find(Stem(name) + ".dds");
         std::vector<uint8_t> dds;
         std::string compression;

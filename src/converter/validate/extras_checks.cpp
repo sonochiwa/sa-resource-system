@@ -103,6 +103,24 @@ void CheckUvAnimationSlots(const GlbCheck& glb, const core::JsonValue* gtasa,
     }
 }
 
+// The specular plugin's stream reader keeps a material's specular data only
+// with a factor other than 0 and a texture it finds (format.md 6.4).
+void CheckSpecular(const GlbCheck& glb, const cgltf_material& material) {
+    const model::SpecularExtras& specular = glb.Document().Material(&material).specularMap;
+    if (!specular.present) {
+        return;
+    }
+    if (specular.factor == 0.0f) {
+        glb.Out().Info(glb.Material(&material),
+                       "specular factor 0: the game keeps no specular data for the material");
+    } else if (model::TextureRefName(specular.texture).empty()) {
+        glb.Out().Warning(glb.Material(&material),
+                          "specular has a factor but no texture; the game keeps no specular "
+                          "data for the material",
+                          "name the specular texture, e.g. vehiclespecdot64");
+    }
+}
+
 // materialSlots gives each primitive its own material list position.
 void CheckMaterialSlots(const GlbCheck& glb, const cgltf_mesh& mesh) {
     const model::MeshExtras extras = model::ParseMeshExtras(mesh.extras.data);
@@ -165,6 +183,7 @@ void CheckExtras(const GlbCheck& glb) {
                     glb.Material(&data.materials[i]));
         CheckUvAnimationSlots(glb, glb.MaterialGtasa(&data.materials[i]),
                               glb.Material(&data.materials[i]));
+        CheckSpecular(glb, data.materials[i]);
     }
     for (cgltf_size i = 0; i < data.scenes_count; ++i) {
         const core::JsonValue extras = Parse(data.scenes[i].extras.data);

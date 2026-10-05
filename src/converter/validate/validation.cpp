@@ -3,6 +3,8 @@
 #include "converter/convert/clothes_catalog.h"
 #include "converter/validate/asset_checks.h"
 #include "converter/validate/cutscene_checks.h"
+#include "converter/validate/texture_checks.h"
+#include "core/file.h"
 #include "core/log.h"
 #include "core/module.h"
 #include "game/texture_types.h"
@@ -163,6 +165,10 @@ void CheckClothesTextures(const ValidationInput& input, const vfs::FileIndex& in
             report.Warning(name, "texture name longer than 31 characters; the loader leaves it "
                                  "out",
                            "rename the file");
+        }
+        std::vector<uint8_t> bytes;
+        if (core::ReadWholeFile(file->physical, bytes)) {
+            NotePngDepth(report, name, bytes);
         }
     }
 }
