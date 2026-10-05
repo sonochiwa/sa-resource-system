@@ -40,7 +40,7 @@ def _remove_dds_images(before):
 
 
 def _note_images(path, before):
-    """Stores each new image's uri, file hash, base colour sampler and DDS on
+    """Stores each new image's uri, file hash, first-use sampler and DDS on
     the Blender image, for the export to restore. Returns the counts of
     images noted with a uri and with a DDS."""
     noted = 0

@@ -317,12 +317,13 @@ glTF options that keep the format's data: custom properties, vertex colour
 and custom attributes, lights, tangents, skins, material variants and one
 animation per action. After export the add-on restores what Blender
 changes: textures that came from a shared file and were not edited are
-referenced by their `uri` again, texture samplers get back their original
-filter, every texture whose image you did not change gets its DDS back, and
-32-bit values Blender can only hold as negative numbers (skin matrix words)
-are written back as stored. On import, a face that uses the same vertices as
-another face (the back of a double-sided surface) gets copies of them, since
-Blender keeps one face per set of vertices.
+referenced by their `uri` again, the texture each image is first used by
+gets back its original filter, every texture whose image you did not change
+gets its DDS back, and 32-bit values Blender can only hold as negative
+numbers (skin matrix words) are written back as stored. On import, a face
+that uses the same vertices as another face (the back of a double-sided
+surface) gets copies of them, since Blender keeps one face per set of
+vertices.
 
 ## The GTA SA sidebar
 

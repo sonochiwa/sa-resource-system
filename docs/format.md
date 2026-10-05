@@ -437,7 +437,12 @@ point modes:
 - `wrapS`/`wrapT`: `REPEAT` (default), `MIRRORED_REPEAT`, `CLAMP_TO_EDGE`.
 - On a texture without mipmaps the mip modes sample like the plain ones, so
   Blender's Closest (`NEAREST_MIPMAP_NEAREST`) looks like point sampling.
-- An image takes the sampler of its first use. A texture hint's
+- An image takes the sampler of its first use: the first material that uses
+  it and, within it, the first of `baseColorTexture`,
+  `metallicRoughnessTexture`, `normalTexture`, `occlusionTexture` and
+  `emissiveTexture`, then of the texture names of `envMap`, `specular`,
+  `dualTexture` and `bumpMap` (6.4). The Blender add-on restores the
+  sampler of that use only (15.1). A texture hint's
   `filterMode`, `addressU` and `addressV` (13.2) replace the sampler's
   values: the converter writes them for the values glTF cannot name (filter
   0 or past 6, addressing none and border) and for images used only as an
@@ -1566,7 +1571,8 @@ installed as described in the [modding guide](modding.md#install-the-blender-add
 - File > Import > GTA SA Resource System (.glb) and File > Export > GTA SA
   Resource System (.glb) use the right glTF options. Always use them instead of
   the plain glTF importer and exporter: the add-on keeps shared textures
-  referenced by `uri`, restores the texture filters Blender changes, gives
+  referenced by `uri`, restores the filter Blender changes on the texture of
+  each image's first use, the one the loader samples it with (5.8), gives
   every texture whose PNG is unchanged its DDS back (13.1), and turns off the
   importer option that crashes on files without materials (animation
   libraries).

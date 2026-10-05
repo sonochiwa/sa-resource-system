@@ -2,10 +2,11 @@
 # add-on notes where each image came from, which sampler it had and the DDS
 # it carried; after export it puts back what Blender changes on the way:
 # images that came from a shared file by uri and were not edited are
-# referenced by that uri again instead of being embedded, samplers get their
-# original filter mode when the image's interpolation was not changed
-# (Blender writes minFilter LINEAR_MIPMAP_LINEAR or NEAREST_MIPMAP_NEAREST
-# for every texture), each image whose PNG is still the one its DDS was
+# referenced by that uri again instead of being embedded, the texture of each
+# image's first use, whose sampler the loader reads, gets its original filter
+# mode when the image's interpolation was not changed (Blender writes
+# minFilter LINEAR_MIPMAP_LINEAR or NEAREST_MIPMAP_NEAREST for every
+# texture), each image whose PNG is still the one its DDS was
 # made from gets that DDS back (Blender drops MSFT_texture_dds), and the
 # unsigned 32-bit gtasa values kept as signed integers get their bits back.
 
@@ -13,6 +14,7 @@ import hashlib
 import json
 import os
 import struct
+import urllib.parse
 
 from . import schema
 
@@ -71,12 +73,32 @@ def write(path, document, binary):
             f.write(struct.pack("<II", len(binary), BIN_CHUNK) + binary)
 
 
-def image_name(image):
-    """The texture name the loader gives an image: its name, else the file
-    stem of its uri, without Blender's .NNN suffix."""
-    name = image.get("name") or os.path.splitext(os.path.basename(image.get("uri", "")))[0]
+def _strip_suffix(name):
     stem, dot, number = name.rpartition(".")
     return stem if dot and len(number) == 3 and number.isdigit() else name
+
+
+def image_name(image):
+    """The texture name the loader gives an image: its name without
+    Blender's .NNN suffix, else the file stem of its uri."""
+    if image.get("name"):
+        return _strip_suffix(image["name"])
+    return uri_name(image.get("uri", ""))
+
+
+def uri_name(uri):
+    """The texture name a uri stands for: the file stem of its decoded
+    path."""
+    stem = os.path.basename(urllib.parse.unquote(uri).replace("\\", "/"))
+    return stem.rpartition(".")[0] if "." in stem else stem
+
+
+def reference_name(reference):
+    """The texture name a texture reference of the material extras stands
+    for: the file stem of a uri, else the name without Blender's suffix."""
+    if "/" in reference or reference.endswith(".png"):
+        return uri_name(reference)
+    return _strip_suffix(reference)
 
 
 def view_bytes(document, binary, index):
@@ -85,24 +107,72 @@ def view_bytes(document, binary, index):
     return binary[start:start + view["byteLength"]]
 
 
-def base_samplers(document):
-    """The sampler of the first material that uses each image as base colour
-    (format.md 5.8), as [magFilter, minFilter, wrapS, wrapT]."""
-    found = {}
+# The texture slots of a material in the order the loader meets them.
+TEXTURE_SLOTS = (("pbrMetallicRoughness", "baseColorTexture"),
+                 ("pbrMetallicRoughness", "metallicRoughnessTexture"),
+                 (None, "normalTexture"), (None, "occlusionTexture"), (None, "emissiveTexture"))
+# The texture names of the material extras, met after the texture slots.
+EXTRAS_TEXTURES = (("envMap", "texture"), ("specular", "texture"), ("dualTexture", "texture"),
+                   ("bumpMap", "texture"), ("bumpMap", "bumpedTexture"))
+
+
+def _slot_info(material, slot):
+    parent, key = slot
+    holder = material.get(parent, {}) if parent else material
+    info = holder.get(key) if isinstance(holder, dict) else None
+    return info if isinstance(info, dict) else None
+
+
+def first_uses(document):
+    """Per image index, the use the loader takes its sampler from (format.md
+    5.8): the first material that uses the image and, within it, the first
+    of its texture slots, then of its extras texture names. A use is
+    (material index, slot, texture index), slot and texture index None for
+    an extras name, which samples without a glTF sampler."""
+    images = document.get("images", [])
     textures = document.get("textures", [])
+    dds = set(dds_links(document).values())
+    by_name = {}
+    for index, image in enumerate(images):
+        if index not in dds:
+            by_name.setdefault(image_name(image).lower(), index)
+    uses = {}
+    for number, material in enumerate(document.get("materials", [])):
+        for slot in TEXTURE_SLOTS:
+            info = _slot_info(material, slot)
+            texture = info.get("index", -1) if info else -1
+            if not 0 <= texture < len(textures):
+                continue
+            source = textures[texture].get("source")
+            if isinstance(source, int) and source not in dds:
+                uses.setdefault(source, (number, slot, texture))
+        extras = material.get("extras", {})
+        gtasa = extras.get(KEY, {}) if isinstance(extras, dict) else {}
+        for parent, key in EXTRAS_TEXTURES:
+            effect = gtasa.get(parent) if isinstance(gtasa, dict) else None
+            reference = effect.get(key) if isinstance(effect, dict) else None
+            if isinstance(reference, str) and reference:
+                index = by_name.get(reference_name(reference).lower())
+                if index is not None:
+                    uses.setdefault(index, (number, None, None))
+    return uses
+
+
+def _sampler_values(document, texture):
     samplers = document.get("samplers", [])
-    for material in document.get("materials", []):
-        info = material.get("pbrMetallicRoughness", {}).get("baseColorTexture")
-        if not info or info.get("index", -1) >= len(textures):
-            continue
-        texture = textures[info["index"]]
-        source = texture.get("source")
-        if source is None or source in found:
-            continue
-        sampler = samplers[texture["sampler"]] if "sampler" in texture else {}
-        found[source] = [sampler.get("magFilter", 0), sampler.get("minFilter", 0),
-                         sampler.get("wrapS", REPEAT), sampler.get("wrapT", REPEAT)]
-    return found
+    sampler = samplers[texture["sampler"]] if "sampler" in texture else {}
+    return [sampler.get("magFilter", 0), sampler.get("minFilter", 0),
+            sampler.get("wrapS", REPEAT), sampler.get("wrapT", REPEAT)]
+
+
+def first_samplers(document):
+    """The sampler of each image's first use (first_uses), as [magFilter,
+    minFilter, wrapS, wrapT]; images first used by an extras name have
+    none."""
+    textures = document.get("textures", [])
+    return {image: _sampler_values(document, textures[texture])
+            for image, (_, _, texture) in first_uses(document).items()
+            if texture is not None}
 
 
 def dds_links(document):
@@ -130,10 +200,11 @@ def dds_source(dds):
 def image_origins(path):
     """For every image of a glb that is not a DDS: its name, its uri (empty
     when embedded), the SHA-256 of the file the uri names (empty when not
-    found), the base colour sampler (None when no material uses it), and its
-    DDS: the bytes of an embedded one, or the uri of one next to its file."""
+    found), the sampler of its first use (None when no texture slot is its
+    first use), and its DDS: the bytes of an embedded one, or the uri of one
+    next to its file."""
     document, binary = read(path)
-    samplers = base_samplers(document)
+    samplers = first_samplers(document)
     links = dds_links(document)
     images = document.get("images", [])
     origins = []
@@ -143,7 +214,8 @@ def image_origins(path):
         uri = image.get("uri", "")
         digest = ""
         if uri and not uri.startswith("data:"):
-            file = os.path.normpath(os.path.join(os.path.dirname(path), uri))
+            file = os.path.normpath(os.path.join(os.path.dirname(path),
+                                                 urllib.parse.unquote(uri)))
             if os.path.isfile(file):
                 with open(file, "rb") as f:
                     digest = hashlib.sha256(f.read()).hexdigest()
@@ -221,28 +293,40 @@ def _restore_uris(document, binary, images):
     return dropped, restored
 
 
+def _texture_users(document, texture):
+    """The material texture slots that name a texture."""
+    return [(material, slot) for material in document.get("materials", [])
+            for slot in TEXTURE_SLOTS
+            if (_slot_info(material, slot) or {}).get("index") == texture]
+
+
 def _restore_samplers(document, images):
+    """Gives the texture of each image's first use, the one the loader takes
+    the sampler from, the noted sampler back when Blender kept its
+    interpolation and wrap; a texture other slots share is copied for the
+    first use, so their samplers stay as exported."""
     samplers = document.setdefault("samplers", [])
+    textures = document.get("textures", [])
+    materials = document.get("materials", [])
     restored = 0
-    for texture in document.get("textures", []):
-        source = texture.get("source")
-        if source is None:
-            continue
+    for source, (number, slot, index) in first_uses(document).items():
         original = images.get(image_name(document["images"][source]), {}).get(SAMPLER)
-        if not original:
+        if index is None or not original:
             continue
-        current = samplers[texture["sampler"]] if "sampler" in texture else {}
-        same_interpolation = current.get("magFilter", 0) == original[0] or (
-            original[0] == 0 and current.get("magFilter") == 9729)
-        same_wrap = (current.get("wrapS", REPEAT), current.get("wrapT", REPEAT)) == (
-            original[2], original[3])
-        if not same_interpolation or not same_wrap or current.get("minFilter") == original[1]:
+        current = _sampler_values(document, textures[index])
+        same_interpolation = current[0] == original[0] or (
+            original[0] == 0 and current[0] == 9729)
+        if not same_interpolation or current[2:] != original[2:] or current[1] == original[1]:
             continue
         wanted = {k: v for k, v in zip(("magFilter", "minFilter", "wrapS", "wrapT"), original)
                   if v and not (k.startswith("wrap") and v == REPEAT)}
         if wanted not in samplers:
             samplers.append(wanted)
-        texture["sampler"] = samplers.index(wanted)
+        if len(_texture_users(document, index)) > 1:
+            textures.append(json.loads(json.dumps(textures[index])))
+            index = len(textures) - 1
+            _slot_info(materials[number], slot)["index"] = index
+        textures[index]["sampler"] = samplers.index(wanted)
         restored += 1
     return restored
 

@@ -110,6 +110,8 @@
   sRGB curve the rest of the format uses.
 - Fixed an object dictionary none of whose glbs loads being installed empty
   instead of failing like any other dictionary.
+- Fixed the Blender add-on giving the base colour sampler to normal and
+  emissive uses of an image; it restores the sampler of the first use.
 
 ## 0.1.0
 
