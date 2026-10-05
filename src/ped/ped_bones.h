@@ -21,11 +21,6 @@ constexpr size_t kStockBoneCount = 32;
 // to and the jetpack and swim code index by position.
 extern const std::array<StockBone, kStockBoneCount> kStockBones;
 
-// Bone IDs in the order every vanilla ped DFF lists its frames. Creating the
-// frames in this order gives the vanilla child order, since RwFrameAddChild
-// puts each new child first.
-extern const std::array<int32_t, kStockBoneCount> kStockFrameOrder;
-
 // Index of the bone in kStockBones, or -1.
 int StockBoneIndex(int32_t boneId);
 

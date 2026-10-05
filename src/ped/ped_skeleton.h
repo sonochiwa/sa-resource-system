@@ -16,8 +16,8 @@ namespace ped {
 
 // A ped glb laid out as the frames, hierarchy and skin of a vanilla ped DFF.
 struct SkeletonPlan {
-    // The clump root first, then one frame per joint in the vanilla frame
-    // order, named after its bone, with its HAnim data.
+    // The clump root first, then one frame per joint, depth first in the
+    // glb's child order, named after its bone, with its HAnim data.
     std::vector<model::FrameSpec> frames;
     // The skinned mesh; its atomic hangs on atomicFrame, the frame of its
     // nearest joint ancestor (the clump root when it has none).

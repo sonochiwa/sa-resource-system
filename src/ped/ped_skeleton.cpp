@@ -102,20 +102,27 @@ void LogStockParents(const Joints& joints, const std::string& modelName) {
     }
 }
 
-// Frames in the vanilla frame order, each after its parent.
+// Frames depth first in the glb's child order from the one joint below the
+// clump root, whose subtree holds every other joint: RwFrameAddChild then
+// gives the joints of a frame in the order its node lists them (format.md
+// 5.3), as the DFF reader does with the frame list.
 std::vector<size_t> CreationOrder(const Joints& joints) {
     std::vector<size_t> order;
-    while (order.size() < kStockBoneCount) {
-        for (const int32_t boneId : kStockFrameOrder) {
-            const size_t bone = static_cast<size_t>(StockBoneIndex(boneId));
-            const int parent = joints.parents[bone];
-            const bool placed = std::find(order.begin(), order.end(), bone) != order.end();
-            const bool parentPlaced =
-                parent < 0 || std::find(order.begin(), order.end(),
-                                        static_cast<size_t>(parent)) != order.end();
-            if (!placed && parentPlaced) {
-                order.push_back(bone);
-            }
+    std::vector<const cgltf_node*> pending;
+    for (size_t bone = 0; bone < kStockBoneCount; ++bone) {
+        if (joints.parents[bone] < 0) {
+            pending.push_back(joints.nodes[bone]);
+        }
+    }
+    while (!pending.empty()) {
+        const cgltf_node* node = pending.back();
+        pending.pop_back();
+        const auto found = std::find(joints.nodes.begin(), joints.nodes.end(), node);
+        if (found != joints.nodes.end()) {
+            order.push_back(static_cast<size_t>(found - joints.nodes.begin()));
+        }
+        for (cgltf_size i = node->children_count; i-- > 0;) {
+            pending.push_back(node->children[i]);
         }
     }
     return order;

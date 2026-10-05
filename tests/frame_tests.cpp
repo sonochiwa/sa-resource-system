@@ -299,12 +299,20 @@ void TestJoints() {
         return;
     }
     bool rigidFrames = true;
-    for (const model::FrameSpec& frame : plan.frames) {
-        rigidFrames = rigidFrames && model::IsRigid(frame.local);
+    size_t spine1 = 0;
+    size_t belly = 0;
+    for (size_t i = 0; i < plan.frames.size(); ++i) {
+        rigidFrames = rigidFrames && model::IsRigid(plan.frames[i].local);
+        spine1 = plan.frames[i].name == " Spine1" ? i : spine1;
+        belly = plan.frames[i].name == "Belly" ? i : belly;
     }
     Check(rigidFrames && plan.rigid.size() == 1 &&
               Lists(plan.rigid, "b2", model::RigidReason::kJoint),
           "a scaled ped joint is rigid and reported, its children are not");
+    // The spine node lists Spine1 before Belly; vanilla peds list Belly first.
+    Check(spine1 != 0 && belly != 0 && spine1 < belly &&
+              plan.frames[spine1].parent == plan.frames[belly].parent,
+          "ped joints are created in the glb's child order");
 
     model::GltfDocument item;
     clothes::ClothesPlan clothing;

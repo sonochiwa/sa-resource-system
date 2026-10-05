@@ -951,7 +951,10 @@ specifics and cheats stay tied to the vanilla model IDs.
   animations work with any shape, but IK and ragdoll limits assume this one
   (a different parent is a warning).
 - Exactly one joint (normally `Root`) may hang directly below the model
-  root; the joints below it may be ordered freely (the loader orders them).
+  root. The skin may list the joints in any order: the loader builds the
+  HAnim order (the table below) from the joint tree. The frames of a joint
+  keep the order its node lists its children in (5.3), as the vanilla files
+  keep theirs.
 - Joints keep their position and rotation; a joint's scale is dropped, as
   the game builds bones from animations (5.2).
 - At most 4 bone weights per vertex.

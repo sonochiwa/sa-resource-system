@@ -37,11 +37,6 @@ const std::array<StockBone, kStockBoneCount> kStockBones = {{
     {54, " R Toe0", 53},
 }};
 
-const std::array<int32_t, kStockBoneCount> kStockFrameOrder = {
-    0,  1,  51, 41, 2,  201, 3,  301, 302, 4,  21, 31, 5,  7,  6,  8,
-    32, 33, 34, 35, 36, 22,  23, 24,  25,  26, 42, 43, 44, 52, 53, 54,
-};
-
 int StockBoneIndex(int32_t boneId) {
     for (size_t i = 0; i < kStockBones.size(); ++i) {
         if (kStockBones[i].boneId == boneId) {
