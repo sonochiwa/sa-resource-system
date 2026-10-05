@@ -11,6 +11,7 @@
 #include "texture/dds_file.h"
 #include "texture/image.h"
 #include "texture/texture_settings.h"
+#include "vfs/logical_path.h"
 
 #pragma warning(push, 3)
 #include <cgltf.h>
@@ -118,7 +119,7 @@ std::map<std::string, ImageSource> CollectSources(const cgltf_data* data) {
     std::set<int> ddsImages(dds.begin(), dds.end());
     for (size_t i = 0; i < data->images_count; ++i) {
         if (ddsImages.count(static_cast<int>(i)) == 0) {
-            ImageSource& source = sources[ToLowerAscii(ImageTextureName(&data->images[i]))];
+            ImageSource& source = sources[ToLowerAscii(model::ImageTextureName(&data->images[i]))];
             source.image = &data->images[i];
             source.dds = dds[i] >= 0 ? &data->images[dds[i]] : nullptr;
         }
@@ -129,8 +130,8 @@ std::map<std::string, ImageSource> CollectSources(const cgltf_data* data) {
         const JsonValue* gtasa = ReadGtasaExtras(material.extras, storage);
         const cgltf_texture* texture = material.pbr_metallic_roughness.base_color_texture.texture;
         if (texture != nullptr && texture->image != nullptr) {
-            NoteUse(sources[ToLowerAscii(ImageTextureName(texture->image))], texture->sampler,
-                    ReadHint(gtasa, "baseColor"));
+            NoteUse(sources[ToLowerAscii(model::ImageTextureName(texture->image))],
+                    texture->sampler, ReadHint(gtasa, "baseColor"));
         }
         const auto find = [&](const char* key) {
             return gtasa != nullptr ? gtasa->Find(key) : nullptr;
@@ -147,7 +148,7 @@ std::map<std::string, ImageSource> CollectSources(const cgltf_data* data) {
         for (const auto& [slot, key, name] : slots) {
             const std::string reference = slot != nullptr ? slot->StringOr(key, "") : "";
             if (!reference.empty()) {
-                ImageSource& source = sources[ToLowerAscii(TextureRefName(reference))];
+                ImageSource& source = sources[ToLowerAscii(model::TextureRefName(reference))];
                 if (reference.find('/') != std::string::npos) {
                     source.uri = reference;
                 }
@@ -165,7 +166,8 @@ bool ReadImageFile(const gltf::LoadedGlb& glb, const std::filesystem::path& glbP
         file = glb.ImageBytes(static_cast<size_t>(image - glb.Data()->images));
         return true;
     }
-    return ReadFileBytes(glbPath.parent_path() / std::filesystem::u8path(uri), file, error);
+    return ReadFileBytes(glbPath.parent_path() / std::filesystem::u8path(vfs::DecodeUri(uri)),
+                         file, error);
 }
 
 // The DDS next to a PNG file: the same path ending in .dds.
@@ -189,7 +191,7 @@ bool ReadImageFiles(const gltf::LoadedGlb& glb, const std::filesystem::path& glb
         files.hasDds = ReadImageFile(glb, glbPath, source.dds, ddsUri, files.dds, ignored);
     } else if (source.image == nullptr || source.image->buffer_view == nullptr) {
         const std::filesystem::path dds =
-            SiblingDds(glbPath.parent_path() / std::filesystem::u8path(uri));
+            SiblingDds(glbPath.parent_path() / std::filesystem::u8path(vfs::DecodeUri(uri)));
         std::error_code code;
         files.hasDds = !dds.empty() && std::filesystem::exists(dds, code) &&
                        ReadFileBytes(dds, files.dds, ignored);
@@ -346,25 +348,6 @@ std::string StripBlenderSuffix(const std::string& name) {
     return name.substr(0, dot);
 }
 
-std::string TextureRefName(const std::string& reference) {
-    const std::string lower = ToLowerAscii(reference);
-    const bool uri = lower.find('/') != std::string::npos ||
-                     (lower.size() > 4 && lower.compare(lower.size() - 4, 4, ".png") == 0);
-    if (!uri) {
-        return StripBlenderSuffix(reference);
-    }
-    std::string stem = reference.substr(reference.find_last_of('/') + 1);
-    const size_t dot = stem.rfind('.');
-    return dot == std::string::npos ? stem : stem.substr(0, dot);
-}
-
-std::string ImageTextureName(const cgltf_image* image) {
-    if (image->name != nullptr && image->name[0] != '\0') {
-        return StripBlenderSuffix(image->name);
-    }
-    return image->uri != nullptr ? TextureRefName(image->uri) : std::string();
-}
-
 namespace {
 
 // The shared vehicle texture of a name only an extras reference gives: a
@@ -377,10 +360,10 @@ std::string SharedTextureUri(const std::filesystem::path& glbPath, const std::st
         std::error_code code;
         if (std::filesystem::exists(glbPath.parent_path() / std::filesystem::u8path(candidate),
                                     code)) {
-            return candidate;
+            return vfs::EncodeUri(candidate);
         }
     }
-    return uri;
+    return vfs::EncodeUri(uri);
 }
 
 }
@@ -444,7 +427,7 @@ void ReadPaintjobs(const gltf::LoadedGlb& glb, const std::filesystem::path& glbP
         if (image == nullptr) {
             problems.push_back("variant " + std::to_string(variant) + " maps no texture");
         } else {
-            texture.name = ImageTextureName(image);
+            texture.name = model::ImageTextureName(image);
             texture.own = true;
             const auto found = sources.find(ToLowerAscii(texture.name));
             ImageSource source = found != sources.end() ? found->second : ImageSource{};

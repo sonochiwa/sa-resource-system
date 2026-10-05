@@ -6,7 +6,6 @@
 #include "model/gltf_document.h"
 #include "object/object_loader.h"
 #include "registry/content_scan.h"
-#include "texture/native_txd.h"
 #include "texture/txd_builder.h"
 #include "vfs/content_index.h"
 #include "vfs/virtual_image.h"
@@ -69,10 +68,13 @@ std::vector<uint8_t> BuildObjectTxd(int32_t txdIndex) {
     core::Log("TXD %d: built from %u models", txdIndex, static_cast<unsigned>(assets.size()));
     const DictionaryMembers members =
         LoadAssets(assets, [](const std::string&) { return false; });
-    // The slot streams from the virtual image, so the IMG dictionary is out of
-    // reach; an empty one keeps the models loadable.
+    // Without a glb that loads the dictionary does not build, and the slot is
+    // not loaded like any other that builds from no copy (format.md 2.2).
     std::vector<uint8_t> file = texture::BuildSharedDictionary(members.parts);
-    return file.empty() ? texture::WriteTxd({}) : file;
+    if (file.empty()) {
+        core::Log("TXD %d: no glb of its models loads; not built", txdIndex);
+    }
+    return file;
 }
 
 DictionaryMembers LoadDictionaryMembers(

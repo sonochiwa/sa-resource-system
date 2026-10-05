@@ -3,7 +3,6 @@
 #include "core/file.h"
 #include "core/json.h"
 #include "core/module.h"
-#include "vfs/logical_path.h"
 
 #include <cstring>
 #include <vector>
@@ -226,7 +225,7 @@ std::string ImageTextureName(const cgltf_image* image) {
         return StripBlenderSuffix(image->name);
     }
     if (image->uri) {
-        return TextureRefName(vfs::DecodeUri(image->uri));
+        return UriTextureName(image->uri);
     }
     return {};
 }

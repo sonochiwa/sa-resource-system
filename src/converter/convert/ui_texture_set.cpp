@@ -132,20 +132,6 @@ bool ClearFolder(const std::filesystem::path& directory, std::string& error) {
 
 }
 
-std::vector<const TextureImage*> FoundTextures(const TextureDictionary& dictionary) {
-    std::vector<const TextureImage*> found;
-    std::map<std::string, size_t> byName;
-    for (const TextureImage& texture : dictionary.textures) {
-        const auto [slot, inserted] = byName.emplace(ToLowerAscii(texture.name), found.size());
-        if (inserted) {
-            found.push_back(&texture);
-        } else {
-            found[slot->second] = &texture;
-        }
-    }
-    return found;
-}
-
 bool WriteTextureSet(const TextureSetSource& source, const TextureDictionary& dictionary,
                      const std::filesystem::path& outDir, TextureSetConversion& result,
                      std::string& error) {

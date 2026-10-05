@@ -111,7 +111,7 @@ def check_scene(scene):
     for image in bpy.data.images:
         if image.users and len(image.name) > MAX_TEXTURE_NAME and image.type == "IMAGE":
             findings.append(("WARNING", image.name, "texture names hold 31 characters; the "
-                             "loader skips this image"))
+                             "loader leaves this image out"))
     return findings
 
 

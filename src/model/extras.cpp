@@ -2,6 +2,7 @@
 
 #include "core/json.h"
 #include "core/log.h"
+#include "vfs/logical_path.h"
 
 #include <cctype>
 #include <cstring>
@@ -254,10 +255,12 @@ std::string TextureRefName(const std::string& reference) {
     const bool isUri = reference.find('/') != std::string::npos ||
                        (reference.size() > 4 &&
                         reference.compare(reference.size() - 4, 4, ".png") == 0);
-    if (!isUri) {
-        return StripBlenderSuffix(reference);
-    }
-    std::string stem = reference.substr(reference.find_last_of("/\\") + 1);
+    return isUri ? UriTextureName(reference) : StripBlenderSuffix(reference);
+}
+
+std::string UriTextureName(const std::string& uri) {
+    const std::string path = vfs::DecodeUri(uri);
+    std::string stem = path.substr(path.find_last_of("/\\") + 1);
     const size_t dot = stem.find_last_of('.');
     if (dot != std::string::npos) {
         stem.erase(dot);

@@ -3,6 +3,7 @@
 #include "converter/ascii_text.h"
 #include "converter/convert/texture_dds.h"
 #include "game/texture_types.h"
+#include "vfs/logical_path.h"
 
 namespace convert {
 
@@ -66,7 +67,8 @@ void TextureBinder::SetSharedUri(const std::string& name, const std::string& uri
 
 std::string TextureBinder::SharedUri(const TextureImage& texture) const {
     const auto found = sharedUris.find(ToLowerAscii(texture.name));
-    return found != sharedUris.end() ? found->second : sharedUriPrefix + texture.name + ".png";
+    return vfs::EncodeUri(found != sharedUris.end() ? found->second
+                                                    : sharedUriPrefix + texture.name + ".png");
 }
 
 int TextureBinder::SamplerFor(uint32_t filterAddressing) {

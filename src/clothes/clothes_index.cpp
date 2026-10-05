@@ -2,6 +2,7 @@
 
 #include "clothes/clothes_keys.h"
 #include "core/log.h"
+#include "game/texture_types.h"
 
 #include <algorithm>
 #include <cstring>
@@ -11,7 +12,6 @@ namespace {
 
 constexpr char kPngSuffix[] = ".png";
 constexpr size_t kPngSuffixLength = sizeof(kPngSuffix) - 1;
-constexpr size_t kMaxTextureName = 31;
 
 // Splits clothes/textures/<folder>/<texture>.png; false for other files.
 bool SplitTexturePath(const std::string& path, std::string& folder, std::string& texture) {
@@ -25,7 +25,7 @@ bool SplitTexturePath(const std::string& path, std::string& folder, std::string&
     }
     folder = path.substr(start, slash - start);
     texture = path.substr(slash + 1, path.size() - kPngSuffixLength - slash - 1);
-    return texture.size() <= kMaxTextureName;
+    return true;
 }
 
 }  // namespace
@@ -49,6 +49,11 @@ void ClothesIndex::Build(const registry::Content& content) {
         std::string folder;
         std::string texture;
         if (!SplitTexturePath(file->path, folder, texture)) {
+            continue;
+        }
+        if (texture.size() > game::kMaxTextureName) {
+            core::Log("clothes: %s: texture names have at most %u characters; left out",
+                      file->path.c_str(), static_cast<unsigned>(game::kMaxTextureName));
             continue;
         }
         ClothesEntry& entry = textures_[TextureFileKey(folder)];

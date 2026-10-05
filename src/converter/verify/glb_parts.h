@@ -31,11 +31,6 @@ std::string StripBlenderSuffix(const std::string& name);
 // The RW filter and addressing the loader sets for a texture's sampler.
 uint32_t LoaderFilter(const cgltf_sampler* sampler, bool mipmaps);
 
-// Texture name of an image: its name, else the file stem of its URI.
-std::string ImageTextureName(const cgltf_image* image);
-// Texture name of an extras textureRef (an image name or a relative URI).
-std::string TextureRefName(const std::string& reference);
-
 // boneOfJoint maps the skin's joint indices to the loader's bone indices;
 // without it JOINTS_0 and WEIGHTS_0 are not read.
 GeometryState ReadGeometry(const cgltf_mesh* mesh, const JsonValue* gtasa,

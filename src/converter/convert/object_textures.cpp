@@ -1,10 +1,12 @@
 #include "converter/convert/object_textures.h"
 
 #include "converter/ascii_text.h"
+#include "converter/convert/object_converter.h"
 #include "converter/formats/breakable.h"
 #include "converter/formats/dff_structure.h"
 #include "converter/rw_ids.h"
 #include "converter/rw_scan.h"
+#include "vfs/logical_path.h"
 
 #include <algorithm>
 #include <set>
@@ -13,9 +15,6 @@ namespace convert {
 
 namespace {
 
-// Decoded dictionaries kept at once: a model's TXD and its parents, and the
-// neighbours in TXD order.
-constexpr size_t kCachedDictionaries = 12;
 // RpSkin geometry plugin.
 constexpr uint32_t kPluginSkin = 0x116;
 
@@ -31,20 +30,6 @@ void AddName(std::vector<std::string>& names, std::set<std::string>& seen,
     }
 }
 
-}
-
-bool IsLogicalName(const std::string& name) {
-    if (name.empty()) {
-        return false;
-    }
-    for (const char c : name) {
-        const bool allowed = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
-                             (c >= '0' && c <= '9') || c == '_' || c == '-' || c == '.';
-        if (!allowed) {
-            return false;
-        }
-    }
-    return true;
 }
 
 bool ScanModelSource(const std::vector<uint8_t>& dff, std::vector<std::string>& names,
@@ -101,6 +86,7 @@ bool ObjectTextures::ScanDictionaries(ArchiveSet& archives, std::string& error) 
 void ObjectTextures::CountModel(const ModelCatalog& catalog, const ModelDefinition& definition,
                                 const std::vector<std::string>& references) {
     const std::vector<std::string> chain = catalog.TextureSearch(definition);
+    const std::string own = ToLowerAscii(definition.txd);
     for (const std::string& reference : references) {
         for (const std::string& dictionary : chain) {
             const auto found = dictionaries.find(dictionary);
@@ -117,6 +103,7 @@ void ObjectTextures::CountModel(const ModelCatalog& catalog, const ModelDefiniti
             use.txd = dictionary;
             use.name = *texture;
             ++use.models;
+            use.inherited = use.inherited || dictionary != own;
             break;
         }
     }
@@ -150,8 +137,9 @@ void ObjectTextures::AddLooseDictionary(const std::string& txd, std::vector<uint
 }
 
 bool ObjectTextures::IsShared(const Resolved& texture) const {
-    return (texture.models >= 2 || loose.count(texture.txd) != 0) &&
-           IsLogicalName(texture.name) && IsLogicalName(texture.txd);
+    return (texture.models >= 2 || texture.inherited || loose.count(texture.txd) != 0) &&
+           vfs::IsValidLogicalPath(std::string(kSharedTexturesDir) + "/" + texture.txd + "/" +
+                                   texture.name + ".png");
 }
 
 std::vector<std::string> ObjectTextures::SharedOf(const std::string& txd) const {
@@ -170,13 +158,16 @@ const std::vector<std::string>* ObjectTextures::NamesOf(const std::string& txd) 
 }
 
 const TextureDictionary* ObjectTextures::Dictionary(ArchiveSet& archives, LibrwSession& session,
+                                                    const std::vector<std::string>& search,
                                                     const std::string& txd, std::string& error) {
-    for (auto it = cache.begin(); it != cache.end(); ++it) {
-        if (it->name == txd) {
-            cache.splice(cache.begin(), cache, it);
-            return &cache.front();
+    for (const TextureDictionary& cached : cache) {
+        if (cached.name == txd) {
+            return &cached;
         }
     }
+    cache.remove_if([&search](const TextureDictionary& cached) {
+        return std::find(search.begin(), search.end(), cached.name) == search.end();
+    });
     std::vector<uint8_t> bytes;
     TextureDictionary dictionary;
     const auto path = loose.find(txd);
@@ -189,16 +180,14 @@ const TextureDictionary* ObjectTextures::Dictionary(ArchiveSet& archives, LibrwS
         return nullptr;
     }
     cache.push_front(std::move(dictionary));
-    if (cache.size() > kCachedDictionaries) {
-        cache.pop_back();
-    }
     return &cache.front();
 }
 
 const TextureImage* ObjectTextures::Image(ArchiveSet& archives, LibrwSession& session,
+                                          const std::vector<std::string>& search,
                                           const std::string& txd, const std::string& name,
                                           std::string& error) {
-    const TextureDictionary* dictionary = Dictionary(archives, session, txd, error);
+    const TextureDictionary* dictionary = Dictionary(archives, session, search, txd, error);
     if (dictionary == nullptr) {
         return nullptr;
     }

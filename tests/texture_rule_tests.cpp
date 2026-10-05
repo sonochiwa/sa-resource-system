@@ -1,23 +1,33 @@
 #include "texture_rule_tests.h"
 
 #include "converter/convert/colour_space.h"
+#include "converter/validate/report.h"
+#include "converter/validate/schemas.h"
+#include "converter/validate/validate_input.h"
+#include "converter/validate/validation.h"
+#include "game/texture_types.h"
 #include "model/colour_space.h"
+#include "model/gltf_document.h"
 #include "test_support.h"
 #include "texture/bcn_encoder.h"
 #include "texture/cache_key.h"
 #include "texture/image.h"
 #include "texture/texture_cache.h"
+#include "texture/txd_builder.h"
 #include "texture_tests.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <string>
 #include <vector>
 
 namespace tests {
 namespace {
+
+using validate::Severity;
 
 void AppendBigEndian(std::string& out, uint32_t value) {
     for (int shift = 24; shift >= 0; shift -= 8) {
@@ -207,6 +217,154 @@ void TestRasterOrder() {
           "an 8x8 image is compressed with its full mip chain");
 }
 
+struct NativeEntry {
+    std::string name;
+    int width = 0;
+};
+
+uint32_t Word(const std::vector<uint8_t>& bytes, size_t offset) {
+    uint32_t value = 0;
+    std::memcpy(&value, bytes.data() + offset, sizeof(value));
+    return value;
+}
+
+// The names and widths of the textures of a TXD file in file order.
+std::vector<NativeEntry> ReadEntries(const std::vector<uint8_t>& txd) {
+    constexpr size_t kHeader = 12;
+    constexpr size_t kNameOffset = kHeader * 2 + 8;
+    constexpr size_t kWidthOffset = kNameOffset + 64 + 8;
+    std::vector<NativeEntry> entries;
+    if (txd.size() < kHeader * 2 + 4) {
+        return entries;
+    }
+    const uint16_t count = static_cast<uint16_t>(Word(txd, kHeader * 2) & 0xFFFF);
+    size_t at = kHeader * 2 + Word(txd, kHeader + 4);
+    for (uint16_t i = 0; i < count && at + kWidthOffset + 2 <= txd.size(); ++i) {
+        NativeEntry entry;
+        entry.name = reinterpret_cast<const char*>(txd.data() + at + kNameOffset);
+        entry.width = static_cast<int>(Word(txd, at + kWidthOffset) & 0xFFFF);
+        entries.push_back(entry);
+        at += kHeader + Word(txd, at + 4);
+    }
+    return entries;
+}
+
+// format.md 13.1, 13.3: a texture name holds 31 characters; of two textures
+// of one name the later replaces the earlier; a loose PNG a uri image names
+// is that image.
+void TestDictionaryNames() {
+    const std::wstring root = TemporaryDirectory(L"dictionary_names");
+    const std::wstring directory = root + L"\\objects\\thing";
+    WriteFile(directory + L"\\img\\a.png", SolidPng(4, 4, 255, 0, 0));
+    WriteFile(directory + L"\\img\\b.png", SolidPng(8, 8, 0, 0, 255));
+    WriteFile(directory + L"\\c.png", SolidPng(4, 4, 0, 255, 0));
+    const std::string longName(32, 'x');
+    const std::string json =
+        R"({"asset":{"version":"2.0"},"images":[{"name":"same","uri":"img/a.png"},)"
+        R"({"name":"Same","uri":"img/b.png"},{"name":")" +
+        longName + R"(","uri":"img/a.png"},{"name":"c","uri":"c.png"}],)"
+        R"("textures":[{"source":0},{"source":1},{"source":2},{"source":3}]})";
+    WriteFile(directory + L"\\thing.glb", MakeGlb(json));
+    model::GltfDocument document;
+    std::string error;
+    Check(document.Load(directory + L"\\thing.glb", error), "the dictionary glb loads: " + error);
+    texture::DictionarySource source;
+    source.glbDirectory = directory;
+    source.contentRoot = root;
+    source.providedElsewhere = [](const std::string&) { return false; };
+    const std::vector<NativeEntry> entries =
+        ReadEntries(texture::BuildDictionary(document, source));
+    const auto named = [&entries](const std::string& name) {
+        return std::count_if(entries.begin(), entries.end(),
+                             [&name](const NativeEntry& entry) {
+                                 return _stricmp(entry.name.c_str(), name.c_str()) == 0;
+                             });
+    };
+    Check(entries.size() == 2 && named("same") == 1 && named("c") == 1,
+          "the dictionary holds one texture per name and no name over 31 characters");
+    for (const NativeEntry& entry : entries) {
+        Check(_stricmp(entry.name.c_str(), "same") != 0 ||
+                  (entry.name == "Same" && entry.width == 8),
+              "the later image of a name replaces the earlier");
+    }
+    Check(game::kMaxTextureName == 31, "texture names hold 31 characters");
+}
+
+struct Result {
+    validate::Report report;
+    std::string error;
+
+    bool Has(Severity severity, const std::string& text) const {
+        for (const validate::Diagnostic& d : report.Diagnostics()) {
+            if (d.severity == severity && (d.message.find(text) != std::string::npos ||
+                                           d.subject.find(text) != std::string::npos)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    std::string Dump() const {
+        std::string text;
+        for (const validate::Diagnostic& d : report.Diagnostics()) {
+            text += "\n    [" + d.asset + "] " + d.subject + ": " + d.message;
+        }
+        return text + "\n    " + error;
+    }
+};
+
+void Run(const std::wstring& path, Result& result) {
+    validate::Schemas schemas;
+    validate::InputOptions options;
+    options.path = path;
+    validate::ValidationInput input;
+    if (!validate::LoadSchemas(schemas, result.error) ||
+        !validate::ResolveInput(options, input, result.error)) {
+        return;
+    }
+    validate::Validate(input, schemas, result.report);
+    validate::ReleaseInput(input);
+}
+
+// A world object glb with the images and materials given as JSON members.
+std::string ObjectGlb(const std::string& members) {
+    return MakeGlb(R"({"asset":{"version":"2.0"},"scenes":[{"nodes":[0]}],"scene":0,)"
+                   R"("nodes":[{"name":"thing","extras":{"gtasa":{"role":"root",)"
+                   R"("formatVersion":1}}}],)" +
+                   members + "}");
+}
+
+void WriteObject(const std::wstring& mod, const std::wstring& name, const std::string& glb) {
+    const std::wstring directory = mod + L"\\objects\\" + name;
+    WriteFile(directory + L"\\asset.json", R"({"formatVersion":1,"type":"object"})");
+    WriteFile(directory + L"\\" + name + L".glb", glb);
+}
+
+// What validate says about texture names.
+void TestValidate() {
+    const std::wstring mod = TemporaryDirectory(L"validate_texture_rules");
+    WriteObject(mod, L"names",
+                ObjectGlb(R"("images":[{"name":"same","uri":"a.png"},{"name":"same",)"
+                          R"("uri":"b.png"},{"name":"loose","uri":"a.png"},{"name":")" +
+                          std::string(32, 'x') + R"(","uri":"a.png"}],)"
+                          R"("textures":[{"source":0}])"));
+    WriteFile(mod + L"\\objects\\names\\a.png", TestPng(8, 8));
+    WriteFile(mod + L"\\objects\\names\\b.png", TestPng(8, 8));
+    WriteFile(mod + L"\\objects\\names\\loose.png", TestPng(8, 8));
+    WriteFile(mod + L"\\clothes\\textures\\hat\\" + std::wstring(32, L'y') + L".png",
+              TestPng(8, 8));
+    Result result;
+    Run(mod, result);
+    Check(result.Has(Severity::kWarning, "which this later image replaces"),
+          "two images of one name are reported" + result.Dump());
+    Check(result.Has(Severity::kWarning, "longer than 31 characters; the loader leaves it out"),
+          "a long image name is reported" + result.Dump());
+    Check(result.Has(Severity::kWarning, "loose loose.png has the image's texture name"),
+          "a loose PNG named like an image is reported" + result.Dump());
+    Check(result.Has(Severity::kWarning, std::string(32, 'y') + ".png"),
+          "a long clothes texture name is reported" + result.Dump());
+}
+
 }  // namespace
 
 void RunTextureRuleTests() {
@@ -215,6 +373,8 @@ void RunTextureRuleTests() {
     TestMipLevels();
     TestEncoderVersion();
     TestRasterOrder();
+    TestDictionaryNames();
+    TestValidate();
 }
 
 }  // namespace tests

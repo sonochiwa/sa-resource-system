@@ -3,6 +3,7 @@
 #include "converter/convert/colour_space.h"
 #include "converter/convert/material_semantics.h"
 #include "converter/gltf/glb_reader.h"
+#include "model/gltf_document.h"
 #include "model/mesh_data.h"
 
 #pragma warning(push, 3)
@@ -141,7 +142,7 @@ void ReadReflection(const JsonValue& value, MaterialState& material) {
 
 void ReadEnvMap(const JsonValue& env, MaterialState& material) {
     material.envMap = true;
-    material.envTexture = TextureRefName(env.StringOr("texture", ""));
+    material.envTexture = model::TextureRefName(env.StringOr("texture", ""));
     material.envCoefficient = static_cast<float>(env.NumberOr("coefficient", 1.0));
     material.envFramebufferAlpha = env.BoolOr("framebufferAlpha", false);
     material.reflection = env.Find("scale") != nullptr || env.Find("transScale") != nullptr ||
@@ -155,7 +156,7 @@ void ReadMatFx(const JsonValue& gtasa, MaterialState& material) {
     const JsonValue* dual = gtasa.Find("dualTexture");
     const JsonValue* bump = gtasa.Find("bumpMap");
     const auto name = [](const JsonValue* value, const char* key) {
-        return value != nullptr ? TextureRefName(value->StringOr(key, "")) : std::string();
+        return value != nullptr ? model::TextureRefName(value->StringOr(key, "")) : std::string();
     };
     material.matFx = MatFxKey(
         dual != nullptr, name(dual, "texture"),
@@ -192,7 +193,7 @@ void ApplyGtasa(const JsonValue& gtasa, MaterialState& material) {
     if (const JsonValue* specular = gtasa.Find("specular")) {
         material.specularMaterial = true;
         material.specularLevel = static_cast<float>(specular->NumberOr("factor", 0.0));
-        material.specularTexture = TextureRefName(specular->StringOr("texture", ""));
+        material.specularTexture = model::TextureRefName(specular->StringOr("texture", ""));
     }
 }
 
@@ -207,7 +208,7 @@ MaterialState ReadMaterial(const cgltf_material* source) {
                        convert::ToSrgb8(factor[2]), ToByte(factor[3])};
     const cgltf_texture* texture = source->pbr_metallic_roughness.base_color_texture.texture;
     if (texture != nullptr && texture->image != nullptr) {
-        material.texture = ImageTextureName(texture->image);
+        material.texture = model::ImageTextureName(texture->image);
     }
     JsonValue storage;
     if (const JsonValue* gtasa = ReadGtasaExtras(source->extras, storage)) {

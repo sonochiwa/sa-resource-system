@@ -1,9 +1,11 @@
 #include "converter/validate/validation.h"
 
+#include "converter/convert/clothes_catalog.h"
 #include "converter/validate/asset_checks.h"
 #include "converter/validate/cutscene_checks.h"
 #include "core/log.h"
 #include "core/module.h"
+#include "game/texture_types.h"
 #include "registry/asset_registry.h"
 #include "registry/id_table.h"
 #include "ui/texture_sets.h"
@@ -143,6 +145,28 @@ void CheckTextureSetDictionaries(const ValidationInput& input, const vfs::FileIn
     }
 }
 
+// Clothes texture folders have no manifest: the clothes index takes
+// clothes/textures/<txd>/<texture>.png and leaves out names longer than a
+// texture name holds (format.md 8.2, 13.1).
+void CheckClothesTextures(const ValidationInput& input, const vfs::FileIndex& index,
+                          Report& report) {
+    constexpr size_t kExtension = 4;
+    for (const vfs::FileEntry* file : index.LooseFilesUnder(convert::kClothesTexturesDir)) {
+        const std::string name(vfs::LastSegment(file->path));
+        if (!input.assetPath.empty() || !input.IsTarget(file->layer) ||
+            name.size() <= kExtension ||
+            !vfs::EqualsIgnoreCase(name.substr(name.size() - kExtension), ".png")) {
+            continue;
+        }
+        report.SetAsset(std::string(vfs::ParentPath(file->path)));
+        if (name.size() - kExtension > game::kMaxTextureName) {
+            report.Warning(name, "texture name longer than 31 characters; the loader leaves it "
+                                 "out",
+                           "rename the file");
+        }
+    }
+}
+
 }  // namespace
 
 size_t Validate(const ValidationInput& input, const Schemas& schemas, Report& report) {
@@ -175,6 +199,7 @@ size_t Validate(const ValidationInput& input, const Schemas& schemas, Report& re
     core::SetLogSink(nullptr);
     checked += CheckCutsceneData(context, input);
     CheckTextureSetDictionaries(input, index, report);
+    CheckClothesTextures(input, index, report);
     if (!input.targets.empty()) {
         RunRegistry(input, index, report);
     }

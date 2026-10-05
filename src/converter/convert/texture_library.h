@@ -29,11 +29,21 @@ struct TextureImage {
 
 struct TextureDictionary {
     std::string name;
+    // In file order.
     std::vector<TextureImage> textures;
 
-    // Case-insensitive, as RwTexDictionaryFindNamedTexture compares.
+    // The texture the game finds under a name (format.md 13.1):
+    // RwTexDictionaryGtaStreamRead (0x730FC0) adds each texture it reads with
+    // RwTexDictionaryAddTexture (0x7F3980), which links it at the head of the
+    // dictionary's list, and RwTexDictionaryFindNamedTexture (0x7F39F0) walks
+    // the list from the head comparing names without regard to ASCII case, so
+    // of textures of one name the one read last is found.
     const TextureImage* Find(const std::string& textureName) const;
 };
+
+// The textures the game finds by name: of textures whose names differ only
+// in case, the one read last, in the place of the first.
+std::vector<const TextureImage*> FoundTextures(const TextureDictionary& dictionary);
 
 bool LoadTextureDictionary(LibrwSession& session, std::vector<uint8_t>& bytes,
                            const std::string& name, TextureDictionary& dictionary,

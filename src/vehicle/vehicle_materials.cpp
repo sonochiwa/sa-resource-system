@@ -1,6 +1,7 @@
 #include "vehicle/vehicle_materials.h"
 
 #include "core/log.h"
+#include "game/texture_types.h"
 
 #include <cstdint>
 #include <iterator>
@@ -43,7 +44,6 @@ constexpr char kRemapPrefix[] = "remap";
 // name starts with x, the camera shine for the others.
 constexpr char kWavePrefix = 'x';
 constexpr char kWaveWhite[] = "xwhite";
-constexpr size_t kMaxTextureName = 31;
 
 bool ApplyMagic(const MagicColour* table, size_t count, const std::string& key,
                 game::RwRGBA& color) {
@@ -58,10 +58,12 @@ bool ApplyMagic(const MagicColour* table, size_t count, const std::string& key,
     return false;
 }
 
+// A derived name is cut to the length of a texture name, the same for the
+// material and the copy it names.
 std::string RemapName(const std::string& texture) {
     return texture.compare(0, sizeof(kRemapPrefix) - 1, kRemapPrefix) == 0
                ? texture
-               : (kRemapPrefix + texture).substr(0, kMaxTextureName);
+               : (kRemapPrefix + texture).substr(0, game::kMaxTextureName);
 }
 
 // The name an env texture needs for its mode; empty for the engine default.
@@ -71,7 +73,7 @@ std::string EnvName(const model::EnvMapExtras& env, const std::string& texture) 
         return wave ? kWaveWhite : "";
     }
     if (wave && texture[0] != kWavePrefix) {
-        return (kWavePrefix + texture).substr(0, kMaxTextureName);
+        return (kWavePrefix + texture).substr(0, game::kMaxTextureName);
     }
     if (!wave && texture[0] == kWavePrefix) {
         return "_" + texture.substr(1);

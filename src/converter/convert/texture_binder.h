@@ -31,8 +31,9 @@ public:
     // Value for a textureRef in extras: the relative URI of a shared texture,
     // or the name of an embedded image (added even when no material samples it).
     bool ReferenceFor(const std::string& name, std::string& reference, std::string& error);
-    // The URI of one shared texture, replacing the common prefix (object
-    // textures are shared from the folder of the dictionary that held them).
+    // The relative path of one shared texture, replacing the common prefix
+    // (object textures are shared from the folder of the dictionary that held
+    // them). Uris are written with their %XX escapes (vfs::EncodeUri).
     void SetSharedUri(const std::string& name, const std::string& uri);
     // The model dictionary's textures that no image of the glb embeds: glTF
     // carries images only through materials.

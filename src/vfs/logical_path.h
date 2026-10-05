@@ -25,6 +25,10 @@ std::string_view ParentPath(std::string_view path);
 // as %20 (RFC 3986).
 std::string DecodeUri(std::string_view uri);
 
+// A relative path as a uri: every character a uri path cannot hold as it is
+// (a space, %, #, ...) as its %XX escape, so DecodeUri gives the path back.
+std::string EncodeUri(std::string_view path);
+
 // Joins a directory path and a relative reference that may start with "../"
 // segments. Fails when the reference climbs above the root.
 bool ResolveRelative(std::string_view directory, std::string_view reference, std::string& out);

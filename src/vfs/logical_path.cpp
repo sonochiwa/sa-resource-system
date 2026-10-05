@@ -98,6 +98,24 @@ std::string DecodeUri(std::string_view uri) {
     return decoded;
 }
 
+std::string EncodeUri(std::string_view path) {
+    constexpr char kHex[] = "0123456789ABCDEF";
+    std::string encoded;
+    for (const char c : path) {
+        const bool plain = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
+                           (c >= '0' && c <= '9') || std::strchr("-._~!$&'()*+,;=:@/", c);
+        if (plain && c != '\0') {
+            encoded += c;
+        } else {
+            const auto byte = static_cast<unsigned char>(c);
+            encoded += '%';
+            encoded += kHex[byte >> 4];
+            encoded += kHex[byte & 0xF];
+        }
+    }
+    return encoded;
+}
+
 bool ResolveRelative(std::string_view directory, std::string_view reference, std::string& out) {
     std::vector<std::string_view> segments;
     if (!directory.empty()) {

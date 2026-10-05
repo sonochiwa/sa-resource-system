@@ -1,6 +1,5 @@
 #include "converter/convert/clothes_converter.h"
 
-#include "converter/ascii_text.h"
 #include "converter/convert/clothes_scene.h"
 #include "converter/convert/material_builder.h"
 #include "converter/convert/texture_binder.h"
@@ -8,8 +7,6 @@
 #include "converter/file_io.h"
 #include "converter/gltf/glb_writer.h"
 #include "converter/json_writer.h"
-
-#include <set>
 
 namespace convert {
 
@@ -106,15 +103,19 @@ bool ConvertClothesTexture(ClothesArchive& archive, LibrwSession& session,
     if (!ReadClothesTexture(archive, session, name, dictionary, error)) {
         return false;
     }
-    std::set<std::string> names;
-    for (const TextureImage& texture : dictionary.textures) {
-        if (texture.name.empty() || !names.insert(ToLowerAscii(texture.name)).second) {
-            error = "texture name '" + texture.name + "' is empty or repeated";
+    const std::vector<const TextureImage*> textures = FoundTextures(dictionary);
+    for (const TextureImage* texture : textures) {
+        if (texture->name.empty()) {
+            error = "a texture has no name";
             return false;
         }
     }
-    if (dictionary.textures.size() > 1) {
-        result.notes.push_back(std::to_string(dictionary.textures.size()) +
+    if (textures.size() != dictionary.textures.size()) {
+        result.notes.push_back(std::to_string(dictionary.textures.size() - textures.size()) +
+                               " textures hidden by a later texture of the same name");
+    }
+    if (textures.size() > 1) {
+        result.notes.push_back(std::to_string(textures.size()) +
                                " textures; the loader adds them in descending name order, "
                                "which is the TXD's; the clothes builder composites the first "
                                "and looks the others up by name");
@@ -123,10 +124,10 @@ bool ConvertClothesTexture(ClothesArchive& archive, LibrwSession& session,
     if (!MakeDirectories(result.png, error)) {
         return false;
     }
-    for (const TextureImage& texture : dictionary.textures) {
+    for (const TextureImage* texture : textures) {
         std::vector<uint8_t> png;
-        if (!EncodePng(texture, png, error) ||
-            !WriteFileBytes(result.png / std::filesystem::u8path(texture.name + ".png"),
+        if (!EncodePng(*texture, png, error) ||
+            !WriteFileBytes(result.png / std::filesystem::u8path(texture->name + ".png"),
                             png.data(), png.size(), error)) {
             return false;
         }

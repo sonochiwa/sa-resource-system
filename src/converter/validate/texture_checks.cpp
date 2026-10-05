@@ -3,11 +3,11 @@
 #include "converter/validate/dds_checks.h"
 #include "core/file.h"
 #include "core/module.h"
+#include "game/texture_types.h"
 #include "model/extras.h"
 #include "texture/image_uses.h"
 #include "vfs/logical_path.h"
 
-#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <map>
@@ -37,22 +37,6 @@ uint32_t BigEndian(const uint8_t* bytes) {
            (static_cast<uint32_t>(bytes[2]) << 8) | bytes[3];
 }
 
-std::string DecodePercent(const std::string& uri) {
-    std::string decoded;
-    for (size_t i = 0; i < uri.size(); ++i) {
-        const std::string hex = i + 2 < uri.size() ? uri.substr(i + 1, 2) : std::string();
-        char* end = nullptr;
-        const long value = hex.empty() ? 0 : std::strtol(hex.c_str(), &end, 16);
-        if (uri[i] == '%' && !hex.empty() && end == hex.c_str() + 2) {
-            decoded += static_cast<char>(value);
-            i += 2;
-        } else {
-            decoded += uri[i];
-        }
-    }
-    return decoded;
-}
-
 bool IsUriReference(const std::string& reference) {
     return reference.find('/') != std::string::npos ||
            (reference.size() > 4 && reference.compare(reference.size() - 4, 4, ".png") == 0);
@@ -64,7 +48,7 @@ UriState ResolveUri(const GlbCheck& glb, const std::string& uri, std::wstring& p
     if (uri.compare(0, 5, "data:") == 0) {
         return UriState::kDataUri;
     }
-    const std::string decoded = DecodePercent(uri);
+    const std::string decoded = vfs::DecodeUri(uri);
     const std::string& logical = glb.Subject().logicalPath;
     if (!logical.empty()) {
         std::string target;
@@ -138,6 +122,33 @@ ImageState ReadImage(const GlbCheck& glb, const cgltf_image& image) {
     return state;
 }
 
+// A loose PNG of the asset folder named like an image joins the dictionary
+// after the glb's images and so replaces it (format.md 13.3), unless it is
+// the very file the image names by uri. A named clump's dictionary leaves
+// its uri images out: they name vehicle.txd textures (format.md 9.3).
+void CheckLooseNamesake(const GlbCheck& glb, const cgltf_image& image, const std::string& name) {
+    const GlbSubject& subject = glb.Subject();
+    const bool namedClump = subject.type == "clump" && subject.manifest &&
+                            subject.manifest->BoolOr("loadedByName", false);
+    if (subject.logicalPath.empty() || (image.uri && namedClump)) {
+        return;
+    }
+    const std::string& logical = subject.logicalPath;
+    const vfs::FileEntry* loose =
+        glb.Context().index.Find(std::string(vfs::ParentPath(logical)) + "/" + name + ".png");
+    std::wstring physical;
+    if (!loose || (image.uri && ResolveUri(glb, image.uri, physical) == UriState::kFound &&
+                   _wcsicmp(physical.c_str(), loose->physical.c_str()) == 0)) {
+        return;
+    }
+    glb.Out().Warning(glb.Image(&image),
+                      "the asset's loose " + name + ".png has the image's texture name and "
+                      "replaces it in the dictionary",
+                      "rename the PNG file or the image");
+}
+
+// Texture names hold game::kMaxTextureName characters; of two textures of
+// one name the game finds the one read last (format.md 13.1).
 void CheckNames(const GlbCheck& glb) {
     const cgltf_data& data = glb.Data();
     std::map<std::string, size_t> seen;
@@ -150,15 +161,26 @@ void CheckNames(const GlbCheck& glb) {
         if (name.empty()) {
             glb.Out().Warning(subject, "the image has no name, so its texture has none",
                               "name the image in Blender's image editor");
-        } else if (name.size() > kMaxTextureName) {
-            glb.Out().Warning(subject, "texture name " + name + " is longer than 31 characters; "
-                                                               "the loader skips it",
-                              "rename the image to at most 31 characters");
-        } else if (!seen.emplace(vfs::PathKey(name), i).second) {
-            glb.Out().Warning(subject, "texture name " + name + " is used by another image; the "
-                                                               "loader keeps the first",
-                              "give each image its own name");
+            continue;
         }
+        if (name.size() > game::kMaxTextureName) {
+            glb.Out().Warning(subject, "texture name " + name + " is longer than 31 characters; "
+                                                               "the loader leaves it out",
+                              "rename the image to at most 31 characters");
+            continue;
+        }
+        const auto [found, inserted] = seen.emplace(vfs::PathKey(name), i);
+        const cgltf_image& earlier = data.images[found->second];
+        const bool sameFile = data.images[i].uri && earlier.uri &&
+                              vfs::PathKey(data.images[i].uri) == vfs::PathKey(earlier.uri);
+        if (!inserted && !sameFile) {
+            glb.Out().Warning(subject, "texture name " + name + " is also the name of " +
+                                           glb.Image(&data.images[found->second]) +
+                                           ", which this later image replaces in the dictionary",
+                              "give each image its own name");
+            found->second = i;
+        }
+        CheckLooseNamesake(glb, data.images[i], name);
     }
 }
 

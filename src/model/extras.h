@@ -175,9 +175,12 @@ NodeExtras ParseNodeExtras(const char* json);
 MeshExtras ParseMeshExtras(const char* json);
 MaterialExtras ParseMaterialExtras(const char* json);
 
-// The name a textureRef resolves to: the file stem of a URI, or an image
-// name with Blender's .NNN suffix removed.
+// The name a textureRef resolves to: the file stem of a URI (UriTextureName),
+// or an image name with Blender's .NNN suffix removed.
 std::string TextureRefName(const std::string& reference);
+
+// The texture name a uri stands for: the file stem of its decoded path.
+std::string UriTextureName(const std::string& uri);
 
 // Removes a Blender duplicate suffix such as ".001".
 std::string StripBlenderSuffix(const std::string& name);

@@ -64,14 +64,16 @@ public:
         if (references == context.references.end()) {
             return true;
         }
+        const std::vector<std::string> search = context.catalog.TextureSearch(definition);
         for (const std::string& name : references->second) {
             const ObjectTextures::Resolved* resolved =
                 context.textures.Resolve(context.catalog, definition, name);
             if (resolved == nullptr) {
                 continue;
             }
-            const TextureImage* image = context.textures.Image(
-                context.archives, context.session, resolved->txd, resolved->name, error);
+            const TextureImage* image =
+                context.textures.Image(context.archives, context.session, search, resolved->txd,
+                                       resolved->name, error);
             if (image == nullptr) {
                 return false;
             }
@@ -145,14 +147,15 @@ bool ReferencedTextures(ObjectContext& context, const ModelDefinition& definitio
     if (references == context.references.end()) {
         return true;
     }
+    const std::vector<std::string> search = context.catalog.TextureSearch(definition);
     for (const std::string& name : references->second) {
         const ObjectTextures::Resolved* resolved =
             context.textures.Resolve(context.catalog, definition, name);
         if (resolved == nullptr) {
             continue;
         }
-        const TextureImage* image = context.textures.Image(context.archives, context.session,
-                                                           resolved->txd, resolved->name, error);
+        const TextureImage* image = context.textures.Image(
+            context.archives, context.session, search, resolved->txd, resolved->name, error);
         if (image == nullptr) {
             return false;
         }
@@ -177,8 +180,10 @@ bool HudTextures(ObjectContext& context, const ModelDefinition& definition,
             lower != definition.lower + kCrosshairSuffix) {
             continue;
         }
-        const TextureImage* image = context.textures.Image(context.archives, context.session,
-                                                           definition.txd, name, error);
+        const TextureImage* image =
+            context.textures.Image(context.archives, context.session,
+                                   context.catalog.TextureSearch(definition), definition.txd,
+                                   name, error);
         if (image == nullptr) {
             return false;
         }
@@ -332,7 +337,7 @@ bool WriteSharedTextures(ObjectContext& context, const std::string& txd, size_t&
     }
     for (const std::string& name : names) {
         const TextureImage* image =
-            context.textures.Image(context.archives, context.session, txd, name, error);
+            context.textures.Image(context.archives, context.session, {txd}, txd, name, error);
         if (image == nullptr || !WriteTextureFiles(*image, directory, name, error)) {
             return false;
         }

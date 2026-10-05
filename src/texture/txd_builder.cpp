@@ -10,13 +10,13 @@
 #include "texture/native_txd.h"
 #include "texture/texture_cache.h"
 #include "texture/texture_settings.h"
+#include "vfs/logical_path.h"
 
 #include <windows.h>
 
 #include <algorithm>
 #include <cctype>
-#include <cstring>
-#include <set>
+#include <map>
 #include <utility>
 
 namespace texture {
@@ -63,9 +63,12 @@ ImageUse LooseUse(const core::JsonValue* settings) {
     return use;
 }
 
-// A uri resolves against the glb's directory and must stay inside the content root.
+// A uri, its %XX escapes decoded, resolves against the glb's directory and
+// must stay inside the content root.
 bool ResolveUri(const DictionarySource& source, const char* uri, std::wstring& path) {
-    std::wstring relative = source.glbDirectory + L"\\" + std::wstring(uri, uri + std::strlen(uri));
+    const std::string decoded = vfs::DecodeUri(uri);
+    std::wstring relative =
+        source.glbDirectory + L"\\" + std::wstring(decoded.begin(), decoded.end());
     for (wchar_t& c : relative) {
         c = c == L'/' ? L'\\' : c;
     }
@@ -83,7 +86,7 @@ bool ResolveUri(const DictionarySource& source, const char* uri, std::wstring& p
 // A file the glb's own layer lacks is looked up through the other layers, so a
 // mod's glb can name base textures by the path they have in the base.
 bool ReadUri(const char* uri, const DictionarySource& source, std::vector<uint8_t>& file,
-             bool optional = false) {
+             bool optional = false, std::wstring* resolved = nullptr) {
     std::wstring path;
     const bool local = ResolveUri(source, uri, path) && core::FileExists(path);
     if (!local && !registry::ResolveContentUri(source.glbDirectory, uri, path)) {
@@ -92,12 +95,17 @@ bool ReadUri(const char* uri, const DictionarySource& source, std::vector<uint8_
         }
         return false;
     }
+    if (resolved) {
+        *resolved = path;
+    }
     return core::ReadWholeFile(path, file);
 }
 
 // An image file and the DDS that comes with it (format.md 13.1).
 struct ImageFile {
     std::vector<uint8_t> bytes;
+    // The file a uri names; empty for an embedded image.
+    std::wstring path;
     std::vector<uint8_t> dds;
     bool hasDds = false;
 
@@ -116,7 +124,7 @@ std::string SiblingDds(const std::string& path) {
 }
 
 bool ReadUriImage(const std::string& uri, const DictionarySource& source, ImageFile& file) {
-    if (!ReadUri(uri.c_str(), source, file.bytes)) {
+    if (!ReadUri(uri.c_str(), source, file.bytes, false, &file.path)) {
         return false;
     }
     const std::string dds = SiblingDds(uri);
@@ -144,7 +152,9 @@ bool ReadImageFile(const model::GltfDocument& document, const cgltf_image& image
     if (!dds && image.uri) {
         return ReadUriImage(image.uri, source, file);
     }
-    if (!ReadImageBytes(image, source, file.bytes)) {
+    const bool read = image.uri ? ReadUri(image.uri, source, file.bytes, false, &file.path)
+                                : ReadImageBytes(image, source, file.bytes);
+    if (!read) {
         return false;
     }
     file.hasDds = dds && ReadImageBytes(*dds, source, file.dds);
@@ -164,7 +174,7 @@ public:
         document_ = &document;
         source_ = &source;
         uses_ = CollectUses(document);
-        shared_ = true;
+        ++part_;
     }
 
     // Extras textures the materials name by uri without an image of the glb:
@@ -242,7 +252,8 @@ public:
             const std::wstring stem = name.substr(0, name.size() - 4);
             const std::string textureName = core::Narrow(stem);
             ImageFile file;
-            if (!Known(textureName) && core::ReadWholeFile(directory + L"\\" + name, file.bytes)) {
+            file.path = directory + L"\\" + name;
+            if (!Known(textureName) && core::ReadWholeFile(file.path, file.bytes)) {
                 const std::wstring dds = directory + L"\\" + stem + L".dds";
                 file.hasDds = core::FileExists(dds) && core::ReadWholeFile(dds, file.dds);
                 Add(textureName, file,
@@ -268,10 +279,18 @@ public:
     }
 
 private:
-    // A name the dictionary already holds, when several glbs fill it; the
-    // engine looks textures up without regard to case.
+    // Where a name of the dictionary came from: the glb that added it and
+    // the file a uri or loose PNG named.
+    struct Origin {
+        size_t part = 0;
+        std::wstring path;
+    };
+
+    // A name an earlier glb of a shared dictionary added; the engine looks
+    // textures up without regard to case.
     bool Known(const std::string& name) const {
-        return shared_ && names_.count(LowerName(name)) != 0;
+        const auto found = names_.find(LowerName(name));
+        return found != names_.end() && found->second.part != part_;
     }
 
     static std::string LowerName(std::string name) {
@@ -280,18 +299,40 @@ private:
         return name;
     }
 
-    bool Reserve(const std::string& name) {
-        if (name.empty() || name.size() > kMaxTextureNameLength ||
-            !names_.insert(LowerName(name)).second) {
-            core::Log("texture name %s: empty, too long or duplicate; skipped", name.c_str());
+    // Whether a texture of the name and file joins the dictionary. A name
+    // holds at most game::kMaxTextureName characters. Of two textures of one
+    // name from the same glb the later replaces the earlier (format.md 13.1),
+    // as the game finds the texture of a name read last; the same file again
+    // (a loose PNG a uri image names) is the same texture.
+    bool Admits(const std::string& name, const std::wstring& path) const {
+        if (name.empty() || name.size() > game::kMaxTextureName) {
+            core::Log("texture name %s: empty or longer than %u characters; left out",
+                      name.c_str(), static_cast<unsigned>(game::kMaxTextureName));
             return false;
         }
-        return true;
+        const auto found = names_.find(LowerName(name));
+        return found == names_.end() ||
+               (found->second.part == part_ &&
+                (path.empty() || _wcsicmp(found->second.path.c_str(), path.c_str()) != 0));
+    }
+
+    void Insert(NativeTexture texture, const std::wstring& path) {
+        const std::string key = LowerName(texture.name);
+        if (names_.count(key) != 0) {
+            core::Log("texture name %s: a later texture of the name replaces the earlier one",
+                      texture.name.c_str());
+            textures_.erase(std::find_if(textures_.begin(), textures_.end(),
+                                         [&key](const NativeTexture& held) {
+                                             return LowerName(held.name) == key;
+                                         }));
+        }
+        names_[key] = {part_, path};
+        textures_.push_back(std::move(texture));
     }
 
     void Add(const std::string& name, const ImageFile& file, const ImageUse& use) {
         NativeTexture texture;
-        if (!Reserve(name)) {
+        if (!Admits(name, file.path)) {
             return;
         }
         if (!BuildRaster(file.bytes, file.Dds(), use.hint.compression, use.hint.mipmaps, texture,
@@ -301,11 +342,11 @@ private:
         }
         texture.name = name;
         texture.filterAddressing = FilterAddressing(use);
-        textures_.push_back(std::move(texture));
+        Insert(std::move(texture), file.path);
     }
 
     void AddWhite(const std::string& name) {
-        if (!Reserve(name)) {
+        if (!Admits(name, std::wstring())) {
             return;
         }
         RgbaImage white;
@@ -315,17 +356,18 @@ private:
         NativeTexture texture = UncompressedTexture({white});
         texture.name = name;
         texture.filterAddressing = FilterAddressing(ImageUse{});
-        textures_.push_back(std::move(texture));
+        Insert(std::move(texture), std::wstring());
     }
 
     const model::GltfDocument* document_;
     const DictionarySource* source_;
     std::vector<ImageUse> uses_;
-    std::set<std::string> names_;
+    std::map<std::string, Origin> names_;
     std::vector<NativeTexture> textures_;
     CacheCounters counters_;
     LARGE_INTEGER start_ = {};
-    bool shared_ = false;
+    // The glb being added, counted from 0.
+    size_t part_ = 0;
 };
 
 }  // namespace

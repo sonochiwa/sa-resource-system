@@ -7,6 +7,7 @@
 #include "core/file.h"
 #include "core/module.h"
 #include "game/addresses.h"
+#include "game/texture_types.h"
 #include "registry/vehicle_ide_line.h"
 #include "ui/texture_sets.h"
 #include "vfs/logical_path.h"
@@ -107,8 +108,9 @@ void CheckPngFiles(const AssetFiles& files, const core::JsonValue& manifest, Rep
         if (!png) {
             report.Error(name, "not a PNG file", "save the texture as PNG");
         }
-        if (Stem(name).size() > kMaxTextureName) {
-            report.Warning(name, "texture name longer than 31 characters; the loader skips it",
+        if (Stem(name).size() > game::kMaxTextureName) {
+            report.Warning(name, "texture name longer than 31 characters; the loader leaves it "
+                                 "out",
                            "rename the file");
         }
         const vfs::FileEntry* ddsFile = files.Find(Stem(name) + ".dds");

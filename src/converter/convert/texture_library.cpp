@@ -9,6 +9,7 @@
 #pragma warning(pop)
 
 #include <cstdlib>
+#include <map>
 
 namespace convert {
 
@@ -95,12 +96,26 @@ void VisitDictionary(rw::TexDictionary* txd, void* context) {
 
 const TextureImage* TextureDictionary::Find(const std::string& textureName) const {
     const std::string wanted = ToLowerAscii(textureName);
-    for (const TextureImage& texture : textures) {
-        if (ToLowerAscii(texture.name) == wanted) {
-            return &texture;
+    for (auto texture = textures.rbegin(); texture != textures.rend(); ++texture) {
+        if (ToLowerAscii(texture->name) == wanted) {
+            return &*texture;
         }
     }
     return nullptr;
+}
+
+std::vector<const TextureImage*> FoundTextures(const TextureDictionary& dictionary) {
+    std::vector<const TextureImage*> found;
+    std::map<std::string, size_t> byName;
+    for (const TextureImage& texture : dictionary.textures) {
+        const auto [slot, inserted] = byName.emplace(ToLowerAscii(texture.name), found.size());
+        if (inserted) {
+            found.push_back(&texture);
+        } else {
+            found[slot->second] = &texture;
+        }
+    }
+    return found;
 }
 
 bool LoadTextureDictionary(LibrwSession& session, std::vector<uint8_t>& bytes,

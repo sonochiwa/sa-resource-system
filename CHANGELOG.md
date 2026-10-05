@@ -53,8 +53,13 @@
 - Changed ped joints to keep the glb's child order, as the game's files do.
 - Changed loose PNG files to join the dictionary in the order `asset.json`
   `textures` lists them, the order of the game's files.
+- Changed two textures of one name in a dictionary to keep the later one,
+  the one the game finds, instead of the first; validate also warns about
+  clothes texture names over 31 characters.
 - Changed generated mipmaps to average colour in linear light and to keep
   normal map vectors at unit length.
+- Changed object textures from a parent dictionary and textures whose names
+  hold spaces or brackets into shared files; run `convert` again.
 - Fixed vanilla textures being compressed again after `cache` was deleted:
   the converted content keeps them as DDS beside each PNG, and an edited PNG
   still wins. Run `convert` again to update `content\base`.
@@ -101,6 +106,8 @@
   carry the encoder version and are checked before use.
 - Fixed PBR materials converting colours with a 2.2 power instead of the
   sRGB curve the rest of the format uses.
+- Fixed an object dictionary none of whose glbs loads being installed empty
+  instead of failing like any other dictionary.
 
 ## 0.1.0
 

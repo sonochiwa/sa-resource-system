@@ -4,6 +4,7 @@
 #include "core/log.h"
 #include "core/module.h"
 #include "game/addresses.h"
+#include "game/texture_types.h"
 #include "vfs/layers.h"
 #include "vfs/logical_path.h"
 
@@ -17,7 +18,6 @@
 namespace ui {
 namespace {
 
-constexpr size_t kMaxTextureName = 31;
 constexpr wchar_t kManifestName[] = L"asset.json";
 constexpr char kImgSuffix[] = ".img/";
 constexpr char kTxdSuffix[] = ".txd";
@@ -169,7 +169,7 @@ bool ReadTextureSet(const std::wstring& directory, const std::string& path, Text
     set.slotName = StreamedSlotName(set.legacyKey);
     for (const std::wstring& file : core::ListFiles(directory, L"*.png")) {
         const std::string name = core::Narrow(file.substr(0, file.size() - 4));
-        if (name.empty() || name.size() > kMaxTextureName) {
+        if (name.empty() || name.size() > game::kMaxTextureName) {
             core::Log("ui: %s/%s: texture names have 1-31 characters; ignored", set.path.c_str(),
                       core::Narrow(file).c_str());
             continue;

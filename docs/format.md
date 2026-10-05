@@ -1060,9 +1060,9 @@ body per vertex, so an item is three meshes with the same vertices.
   texture dictionary, no manifest. The game uses the first texture of a
   dictionary and looks up body textures by name (`torso`, `torso_fat`,
   `torso_ripped`, `legs...`, `face`); the loader adds the files in descending
-  name order, as the vanilla dictionaries are stored. Clothes textures are
-  always uncompressed with point filtering. Folders merge file by file across
-  mods.
+  name order, as the vanilla dictionaries are stored, and leaves out names
+  over 31 characters (13.1; validate warns). Clothes textures are always
+  uncompressed with point filtering. Folders merge file by file across mods.
 - The optional `clothes` object of the manifest (`parts`, `textures`,
   `cutsceneModel`) records what clothes.dat and shopping.dat say about the
   item; the game reads those files, not this object.
@@ -1119,9 +1119,22 @@ body per vertex, so an item is three meshes with the same vertices.
   data of clump models with a note, and the loader ignores `role: breakable`
   nodes of every clump, named clumps included (validate warns).
 - Texture dictionaries are shared: models whose manifests name the same
-  `textureDictionary` share one dictionary built from all of them. When the
-  name is a vehicle's or ped's model, the dictionary is that model's own,
-  with the objects' textures added after its own (7.4).
+  `textureDictionary` share one dictionary built from all of them, in model
+  ID order, each name from the first glb that adds it. When the name is a
+  vehicle's or ped's model, the dictionary is that model's own, with the
+  objects' textures added after its own (7.4). When no glb of a dictionary
+  loads, it is not built and its models are not loaded (2.2).
+- The converter writes a texture that two or more models use, or that a
+  model finds in a dictionary other than its own (an IDE `txdp` parent,
+  `vehicle.txd` for upgrade parts), once as
+  `textures/shared/<txd>/<name>.png`, which glbs name by `uri`; the others
+  are embedded in the one glb that uses them. A texture whose file path
+  would be no content path (2.2) is embedded in each glb that uses it. A glb
+  must hold or name every image its materials sample, so a model's
+  dictionary holds the `txdp` parent textures it uses itself; the game finds
+  them there before the parent's, the same texels. The shared vehicle
+  textures stay out of a part's dictionary, since the game looks there first
+  (7.4).
 
 ### 9.3 Named models and cutscene models
 
@@ -1148,6 +1161,10 @@ skeleton) or a `clump`.
   cars.
 - Textures referenced by `uri` from `textures/shared/vehicle/` are the shared
   vehicle textures the game already has.
+- A cutscene model whose dictionary has a parent in `data/txdcut.ide` (a
+  vehicle's dictionary) gets the parent's textures its materials use copied
+  into its glb (note), as 9.2 says for parent textures: the game finds them
+  in the model's own dictionary before the parent's, the same texels.
 
 Cutscene files are `cutscene/<name>/<name>.cut` and `<name>.dat` in the
 game's text format, and the animation library `anims/<name>/` with
@@ -1389,9 +1406,23 @@ outputs.
   example `../../textures/shared/vehicle/vehiclegeneric256.png` from a
   vehicle folder. A uri may not leave the content folder.
 - The texture name is the image name (embedded) or the file name without
-  extension (uri), at most 31 characters, unique within the model. Some names
-  matter to the game: weapon icons, the ped hand-signal skin, clothes
-  textures, the shared vehicle textures.
+  extension (uri). Some names matter to the game: weapon icons, the ped
+  hand-signal skin, clothes textures, the shared vehicle textures.
+- A texture name holds at most 31 characters: a TXD stores it in a 32-byte
+  field, which the game's reader (0x4CD820) hands to `RwTextureSetName`
+  (0x7F38A0), and that keeps 31 characters of a longer name, which
+  materials, looking textures up by their whole name, would never find. The
+  loader leaves a texture with a longer name out of every dictionary (model
+  textures, loose PNGs, texture folders, clothes); validate warns.
+- Names compare without regard to case. Of two textures of one name in a
+  dictionary the game finds the one read last: `RwTexDictionaryGtaStreamRead`
+  (0x730FC0) adds each texture with `RwTexDictionaryAddTexture` (0x7F3980),
+  which links it at the head of the dictionary's list, and
+  `RwTexDictionaryFindNamedTexture` (0x7F39F0) walks the list from the head.
+  So in a model's dictionary a later image of the glb replaces an earlier
+  one of the same name, and a loose PNG (13.3) replaces an image; validate
+  warns. The converter takes the texture the game finds and notes the
+  hidden ones.
 
 A PNG may carry a DDS: the block-compressed texture made from it. Converted
 content carries one for every vanilla DXT texture, holding the vanilla
@@ -1455,11 +1486,14 @@ texture:
 PNG files directly in an asset folder join the model's texture dictionary
 under their file names, each with its DDS when a `<name>.dds` is next to it
 (13.1), after the glb's images: first the ones `asset.json` `textures` names,
-in its order, then the others by file name. The order matters where the
+in its order, then the others by file name. A loose PNG named like an image
+of the glb replaces that image (13.1), unless it is the file the image names
+by `uri`. The order matters where the
 game takes a dictionary's first texture, as the hand objects of gang signs
 do with a ped dictionary that holds no texture named after the ped (the
 `CHandObject` constructor's `GetFirstTexture` call, 0x59EF7A); the converter
-lists the textures in the vanilla dictionary order. Their settings are `asset.json` `textures.<name>`:
+lists the textures in the vanilla dictionary order. Their settings are
+`asset.json` `textures.<name>`:
 
 | Key | Values | Default |
 | --- | --- | --- |

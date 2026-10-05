@@ -30,11 +30,13 @@ struct DictionarySource {
     std::vector<TextureCopy> copies;
 };
 
-// Builds a model's texture dictionary as a TXD file (format.md 10): the glb's
+// Builds a model's texture dictionary as a TXD file (format.md 13): the glb's
 // images, embedded or by uri, under their names, the copies, and the loose
-// PNG files of the glb's directory. Raster format and mip levels follow the
-// texture hints through the texture cache; filter and addressing come from
-// the sampler of the first material that uses the image. Empty on failure.
+// PNG files of the glb's directory, in that order; of two textures of one
+// name the later replaces the earlier, and names over 31 characters are left
+// out (format.md 13.1). Raster format and mip levels follow the texture hints
+// through the texture cache; filter and addressing come from the sampler of
+// the first material that uses the image. Empty on failure.
 std::vector<uint8_t> BuildDictionary(const model::GltfDocument& document,
                                      const DictionarySource& source);
 

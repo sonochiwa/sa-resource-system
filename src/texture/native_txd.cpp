@@ -1,5 +1,7 @@
 #include "texture/native_txd.h"
 
+#include "game/texture_types.h"
+
 #include <cstring>
 
 namespace texture {
@@ -13,7 +15,7 @@ constexpr uint32_t kChunkTexDictionary = 0x16;
 constexpr uint32_t kLibraryStamp = 0x1803FFFF;
 constexpr uint16_t kDeviceDirect3D9 = 2;
 constexpr uint32_t kPlatformDirect3D9 = 9;
-constexpr size_t kNameCapacity = 32;
+constexpr size_t kNameCapacity = game::kMaxTextureName + 1;
 
 constexpr uint32_t kRasterTypeTexture = 0x04;
 constexpr uint32_t kRasterFormat8888 = 0x0500;

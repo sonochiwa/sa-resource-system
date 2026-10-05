@@ -1,9 +1,17 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 
-// RenderWare 3.6 texture sampling constants the loader writes.
+// RenderWare 3.6 texture names and sampling constants the loader writes.
 namespace game {
+
+// The longest texture name. A TXD stores each name in a 32-byte field, which
+// _rwD3D9NativeTextureRead (0x4CD820) hands to RwTextureSetName (call at
+// 0x4CDD7F), and RwTextureSetName (0x7F38A0) keeps 31 characters of a longer
+// name (mov byte ptr [edi+2Fh],0 at 0x7F3902). Materials look a texture up by
+// their whole name, so a longer name would never be found.
+constexpr size_t kMaxTextureName = 31;
 
 // RwTextureFilterMode and RwTextureAddressMode, packed into filterAddressing
 // as filter | addressU << 8 | addressV << 12.

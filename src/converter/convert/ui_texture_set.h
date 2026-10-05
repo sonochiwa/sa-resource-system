@@ -16,12 +16,6 @@ struct TextureSetConversion {
     std::vector<std::string> notes;
 };
 
-// The dictionary texture the engine finds under each name: of textures whose
-// names differ only in case, RwTexDictionaryFindNamedTexture meets the one
-// read last first, since a dictionary adds each texture at the head of its
-// list.
-std::vector<const TextureImage*> FoundTextures(const TextureDictionary& dictionary);
-
 // Writes the dictionary as <outDir>/content/base/<folder>: one PNG per
 // texture named like it, an asset.json of type textureSet with the vanilla
 // dictionary's path and the settings a PNG cannot carry (format.md 13.4),
