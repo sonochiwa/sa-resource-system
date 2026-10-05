@@ -1,4 +1,4 @@
-#include "cook/image_identity.h"
+#include "native/image_identity.h"
 
 #include <windows.h>
 
@@ -7,7 +7,7 @@
 #include <cstring>
 #include <vector>
 
-namespace cook {
+namespace native {
 namespace {
 
 constexpr uint64_t kFnvOffset = 14695981039346656037ull;
@@ -94,4 +94,4 @@ uint64_t ImageIdentity(const uint8_t* file, size_t size) {
     return value;
 }
 
-}  // namespace cook
+}  // namespace native

@@ -1,9 +1,9 @@
 #include "ui/set_dictionary.h"
 
-#include "cook/cook_store.h"
-#include "cook/cooked_file.h"
 #include "core/file.h"
 #include "core/log.h"
+#include "native/native_file.h"
+#include "native/native_store.h"
 #include "texture/native_txd.h"
 #include "texture/texture_cache.h"
 #include "texture/texture_settings.h"
@@ -81,12 +81,12 @@ std::vector<uint8_t> BuildSetDictionary(const TextureSet& set) {
     return texture::WriteTxd(textures);
 }
 
-std::string SetCookName(const TextureSet& set) {
+std::string SetNativeName(const TextureSet& set) {
     return vfs::PathKey(set.path) + ".txd";
 }
 
-uint64_t SetCookStamp(const TextureSet& set) {
-    cook::Stamp stamp("texture set");
+uint64_t SetNativeStamp(const TextureSet& set) {
+    native::Stamp stamp("texture set");
     stamp.Add(set.path).Add(set.layerName).Add(set.manifestText);
     for (const TextureFile& file : set.files) {
         stamp.Add(file.name).Add(file.size).Add(file.writeTime).Add(file.ddsSize).Add(
@@ -97,10 +97,11 @@ uint64_t SetCookStamp(const TextureSet& set) {
 
 bool ReadSetDictionary(const TextureSet& set, std::vector<uint8_t>& bytes,
                        size_t& payloadOffset) {
-    const std::string name = SetCookName(set);
-    const uint64_t stamp = SetCookStamp(set);
-    cook::CookedView view;
-    if (cook::Load(name, stamp, bytes) && cook::ReadCooked(bytes.data(), bytes.size(), view)) {
+    const std::string name = SetNativeName(set);
+    const uint64_t stamp = SetNativeStamp(set);
+    native::FileView view;
+    if (native::Load(name, stamp, bytes) &&
+        native::ReadNativeFile(bytes.data(), bytes.size(), view)) {
         payloadOffset = view.payloadOffset;
         return true;
     }
@@ -109,7 +110,7 @@ bool ReadSetDictionary(const TextureSet& set, std::vector<uint8_t>& bytes,
     if (bytes.empty()) {
         return false;
     }
-    cook::Save(name, stamp, cook::WriteCooked(cook::Kind::kTextureDictionary, {}, bytes));
+    native::Save(name, stamp, native::WriteNativeFile(native::Kind::kTextureDictionary, {}, bytes));
     return true;
 }
 

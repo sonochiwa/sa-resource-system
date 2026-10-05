@@ -21,14 +21,14 @@ bool CreateDictionaryHooks();
 bool DictionaryHooksCreated();
 
 // Binds each streamed dictionary slot (a radar tile) to its folder's
-// current cooked TXD, or else to one of the folder's PNG files, and makes
-// the slot cook its TXD when it first builds without one. Runs after the
-// streaming order is registered; returns the number of cooked files bound.
+// current native TXD, or else to one of the folder's PNG files, and makes
+// the slot store its TXD when it first builds without one. Runs after the
+// streaming order is registered; returns the number of native files bound.
 size_t BindStreamedDictionaries();
 
-// The cooked dictionary of a streamed folder's slot, built off the main
+// The native dictionary of a streamed folder's slot, built off the main
 // thread once BindStreamedDictionaries ran; empty for other slots.
-std::vector<uint8_t> CookStreamedDictionary(int32_t txdIndex);
+std::vector<uint8_t> BuildNativeStreamedDictionary(int32_t txdIndex);
 
 // For the streaming TXD loader: the TXD file of a streamed dictionary's
 // folder (a radar tile), or empty for any other slot.

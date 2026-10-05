@@ -10,7 +10,7 @@
 #include <vector>
 
 // A vehicle planned from its glb: the clump record, the COL3 collision file
-// and the number of paintjob variants. The cooked file of a vehicle model
+// and the number of paintjob variants. The native file of a vehicle model
 // holds this record.
 namespace vehicle {
 

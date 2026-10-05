@@ -1,9 +1,9 @@
-#include "cook/cook_store.h"
+#include "native/native_store.h"
 
-#include "cook/image_identity.h"
 #include "core/file.h"
 #include "core/log.h"
 #include "core/module.h"
+#include "native/image_identity.h"
 #include "vfs/virtual_image.h"
 
 #include <windows.h>
@@ -18,12 +18,12 @@
 #include <thread>
 #include <vector>
 
-namespace cook {
+namespace native {
 namespace {
 
-// Raised whenever the layout of a cooked file changes.
+// Raised whenever the layout of a native file changes.
 constexpr uint64_t kFormatVersion = 5;
-constexpr wchar_t kFolder[] = L"\\cooked";
+constexpr wchar_t kFolder[] = L"\\native";
 constexpr uint64_t kFnvOffset = 14695981039346656037ull;
 constexpr uint64_t kFnvPrime = 1099511628211ull;
 constexpr size_t kStampDigits = 16;
@@ -64,7 +64,7 @@ std::map<int32_t, Targets> g_targets;
 constexpr char kFailedSuffix[] = ".failed";
 bool g_writerStarted = false;
 
-// The plugin build's identity (cook/image_identity.h), read once from the
+// The plugin build's identity (native/image_identity.h), read once from the
 // plugin's file: the loaded image is relocated and its data changes. 0 when
 // the file cannot be read; the store then stays closed.
 uint64_t BuildIdentity() {
@@ -151,7 +151,7 @@ void Record(const std::string& name, const Entry& added) {
 }
 
 bool WriteEntry(const std::string& name, uint64_t stamp, const std::vector<uint8_t>& bytes,
-                CookedFile& file) {
+                StoredFile& file) {
     file = {PathOf(name, stamp), bytes.size()};
     if (!core::WriteWholeFile(file.path, bytes)) {
         return false;
@@ -167,7 +167,7 @@ bool WriteEntry(const std::string& name, uint64_t stamp, const std::vector<uint8
 }
 
 void Write(Job& job) {
-    CookedFile file;
+    StoredFile file;
     if (WriteEntry(job.name, job.stamp, job.bytes, file) && job.streamingId >= 0) {
         std::lock_guard<std::mutex> lock(g_mutex);
         g_saved.push_back({job.streamingId, file.path, file.size});
@@ -210,7 +210,7 @@ Stamp& Stamp::Add(uint64_t value) {
 
 void OpenStore(const std::wstring& cacheDirectory) {
     if (BuildIdentity() == 0) {
-        core::Log("cook: the plugin's own file cannot be read; nothing is cooked");
+        core::Log("native: the plugin's own file cannot be read; nothing is built");
         return;
     }
     std::lock_guard<std::mutex> lock(g_mutex);
@@ -219,7 +219,7 @@ void OpenStore(const std::wstring& cacheDirectory) {
     ListDirectory(g_root, "");
 }
 
-bool Find(const std::string& name, uint64_t stamp, CookedFile& file) {
+bool Find(const std::string& name, uint64_t stamp, StoredFile& file) {
     std::lock_guard<std::mutex> lock(g_mutex);
     const auto found = g_entries.find(name);
     if (found == g_entries.end()) {
@@ -235,7 +235,7 @@ bool Find(const std::string& name, uint64_t stamp, CookedFile& file) {
 }
 
 bool Load(const std::string& name, uint64_t stamp, std::vector<uint8_t>& bytes) {
-    CookedFile file;
+    StoredFile file;
     return Find(name, stamp, file) && core::ReadWholeFile(file.path, bytes);
 }
 
@@ -254,7 +254,7 @@ void Save(const std::string& name, uint64_t stamp, std::vector<uint8_t> bytes,
 }
 
 bool SaveNow(const std::string& name, uint64_t stamp, const std::vector<uint8_t>& bytes,
-             CookedFile& file) {
+             StoredFile& file) {
     {
         std::lock_guard<std::mutex> lock(g_mutex);
         if (g_root.empty()) {
@@ -301,7 +301,7 @@ void MarkFailed(const Target& target) {
 }
 
 bool Failed(const Target& target) {
-    CookedFile file;
+    StoredFile file;
     return Find(target.name + kFailedSuffix, target.stamp, file);
 }
 
@@ -332,7 +332,7 @@ std::vector<std::pair<int32_t, Target>> TargetsWithoutFile() {
     }
     std::vector<std::pair<int32_t, Target>> missing;
     for (const auto& [streamingId, target] : targets) {
-        CookedFile file;
+        StoredFile file;
         if (!Find(target.name, target.stamp, file)) {
             missing.emplace_back(streamingId, target);
         }
@@ -361,4 +361,4 @@ void ApplySaved() {
     }
 }
 
-}  // namespace cook
+}  // namespace native

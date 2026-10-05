@@ -13,7 +13,7 @@
     <Filter Include="collision">
       <UniqueIdentifier>{7A3E1C52-9B4D-4F2A-8E61-2C5D7B9F0A13}</UniqueIdentifier>
     </Filter>
-    <Filter Include="cook">
+    <Filter Include="native">
       <UniqueIdentifier>{6C1D2E3F-4A5B-4C6D-8E7F-9A0B1C2D3E4F}</UniqueIdentifier>
     </Filter>
     <Filter Include="core">
@@ -631,20 +631,20 @@
     <ClCompile Include="cutscene\named_record.cpp">
       <Filter>cutscene</Filter>
     </ClCompile>
-    <ClCompile Include="cook\asset_stamps.cpp">
-      <Filter>cook</Filter>
+    <ClCompile Include="native\asset_stamps.cpp">
+      <Filter>native</Filter>
     </ClCompile>
-    <ClCompile Include="cook\background_cook.cpp">
-      <Filter>cook</Filter>
+    <ClCompile Include="native\background_build.cpp">
+      <Filter>native</Filter>
     </ClCompile>
-    <ClCompile Include="cook\cook_store.cpp">
-      <Filter>cook</Filter>
+    <ClCompile Include="native\native_store.cpp">
+      <Filter>native</Filter>
     </ClCompile>
-    <ClCompile Include="cook\image_identity.cpp">
-      <Filter>cook</Filter>
+    <ClCompile Include="native\image_identity.cpp">
+      <Filter>native</Filter>
     </ClCompile>
-    <ClCompile Include="cook\cooked_file.cpp">
-      <Filter>cook</Filter>
+    <ClCompile Include="native\native_file.cpp">
+      <Filter>native</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -1247,20 +1247,20 @@
     <ClInclude Include="cutscene\named_record.h">
       <Filter>cutscene</Filter>
     </ClInclude>
-    <ClInclude Include="cook\asset_stamps.h">
-      <Filter>cook</Filter>
+    <ClInclude Include="native\asset_stamps.h">
+      <Filter>native</Filter>
     </ClInclude>
-    <ClInclude Include="cook\background_cook.h">
-      <Filter>cook</Filter>
+    <ClInclude Include="native\background_build.h">
+      <Filter>native</Filter>
     </ClInclude>
-    <ClInclude Include="cook\cook_store.h">
-      <Filter>cook</Filter>
+    <ClInclude Include="native\native_store.h">
+      <Filter>native</Filter>
     </ClInclude>
-    <ClInclude Include="cook\image_identity.h">
-      <Filter>cook</Filter>
+    <ClInclude Include="native\image_identity.h">
+      <Filter>native</Filter>
     </ClInclude>
-    <ClInclude Include="cook\cooked_file.h">
-      <Filter>cook</Filter>
+    <ClInclude Include="native\native_file.h">
+      <Filter>native</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

@@ -1,12 +1,12 @@
 #include "vfs/model_binding.h"
 
-#include "cook/asset_stamps.h"
-#include "cook/cook_store.h"
 #include "core/log.h"
 #include "game/addresses.h"
 #include "game/game_api.h"
 #include "game/loader_addresses.h"
 #include "game/object_api.h"
+#include "native/asset_stamps.h"
+#include "native/native_store.h"
 #include "vfs/content_index.h"
 #include "vfs/dictionary_owner.h"
 #include "vfs/logical_path.h"
@@ -22,7 +22,7 @@ namespace {
 
 constexpr int32_t kModelCount = 20000;
 
-size_t g_cookedFiles = 0;
+size_t g_nativeFiles = 0;
 
 using NameFunction = int32_t(__cdecl*)(const char*);
 
@@ -59,21 +59,21 @@ bool AllServed(const std::vector<int32_t>& models) {
 
 // The targets of a resource built from an asset: one per layer's copy, the
 // current copy first.
-std::vector<cook::Target> AssetTargets(const registry::Content& content,
-                                       const registry::Asset& asset, const std::string& suffix,
-                                       bool withTextures) {
-    return cook::AssetTargets(content, asset, suffix.c_str(), withTextures);
+std::vector<native::Target> AssetTargets(const registry::Content& content,
+                                         const registry::Asset& asset, const std::string& suffix,
+                                         bool withTextures) {
+    return native::AssetTargets(content, asset, suffix.c_str(), withTextures);
 }
 
 // A dictionary of world objects holds the textures of every served model
 // that uses it (object_txd.h), so its stamp covers all of them.
-std::vector<cook::Target> SharedDictionaryTarget(const registry::Content& content,
-                                                 const registry::Asset& first,
-                                                 const std::vector<int32_t>& models) {
-    cook::Stamp stamp("shared txd");
+std::vector<native::Target> SharedDictionaryTarget(const registry::Content& content,
+                                                   const registry::Asset& first,
+                                                   const std::vector<int32_t>& models) {
+    native::Stamp stamp("shared txd");
     for (const int32_t id : models) {
         if (const registry::Asset* member = registry::ServedAsset(id)) {
-            stamp.Add(cook::AssetStamp(content, *member, "txd", true));
+            stamp.Add(native::AssetStamp(content, *member, "txd", true));
         }
     }
     const std::string owner =
@@ -83,20 +83,20 @@ std::vector<cook::Target> SharedDictionaryTarget(const registry::Content& conten
 
 // A vehicle's or ped's own dictionary also holds the textures of the objects
 // that name it (object_txd.h), so the stamp of each copy covers them too.
-std::vector<cook::Target> OwnedDictionaryTargets(const registry::Content& content,
-                                                 const registry::Asset& asset,
-                                                 const std::vector<DictionaryUser>& users) {
-    std::vector<cook::Target> targets = AssetTargets(content, asset, "txd", true);
+std::vector<native::Target> OwnedDictionaryTargets(const registry::Content& content,
+                                                   const registry::Asset& asset,
+                                                   const std::vector<DictionaryUser>& users) {
+    std::vector<native::Target> targets = AssetTargets(content, asset, "txd", true);
     std::vector<uint64_t> members;
     for (const DictionaryUser& user : users) {
         const registry::Asset* member = registry::ServedAsset(user.modelId);
         if (member && !OwnsDictionary(user.type)) {
-            members.push_back(cook::AssetStamp(content, *member, "txd", true));
+            members.push_back(native::AssetStamp(content, *member, "txd", true));
         }
     }
-    for (cook::Target& target : targets) {
+    for (native::Target& target : targets) {
         if (!members.empty()) {
-            cook::Stamp stamp("owned txd");
+            native::Stamp stamp("owned txd");
             stamp.Add(target.stamp);
             for (const uint64_t member : members) {
                 stamp.Add(member);
@@ -132,7 +132,7 @@ std::map<int32_t, std::vector<DictionaryUser>> ServedUsers(const registry::Conte
 
 // A model whose model or dictionary failed to build from its current copy in
 // an earlier start begins at the next copy, down to the lowest (format.md
-// 2.2), so its resources bind and cook that copy. A shared dictionary has no
+// 2.2), so its resources bind and build that copy. A shared dictionary has no
 // copies of its own.
 void SkipFailedCopies(const registry::Content& content, const registry::Asset& asset,
                       int32_t modelId) {
@@ -140,33 +140,33 @@ void SkipFailedCopies(const registry::Content& content, const registry::Asset& a
         return;
     }
     const bool ownDictionary = !UsesSharedDictionary(asset.type);
-    const std::vector<cook::Target> models = AssetTargets(content, asset, "dff", false);
-    const std::vector<cook::Target> dictionaries =
-        ownDictionary ? AssetTargets(content, asset, "txd", true) : std::vector<cook::Target>();
+    const std::vector<native::Target> models = AssetTargets(content, asset, "dff", false);
+    const std::vector<native::Target> dictionaries =
+        ownDictionary ? AssetTargets(content, asset, "txd", true) : std::vector<native::Target>();
     const auto failed = [&](size_t i) {
-        return cook::Failed(models[i]) || (ownDictionary && cook::Failed(dictionaries[i]));
+        return native::Failed(models[i]) || (ownDictionary && native::Failed(dictionaries[i]));
     };
     for (size_t i = 0; i + 1 < models.size() && failed(i); ++i) {
         UseLowerLayer(modelId);
     }
 }
 
-// Binds a resource to the cooked file of its current copy when that exists,
-// else to the copy's glb (unless keepArchive), whose loader then cooks it.
-// owner is the model whose copies the resource follows, or -1.
-bool BindCookable(int32_t streamingId, const registry::Asset& asset,
-                  std::vector<cook::Target> copies, int32_t owner = -1) {
+// Binds a resource to the native file of its current copy when that exists,
+// else to the copy's glb (unless keepArchive), whose loader then writes the
+// native file. owner is the model whose copies the resource follows, or -1.
+bool BindNativeOrGlb(int32_t streamingId, const registry::Asset& asset,
+                     std::vector<native::Target> copies, int32_t owner = -1) {
     if (IsBound(streamingId)) {
         return false;
     }
-    cook::CookedFile cooked;
-    const bool isCooked = cook::Find(copies.front().name, copies.front().stamp, cooked);
-    const bool bound = isCooked ? BindFile(streamingId, cooked.path, cooked.size) != 0
+    native::StoredFile stored;
+    const bool found = native::Find(copies.front().name, copies.front().stamp, stored);
+    const bool bound = found ? BindFile(streamingId, stored.path, stored.size) != 0
                                 : BindFile(streamingId, asset.glbPath, asset.glbSize) != 0;
     if (bound) {
-        cook::SetTargets(streamingId, std::move(copies), owner);
+        native::SetTargets(streamingId, std::move(copies), owner);
     }
-    g_cookedFiles += bound && isCooked ? 1 : 0;
+    g_nativeFiles += bound && found ? 1 : 0;
     return bound;
 }
 
@@ -207,8 +207,8 @@ size_t BindPaintjobs(const registry::Content& content, const registry::Asset& as
             slots.push_back(static_cast<int16_t>(slot));
         }
         const std::string suffix = "pj" + std::to_string(k + 1);
-        bound += BindCookable(game::kTxdBase + slots[k], asset,
-                              AssetTargets(content, asset, suffix, true), modelId)
+        bound += BindNativeOrGlb(game::kTxdBase + slots[k], asset,
+                                 AssetTargets(content, asset, suffix, true), modelId)
                      ? 1
                      : 0;
     }
@@ -235,7 +235,7 @@ ModelBindingCounts BindServedModels(const registry::Content& content) {
             }
             SkipFailedCopies(content, asset, id);
             const bool modelBound =
-                BindCookable(id, asset, AssetTargets(content, asset, "dff", false), id);
+                BindNativeOrGlb(id, asset, AssetTargets(content, asset, "dff", false), id);
             counts.models += modelBound ? 1 : 0;
             if (asset.type == registry::AssetType::kVehicle && game::IsVehicleModel(modelInfo)) {
                 counts.paintjobs += BindPaintjobs(content, asset, id, modelInfo);
@@ -247,7 +247,7 @@ ModelBindingCounts BindServedModels(const registry::Content& content) {
                 SlotOwner(slot->second)->modelId != id) {
                 continue;
             }
-            const std::vector<cook::Target> dictionary =
+            const std::vector<native::Target> dictionary =
                 UsesSharedDictionary(asset.type)
                     ? SharedDictionaryTarget(content, asset, found->second)
                     : OwnedDictionaryTargets(content, asset, slot->second);
@@ -259,10 +259,10 @@ ModelBindingCounts BindServedModels(const registry::Content& content) {
                           asset.path.c_str());
             }
             counts.dictionaries +=
-                BindCookable(game::kTxdBase + txd, asset, dictionary, owner) ? 1 : 0;
+                BindNativeOrGlb(game::kTxdBase + txd, asset, dictionary, owner) ? 1 : 0;
         }
     }
-    counts.cooked = g_cookedFiles;
+    counts.nativeFiles = g_nativeFiles;
     return counts;
 }
 

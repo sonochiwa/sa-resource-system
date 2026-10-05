@@ -1,11 +1,11 @@
 #include "collision/new_objects.h"
 
 #include "collision/collision_cache.h"
-#include "cook/cook_store.h"
 #include "core/log.h"
 #include "core/pattern_hook.h"
 #include "game/game_api.h"
 #include "game/loader_addresses.h"
+#include "native/native_store.h"
 #include "registry/content_scan.h"
 #include "vfs/data_binding.h"
 #include "vfs/logical_path.h"
@@ -84,20 +84,20 @@ std::vector<uint8_t> Compile(const Group& group) {
     return file;
 }
 
-// The archive of a group from the cook store, compiled and written now
+// The archive of a group from the native store, compiled and written now
 // when the store lacks it.
 bool ArchiveOf(const registry::Content& content, const Group& group, const std::string& slot,
-               cook::CookedFile& file) {
-    cook::Stamp stamp("new object collision");
+               native::StoredFile& file) {
+    native::Stamp stamp("new object collision");
     for (const registry::Asset* asset : group.members) {
         stamp.Add(asset->key).Add(static_cast<uint64_t>(asset->Id()))
             .Add(AssetCollisionStamp(content, *asset));
     }
     const std::string name = "collision/new/" + slot;
-    if (cook::Find(name, stamp.Value(), file)) {
+    if (native::Find(name, stamp.Value(), file)) {
         return true;
     }
-    if (!cook::SaveNow(name, stamp.Value(), Compile(group), file)) {
+    if (!native::SaveNow(name, stamp.Value(), Compile(group), file)) {
         core::Log("collision %s: the archive cannot be written", slot.c_str());
         return false;
     }
@@ -107,7 +107,7 @@ bool ArchiveOf(const registry::Content& content, const Group& group, const std::
 // Loads the slot the way CColStore::LoadAllCollision loads the game's own:
 // the first load binds each entry's model and records the slot's model range.
 void LoadSlot(const registry::Content& content, const Group& group, const std::string& slot) {
-    cook::CookedFile file;
+    native::StoredFile file;
     if (!ArchiveOf(content, group, slot, file)) {
         return;
     }

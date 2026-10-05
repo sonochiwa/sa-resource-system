@@ -1,7 +1,5 @@
 #include "object/object_loader.h"
 
-#include "cook/cook_store.h"
-#include "cook/cooked_file.h"
 #include "core/byte_stream.h"
 #include "core/log.h"
 #include "core/module.h"
@@ -13,6 +11,8 @@
 #include "model/clump_record.h"
 #include "model/gltf_document.h"
 #include "model/record_clump.h"
+#include "native/native_file.h"
+#include "native/native_store.h"
 #include "object/object_breakable.h"
 #include "object/object_effects.h"
 #include "object/object_geometry.h"
@@ -180,11 +180,11 @@ bool PlanRecord(const registry::Asset& asset, ModelKind kind, bool damageable,
                 : PlanClumpParts(document, tree, animated, asset.modelName, record, error));
 }
 
-// The record of a model: from its cooked file when the stream holds one
+// The record of a model: from its native file when the stream holds one
 // planned for the same model info, else planned from the glb (the streamed
 // copy, or the file).
 bool ReadRecord(const registry::Asset& asset, ModelKind kind, void* modelInfo,
-                game::RwStream* stream, model::ClumpRecord& record, bool& cooked,
+                game::RwStream* stream, model::ClumpRecord& record, bool& fromNative,
                 std::string& error) {
     const uint8_t* data = nullptr;
     size_t size = 0;
@@ -193,45 +193,45 @@ bool ReadRecord(const registry::Asset& asset, ModelKind kind, void* modelInfo,
         size = 0;
     }
     const std::vector<uint8_t> check = CheckOf(modelInfo);
-    cook::CookedView view;
-    if (cook::ReadCooked(data, size, view) && view.kind == cook::Kind::kClump &&
+    native::FileView view;
+    if (native::ReadNativeFile(data, size, view) && view.kind == native::Kind::kClump &&
         view.checkSize == check.size() &&
         std::memcmp(view.check, check.data(), check.size()) == 0) {
         core::ByteReader reader(view.payload, view.payloadSize);
         if (model::ReadClumpRecord(reader, record)) {
-            cooked = true;
+            fromNative = true;
             return true;
         }
     }
     record = {};
     const model::GlbView glb =
-        cook::IsCooked(data, size) ? model::GlbView{} : model::GlbInBuffer(data, size);
+        native::IsNativeFile(data, size) ? model::GlbView{} : model::GlbInBuffer(data, size);
     return PlanRecord(asset, kind, check[1] != 0, glb, record, error);
 }
 
-std::vector<uint8_t> CookedRecord(void* modelInfo, const model::ClumpRecord& record) {
+std::vector<uint8_t> NativeRecord(void* modelInfo, const model::ClumpRecord& record) {
     std::vector<uint8_t> bytes;
     core::ByteWriter writer(bytes);
     model::WriteClumpRecord(record, writer);
-    return cook::WriteCooked(cook::Kind::kClump, CheckOf(modelInfo), bytes);
+    return native::WriteNativeFile(native::Kind::kClump, CheckOf(modelInfo), bytes);
 }
 
 // Builds the clump of a model's record; a record planned from the glb is
-// cooked for the next time the model streams in.
+// stored for the next time the model streams in.
 game::RpClump* BuildClump(const registry::Asset& asset, ModelKind kind, int32_t modelId,
                           void* modelInfo, game::RwStream* stream) {
     model::ClumpRecord record;
-    bool cooked = false;
+    bool fromNative = false;
     std::string error;
-    game::RpClump* clump = ReadRecord(asset, kind, modelInfo, stream, record, cooked, error)
+    game::RpClump* clump = ReadRecord(asset, kind, modelInfo, stream, record, fromNative, error)
                                ? model::CreateClumpFromRecord(record, error)
                                : nullptr;
     if (!clump) {
         core::Log("%s: %s", asset.modelName.c_str(), error.c_str());
         return nullptr;
     }
-    if (!cooked) {
-        cook::SaveTarget(modelId, CookedRecord(modelInfo, record));
+    if (!fromNative) {
+        native::SaveTarget(modelId, NativeRecord(modelInfo, record));
     }
     return clump;
 }
@@ -319,7 +319,7 @@ bool LoadedFromAsset(int32_t modelId) {
     return g_loadedFromAsset.count(modelId) != 0;
 }
 
-std::vector<uint8_t> CookModel(int32_t modelId) {
+std::vector<uint8_t> BuildNativeModel(int32_t modelId) {
     const registry::Asset* asset = ServedObject(modelId);
     void* modelInfo = asset ? game::ModelInfo(modelId) : nullptr;
     ModelKind kind = ModelKind::kAtomic;
@@ -331,7 +331,7 @@ std::vector<uint8_t> CookModel(int32_t modelId) {
     if (!PlanRecord(*asset, kind, game::IsDamageAtomicModel(modelInfo), {}, record, error)) {
         return {};
     }
-    return CookedRecord(modelInfo, record);
+    return NativeRecord(modelInfo, record);
 }
 
 }  // namespace object

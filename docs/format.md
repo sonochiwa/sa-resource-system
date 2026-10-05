@@ -1500,7 +1500,7 @@ texture:
   costs the time to compress again.
 - Built models (vehicles, peds, world objects, weapons and models loaded by
   name), texture dictionaries, animation packages and collision archives are
-  kept in `cache/cooked/` and built again when an asset's files or the
+  kept in `cache/native/` and built again when an asset's files or the
   plugin change. A copy of an asset that fails to build is remembered and
   skipped, in favour of the next lower copy, until its files change.
 

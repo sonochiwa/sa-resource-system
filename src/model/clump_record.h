@@ -12,12 +12,12 @@
 
 // Everything a loader hands RenderWare to build a clump, planned from the
 // glb once: the frames, and per atomic the mesh, the materials and the
-// plugin streams. The record is what a model's cooked file stores, so a
+// plugin streams. The record is what a model's native file stores, so a
 // streamed model is built with the same RenderWare calls from the same data
 // without reading its glb again. Every field of MeshData, MaterialSpec and
 // FrameSpec that CreateGeometry, CreateMaterial or CreateClump reads must be
-// written here (clump_record.cpp); the vehicle autotest's cooked run shows a
-// missing one.
+// written here (clump_record.cpp); the vehicle autotest's run from native
+// files shows a missing one.
 namespace model {
 
 struct GeometryRecord {

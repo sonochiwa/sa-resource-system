@@ -23,9 +23,9 @@ bool CreateAnimationHooks(bool serve);
 
 void SetLoadObserver(LoadObserver observer);
 
-// The cooked package of a streamed block bound to a library, built off the
+// The native package of a streamed block bound to a library, built off the
 // main thread; empty for other blocks.
-std::vector<uint8_t> CookBlock(int32_t index);
+std::vector<uint8_t> BuildNativeBlock(int32_t index);
 
 // Writes the served library of a cutscene as the ANPK package the cutscene
 // manager hands to CAnimManager::LoadAnimFile (floats; the cutscene decides

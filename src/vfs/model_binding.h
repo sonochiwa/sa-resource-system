@@ -11,15 +11,15 @@ struct ModelBindingCounts {
     size_t dictionaries = 0;
     size_t sharedDictionaries = 0;
     size_t paintjobs = 0;
-    // Resources bound to a current cooked file instead of their glb.
-    size_t cooked = 0;
+    // Resources bound to a current native file instead of their glb.
+    size_t nativeFiles = 0;
 };
 
 // Binds the model and texture dictionary of every served asset to its
-// current cooked file, else to its glb, whose loader cooks it. A dictionary
-// other models without content also name is bound all the same (counted in
-// sharedDictionaries); vehicle paintjob dictionaries follow the glb's
-// variants.
+// current native file, else to its glb, whose loader writes the native
+// file. A dictionary other models without content also name is bound all the
+// same (counted in sharedDictionaries); vehicle paintjob dictionaries follow
+// the glb's variants.
 ModelBindingCounts BindServedModels(const registry::Content& content);
 
 }  // namespace vfs

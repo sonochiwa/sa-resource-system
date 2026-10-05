@@ -11,7 +11,7 @@
 // Map collision of world objects that come from glb assets (format.md 11).
 // Each streamed COL archive of the content streams with the entries of
 // served world objects compiled from their glb; the other entries keep the
-// archive's bytes. A compiled archive is kept in the cook store under the
+// archive's bytes. A compiled archive is kept in the native store under the
 // source archive and the stamps of its members' copies, so it is rebuilt
 // from the content alone whenever it is missing.
 namespace collision {
@@ -41,7 +41,7 @@ public:
     explicit ArchiveResolver(const registry::Content& content);
 
     // The file to stream for a collision archive of the content: the
-    // compiled archive (compiled now when the cook store lacks it), or the
+    // compiled archive (compiled now when the native store lacks it), or the
     // source file itself when no served world object has an entry in it.
     ArchiveFile Resolve(const vfs::FileEntry& source) const;
 

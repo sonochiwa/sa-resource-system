@@ -14,8 +14,8 @@ const registry::Asset* ServedObject(int32_t modelId);
 
 // Both loaders plan a clump record (model/clump_record.h) from the glb, which
 // they read from the stream when the streaming code has read it there and
-// from its file otherwise, and cook it (cook/cook_store.h). When the stream
-// holds the cooked record, planned for the same model info type and
+// from its file otherwise, and store it (native/native_store.h). When the
+// stream holds the native record, planned for the same model info type and
 // damageable flag, the model is built from it without the glb.
 
 // Loads an objs or tobj model from its asset instead of the DFF, as
@@ -37,9 +37,9 @@ bool LoadClumpModel(int32_t modelId, game::RwStream* stream);
 // True when the model was last built from its content asset.
 bool LoadedFromAsset(int32_t modelId);
 
-// The cooked file of a served object or weapon model, planned from its glb
-// file off the main thread (cook/background_cook.h); empty for other models
+// The native file of a served object or weapon model, planned from its glb
+// file off the main thread (native/background_build.h); empty for other models
 // and when the glb fails.
-std::vector<uint8_t> CookModel(int32_t modelId);
+std::vector<uint8_t> BuildNativeModel(int32_t modelId);
 
 }  // namespace object

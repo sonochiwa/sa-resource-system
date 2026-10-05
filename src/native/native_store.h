@@ -6,16 +6,16 @@
 #include <utility>
 #include <vector>
 
-// <game>\cache\cooked: the cooked files, one per resource name (an asset key
+// <game>\cache\native: the native files, one per resource name (an asset key
 // and what was built from it, e.g. vehicles/infernus.txd), each named with
 // the stamp of its inputs. A file whose inputs or plugin build changed is
-// simply not found and is cooked again; the store keeps one older stamp per
-// name, so switching between two builds does not cook everything twice.
-namespace cook {
+// simply not found and is built again; the store keeps one older stamp per
+// name, so switching between two builds does not build everything twice.
+namespace native {
 
-// FNV-1a over everything a cooked file depends on, seeded with the plugin
-// build (the digest of its code and data, cook/image_identity.h) and the
-// cooked format version.
+// FNV-1a over everything a native file depends on, seeded with the plugin
+// build (the digest of its code and data, native/image_identity.h) and the
+// native format version.
 class Stamp {
 public:
     explicit Stamp(std::string_view purpose);
@@ -32,38 +32,38 @@ private:
 // store stays closed: nothing is found or written.
 void OpenStore(const std::wstring& cacheDirectory);
 
-struct CookedFile {
+struct StoredFile {
     std::wstring path;
     uint64_t size = 0;
 };
 
-// The cooked file of a name and stamp, when it exists.
-bool Find(const std::string& name, uint64_t stamp, CookedFile& file);
+// The native file of a name and stamp, when it exists.
+bool Find(const std::string& name, uint64_t stamp, StoredFile& file);
 
-// Reads a whole cooked file, for loaders outside the streaming code.
+// Reads a whole native file, for loaders outside the streaming code.
 bool Load(const std::string& name, uint64_t stamp, std::vector<uint8_t>& bytes);
 
-// Writes the cooked file on the store's own thread. With a streaming ID the
+// Writes the native file on the store's own thread. With a streaming ID the
 // resource reads the new file from the next time it streams in.
 void Save(const std::string& name, uint64_t stamp, std::vector<uint8_t> bytes,
           int32_t streamingId = -1);
 
-// Writes the cooked file on the calling thread, for a caller that binds it
+// Writes the native file on the calling thread, for a caller that binds it
 // right away; false when it cannot be written.
 bool SaveNow(const std::string& name, uint64_t stamp, const std::vector<uint8_t>& bytes,
-             CookedFile& file);
+             StoredFile& file);
 
-// A cooked file by name and stamp.
+// A native file by name and stamp.
 struct Target {
     std::string name;
     uint64_t stamp = 0;
 };
 
-// The cooked file a streamed resource should read, set when it is bound:
-// its loader cooks it after building the resource from content. The first
+// The native file a streamed resource should read, set when it is bound:
+// its loader writes it after building the resource from content. The first
 // target set for a resource stays. A resource outside the streaming table
 // (a model loaded by name, whose slot changes with every request) takes a
-// negative ID below -1: it cooks in the background like the others, and its
+// negative ID below -1: it is built in the background like the others, and its
 // file is only bound at the next start.
 void SetTarget(int32_t streamingId, const std::string& name, uint64_t stamp);
 
@@ -74,29 +74,29 @@ void SetTarget(int32_t streamingId, const std::string& name, uint64_t stamp);
 void SetTargets(int32_t streamingId, std::vector<Target> copies, int32_t owner = -1);
 
 // The copy a resource builds from failed: it is marked (MarkFailed), and the
-// resource, or every resource of its owner, cooks to the next copy's target
-// from now on; one without a next copy no longer cooks.
+// resource, or every resource of its owner, writes to the next copy's target
+// from now on; one without a next copy no longer writes one.
 void FailTarget(int32_t streamingId);
 
 // Keeps a copy that failed to build from being chosen again while its files
-// and the plugin build stay the same. A failed copy never gets a cooked file.
+// and the plugin build stay the same. A failed copy never gets a native file.
 void MarkFailed(const Target& target);
 
 // True when a copy was marked failed with this stamp.
 bool Failed(const Target& target);
 
-// Saves the cooked file of a resource that has a target; false without one.
-// With expected, only while the resource still cooks to that target: a build
+// Saves the native file of a resource that has a target; false without one.
+// With expected, only while the resource still writes to that target: a build
 // made off the main thread may predate a fallback to another copy.
 bool SaveTarget(int32_t streamingId, std::vector<uint8_t> bytes,
                 const Target* expected = nullptr);
 
-// The resources with a target whose cooked file does not exist yet, and the
-// target each cooks to.
+// The resources with a target whose native file does not exist yet, and the
+// target each writes to.
 std::vector<std::pair<int32_t, Target>> TargetsWithoutFile();
 
-// Main thread: rebinds the resources whose cooked files have been written
+// Main thread: rebinds the resources whose native files have been written
 // since the last call, when they are not being read.
 void ApplySaved();
 
-}  // namespace cook
+}  // namespace native

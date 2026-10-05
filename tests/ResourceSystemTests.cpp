@@ -8,8 +8,8 @@
 // tangents, the normal map swizzle), the COL entries of the collision cache,
 // the glb extras the model loaders read, the engine meshes of glTF
 // primitives, the 2dfx entries from the converter's extras through the
-// object loader, the clump records of cooked models, the build identity that
-// names cooked files, the frame matrices,
+// object loader, the clump records of native models, the build identity that
+// names native files, the frame matrices,
 // frame rule, frame names and collision shapes of every model type, the
 // verifier's model of the vehicle frames the engine keeps, the
 // legacy files the file audit looks for, the level files convert-data
@@ -23,7 +23,7 @@
 #include "audit_tests.h"
 #include "clothes_tests.h"
 #include "collision_tests.h"
-#include "cook_tests.h"
+#include "native_tests.h"
 #include "data_tests.h"
 #include "effect_tests.h"
 #include "engine_tests.h"
@@ -57,7 +57,7 @@ int main() {
     tests::RunSchemaTests();
     tests::RunValidateTests();
     tests::RunCollisionTests();
-    tests::RunCookTests();
+    tests::RunNativeTests();
     tests::RunModelTests();
     tests::RunMeshTests();
     tests::RunFrameTests();

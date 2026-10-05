@@ -1,6 +1,6 @@
-#include "cook_tests.h"
+#include "native_tests.h"
 
-#include "cook/image_identity.h"
+#include "native/image_identity.h"
 #include "test_support.h"
 
 #include <windows.h>
@@ -55,24 +55,24 @@ std::vector<uint8_t> TestImage() {
 
 }  // namespace
 
-void RunCookTests() {
+void RunNativeTests() {
     const std::vector<uint8_t> image = TestImage();
-    const uint64_t identity = cook::ImageIdentity(image.data(), image.size());
-    Check(identity != 0, "cook: a PE file has an identity");
+    const uint64_t identity = native::ImageIdentity(image.data(), image.size());
+    Check(identity != 0, "native: a PE file has an identity");
 
     std::vector<uint8_t> relinked = image;
     relinked[0x40 + offsetof(IMAGE_NT_HEADERS32, FileHeader) +
              offsetof(IMAGE_FILE_HEADER, TimeDateStamp)] = 0x22;
     relinked[kHeadersSize + kSectionSize + offsetof(IMAGE_DEBUG_DIRECTORY, TimeDateStamp)] = 0x22;
     relinked[kHeadersSize + kSectionSize + 0x40 + 4] = 'X';
-    Check(cook::ImageIdentity(relinked.data(), relinked.size()) == identity,
-          "cook: a new link time and PDB signature keep the identity");
+    Check(native::ImageIdentity(relinked.data(), relinked.size()) == identity,
+          "native: a new link time and PDB signature keep the identity");
 
     std::vector<uint8_t> changed = image;
     changed[kHeadersSize + 3] = 0x90;
-    Check(cook::ImageIdentity(changed.data(), changed.size()) != identity,
-          "cook: other code changes the identity");
-    Check(cook::ImageIdentity(image.data(), 16) == 0, "cook: a short file has no identity");
+    Check(native::ImageIdentity(changed.data(), changed.size()) != identity,
+          "native: other code changes the identity");
+    Check(native::ImageIdentity(image.data(), 16) == 0, "native: a short file has no identity");
 }
 
 }  // namespace tests

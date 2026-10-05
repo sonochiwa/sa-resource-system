@@ -1,7 +1,5 @@
 #include "ui/dictionary_hooks.h"
 
-#include "cook/cook_store.h"
-#include "cook/cooked_file.h"
 #include "core/log.h"
 #include "core/module.h"
 #include "core/pattern_hook.h"
@@ -10,6 +8,8 @@
 #include "game/rw_api.h"
 #include "game/rw_types.h"
 #include "game/ui_addresses.h"
+#include "native/native_file.h"
+#include "native/native_store.h"
 #include "ui/set_dictionary.h"
 #include "ui/texture_sets.h"
 #include "vfs/virtual_image.h"
@@ -194,34 +194,35 @@ size_t BindStreamedDictionaries() {
     size_t bound = 0;
     for (const auto& [slot, set] : g_streamedSlots) {
         const int32_t streamingId = game::kTxdBase + slot;
-        const std::string name = SetCookName(*set);
-        const uint64_t stamp = SetCookStamp(*set);
-        // Without a cooked file the slot streams the folder's smallest PNG
+        const std::string name = SetNativeName(*set);
+        const uint64_t stamp = SetNativeStamp(*set);
+        // Without a native file the slot streams the folder's smallest PNG
         // file; the TXD loader ignores those bytes and builds the folder.
         const auto smallest = std::min_element(
             set->files.begin(), set->files.end(),
             [](const TextureFile& a, const TextureFile& b) { return a.size < b.size; });
-        cook::CookedFile cooked;
-        if (cook::Find(name, stamp, cooked) &&
-            vfs::BindFile(streamingId, cooked.path, cooked.size) != 0) {
+        native::StoredFile stored;
+        if (native::Find(name, stamp, stored) &&
+            vfs::BindFile(streamingId, stored.path, stored.size) != 0) {
             ++bound;
         } else if (smallest == set->files.end() ||
                    vfs::BindFile(streamingId, smallest->path, smallest->size) == 0) {
             core::Log("ui: ERROR: %s has no file to stream; the dictionary is not loaded",
                       set->path.c_str());
         }
-        cook::SetTarget(streamingId, name, stamp);
+        native::SetTarget(streamingId, name, stamp);
     }
     return bound;
 }
 
-std::vector<uint8_t> CookStreamedDictionary(int32_t txdIndex) {
+std::vector<uint8_t> BuildNativeStreamedDictionary(int32_t txdIndex) {
     const auto found = g_streamedSlots.find(txdIndex);
     if (!g_active || found == g_streamedSlots.end()) {
         return {};
     }
     const std::vector<uint8_t> file = BuildSetDictionary(*found->second);
-    return file.empty() ? file : cook::WriteCooked(cook::Kind::kTextureDictionary, {}, file);
+    return file.empty() ? file
+                        : native::WriteNativeFile(native::Kind::kTextureDictionary, {}, file);
 }
 
 std::vector<uint8_t> BuildStreamedDictionary(int32_t txdIndex) {

@@ -1,15 +1,15 @@
 #include "ped/ped_loader.h"
 
-#include "cook/cook_store.h"
-#include "cook/cooked_file.h"
 #include "core/byte_stream.h"
 #include "core/log.h"
 #include "core/module.h"
 #include "game/game_api.h"
 #include "game/rw_api.h"
 #include "model/clump_record.h"
-#include "model/record_clump.h"
 #include "model/gltf_document.h"
+#include "model/record_clump.h"
+#include "native/native_file.h"
+#include "native/native_store.h"
 #include "object/object_txd.h"
 #include "ped/ped_skeleton.h"
 #include "ped/skin_stream.h"
@@ -60,28 +60,28 @@ bool PlanPedRecord(const model::GltfDocument& document, const std::string& model
 
 namespace {
 
-// The record of a model: from its cooked file when the stream holds one, else
+// The record of a model: from its native file when the stream holds one, else
 // planned from the glb (its streamed copy, or the file).
 bool ReadRecord(const vfs::PedAsset& asset, game::RwStream* stream, model::ClumpRecord& record,
-                bool& cooked, std::string& error) {
+                bool& fromNative, std::string& error) {
     const uint8_t* data = nullptr;
     size_t size = 0;
     if (!game::MemoryStreamBytes(stream, data, size)) {
         data = nullptr;
         size = 0;
     }
-    cook::CookedView view;
-    if (cook::ReadCooked(data, size, view) && view.kind == cook::Kind::kClump) {
+    native::FileView view;
+    if (native::ReadNativeFile(data, size, view) && view.kind == native::Kind::kClump) {
         core::ByteReader reader(view.payload, view.payloadSize);
         if (model::ReadClumpRecord(reader, record)) {
-            cooked = true;
+            fromNative = true;
             return true;
         }
     }
     record = {};
     model::GltfDocument document;
     const model::GlbView glb =
-        cook::IsCooked(data, size) ? model::GlbView{} : model::GlbInBuffer(data, size);
+        native::IsNativeFile(data, size) ? model::GlbView{} : model::GlbInBuffer(data, size);
     return document.Load(asset.glbPath, error, glb) &&
            PlanPedRecord(document, asset.modelName, record, error);
 }
@@ -100,22 +100,22 @@ bool LoadClump(game::RwStream* stream, int32_t modelId) {
         return false;
     }
     model::ClumpRecord record;
-    bool cooked = false;
+    bool fromNative = false;
     std::string error;
     // Material textures resolve in the ped's own dictionary, which the
     // streaming code makes current before it reads the model.
-    game::RpClump* clump = ReadRecord(*asset, stream, record, cooked, error)
+    game::RpClump* clump = ReadRecord(*asset, stream, record, fromNative, error)
                                ? model::CreateClumpFromRecord(record, error)
                                : nullptr;
     if (!clump) {
         core::Log("%s: %s", asset->modelName.c_str(), error.c_str());
         return false;
     }
-    if (!cooked) {
+    if (!fromNative) {
         std::vector<uint8_t> bytes;
         core::ByteWriter writer(bytes);
         model::WriteClumpRecord(record, writer);
-        cook::SaveTarget(modelId, cook::WriteCooked(cook::Kind::kClump, {}, bytes));
+        native::SaveTarget(modelId, native::WriteNativeFile(native::Kind::kClump, {}, bytes));
     }
     game::SetModelClump(modelInfo, clump);
     g_loadedFromAsset.insert(modelId);
@@ -155,7 +155,7 @@ bool LoadedFromAsset(int32_t modelId) {
     return g_loadedFromAsset.count(modelId) != 0;
 }
 
-std::vector<uint8_t> CookModel(int32_t modelId) {
+std::vector<uint8_t> BuildNativeModel(int32_t modelId) {
     const vfs::PedAsset* asset = vfs::FindPed(modelId);
     void* modelInfo = asset ? game::ModelInfo(modelId) : nullptr;
     if (!modelInfo || !game::IsPedModel(modelInfo)) {
@@ -171,12 +171,13 @@ std::vector<uint8_t> CookModel(int32_t modelId) {
     std::vector<uint8_t> bytes;
     core::ByteWriter writer(bytes);
     model::WriteClumpRecord(record, writer);
-    return cook::WriteCooked(cook::Kind::kClump, {}, bytes);
+    return native::WriteNativeFile(native::Kind::kClump, {}, bytes);
 }
 
-std::vector<uint8_t> CookDictionary(int32_t txdIndex) {
+std::vector<uint8_t> BuildNativeDictionary(int32_t txdIndex) {
     const std::vector<uint8_t> file = BuildTxd(txdIndex, {});
-    return file.empty() ? file : cook::WriteCooked(cook::Kind::kTextureDictionary, {}, file);
+    return file.empty() ? file
+                        : native::WriteNativeFile(native::Kind::kTextureDictionary, {}, file);
 }
 
 }  // namespace ped

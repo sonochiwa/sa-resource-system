@@ -105,7 +105,6 @@
 #include "autotest/render_test.h"
 #include "clothes/clothes_loader.h"
 #include "collision/new_objects.h"
-#include "cook/cook_store.h"
 #include "core/hook.h"
 #include "core/log.h"
 #include "core/module.h"
@@ -119,6 +118,7 @@
 #include "limits/model_infos.h"
 #include "limits/new_handling.h"
 #include "limits/vehicle_tables.h"
+#include "native/native_store.h"
 #include "object/object_hooks.h"
 #include "object/plant_models.h"
 #include "registry/content_scan.h"
@@ -270,7 +270,7 @@ DWORD WINAPI Initialize(LPVOID) {
     // The game's main thread waits in CdStreamInit until here.
     vfs::ReleaseStreamProbe();
     if (active && !vanilla) {
-        cook::OpenStore(core::GameDirectory() + L"\\cache");
+        native::OpenStore(core::GameDirectory() + L"\\cache");
         ui::ScanTextureSets(core::GameDirectory());
         registry::ScanContent(core::GameDirectory());
     }

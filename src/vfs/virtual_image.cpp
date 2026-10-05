@@ -25,7 +25,7 @@ constexpr size_t kImageNameSize = 40;
 std::vector<StreamedFile> g_files;
 std::vector<HANDLE> g_handles;
 std::map<int32_t, uint32_t> g_offsetOf;
-// Guards the bindings: the background cooker asks whether a slot is bound.
+// Guards the bindings: the background builder asks whether a slot is bound.
 std::recursive_mutex g_bindings;
 uint8_t g_slot = 0;
 uint32_t g_fileIndex = 0;
@@ -210,7 +210,7 @@ HANDLE OpenFileAt(uint32_t offset) {
     }
     // The CdStream thread reads with the flags CdStreamOpen uses. The file
     // stays open for the session; sharing lets tools rewrite content and the
-    // cook store replace its files meanwhile.
+    // native store replace its files meanwhile.
     const DWORD flags = *reinterpret_cast<const DWORD*>(game::kStreamFileCreateFlags);
     handle = CreateFileW(g_files[offset].physical.c_str(), GENERIC_READ,
                          FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,

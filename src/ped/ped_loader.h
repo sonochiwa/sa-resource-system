@@ -28,10 +28,10 @@ bool PlanPedRecord(const model::GltfDocument& document, const std::string& model
 // read from its file unless the streamed copy is given.
 std::vector<uint8_t> BuildTxd(int32_t txdIndex, const model::GlbView& glb);
 
-// The cooked files of a ped model and of its dictionary, built off the main
+// The native files of a ped model and of its dictionary, built off the main
 // thread; empty when the slot is not a ped's or fails.
-std::vector<uint8_t> CookModel(int32_t modelId);
-std::vector<uint8_t> CookDictionary(int32_t txdIndex);
+std::vector<uint8_t> BuildNativeModel(int32_t modelId);
+std::vector<uint8_t> BuildNativeDictionary(int32_t txdIndex);
 
 // True when the model was last built from its content asset.
 bool LoadedFromAsset(int32_t modelId);

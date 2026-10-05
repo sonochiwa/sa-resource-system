@@ -40,7 +40,7 @@ struct TextureSet {
     // (radar00); empty for one loaded by path.
     std::string slotName;
     core::JsonValue manifest;
-    // The manifest as read, for the stamp of the cooked dictionary.
+    // The manifest as read, for the stamp of the native dictionary.
     std::string manifestText;
     std::vector<TextureFile> files;
 };

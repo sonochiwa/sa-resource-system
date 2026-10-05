@@ -35,10 +35,10 @@ uint32_t VirtualFileIndex();
 // sectors, or 0 when the resource could not be bound.
 uint32_t BindFile(int32_t streamingId, const std::wstring& physical, uint64_t size);
 
-// Points a resource at another file while the game runs (a file cooked from
-// its content): main thread only. False while the resource is being read,
-// so the caller tries again later; true once rebound, or when the file does
-// not fit the streaming buffer and the resource keeps its file.
+// Points a resource at another file while the game runs (a native file built
+// from its content): main thread only. False while the resource is being
+// read, so the caller tries again later; true once rebound, or when the file
+// does not fit the streaming buffer and the resource keeps its file.
 bool RebindFile(int32_t streamingId, const std::wstring& physical, uint64_t size);
 
 // Adds a file that no CStreamingInfo names, for a caller that requests it by

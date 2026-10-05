@@ -321,11 +321,11 @@
     <ClCompile Include="cutscene\cutscene_files.cpp" />
     <ClCompile Include="cutscene\named_models.cpp" />
     <ClCompile Include="cutscene\named_record.cpp" />
-    <ClCompile Include="cook\asset_stamps.cpp" />
-    <ClCompile Include="cook\background_cook.cpp" />
-    <ClCompile Include="cook\cook_store.cpp" />
-    <ClCompile Include="cook\image_identity.cpp" />
-    <ClCompile Include="cook\cooked_file.cpp" />
+    <ClCompile Include="native\asset_stamps.cpp" />
+    <ClCompile Include="native\background_build.cpp" />
+    <ClCompile Include="native\native_store.cpp" />
+    <ClCompile Include="native\image_identity.cpp" />
+    <ClCompile Include="native\native_file.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="autotest\cutscene_dump.h" />
@@ -529,11 +529,11 @@
     <ClInclude Include="cutscene\cutscene_files.h" />
     <ClInclude Include="cutscene\named_models.h" />
     <ClInclude Include="cutscene\named_record.h" />
-    <ClInclude Include="cook\asset_stamps.h" />
-    <ClInclude Include="cook\background_cook.h" />
-    <ClInclude Include="cook\cook_store.h" />
-    <ClInclude Include="cook\image_identity.h" />
-    <ClInclude Include="cook\cooked_file.h" />
+    <ClInclude Include="native\asset_stamps.h" />
+    <ClInclude Include="native\background_build.h" />
+    <ClInclude Include="native\native_store.h" />
+    <ClInclude Include="native\image_identity.h" />
+    <ClInclude Include="native\native_file.h" />
   </ItemGroup>
   <ItemGroup>
     <FxCompile Include="render\shaders\pbr.ps.hlsl">

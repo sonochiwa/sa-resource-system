@@ -1,7 +1,5 @@
 #include "vehicle/vehicle_loader.h"
 
-#include "cook/cook_store.h"
-#include "cook/cooked_file.h"
 #include "core/byte_stream.h"
 #include "core/log.h"
 #include "core/module.h"
@@ -9,8 +7,10 @@
 #include "game/game_api.h"
 #include "game/rw_api.h"
 #include "model/clump_record.h"
-#include "model/record_clump.h"
 #include "model/gltf_document.h"
+#include "model/record_clump.h"
+#include "native/native_file.h"
+#include "native/native_store.h"
 #include "object/object_txd.h"
 #include "texture/txd_builder.h"
 #include "vehicle/paintjobs.h"
@@ -67,25 +67,25 @@ void ApplyColours(const vfs::VehicleAsset& asset, void* modelInfo) {
     game::SetVehicleColours(modelInfo, combinations, count);
 }
 
-// The record of a model: from its cooked file when the stream holds one, else
+// The record of a model: from its native file when the stream holds one, else
 // planned from the glb (its streamed copy, or the file).
 bool ReadRecord(const vfs::VehicleAsset& asset, VehicleClass vehicleClass, game::RwStream* stream,
-                VehicleRecord& record, bool& cooked, std::string& error) {
+                VehicleRecord& record, bool& fromNative, std::string& error) {
     const uint8_t* data = nullptr;
     size_t size = 0;
     if (!game::MemoryStreamBytes(stream, data, size)) {
         data = nullptr;
         size = 0;
     }
-    cook::CookedView view;
-    if (cook::ReadCooked(data, size, view) && view.kind == cook::Kind::kClump &&
+    native::FileView view;
+    if (native::ReadNativeFile(data, size, view) && view.kind == native::Kind::kClump &&
         ReadVehicleRecord(view.payload, view.payloadSize, record)) {
-        cooked = true;
+        fromNative = true;
         return true;
     }
     record = {};
     model::GltfDocument document;
-    const bool inStream = !cook::IsCooked(data, size);
+    const bool inStream = !native::IsNativeFile(data, size);
     const model::GlbView glb = inStream ? model::GlbInBuffer(data, size) : model::GlbView{};
     if (!document.Load(asset.glbPath, error, glb)) {
         return false;
@@ -105,7 +105,7 @@ bool FoundInVehicleTxd(const std::string& name) {
 }
 
 // Names looked up in vehicle.txd are recorded in the check block of the
-// cooked dictionary with the answer, so a changed vehicle.txd is noticed.
+// native dictionary with the answer, so a changed vehicle.txd is noticed.
 texture::DictionarySource SourceOf(const vfs::VehicleAsset& asset, std::vector<uint8_t>& check) {
     texture::DictionarySource source;
     source.glbDirectory = asset.directory;
@@ -141,10 +141,10 @@ bool LoadClump(game::RwStream* stream, int32_t modelId) {
         return false;
     }
     VehicleRecord record;
-    bool cooked = false;
+    bool fromNative = false;
     std::string error;
     game::RpClump* clump = nullptr;
-    if (ReadRecord(*asset, vehicleClass, stream, record, cooked, error)) {
+    if (ReadRecord(*asset, vehicleClass, stream, record, fromNative, error)) {
         // Texture names resolve from vehicle.txd first, then from the model's
         // own dictionary, as while RpClumpStreamRead reads a vehicle DFF.
         game::UseCommonVehicleTexDictionary();
@@ -155,9 +155,9 @@ bool LoadClump(game::RwStream* stream, int32_t modelId) {
         core::Log("%s: %s", asset->modelName.c_str(), error.c_str());
         return false;
     }
-    if (!cooked) {
-        cook::SaveTarget(modelId, cook::WriteCooked(cook::Kind::kClump, {},
-                                                    WriteVehicleRecord(record)));
+    if (!fromNative) {
+        native::SaveTarget(modelId, native::WriteNativeFile(native::Kind::kClump, {},
+                                                            WriteVehicleRecord(record)));
     }
     // The DFF reader builds the collision before SetClump runs.
     game::ReadVehicleCollision(modelInfo, record.collision.data(),
@@ -178,7 +178,7 @@ bool LoadedFromAsset(int32_t modelId) {
     return g_loadedFromAsset.count(modelId) != 0;
 }
 
-bool CookedDictionaryCurrent(const uint8_t* check, size_t size) {
+bool NativeDictionaryCurrent(const uint8_t* check, size_t size) {
     core::ByteReader reader(check, size);
     while (reader.Ok() && reader.Offset() < size) {
         std::string name;
@@ -230,7 +230,7 @@ std::vector<uint8_t> BuildTxd(int32_t txdIndex, const model::GlbView& glb,
     return {};
 }
 
-std::vector<uint8_t> CookModel(int32_t modelId) {
+std::vector<uint8_t> BuildNativeModel(int32_t modelId) {
     const vfs::VehicleAsset* asset = vfs::FindVehicle(modelId);
     VehicleClass vehicleClass = VehicleClass::kAutomobile;
     if (!asset || !SupportedModelInfo(*asset, vehicleClass)) {
@@ -243,14 +243,14 @@ std::vector<uint8_t> CookModel(int32_t modelId) {
         !PlanVehicleRecord(document, vehicleClass, asset->modelName, record, error)) {
         return {};
     }
-    return cook::WriteCooked(cook::Kind::kClump, {}, WriteVehicleRecord(record));
+    return native::WriteNativeFile(native::Kind::kClump, {}, WriteVehicleRecord(record));
 }
 
-std::vector<uint8_t> CookDictionary(int32_t txdIndex) {
+std::vector<uint8_t> BuildNativeDictionary(int32_t txdIndex) {
     std::vector<uint8_t> check;
     const std::vector<uint8_t> file = BuildTxd(txdIndex, {}, check);
     return file.empty() ? file
-                        : cook::WriteCooked(cook::Kind::kTextureDictionary, check, file);
+                        : native::WriteNativeFile(native::Kind::kTextureDictionary, check, file);
 }
 
 }  // namespace vehicle

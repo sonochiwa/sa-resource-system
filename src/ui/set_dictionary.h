@@ -18,12 +18,12 @@ namespace ui {
 // an empty dictionary, as some vanilla TXDs are. Empty when no PNG decodes.
 std::vector<uint8_t> BuildSetDictionary(const TextureSet& set);
 
-// The store name and stamp of a folder's cooked dictionary.
-std::string SetCookName(const TextureSet& set);
-uint64_t SetCookStamp(const TextureSet& set);
+// The store name and stamp of a folder's native dictionary.
+std::string SetNativeName(const TextureSet& set);
+uint64_t SetNativeStamp(const TextureSet& set);
 
-// The TXD file of a folder: its cooked copy when that is current, else built
-// and then cooked. The TXD starts at payloadOffset. False when it does not
+// The TXD file of a folder: its native copy when that is current, else built
+// and then stored. The TXD starts at payloadOffset. False when it does not
 // build.
 bool ReadSetDictionary(const TextureSet& set, std::vector<uint8_t>& bytes,
                        size_t& payloadOffset);

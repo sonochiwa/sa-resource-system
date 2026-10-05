@@ -92,7 +92,7 @@
     <ClCompile Include="anim_tests.cpp" />
     <ClCompile Include="audit_tests.cpp" />
     <ClCompile Include="collision_tests.cpp" />
-    <ClCompile Include="cook_tests.cpp" />
+    <ClCompile Include="native_tests.cpp" />
     <ClCompile Include="data_tests.cpp" />
     <ClCompile Include="effect_tests.cpp" />
     <ClCompile Include="frame_rule_tests.cpp" />
@@ -126,7 +126,7 @@
       <ObjectFileName>$(IntDir)cgltf_%(Filename).obj</ObjectFileName>
     </ClCompile>
     <ClCompile Include="..\src\model\clump_record.cpp" />
-    <ClCompile Include="..\src\cook\image_identity.cpp" />
+    <ClCompile Include="..\src\native\image_identity.cpp" />
     <ClCompile Include="..\src\core\byte_stream.cpp" />
     <ClCompile Include="..\src\limits\handling_values.cpp" />
     <ClCompile Include="..\src\model\pbr_spec.cpp" />
@@ -269,7 +269,7 @@
     <ClInclude Include="anim_tests.h" />
     <ClInclude Include="audit_tests.h" />
     <ClInclude Include="collision_tests.h" />
-    <ClInclude Include="cook_tests.h" />
+    <ClInclude Include="native_tests.h" />
     <ClInclude Include="data_tests.h" />
     <ClInclude Include="effect_tests.h" />
     <ClInclude Include="frame_rule_tests.h" />

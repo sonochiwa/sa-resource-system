@@ -1,10 +1,10 @@
-#include "cook/asset_stamps.h"
+#include "native/asset_stamps.h"
 
-#include "cook/cook_store.h"
+#include "native/native_store.h"
 
 #include <mutex>
 
-namespace cook {
+namespace native {
 namespace {
 
 constexpr char kTexturesFolder[] = "textures";
@@ -56,7 +56,7 @@ uint64_t CopyStamp(const registry::Content& content, const registry::Asset& asse
 
 }  // namespace
 
-std::string AssetCookName(const registry::Asset& asset, const char* suffix) {
+std::string AssetNativeName(const registry::Asset& asset, const char* suffix) {
     return CopyName(asset, asset.layerName, suffix);
 }
 
@@ -69,7 +69,7 @@ uint64_t AssetStamp(const registry::Content& content, const registry::Asset& ass
 std::vector<Target> AssetTargets(const registry::Content& content, const registry::Asset& asset,
                                  const char* suffix, bool withTextures) {
     std::vector<Target> targets = {
-        {AssetCookName(asset, suffix), AssetStamp(content, asset, suffix, withTextures)}};
+        {AssetNativeName(asset, suffix), AssetStamp(content, asset, suffix, withTextures)}};
     for (const registry::LowerSource& lower : asset.lower) {
         targets.push_back({CopyName(asset, lower.layerName, suffix),
                            CopyStamp(content, asset, lower.layer, lower.glbSize,
@@ -78,4 +78,4 @@ std::vector<Target> AssetTargets(const registry::Content& content, const registr
     return targets;
 }
 
-}  // namespace cook
+}  // namespace native

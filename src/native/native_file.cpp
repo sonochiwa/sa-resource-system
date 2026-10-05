@@ -1,8 +1,8 @@
-#include "cook/cooked_file.h"
+#include "native/native_file.h"
 
 #include <cstring>
 
-namespace cook {
+namespace native {
 namespace {
 
 // "RSCK", then the kind, the check block size and the payload size.
@@ -22,12 +22,12 @@ void AppendU32(std::vector<uint8_t>& out, uint32_t value) {
 
 }  // namespace
 
-bool IsCooked(const uint8_t* data, size_t size) {
+bool IsNativeFile(const uint8_t* data, size_t size) {
     return data && size >= kHeaderSize && std::memcmp(data, kMagic, sizeof(kMagic)) == 0;
 }
 
-bool ReadCooked(const uint8_t* data, size_t size, CookedView& view) {
-    if (!IsCooked(data, size)) {
+bool ReadNativeFile(const uint8_t* data, size_t size, FileView& view) {
+    if (!IsNativeFile(data, size)) {
         return false;
     }
     const size_t checkSize = ReadU32(data + 8);
@@ -44,8 +44,8 @@ bool ReadCooked(const uint8_t* data, size_t size, CookedView& view) {
     return true;
 }
 
-std::vector<uint8_t> WriteCooked(Kind kind, const std::vector<uint8_t>& check,
-                                 const std::vector<uint8_t>& payload) {
+std::vector<uint8_t> WriteNativeFile(Kind kind, const std::vector<uint8_t>& check,
+                                     const std::vector<uint8_t>& payload) {
     std::vector<uint8_t> file(kMagic, kMagic + sizeof(kMagic));
     file.reserve(kHeaderSize + check.size() + payload.size());
     AppendU32(file, static_cast<uint32_t>(kind));
@@ -56,4 +56,4 @@ std::vector<uint8_t> WriteCooked(Kind kind, const std::vector<uint8_t>& check,
     return file;
 }
 
-}  // namespace cook
+}  // namespace native

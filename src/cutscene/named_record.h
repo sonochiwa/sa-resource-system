@@ -9,24 +9,24 @@
 #include <vector>
 
 // The clump record of a model loaded by name, planned from its glb and
-// cooked like the models the streaming code loads by ID. A ped asset loaded
+// stored like the models the streaming code loads by ID. A ped asset loaded
 // into a ped slot (a special character) takes the ped loader's layout; any
 // other model, and a ped glb the ped loader rejects, the clump layout
-// (clump_loader.h). The cooked file names the layout it holds.
+// (clump_loader.h). The native file names the layout it holds.
 namespace cutscene {
 
-// Builds the model from the cooked record in the stream when it holds one of
+// Builds the model from the native record in the stream when it holds one of
 // the same layout, else from the glb (the streamed copy, or the file).
-// cooked tells which; record keeps what was built. nullptr with the reason
+// fromNative tells which; record keeps what was built. nullptr with the reason
 // on failure.
 game::RpClump* BuildNamedModel(const registry::Asset& asset, bool asPed, game::RwStream* stream,
-                               model::ClumpRecord& record, bool& cooked, std::string& error);
+                               model::ClumpRecord& record, bool& fromNative, std::string& error);
 
-// The cooked file of a record built in the layout.
-std::vector<uint8_t> CookedNamedRecord(bool asPed, const model::ClumpRecord& record);
+// The native file of a record built in the layout.
+std::vector<uint8_t> NativeNamedRecord(bool asPed, const model::ClumpRecord& record);
 
-// The cooked file planned from the glb file, off the main thread; empty when
+// The native file planned from the glb file, off the main thread; empty when
 // the glb fails.
-std::vector<uint8_t> CookNamedRecord(const registry::Asset& asset, bool asPed);
+std::vector<uint8_t> BuildNativeNamedRecord(const registry::Asset& asset, bool asPed);
 
 }  // namespace cutscene

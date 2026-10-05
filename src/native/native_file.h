@@ -4,12 +4,12 @@
 #include <cstdint>
 #include <vector>
 
-// A cooked file: what a loader built from content once, kept in the form the
+// A native file: what a loader built from content once, kept in the form the
 // game reads fastest (a TXD, an IFP package, a clump record). It starts with
 // a header the loaders recognise, then a check block that the loader
 // verifies against the running game (names a dictionary left to vehicle.txd,
 // for example), then the payload.
-namespace cook {
+namespace native {
 
 enum class Kind : uint32_t {
     kClump = 1,
@@ -17,7 +17,7 @@ enum class Kind : uint32_t {
     kAnimationPackage = 3,
 };
 
-struct CookedView {
+struct FileView {
     Kind kind = Kind::kClump;
     const uint8_t* check = nullptr;
     size_t checkSize = 0;
@@ -27,13 +27,13 @@ struct CookedView {
     size_t payloadOffset = 0;
 };
 
-// True when the bytes start with the cooked header.
-bool IsCooked(const uint8_t* data, size_t size);
+// True when the bytes start with the native header.
+bool IsNativeFile(const uint8_t* data, size_t size);
 
-// Splits a cooked file; false when it is not one or is cut short.
-bool ReadCooked(const uint8_t* data, size_t size, CookedView& view);
+// Splits a native file; false when it is not one or is cut short.
+bool ReadNativeFile(const uint8_t* data, size_t size, FileView& view);
 
-std::vector<uint8_t> WriteCooked(Kind kind, const std::vector<uint8_t>& check,
-                                 const std::vector<uint8_t>& payload);
+std::vector<uint8_t> WriteNativeFile(Kind kind, const std::vector<uint8_t>& check,
+                                     const std::vector<uint8_t>& payload);
 
-}  // namespace cook
+}  // namespace native

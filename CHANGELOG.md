@@ -5,6 +5,8 @@
 - Changed the converted content from `content\base` to `content`: move
   everything in `content\base` up into `content`, or run `convert` and
   `convert-data` again.
+- Changed the folder of built models, dictionaries and animations from
+  `cache\cooked` to `cache\native`; delete `cache` once with the game closed.
 
 ## 0.2.0
 

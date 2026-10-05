@@ -2,11 +2,11 @@
 
 #include "collision/col_entry.h"
 #include "collision/glb_collision.h"
-#include "cook/asset_stamps.h"
-#include "cook/cook_store.h"
 #include "core/file.h"
 #include "core/log.h"
 #include "model/gltf_document.h"
+#include "native/asset_stamps.h"
+#include "native/native_store.h"
 #include "vfs/logical_path.h"
 
 #include <windows.h>
@@ -42,8 +42,8 @@ bool IsWorldObject(registry::AssetType type) {
 }
 
 uint64_t AssetCollisionStamp(const registry::Content& content, const registry::Asset& asset) {
-    cook::Stamp stamp("collision copies");
-    for (const cook::Target& copy : cook::AssetTargets(content, asset, kStampSuffix, false)) {
+    native::Stamp stamp("collision copies");
+    for (const native::Target& copy : native::AssetTargets(content, asset, kStampSuffix, false)) {
         stamp.Add(copy.name).Add(copy.stamp);
     }
     return stamp.Value();
@@ -90,7 +90,7 @@ ArchiveFile ArchiveResolver::Resolve(const vfs::FileEntry& source) const {
         return unchanged;
     }
     std::vector<const registry::Asset*> members(entries.size(), nullptr);
-    cook::Stamp stamp("collision archive");
+    native::Stamp stamp("collision archive");
     stamp.Add(source.path).Add(source.size).Add(source.writeTime);
     bool any = false;
     for (size_t i = 0; i < entries.size(); ++i) {
@@ -104,9 +104,9 @@ ArchiveFile ArchiveResolver::Resolve(const vfs::FileEntry& source) const {
     if (!any) {
         return unchanged;
     }
-    cook::CookedFile cooked;
-    if (cook::Find(CompiledName(archive), stamp.Value(), cooked)) {
-        return {cooked.path, cooked.size};
+    native::StoredFile stored;
+    if (native::Find(CompiledName(archive), stamp.Value(), stored)) {
+        return {stored.path, stored.size};
     }
     const DWORD start = GetTickCount();
     std::vector<uint8_t> file;
@@ -116,13 +116,13 @@ ArchiveFile ArchiveResolver::Resolve(const vfs::FileEntry& source) const {
                        : entries[i].bytes;
         file.insert(file.end(), entry.begin(), entry.end());
     }
-    if (!cook::SaveNow(CompiledName(archive), stamp.Value(), file, cooked)) {
+    if (!native::SaveNow(CompiledName(archive), stamp.Value(), file, stored)) {
         core::Log("collision %s: the compiled archive cannot be written; streamed as it is",
                   archive.c_str());
         return unchanged;
     }
     core::Log("collision %s: compiled in %lu ms", archive.c_str(), GetTickCount() - start);
-    return {cooked.path, cooked.size};
+    return {stored.path, stored.size};
 }
 
 }  // namespace collision

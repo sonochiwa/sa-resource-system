@@ -284,9 +284,9 @@ bool CreateAutotestHooks() {
         StartAnimationTest();
     }
     if (g_listSource != kPerf) {
-        streaming::DisableBackgroundCooking();
+        streaming::DisableBackgroundBuild();
     }
-    core::Log("autotest: background cooking %s",
+    core::Log("autotest: background build %s",
               g_listSource == kPerf ? "enabled" : "disabled");
     if (g_listSource == kPerf && !StartPerfTest()) {
         core::Log("autotest: the performance test cannot start");

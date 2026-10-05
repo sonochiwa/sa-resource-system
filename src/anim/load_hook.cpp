@@ -4,9 +4,6 @@
 #include "anim/anp3_writer.h"
 #include "anim/anpk_writer.h"
 #include "anim/library.h"
-#include "cook/asset_stamps.h"
-#include "cook/cook_store.h"
-#include "cook/cooked_file.h"
 #include "core/file.h"
 #include "core/log.h"
 #include "core/pattern_hook.h"
@@ -14,6 +11,9 @@
 #include "game/loader_addresses.h"
 #include "game/rw_api.h"
 #include "game/rw_types.h"
+#include "native/asset_stamps.h"
+#include "native/native_file.h"
+#include "native/native_store.h"
 #include "registry/content_scan.h"
 #include "streaming/convert_hook.h"
 
@@ -132,13 +132,13 @@ const std::string& CopyLayer(const registry::Asset& library, size_t copy) {
     return copy == 0 ? library.layerName : library.lower[copy - 1].layerName;
 }
 
-// A cooked package of a copy: the ANP3 or ANPK payload of its cooked file.
-bool LoadCookedCopy(const cook::Target& target, std::vector<uint8_t>& package) {
-    std::vector<uint8_t> cooked;
-    cook::CookedView view;
-    if (!cook::Load(target.name, target.stamp, cooked) ||
-        !cook::ReadCooked(cooked.data(), cooked.size(), view) ||
-        view.kind != cook::Kind::kAnimationPackage) {
+// A native package of a copy: the ANP3 or ANPK payload of its native file.
+bool LoadNativeCopy(const native::Target& target, std::vector<uint8_t>& package) {
+    std::vector<uint8_t> file;
+    native::FileView view;
+    if (!native::Load(target.name, target.stamp, file) ||
+        !native::ReadNativeFile(file.data(), file.size(), view) ||
+        view.kind != native::Kind::kAnimationPackage) {
         return false;
     }
     package.assign(view.payload, view.payload + view.payloadSize);
@@ -147,26 +147,26 @@ bool LoadCookedCopy(const cook::Target& target, std::vector<uint8_t>& package) {
 
 // The package of a library from its copies, from `first` down: the current
 // copy is 0, the lower layers' copies follow, highest first (format.md 2.2).
-// A copy reads its cooked file, or builds from its glb and cooks it under its
+// A copy reads its native file, or builds from its glb and writes one under its
 // own name; a copy that fails is marked so that later starts skip it. With a
-// streaming ID the copies are that block's cook targets.
+// streaming ID the copies are that block's native targets.
 bool BuildFromCopies(const registry::Asset& library, const std::string& name, bool anpk,
                      size_t first, int32_t streamingId, std::vector<uint8_t>& package) {
     const registry::Content* content = registry::ActiveContent();
-    const std::vector<cook::Target> targets =
-        content ? cook::AssetTargets(*content, library, anpk ? "anpk" : "anp3", false)
-                : std::vector<cook::Target>();
+    const std::vector<native::Target> targets =
+        content ? native::AssetTargets(*content, library, anpk ? "anpk" : "anp3", false)
+                : std::vector<native::Target>();
     for (size_t copy = first; copy <= library.lower.size(); ++copy) {
-        const cook::Target* target = copy < targets.size() ? &targets[copy] : nullptr;
+        const native::Target* target = copy < targets.size() ? &targets[copy] : nullptr;
         package.clear();
-        if (target && cook::Failed(*target)) {
-            // The block's cook target moves past the skipped copy as well.
+        if (target && native::Failed(*target)) {
+            // The block's native target moves past the skipped copy as well.
             if (streamingId >= 0) {
-                cook::FailTarget(streamingId);
+                native::FailTarget(streamingId);
             }
             continue;
         }
-        if (target && LoadCookedCopy(*target, package)) {
+        if (target && LoadNativeCopy(*target, package)) {
             return true;
         }
         std::vector<uint8_t> glb;
@@ -178,20 +178,20 @@ bool BuildFromCopies(const registry::Asset& library, const std::string& name, bo
                           CopyLayer(library, copy).c_str());
             }
             std::vector<uint8_t> file =
-                cook::WriteCooked(cook::Kind::kAnimationPackage, {}, package);
+                native::WriteNativeFile(native::Kind::kAnimationPackage, {}, package);
             if (streamingId >= 0) {
-                cook::SaveTarget(streamingId, std::move(file));
+                native::SaveTarget(streamingId, std::move(file));
             } else if (target) {
-                cook::Save(target->name, target->stamp, std::move(file));
+                native::Save(target->name, target->stamp, std::move(file));
             }
             return true;
         }
         core::Log("anim: %s (%s): %s", library.path.c_str(), CopyLayer(library, copy).c_str(),
                   error.c_str());
         if (streamingId >= 0) {
-            cook::FailTarget(streamingId);
+            native::FailTarget(streamingId);
         } else if (target) {
-            cook::MarkFailed(*target);
+            native::MarkFailed(*target);
         }
     }
     package.clear();
@@ -228,13 +228,13 @@ void LoadGlb(game::RwStream* stream, std::vector<uint8_t>& glb, bool compressed,
         BuildPackage(glb, block->name, false, package, error)) {
         LoadPackage(package.data(), package.size(), compressed, uncompressed);
         Notify(block->name);
-        cook::SaveTarget(streamingId,
-                         cook::WriteCooked(cook::Kind::kAnimationPackage, {}, package));
+        native::SaveTarget(streamingId,
+                           native::WriteNativeFile(native::Kind::kAnimationPackage, {}, package));
         return;
     }
     core::Log("anim: %s: %s", block->name.c_str(),
               error.empty() ? "the glb is incomplete" : error.c_str());
-    cook::FailTarget(streamingId);
+    native::FailTarget(streamingId);
     const registry::Asset* library = FindServedLibrary(block->name.c_str());
     if (library &&
         BuildFromCopies(*library, block->name, false, block->copy + 1, streamingId, package)) {
@@ -246,14 +246,14 @@ void LoadGlb(game::RwStream* stream, std::vector<uint8_t>& glb, bool compressed,
               block->name.c_str());
 }
 
-// A streamed block bound to its cooked package: the game's loader reads it
+// A streamed block bound to its native package: the game's loader reads it
 // from the stream as it would an IFP.
-bool LoadCooked(game::RwStream* stream, bool compressed, UncompressedList uncompressed) {
+bool LoadNative(game::RwStream* stream, bool compressed, UncompressedList uncompressed) {
     const uint8_t* data = nullptr;
     size_t size = 0;
-    cook::CookedView view;
-    if (!game::MemoryStreamBytes(stream, data, size) || !cook::ReadCooked(data, size, view) ||
-        view.kind != cook::Kind::kAnimationPackage) {
+    native::FileView view;
+    if (!game::MemoryStreamBytes(stream, data, size) || !native::ReadNativeFile(data, size, view) ||
+        view.kind != native::Kind::kAnimationPackage) {
         return false;
     }
     game::RwStreamSkip(stream, static_cast<uint32_t>(view.payloadOffset));
@@ -306,7 +306,7 @@ void LoadIfp(game::RwStream* stream, std::vector<uint8_t>& ifp, bool compressed,
 
 void __cdecl LoadAnimFileHook(game::RwStream* stream, bool compressed,
                               UncompressedList uncompressed) {
-    if (LoadCooked(stream, compressed, uncompressed)) {
+    if (LoadNative(stream, compressed, uncompressed)) {
         return;
     }
     std::vector<uint8_t> header(kHeaderSize);
@@ -346,7 +346,7 @@ bool CreateAnimationHooks(bool serve) {
     return true;
 }
 
-std::vector<uint8_t> CookBlock(int32_t index) {
+std::vector<uint8_t> BuildNativeBlock(int32_t index) {
     const BoundBlock* block = FindBoundBlock(index);
     std::vector<uint8_t> glb;
     std::vector<uint8_t> package;
@@ -355,7 +355,7 @@ std::vector<uint8_t> CookBlock(int32_t index) {
         !BuildPackage(glb, block->name, false, package, error)) {
         return {};
     }
-    return cook::WriteCooked(cook::Kind::kAnimationPackage, {}, package);
+    return native::WriteNativeFile(native::Kind::kAnimationPackage, {}, package);
 }
 
 void SetLoadObserver(LoadObserver observer) {
