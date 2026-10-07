@@ -12,20 +12,25 @@ Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Win32 = Debug|Win32
 		Release|Win32 = Release|Win32
+		Profile|Win32 = Profile|Win32
 	EndGlobalSection
 	GlobalSection(ProjectConfigurationPlatforms) = postSolution
 		{D7114AC2-F627-4628-A527-B0A8D00FC530}.Debug|Win32.ActiveCfg = Debug|Win32
 		{D7114AC2-F627-4628-A527-B0A8D00FC530}.Debug|Win32.Build.0 = Debug|Win32
 		{D7114AC2-F627-4628-A527-B0A8D00FC530}.Release|Win32.ActiveCfg = Release|Win32
 		{D7114AC2-F627-4628-A527-B0A8D00FC530}.Release|Win32.Build.0 = Release|Win32
+		{D7114AC2-F627-4628-A527-B0A8D00FC530}.Profile|Win32.ActiveCfg = Release|Win32
 		{209E1CBF-39EE-456B-BE92-F1D8EA29AB35}.Debug|Win32.ActiveCfg = Debug|Win32
 		{209E1CBF-39EE-456B-BE92-F1D8EA29AB35}.Debug|Win32.Build.0 = Debug|Win32
 		{209E1CBF-39EE-456B-BE92-F1D8EA29AB35}.Release|Win32.ActiveCfg = Release|Win32
 		{209E1CBF-39EE-456B-BE92-F1D8EA29AB35}.Release|Win32.Build.0 = Release|Win32
+		{209E1CBF-39EE-456B-BE92-F1D8EA29AB35}.Profile|Win32.ActiveCfg = Profile|Win32
+		{209E1CBF-39EE-456B-BE92-F1D8EA29AB35}.Profile|Win32.Build.0 = Profile|Win32
 		{5B0E8A51-2F6C-4D0B-9A7E-3C1D2E4F6A81}.Debug|Win32.ActiveCfg = Debug|Win32
 		{5B0E8A51-2F6C-4D0B-9A7E-3C1D2E4F6A81}.Debug|Win32.Build.0 = Debug|Win32
 		{5B0E8A51-2F6C-4D0B-9A7E-3C1D2E4F6A81}.Release|Win32.ActiveCfg = Release|Win32
 		{5B0E8A51-2F6C-4D0B-9A7E-3C1D2E4F6A81}.Release|Win32.Build.0 = Release|Win32
+		{5B0E8A51-2F6C-4D0B-9A7E-3C1D2E4F6A81}.Profile|Win32.ActiveCfg = Release|Win32
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

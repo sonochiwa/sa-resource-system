@@ -31,6 +31,9 @@
     <Filter Include="model">
       <UniqueIdentifier>{B0904E1F-6965-5E94-94FC-55D79ECB1ED9}</UniqueIdentifier>
     </Filter>
+    <Filter Include="profile">
+      <UniqueIdentifier>{6F3D2A71-5C1E-4B8E-9A40-2D7C1E5B9F13}</UniqueIdentifier>
+    </Filter>
     <Filter Include="registry">
       <UniqueIdentifier>{CF5D20A9-A6D4-C2F7-CBE8-BE01566FF84A}</UniqueIdentifier>
     </Filter>
@@ -170,6 +173,12 @@
       <Filter>autotest</Filter>
     </ClCompile>
     <ClCompile Include="autotest\perf_test.cpp">
+      <Filter>autotest</Filter>
+    </ClCompile>
+    <ClCompile Include="autotest\profile_scenes.cpp">
+      <Filter>autotest</Filter>
+    </ClCompile>
+    <ClCompile Include="autotest\profile_test.cpp">
       <Filter>autotest</Filter>
     </ClCompile>
     <ClCompile Include="autotest\reload_pass.cpp">
@@ -393,6 +402,15 @@
     </ClCompile>
     <ClCompile Include="ped\skin_stream.cpp">
       <Filter>ped</Filter>
+    </ClCompile>
+    <ClCompile Include="profile\device_counters.cpp">
+      <Filter>profile</Filter>
+    </ClCompile>
+    <ClCompile Include="profile\frame_recorder.cpp">
+      <Filter>profile</Filter>
+    </ClCompile>
+    <ClCompile Include="profile\stage_hooks.cpp">
+      <Filter>profile</Filter>
     </ClCompile>
     <ClCompile Include="registry\asset_registry.cpp">
       <Filter>registry</Filter>
@@ -682,6 +700,12 @@
       <Filter>autotest</Filter>
     </ClInclude>
     <ClInclude Include="autotest\perf_test.h">
+      <Filter>autotest</Filter>
+    </ClInclude>
+    <ClInclude Include="autotest\profile_scenes.h">
+      <Filter>autotest</Filter>
+    </ClInclude>
+    <ClInclude Include="autotest\profile_test.h">
       <Filter>autotest</Filter>
     </ClInclude>
     <ClInclude Include="autotest\reload_pass.h">
@@ -974,6 +998,9 @@
     <ClInclude Include="game\plugin_types.h">
       <Filter>game</Filter>
     </ClInclude>
+    <ClInclude Include="game\profile_addresses.h">
+      <Filter>game</Filter>
+    </ClInclude>
     <ClInclude Include="game\rw_api.h">
       <Filter>game</Filter>
     </ClInclude>
@@ -1045,6 +1072,15 @@
     </ClInclude>
     <ClInclude Include="model\transform.h">
       <Filter>model</Filter>
+    </ClInclude>
+    <ClInclude Include="profile\device_counters.h">
+      <Filter>profile</Filter>
+    </ClInclude>
+    <ClInclude Include="profile\frame_recorder.h">
+      <Filter>profile</Filter>
+    </ClInclude>
+    <ClInclude Include="profile\stage_hooks.h">
+      <Filter>profile</Filter>
     </ClInclude>
     <ClInclude Include="registry\asset_registry.h">
       <Filter>registry</Filter>

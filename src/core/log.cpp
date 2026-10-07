@@ -17,6 +17,8 @@ namespace {
 std::mutex g_logMutex;
 std::atomic<HANDLE> g_logFile = INVALID_HANDLE_VALUE;
 std::atomic<LogSink> g_logSink = nullptr;
+std::atomic<uint32_t> g_mutedThread = 0;
+std::atomic<uint32_t> g_mutedLines = 0;
 
 void WriteRaw(HANDLE file, const char* text, size_t length) {
     DWORD written = 0;
@@ -51,6 +53,11 @@ void Log(const char* format, ...) {
     if (g_logFile == INVALID_HANDLE_VALUE && !sink) {
         return;
     }
+    const uint32_t muted = g_mutedThread;
+    if (muted != 0 && muted == GetCurrentThreadId()) {
+        ++g_mutedLines;
+        return;
+    }
 
     char line[1024];
     va_list args;
@@ -74,6 +81,14 @@ void Log(const char* format, ...) {
     line[length++] = '\r';
     line[length++] = '\n';
     WriteRaw(g_logFile, line, static_cast<size_t>(length));
+}
+
+void SetMutedThread(uint32_t threadId) {
+    g_mutedThread = threadId;
+}
+
+uint32_t TakeMutedLineCount() {
+    return g_mutedLines.exchange(0);
 }
 
 void SetLogSink(LogSink sink) {

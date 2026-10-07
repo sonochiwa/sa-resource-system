@@ -9,6 +9,10 @@
       <Configuration>Release</Configuration>
       <Platform>Win32</Platform>
     </ProjectConfiguration>
+    <ProjectConfiguration Include="Profile|Win32">
+      <Configuration>Profile</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
   </ItemGroup>
 
   <PropertyGroup Label="Globals">
@@ -28,7 +32,7 @@
     <CharacterSet>Unicode</CharacterSet>
   </PropertyGroup>
 
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'" Label="Configuration">
+  <PropertyGroup Condition="'$(Configuration)'=='Release' Or '$(Configuration)'=='Profile'" Label="Configuration">
     <ConfigurationType>DynamicLibrary</ConfigurationType>
     <UseDebugLibraries>false</UseDebugLibraries>
     <PlatformToolset>v143</PlatformToolset>
@@ -44,6 +48,10 @@
     <TargetName>ResourceSystem</TargetName>
     <TargetExt>.asi</TargetExt>
     <VcpkgEnabled>false</VcpkgEnabled>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)'=='Profile'">
+    <OutDir>$(SolutionDir)build\profile\</OutDir>
   </PropertyGroup>
 
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
@@ -74,7 +82,7 @@
     </Link>
   </ItemDefinitionGroup>
 
-  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Release' Or '$(Configuration)'=='Profile'">
     <ClCompile>
       <WarningLevel>Level4</WarningLevel>
       <TreatWarningAsError>true</TreatWarningAsError>
@@ -104,6 +112,12 @@
       <OptimizeReferences>true</OptimizeReferences>
       <GenerateDebugInformation>false</GenerateDebugInformation>
     </Link>
+  </ItemDefinitionGroup>
+
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Profile'">
+    <ClCompile>
+      <PreprocessorDefinitions>RESOURCESYSTEM_PROFILE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
   </ItemDefinitionGroup>
 
   <ItemGroup>
@@ -138,6 +152,8 @@
     <ClCompile Include="autotest\ped_dump.cpp" />
     <ClCompile Include="autotest\perf_stats.cpp" />
     <ClCompile Include="autotest\perf_test.cpp" />
+    <ClCompile Include="autotest\profile_scenes.cpp" />
+    <ClCompile Include="autotest\profile_test.cpp" />
     <ClCompile Include="autotest\reload_pass.cpp" />
     <ClCompile Include="autotest\render_test.cpp" />
     <ClCompile Include="autotest\screenshot.cpp" />
@@ -217,6 +233,9 @@
     <ClCompile Include="ped\ped_loader.cpp" />
     <ClCompile Include="ped\ped_skeleton.cpp" />
     <ClCompile Include="ped\skin_stream.cpp" />
+    <ClCompile Include="profile\device_counters.cpp" />
+    <ClCompile Include="profile\frame_recorder.cpp" />
+    <ClCompile Include="profile\stage_hooks.cpp" />
     <ClCompile Include="registry\asset_registry.cpp" />
     <ClCompile Include="registry\asset.cpp" />
     <ClCompile Include="registry\content_scan.cpp" />
@@ -340,6 +359,8 @@
     <ClInclude Include="autotest\ped_dump.h" />
     <ClInclude Include="autotest\perf_stats.h" />
     <ClInclude Include="autotest\perf_test.h" />
+    <ClInclude Include="autotest\profile_scenes.h" />
+    <ClInclude Include="autotest\profile_test.h" />
     <ClInclude Include="autotest\reload_pass.h" />
     <ClInclude Include="autotest\render_test.h" />
     <ClInclude Include="autotest\screenshot.h" />
@@ -438,6 +459,7 @@
     <ClInclude Include="game\upgrade_test_addresses.h" />
     <ClInclude Include="game\plant_addresses.h" />
     <ClInclude Include="game\plugin_types.h" />
+    <ClInclude Include="game\profile_addresses.h" />
     <ClInclude Include="game\rw_api.h" />
     <ClInclude Include="game\rw_types.h" />
     <ClInclude Include="game\texture_types.h" />
@@ -462,6 +484,9 @@
     <ClInclude Include="model\rigid_frames.h" />
     <ClInclude Include="model\tangents.h" />
     <ClInclude Include="model\transform.h" />
+    <ClInclude Include="profile\device_counters.h" />
+    <ClInclude Include="profile\frame_recorder.h" />
+    <ClInclude Include="profile\stage_hooks.h" />
     <ClInclude Include="registry\asset_registry.h" />
     <ClInclude Include="registry\asset.h" />
     <ClInclude Include="registry\content_scan.h" />

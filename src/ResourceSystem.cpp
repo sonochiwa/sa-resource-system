@@ -104,6 +104,7 @@
 #include "autotest/autotest.h"
 #include "autotest/content_test.h"
 #include "autotest/file_audit.h"
+#include "autotest/profile_test.h"
 #include "autotest/render_test.h"
 #include "clothes/clothes_loader.h"
 #include "collision/new_objects.h"
@@ -256,7 +257,8 @@ bool InstallHooks(bool vanilla) {
     queued = anim::CreateAnimationHooks(!vanilla) || queued;
     if constexpr (core::kDebugBuild) {
         queued = autotest::CreateAuditTourHooks() || autotest::CreateContentTestHooks() ||
-                 autotest::CreateAutotestHooks() || autotest::CreateRenderTestHooks() || queued;
+                 autotest::CreateAutotestHooks() || autotest::CreateRenderTestHooks() ||
+                 autotest::CreateProfileTestHooks() || queued;
     }
     if (queued) {
         core::ApplyQueuedHooks();
