@@ -19,7 +19,12 @@ bool CreateAddressHook(const char* name, void* target, void* detour, void** orig
 // Withdraws a hook that was created but not yet applied.
 void RemoveHook(const CodeSite& site);
 
-// Activates every queued hook with a single suspension of the other threads.
+// Activates every queued hook with a single suspension of the other threads,
+// taken under the process-wide mutex that every plugin of this workspace
+// holds around its thread freezes. Two plugins that suspend all threads at
+// once from different threads suspend each other and the game hangs before
+// its window appears; a holder suspended by a plugin that does not take the
+// mutex is waited for only so long, then the freeze goes ahead.
 bool ApplyQueuedHooks();
 
 }  // namespace core

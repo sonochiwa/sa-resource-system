@@ -4,7 +4,31 @@
 
 #include "MinHook.h"
 
+#include <windows.h>
+
+#include <cwchar>
+
 namespace core {
+namespace {
+
+constexpr DWORD kFreezeLockWaitMs = 10000;
+
+MH_STATUS ApplyQueuedUnderFreezeLock() {
+    wchar_t name[64] = {};
+    swprintf_s(name, L"Local\\GtaSaMinHookFreeze-%lu", GetCurrentProcessId());
+    const HANDLE mutex = CreateMutexW(nullptr, FALSE, name);
+    const DWORD wait = mutex ? WaitForSingleObject(mutex, kFreezeLockWaitMs) : WAIT_FAILED;
+    const MH_STATUS status = MH_ApplyQueued();
+    if (wait == WAIT_OBJECT_0 || wait == WAIT_ABANDONED) {
+        ReleaseMutex(mutex);
+    }
+    if (mutex) {
+        CloseHandle(mutex);
+    }
+    return status;
+}
+
+}  // namespace
 
 bool InitializeHooks() {
     const MH_STATUS status = MH_Initialize();
@@ -57,7 +81,7 @@ void RemoveHook(const CodeSite& site) {
 }
 
 bool ApplyQueuedHooks() {
-    const MH_STATUS status = MH_ApplyQueued();
+    const MH_STATUS status = ApplyQueuedUnderFreezeLock();
     if (status != MH_OK) {
         Log("applying hooks failed: %s", MH_StatusToString(status));
         return false;
