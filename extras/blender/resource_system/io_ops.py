@@ -194,8 +194,10 @@ class GTASA_OT_export_glb(bpy.types.Operator, ExportHelper):
             for level, subject, message in checker.check_scene(context.scene):
                 self.report({"WARNING"}, level.lower() + ": " + subject + ": " + message)
         gltf_prefs = context.preferences.addons[GLTF_ADDON].preferences
+        # Setting a preference runs its update even when the value stays:
+        # the variants one registers its UI classes again, which fails.
         for key, value in settings.GLTF_PREFERENCES.items():
-            if hasattr(gltf_prefs, key):
+            if hasattr(gltf_prefs, key) and getattr(gltf_prefs, key) != value:
                 setattr(gltf_prefs, key, value)
         options, _ = settings.supported(bpy.ops.export_scene.gltf, settings.EXPORT_OPTIONS)
         result = bpy.ops.export_scene.gltf(filepath=self.filepath, **options)
