@@ -1,11 +1,13 @@
 # Blender tools for the GTA San Andreas Resource System format: import and
 # export of format glbs with the glTF options that keep their data, a
 # sidebar that edits the extras.gtasa values with the format's enums, a
-# scene check for what Blender loses, and ResourceConverter validate.
+# view that shows the asset as the game draws it, a scene check for what
+# Blender loses, and ResourceConverter validate.
 
 import bpy
 
 from . import checker
+from . import game_view
 from . import io_ops
 from . import panels
 from . import proxies
@@ -37,7 +39,7 @@ class GTASA_Preferences(bpy.types.AddonPreferences):
         self.layout.prop(self, "game_directory")
 
 
-modules = (proxies, panels, checker, io_ops)
+modules = (proxies, game_view, panels, checker, io_ops)
 
 
 def register():

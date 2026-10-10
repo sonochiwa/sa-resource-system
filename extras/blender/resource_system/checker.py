@@ -4,6 +4,7 @@
 
 import bpy
 
+from . import game_view
 from . import gtasa_data
 from . import schema
 
@@ -108,7 +109,10 @@ def check_scene(scene):
     elif roots:
         asset_types = (schema.asset_type(scene.gtasa_category,
                                          gtasa_data.read(scene.objects[roots[0]]) or {}),)
+    view_copies = game_view.copies()
     for obj in scene.objects:
+        if obj.name in view_copies:
+            continue
         _check_values("object", obj, obj.name, findings,
                       asset_types if obj.name in roots[:1] else ())
         data = gtasa_data.read(obj)

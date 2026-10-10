@@ -660,9 +660,14 @@ reference only when it names that file by uri.
   the pivot exactly and their transforms go into their meshes; other parts
   keep each member's own transform, scale included.
 - Main wheel (M): its first mesh in node order is the wheel model the game
-  copies onto every other wheel (mirrored on the left). Other meshes on the
-  main wheel are drawn on that wheel only; meshes on other wheels are drawn in
-  addition to the copy. Bikes and BMX draw each wheel's own meshes.
+  copies onto every other wheel of the class table
+  (`CVehicleModelInfo::PreprocessHierarchy`), twice on every wheel but rf and
+  lf when the handling sets `doubleRwheels`. Classes built on the automobile
+  set each wheel's rotation every frame and turn the left wheels half a turn
+  about the vertical axis (`CAutomobile::UpdateWheelMatrix`, 0x6AA290);
+  trains keep the wheel frame's rotation. Other meshes on the main wheel are
+  drawn on that wheel only; meshes on other wheels are drawn in addition to
+  the copy. Bikes and BMX draw each wheel's own meshes.
 - Extras: `role: extra`, `index` 1-6, at most 6; `extraRules` in
   the data refer to these indices. All meshes of one extra form one
   model. The game puts an extra on the chassis frame (frame ID 1), or the

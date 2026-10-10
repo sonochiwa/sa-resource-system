@@ -4,6 +4,7 @@
 
 import bpy
 
+from . import game_view
 from . import gtasa_data
 from . import proxies
 from . import schema
@@ -219,6 +220,19 @@ class GTASA_PT_asset(GTASA_PT_base):
         draw_unknown(layout, root, group.gtasa_schema, schema.node_keys())
 
 
+class GTASA_PT_view(GTASA_PT_base):
+    bl_idname = "GTASA_PT_view"
+    bl_label = "View"
+
+    def draw(self, context):
+        layout = self.layout
+        wm = context.window_manager
+        layout.prop(wm, "gtasa_game_view", toggle=True, icon="HIDE_OFF")
+        if wm.gtasa_game_view:
+            for line in game_view.notes(context):
+                layout.label(text=line, icon="INFO")
+
+
 class GTASA_PT_object(GTASA_PT_base):
     bl_idname = "GTASA_PT_object"
     bl_label = "Node"
@@ -297,7 +311,7 @@ class GTASA_PT_tools(GTASA_PT_base):
 
 
 classes = (GTASA_OT_add_key, GTASA_OT_clear_key, GTASA_OT_set_object_type, GTASA_PT_asset,
-           GTASA_PT_object, GTASA_PT_mesh, GTASA_PT_material, GTASA_PT_tools)
+           GTASA_PT_view, GTASA_PT_object, GTASA_PT_mesh, GTASA_PT_material, GTASA_PT_tools)
 
 
 def register():

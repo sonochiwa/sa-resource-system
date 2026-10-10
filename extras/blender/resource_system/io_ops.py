@@ -10,6 +10,7 @@ import bpy
 from bpy_extras.io_utils import ExportHelper, ImportHelper
 
 from . import checker
+from . import game_view
 from . import glb_file
 from . import gtasa_data
 from . import schema
@@ -87,6 +88,13 @@ class GTASA_OT_import_glb(bpy.types.Operator, ImportHelper):
     filter_glob: bpy.props.StringProperty(default="*.glb", options={"HIDDEN"})
 
     def execute(self, context):
+        shown = game_view.suspend(context)
+        try:
+            return self._import(context)
+        finally:
+            game_view.resume(context, shown)
+
+    def _import(self, context):
         options, _ = settings.supported(bpy.ops.import_scene.gltf, settings.IMPORT_OPTIONS)
         if "import_unused_materials" in options:
             options["import_unused_materials"] = _has_materials(self.filepath)
@@ -164,6 +172,15 @@ class GTASA_OT_export_glb(bpy.types.Operator, ExportHelper):
     validate: bpy.props.BoolProperty(name="Validate after export", default=True)
 
     def execute(self, context):
+        # The game view's copies, hidden objects and paint must not reach
+        # the file.
+        shown = game_view.suspend(context)
+        try:
+            return self._export(context)
+        finally:
+            game_view.resume(context, shown)
+
+    def _export(self, context):
         # A glb imported with Blender's own importer keeps the gtasa data
         # that importer could not store as text (repair_words).
         gtasa_data.repair_words()

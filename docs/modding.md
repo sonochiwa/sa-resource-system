@@ -305,7 +305,8 @@ names is explicit data on the material (`gtasa` custom property):
 2. In **Edit > Preferences > Add-ons**, enable **GTA SA Resource System**.
 3. In its preferences set **ResourceConverter.exe** and the **Game
    directory** (the folder with `content`). Every export is then
-   validated.
+   validated, and **Show as in game** takes the paint palette from the
+   game's `data\carcols.dat`.
 
 The add-on needs Blender 5.2 or later.
 
@@ -339,6 +340,7 @@ Press **N** in the 3D viewport and open the **GTA SA** tab:
   `objects`, **Change** turns the data into another kind of world object.
   Lists of objects (`extraRules`, `wheelSets`) and `textures` are edited as
   custom properties.
+- **View**: **Show as in game** (below).
 - **Node**: the `gtasa` data of the active object: role, side, index,
   state, lod, dummy, upgrade mount, bone ID, and the collision, corona and
   effect sections. Each value offers the allowed values; the panel adds the
@@ -359,6 +361,38 @@ wm.gtasa_object.side = "rr"
 wm.gtasa_material.paint = "primary"
 wm.gtasa_asset_vehicle.handling.mass = 1500.0
 ```
+
+## Show as in game
+
+An imported glb shows every node at once: intact and damaged parts on top
+of each other, the low-detail body over the main one, one wheel, white
+paint and every dummy. **Show as in game** in the **View** panel shows the
+asset as the game draws it intact, close up and at rest; turning it off
+puts back exactly what was there:
+
+- Hidden: empties (dummies, frames, upgrade mounts), collision, effect,
+  corona and breakable nodes, `state: damaged` and `lod: vlo` meshes as
+  the loader inherits them, and on vehicles the root's mesh, meshes on
+  dummies and mounts and `motion: moving` rotors and propellers.
+- Vehicles: the main wheel's model is copied onto every other wheel, the
+  left ones turned half a turn, with the second rear wheels of
+  `doubleRwheels` handling, as the engine does (format.md 7.1); trains also
+  get the front bogie's mesh on the rear bogie. The copies are linked
+  duplicates in a `GTA SA game view` collection and follow edits of the
+  model; the game also scales wheels by their wheel sizes at run time,
+  which the view does not.
+- Paint materials take the colour of their slot in the first `colors`
+  combination, read from the game directory's palette. A slot the
+  combination lacks keeps its colour.
+- Extras stay visible, since the game picks them at random by
+  `extraRules`; other types of asset only get their nodes hidden.
+
+The view acts on the scene's asset as it was when turned on; turn it off
+and on again after changing the model. It keeps its state on the window
+manager, never on what the glb holds, and the add-on's import and export
+turn it off while they run, so an export with the view on writes the same
+file as with it off. Blender's own glTF export does not: turn the view off
+before using it.
 
 ## Check Scene
 

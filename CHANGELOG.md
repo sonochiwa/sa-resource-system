@@ -4,6 +4,8 @@
 
 - Added an Asset panel to the Blender add-on that edits a model's data on
   its root node.
+- Added Show as in game to the Blender add-on: hides damaged, low-detail and
+  helper nodes, puts the wheel on every wheel and tints the paint.
 - Changed every asset but texture folders into one glb, `<folder>\<name>.glb`,
   whose root node holds the data `asset.json` held and which embeds its
   textures; delete `content` and run `convert` and `convert-data` again.
