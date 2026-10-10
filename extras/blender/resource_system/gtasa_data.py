@@ -48,7 +48,7 @@ def asset_type(context=None):
     without a root or a category."""
     context = context or bpy.context
     root = root_object(context)
-    category = context.scene.gtasa_category
+    category = context.window_manager.gtasa_category
     if root is None or category == "NONE":
         return None
     return schema.asset_type(category, read(root) or {})

@@ -103,11 +103,12 @@ def check_scene(scene):
         findings.append(("ERROR", scene.name, "several objects have role root: " +
                          ", ".join(roots)))
     asset_types = schema.ASSET_TYPES
-    if scene.gtasa_category == "NONE":
+    category = bpy.context.window_manager.gtasa_category
+    if category == "NONE":
         findings.append(("WARNING", scene.name, "no category folder is set (Asset panel), so "
                          "the root's asset data is not checked"))
     elif roots:
-        asset_types = (schema.asset_type(scene.gtasa_category,
+        asset_types = (schema.asset_type(category,
                                          gtasa_data.read(scene.objects[roots[0]]) or {}),)
     view_copies = game_view.copies()
     for obj in scene.objects:

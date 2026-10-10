@@ -113,7 +113,7 @@ class GTASA_OT_import_glb(bpy.types.Operator, ImportHelper):
             return result
         _remove_dds_images(images_before)
         noted, carried = _note_images(self.filepath, images_before)
-        context.scene.gtasa_category = schema.category_of_path(self.filepath) or "NONE"
+        context.window_manager.gtasa_category = schema.category_of_path(self.filepath) or "NONE"
         if split:
             self.report({"INFO"}, "%d faces that repeat another face's vertices got vertices "
                         "of their own, so Blender keeps them" % split)
@@ -186,7 +186,7 @@ class GTASA_OT_export_glb(bpy.types.Operator, ExportHelper):
         gtasa_data.repair_words()
         category = schema.category_of_path(self.filepath)
         if category:
-            context.scene.gtasa_category = category
+            context.window_manager.gtasa_category = category
         else:
             self.report({"WARNING"}, "the glb is in no category folder (vehicles, peds, "
                         "objects, ...), so the game does not load it as an asset")

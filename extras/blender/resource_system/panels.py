@@ -200,7 +200,7 @@ class GTASA_PT_asset(GTASA_PT_base):
 
     def draw(self, context):
         layout = self.layout
-        layout.prop(context.scene, "gtasa_category", text="Folder")
+        layout.prop(context.window_manager, "gtasa_category", text="Folder")
         root = gtasa_data.root_object(context)
         if root is None:
             layout.label(text="No object has role root", icon="ERROR")
@@ -212,7 +212,7 @@ class GTASA_PT_asset(GTASA_PT_base):
             return
         row = layout.row()
         row.label(text="Type: " + type_name)
-        if context.scene.gtasa_category == "objects":
+        if context.window_manager.gtasa_category == "objects":
             row.operator_menu_enum("gtasa.set_object_type", "type", text="Change")
         kind = gtasa_data.ASSET_PREFIX + type_name
         group = getattr(context.window_manager, "gtasa_" + kind)
@@ -316,8 +316,10 @@ classes = (GTASA_OT_add_key, GTASA_OT_clear_key, GTASA_OT_set_object_type, GTASA
 
 def register():
     # The category folder the scene's glb goes in, which gives the asset its
-    # type; import and export set it from the file's path.
-    bpy.types.Scene.gtasa_category = bpy.props.EnumProperty(
+    # type; import and export set it from the file's path. It lives on the
+    # window manager: the glTF exporter writes every property a scene holds
+    # into the glb's extras.
+    bpy.types.WindowManager.gtasa_category = bpy.props.EnumProperty(
         name="Folder", description="The category folder of the glb, which decides its asset "
         "type (format.md 3)",
         items=[("NONE", "none", "Not an asset: a glb outside the category folders")] +
@@ -329,4 +331,4 @@ def register():
 def unregister():
     for cls in reversed(classes):
         bpy.utils.unregister_class(cls)
-    del bpy.types.Scene.gtasa_category
+    del bpy.types.WindowManager.gtasa_category
