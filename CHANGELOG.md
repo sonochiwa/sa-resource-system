@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0
+
+- Added ped models with separate body, clothing and accessory meshes in
+  one GLB on a shared skeleton.
+- Added a Ped Parts panel and checks before ped export in the Blender
+  add-on; ped export includes only the active scene.
+
 ## 0.3.0
 
 - Added an Asset panel to the Blender add-on that edits a model's data on
