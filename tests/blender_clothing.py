@@ -1,6 +1,7 @@
 """Headless Blender regression tests; generated meshes, no game files."""
 
 import subprocess
+import shutil
 import sys
 import tempfile
 import unittest
@@ -10,11 +11,12 @@ import bpy
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from blender_ped_parts import ROOT, make_part, make_rig
-from resource_system import checker, gtasa_data, glb_file
+from resource_system import checker, gtasa_data, glb_file, clothing_view
 
 
 class ClothingTests(unittest.TestCase):
     def setUp(self):
+        clothing_view.restore(bpy.context)
         if bpy.context.object and bpy.context.object.mode != "OBJECT":
             bpy.ops.object.mode_set(mode="OBJECT")
         for obj in list(bpy.data.objects):
@@ -37,6 +39,7 @@ class ClothingTests(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.path = Path(folder.name) / "clothes" / "models" / "test.glb"
         self.path.parent.mkdir(parents=True)
+        self.addCleanup(lambda: clothing_view.restore(bpy.context))
 
     def export(self):
         return bpy.ops.export_scene.gtasa_glb(filepath=str(self.path), validate=False)
@@ -147,6 +150,89 @@ class ClothingTests(unittest.TestCase):
         self.assertTrue(any(level == "WARNING" and "no _VERTEX_ID" in message
                             for level, _, message in checker.check_scene(self.scene)))
         self.validate()
+
+    def test_preview_game_ratios(self):
+        self.assertEqual(clothing_view.ratios(0, 0), (1, 0, 0))
+        self.assertEqual(clothing_view.ratios(200, 0), (1, 0, 0))
+        self.assertEqual(clothing_view.ratios(600, 250), (.25, .5, .25))
+        self.assertEqual(clothing_view.ratios(1000, 1000), (0, .5, .5))
+
+    def test_preview_shapes_restore_visibility(self):
+        self.parts[1].hide_set(True)
+        for shape in ("normal", "fat", "ripped"):
+            clothing_view.apply(bpy.context, shape)
+            self.assertEqual([obj.hide_get() for obj in self.parts],
+                             [shape != value for value in ("normal", "fat", "ripped")])
+        clothing_view.restore(bpy.context)
+        self.assertEqual([obj.hide_get() for obj in self.parts], [False, True, False])
+
+    def test_preview_blends_by_vertex_id_and_preserves_sources(self):
+        for obj, offset in zip(self.parts, (0, 2, 4)):
+            for vertex in obj.data.vertices:
+                vertex.co.x += offset
+        fat = self.parts[1].data
+        coordinates = [v.co.copy() for v in fat.vertices]
+        for vertex, item, index in zip(fat.vertices, fat.attributes["_VERTEX_ID"].data, (2, 0, 1)):
+            vertex.co = coordinates[index]
+            item.value = index
+        original = [[tuple(v.co) for v in obj.data.vertices] for obj in self.parts]
+        wm = bpy.context.window_manager
+        wm.gtasa_clothing_fat, wm.gtasa_clothing_muscle = 600, 250
+        clothing_view.apply(bpy.context, "BLEND")
+        copy = bpy.data.objects[next(iter(clothing_view.copies()))]
+        self.assertAlmostEqual(copy.data.vertices[0].co.x, 2)
+        self.assertAlmostEqual(copy.data.vertices[0].co.y, 0)
+        self.assertFalse(any(level == "ERROR" for level, _, _ in checker.check_scene(self.scene)))
+        wm.gtasa_clothing_fat, wm.gtasa_clothing_muscle = 1000, 1000
+        copy = bpy.data.objects[next(iter(clothing_view.copies()))]
+        self.assertAlmostEqual(copy.data.vertices[0].co.x, 3)
+        self.assertEqual(original, [[tuple(v.co) for v in obj.data.vertices] for obj in self.parts])
+
+    def test_preview_export_keeps_three_original_shapes(self):
+        clothing_view.apply(bpy.context, "BLEND")
+        self.validate()
+        document, _ = glb_file.read(str(self.path))
+        meshes = [node for node in document["nodes"] if "mesh" in node]
+        self.assertEqual(len(meshes), 3)
+        self.assertEqual(clothing_view.state()["mode"], "BLEND")
+        self.assertTrue(all(obj.hide_get() for obj in self.parts))
+
+    def test_preview_failed_export_restores_view(self):
+        clothing_view.apply(bpy.context, "fat")
+        self.parts[1].modifiers[0].object = None
+        self.reject("exactly one Armature")
+        self.assertFalse(clothing_view.state())
+        self.assertEqual([obj.hide_get() for obj in self.parts], [False, False, False])
+
+    def test_preview_repeated_blend_does_not_leak_meshes(self):
+        count = len(bpy.data.meshes)
+        for _ in range(3):
+            clothing_view.apply(bpy.context, "BLEND")
+            self.assertEqual(len(bpy.data.meshes), count + 1)
+        clothing_view.restore(bpy.context)
+        self.assertEqual(len(bpy.data.meshes), count)
+
+    def test_preview_save_excludes_copy_and_restores_view(self):
+        clothing_view.apply(bpy.context, "BLEND")
+        path = str(self.path.parent / "clothing.blend")
+        bpy.ops.wm.save_as_mainfile(filepath=path)
+        self.assertEqual(clothing_view.state()["mode"], "BLEND")
+        copy_path = path + ".copy.blend"
+        shutil.copyfile(path, copy_path)
+        with bpy.data.libraries.load(copy_path) as (source, _):
+            self.assertEqual(len([name for name in source.objects if name.startswith("normal")]), 1)
+            self.assertNotIn("GTA SA clothing preview", source.collections)
+
+    def test_preview_unregister_restores_sources(self):
+        import resource_system
+        count = len(bpy.data.meshes)
+        clothing_view.apply(bpy.context, "BLEND")
+        resource_system.unregister()
+        try:
+            self.assertEqual(len(bpy.data.meshes), count)
+            self.assertEqual([obj.hide_get() for obj in self.parts], [False, False, False])
+        finally:
+            resource_system.register()
 
 
 if __name__ == "__main__":

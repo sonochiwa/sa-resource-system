@@ -387,6 +387,8 @@ def copies(context=None):
 
 def apply(context):
     """Turns the view on for the scene's asset."""
+    from . import clothing_view
+    clothing_view.restore(context)
     scene = context.scene
     view_layer = context.view_layer
     record = {"scene": scene.name, "viewLayer": view_layer.name, "hidden": [], "copies": [],

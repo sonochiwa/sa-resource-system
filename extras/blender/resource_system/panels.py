@@ -6,6 +6,7 @@ import bpy
 
 from . import game_view
 from . import clothing
+from . import clothing_view
 from . import gtasa_data
 from . import ped_parts
 from . import proxies
@@ -261,6 +262,17 @@ class GTASA_PT_clothing(GTASA_PT_base):
                                              "%d meshes; needs one" % len(objects)),
                          icon="MESH_DATA" if len(objects) == 1 else "ERROR")
         layout.label(text="Keep matching vertex IDs and topology")
+        row = layout.row(align=True)
+        mode = clothing_view.state(context).get("mode", "OFF")
+        for value, label in (("OFF", "Off"), ("normal", "Normal"), ("fat", "Fat"),
+                             ("ripped", "Muscle"), ("BLEND", "Blend")):
+            row.operator("gtasa.clothing_view", text=label, depress=mode == value).mode = value
+        if mode == "BLEND":
+            wm = context.window_manager
+            layout.prop(wm, "gtasa_clothing_fat", slider=True)
+            layout.prop(wm, "gtasa_clothing_muscle", slider=True)
+            n, f, m = clothing_view.ratios(wm.gtasa_clothing_fat, wm.gtasa_clothing_muscle)
+            layout.label(text="Normal %.0f%% / Fat %.0f%% / Muscle %.0f%%" % (n*100, f*100, m*100))
         layout.operator("gtasa.check_scene", text="Check Clothing", icon="VIEWZOOM")
         layout.operator("export_scene.gtasa_glb", text="Export Clothing GLB", icon="EXPORT")
 

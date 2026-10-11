@@ -350,6 +350,18 @@ Clothing materials are untextured in game; put textures under
 Blender can change imported custom normals slightly during a round trip;
 check the shading of the exported item.
 
+The **CJ Clothing** preview buttons show **Normal**, **Fat** or **Muscle**
+alone. **Blend** creates a temporary copy and blends vertex positions by
+`_VERTEX_ID` (or vertex index without IDs). Fat and Muscle use game stat
+values from 0 to 1000: fat starts contributing above 200, muscle is divided
+by 1000, and their shares are normalized when their sum reaches one.
+The panel shows the resulting percentages. The copy keeps the normal
+shape's materials and skin weights; it previews body shape, not the game's
+texture composition or blending of skin weights for posed characters.
+Use **Off** before editing the source meshes. It restores their previous
+visibility. Export and saving a `.blend` temporarily remove the preview,
+then restore it; GLBs and saved scenes keep the three original shapes.
+
 ## Install the Blender add-on
 
 1. Copy [`extras/blender/resource_system`](../extras/blender/resource_system)

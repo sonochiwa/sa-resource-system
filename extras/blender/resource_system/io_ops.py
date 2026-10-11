@@ -10,6 +10,7 @@ import bpy
 from bpy_extras.io_utils import ExportHelper, ImportHelper
 
 from . import checker
+from . import clothing_view
 from . import game_view
 from . import glb_file
 from . import gtasa_data
@@ -89,11 +90,13 @@ class GTASA_OT_import_glb(bpy.types.Operator, ImportHelper):
     filter_glob: bpy.props.StringProperty(default="*.glb", options={"HIDDEN"})
 
     def execute(self, context):
+        clothing_mode = clothing_view.suspend(context)
         shown = game_view.suspend(context)
         try:
             return self._import(context)
         finally:
             game_view.resume(context, shown)
+            clothing_view.resume(context, clothing_mode)
 
     def _import(self, context):
         options, _ = settings.supported(bpy.ops.import_scene.gltf, settings.IMPORT_OPTIONS)
@@ -183,11 +186,13 @@ class GTASA_OT_export_glb(bpy.types.Operator, ExportHelper):
     def execute(self, context):
         # The game view's copies, hidden objects and paint must not reach
         # the file.
+        clothing_mode = clothing_view.suspend(context)
         shown = game_view.suspend(context)
         try:
             return self._export(context)
         finally:
             game_view.resume(context, shown)
+            clothing_view.resume(context, clothing_mode)
 
     def _export(self, context):
         # A glb imported with Blender's own importer keeps the gtasa data

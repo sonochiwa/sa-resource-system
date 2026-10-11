@@ -4,6 +4,8 @@
 
 - Added a CJ Clothing panel and checks of body shapes, vertex IDs,
   topology, skeletons and weights before Blender export.
+- Added CJ clothing shape previews and Fat/Muscle sliders in Blender;
+  previews do not change the exported body shapes or saved scenes.
 - Added ped models with separate body, clothing and accessory meshes in
   one GLB on a shared skeleton.
 - Added a Ped Parts panel and checks before ped export in the Blender

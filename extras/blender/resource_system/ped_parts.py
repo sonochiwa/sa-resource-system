@@ -13,7 +13,9 @@ MAX_VERTICES = 65535
 
 
 def export_objects(scene):
+    from . import clothing_view
     copies = game_view.copies()
+    copies.update(clothing_view.copies())
     # Blender's glTF importer puts bone display shapes in this collection;
     # the exporter always excludes its objects, even when otherwise linked.
     helpers = bpy.data.collections.get("glTF_not_exported")
