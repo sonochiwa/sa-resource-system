@@ -96,6 +96,9 @@ def check(scene):
                              "the loader ignores mesh node transforms"))
         _check_weights(obj, bound, findings)
     if rig is not None and rig.type == "ARMATURE":
+        if sum(bone.parent is None for bone in rig.data.bones) != 1:
+            findings.append(("ERROR", rig.name,
+                             "the shared skeleton needs one root bone above all other bones"))
         ids = [gtasa_data.get(bone, ("boneId",)) for bone in rig.data.bones]
         if (len(ids) != 32 or any(type(value) is not int for value in ids)
                 or set(ids) != STOCK_BONE_IDS):

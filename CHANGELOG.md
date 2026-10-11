@@ -6,6 +6,7 @@
   one GLB on a shared skeleton.
 - Added a Ped Parts panel and checks before ped export in the Blender
   add-on; ped export includes only the active scene.
+- Fixed ped export accepting disconnected skeletons in the Blender add-on.
 
 ## 0.3.0
 
