@@ -12,9 +12,17 @@ STOCK_BONE_IDS = frozenset((0, 1, 2, 3, 4, 5, 6, 7, 8, 21, 22, 23, 24, 25, 26,
 MAX_VERTICES = 65535
 
 
-def parts(scene):
+def export_objects(scene):
     copies = game_view.copies()
-    return [obj for obj in scene.objects if obj.type == "MESH" and obj.name not in copies
+    # Blender's glTF importer puts bone display shapes in this collection;
+    # the exporter always excludes its objects, even when otherwise linked.
+    helpers = bpy.data.collections.get("glTF_not_exported")
+    return [obj for obj in scene.objects if obj.name not in copies
+            and (helpers is None or obj.name not in helpers.objects)]
+
+
+def parts(scene):
+    return [obj for obj in export_objects(scene) if obj.type == "MESH"
             and not any(gtasa_data.has(obj, (key,)) for key in ("collision", "corona", "effect"))]
 
 
@@ -26,7 +34,7 @@ def armature(obj):
 def export_scene(context, path, options):
     # The exporter follows armature children across scenes. Its collection
     # filter limits those children without changing selection or visibility.
-    objects = list(context.scene.objects)
+    objects = export_objects(context.scene)
     collection = bpy.data.collections.new("GTA SA ped export")
     context.scene.collection.children.link(collection)
     try:

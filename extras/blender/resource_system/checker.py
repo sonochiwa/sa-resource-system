@@ -4,7 +4,6 @@
 
 import bpy
 
-from . import game_view
 from . import gtasa_data
 from . import ped_parts
 from . import schema
@@ -96,7 +95,8 @@ def _check_values(owner_kind, datablock, subject, findings, asset_types=()):
 
 def check_scene(scene):
     findings = []
-    roots = [o.name for o in scene.objects if gtasa_data.get(o, ("role",)) == "root"]
+    objects = ped_parts.export_objects(scene)
+    roots = [o.name for o in objects if gtasa_data.get(o, ("role",)) == "root"]
     if not roots:
         findings.append(("ERROR", scene.name, "no object has role root, so the glb carries no "
                          "asset data and the game does not load it"))
@@ -113,10 +113,7 @@ def check_scene(scene):
                                          gtasa_data.read(scene.objects[roots[0]]) or {}),)
     if asset_types == ("ped",):
         findings.extend(ped_parts.check(scene))
-    view_copies = game_view.copies()
-    for obj in scene.objects:
-        if obj.name in view_copies:
-            continue
+    for obj in objects:
         _check_values("object", obj, obj.name, findings,
                       asset_types if obj.name in roots[:1] else ())
         data = gtasa_data.read(obj)
