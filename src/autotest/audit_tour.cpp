@@ -143,7 +143,7 @@ void SetArea(uint8_t area) {
 void ShowPlayer() {
     void* camera = reinterpret_cast<void*>(game::kTheCamera);
     Function<CameraFunction>(game::kCameraBehindPlayer)(camera);
-    Function<FadeFunction>(game::kCameraFade)(camera, 0.0f, game::kFadeIn);
+    Function<FadeFunction>(game::kCameraFade)(camera, 0.1f, game::kFadeToGame);
 }
 
 // Loads everything around the place, then puts the entity there.

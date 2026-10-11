@@ -100,7 +100,8 @@ inline constexpr core::PatternSite kCameraFade = {"CCamera::Fade", 0x50AC20, "E9
 inline constexpr core::PatternSite kCameraBehindPlayer = {
     "CCamera::SetCameraDirectlyBehindForFollowPed_CamOnAString", 0x50BD40,
     "56 8B F1 6A FF C6 46 1A 01|E9 ?? ?? ?? ??"};
-constexpr uint16_t kFadeIn = 0;
+// Direction 1 removes the black overlay; direction 0 fades to black.
+constexpr uint16_t kFadeToGame = 1;
 // CWorld::FindGroundZForCoord(float x, float y): sub esp,38h.
 inline constexpr core::PatternSite kFindGroundZ = {"CWorld::FindGroundZForCoord", 0x569660,
                                                    "83 EC 38 8B 44 24 3C|E9 ?? ?? ?? ??"};

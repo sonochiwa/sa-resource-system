@@ -247,8 +247,8 @@ void FirstFrame() {
     QueryPerformanceFrequency(&g_frequency);
     StartLoadTiming();
     HoldConditions(0.0f);
-    Function<FadeFunction>(game::kCameraFade)(reinterpret_cast<void*>(game::kTheCamera), 0.0f,
-                                               game::kFadeIn);
+    Function<FadeFunction>(game::kCameraFade)(reinterpret_cast<void*>(game::kTheCamera), 0.1f,
+                                               game::kFadeToGame);
     LoadTest();
     MovePlayer(kScene);
     SpawnVehicles();
