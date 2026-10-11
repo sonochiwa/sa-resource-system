@@ -106,6 +106,14 @@ class GTASA_OT_import_glb(bpy.types.Operator, ImportHelper):
             prepared = os.path.join(folder, os.path.basename(self.filepath))
             split = shared_faces.prepare_import(self.filepath, prepared)
             path = self.filepath if split is None else prepared
+            # Blender's unused-material import also iterates images without
+            # checking whether the optional array exists (untextured clothes).
+            if options.get("import_unused_materials"):
+                document, binary = glb_file.read(path)
+                if "images" not in document:
+                    document["images"] = []
+                    glb_file.write(prepared, document, binary)
+                    path = prepared
             result = bpy.ops.import_scene.gltf(filepath=path, **options)
             dropped = _dropped_faces(path, meshes_before) if "FINISHED" in result else []
         finally:
@@ -196,8 +204,8 @@ class GTASA_OT_export_glb(bpy.types.Operator, ExportHelper):
             for level, subject, message in findings:
                 self.report({"INFO" if level == "INFO" else "WARNING"},
                             level.lower() + ": " + subject + ": " + message)
-            if category == "peds" and any(level == "ERROR" for level, _, _ in findings):
-                self.report({"ERROR"}, "ped export cancelled; fix the scene errors first")
+            if category in ("peds", "clothes/models") and any(level == "ERROR" for level, _, _ in findings):
+                self.report({"ERROR"}, "export cancelled; fix the scene errors first")
                 return {"CANCELLED"}
         gltf_prefs = context.preferences.addons[GLTF_ADDON].preferences
         # Setting a preference runs its update even when the value stays:
@@ -206,7 +214,7 @@ class GTASA_OT_export_glb(bpy.types.Operator, ExportHelper):
             if hasattr(gltf_prefs, key) and getattr(gltf_prefs, key) != value:
                 setattr(gltf_prefs, key, value)
         options, _ = settings.supported(bpy.ops.export_scene.gltf, settings.EXPORT_OPTIONS)
-        if category == "peds":
+        if category in ("peds", "clothes/models"):
             result = ped_parts.export_scene(context, self.filepath, options)
         else:
             result = bpy.ops.export_scene.gltf(filepath=self.filepath, **options)

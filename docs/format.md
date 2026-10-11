@@ -1129,6 +1129,11 @@ body per vertex, so an item is three meshes with the same vertices.
   `cutsceneModel`) records what clothes.dat and shopping.dat say about the
   item; the game reads those files, not this object.
 
+The Blender add-on's CJ Clothing panel checks the three body shapes,
+vertex IDs, topology and shared armature before export. These checks do
+not replace `validate` on the GLB: exported vertex and primitive order
+must still agree across shapes. See the modding guide's CJ clothing section.
+
 ## 9. Weapons, world objects, named models
 
 ### 9.1 Weapons
@@ -1702,6 +1707,7 @@ needs and removing the others. "Add GTA SA data" gives an object an empty
 | Writes strips and fans as triangle lists | Nothing; the engine draws the same triangles as lists (5.5). |
 | Writes the primitives of a mesh in material slot order | Keep `materialSlots` (6.2) in step when material slots change, or remove it. |
 | Swaps the corner UVs of faces lying on the same positions | Check such faces after a round trip. |
+| Can change imported custom normals slightly | Check the exported model's shading; a round trip need not preserve normal values exactly. |
 | Stores 8-bit ("Byte Color") vertex colours | Use float "Color" attributes (5.7). |
 | Exports the active colour attribute as day colours | Keep the day colours active, not `_NIGHT_COLOR`. |
 | Writes Closest as a mip filter | Harmless; the add-on restores the original filter. |

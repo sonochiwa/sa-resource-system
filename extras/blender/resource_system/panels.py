@@ -5,6 +5,7 @@
 import bpy
 
 from . import game_view
+from . import clothing
 from . import gtasa_data
 from . import ped_parts
 from . import proxies
@@ -245,6 +246,25 @@ class GTASA_PT_ped_parts(GTASA_PT_base):
         layout.operator("export_scene.gtasa_glb", text="Export Ped GLB", icon="EXPORT")
 
 
+class GTASA_PT_clothing(GTASA_PT_base):
+    bl_idname = "GTASA_PT_clothing"
+    bl_label = "CJ Clothing"
+
+    @classmethod
+    def poll(cls, context):
+        return gtasa_data.asset_type(context) == "clothing"
+
+    def draw(self, context):
+        layout = self.layout
+        for shape, objects in clothing.shapes(context.scene).items():
+            layout.label(text=shape + ": " + (objects[0].name if len(objects) == 1 else
+                                             "%d meshes; needs one" % len(objects)),
+                         icon="MESH_DATA" if len(objects) == 1 else "ERROR")
+        layout.label(text="Keep matching vertex IDs and topology")
+        layout.operator("gtasa.check_scene", text="Check Clothing", icon="VIEWZOOM")
+        layout.operator("export_scene.gtasa_glb", text="Export Clothing GLB", icon="EXPORT")
+
+
 class GTASA_PT_view(GTASA_PT_base):
     bl_idname = "GTASA_PT_view"
     bl_label = "View"
@@ -336,7 +356,7 @@ class GTASA_PT_tools(GTASA_PT_base):
 
 
 classes = (GTASA_OT_add_key, GTASA_OT_clear_key, GTASA_OT_set_object_type, GTASA_PT_asset,
-           GTASA_PT_ped_parts, GTASA_PT_view, GTASA_PT_object, GTASA_PT_mesh,
+           GTASA_PT_ped_parts, GTASA_PT_clothing, GTASA_PT_view, GTASA_PT_object, GTASA_PT_mesh,
            GTASA_PT_material, GTASA_PT_tools)
 
 

@@ -2,11 +2,14 @@
 
 ## 0.4.0
 
+- Added a CJ Clothing panel and checks of body shapes, vertex IDs,
+  topology, skeletons and weights before Blender export.
 - Added ped models with separate body, clothing and accessory meshes in
   one GLB on a shared skeleton.
 - Added a Ped Parts panel and checks before ped export in the Blender
   add-on; ped export includes only the active scene.
 - Fixed ped export accepting disconnected skeletons in the Blender add-on.
+- Fixed Blender import of untextured models with materials but no images.
 
 ## 0.3.0
 

@@ -55,7 +55,7 @@ def _ancestor(obj, rig):
     return None, ""
 
 
-def _check_weights(obj, rig, findings):
+def check_weights(obj, rig, findings):
     bone_names = {bone.name for bone in rig.data.bones}
     groups = {group.index for group in obj.vertex_groups if group.name in bone_names}
     missing = sum(not any(g.group in groups and g.weight > 0 for g in vertex.groups)
@@ -94,7 +94,7 @@ def check(scene):
             findings.append(("WARNING", obj.name,
                              "apply mesh transforms and bind all parts in the same space; "
                              "the loader ignores mesh node transforms"))
-        _check_weights(obj, bound, findings)
+        check_weights(obj, bound, findings)
     if rig is not None and rig.type == "ARMATURE":
         if sum(bone.parent is None for bone in rig.data.bones) != 1:
             findings.append(("ERROR", rig.name,

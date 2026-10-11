@@ -5,6 +5,7 @@
 import bpy
 
 from . import gtasa_data
+from . import clothing
 from . import ped_parts
 from . import schema
 
@@ -113,6 +114,8 @@ def check_scene(scene):
                                          gtasa_data.read(scene.objects[roots[0]]) or {}),)
     if asset_types == ("ped",):
         findings.extend(ped_parts.check(scene))
+    elif asset_types == ("clothing",):
+        findings.extend(clothing.check(scene))
     for obj in objects:
         _check_values("object", obj, obj.name, findings,
                       asset_types if obj.name in roots[:1] else ())

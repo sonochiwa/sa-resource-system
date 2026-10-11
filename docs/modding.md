@@ -324,6 +324,32 @@ ped in that scene.
 The converter still checks the exported skins and vertex count, including
 vertices added at UV and normal seams.
 
+## CJ clothing
+
+Set the Asset folder to `clothes/models`. In the **CJ Clothing** panel,
+check that the item has one mesh for each `bodyShape`: `normal`, `fat` and
+`ripped`. Set `bodyShape` in each mesh object's Node panel. These are three
+separate meshes, not Blender shape keys. Bind them to one armature with
+1-64 bones, unique non-negative `boneId` values and one root bone.
+
+Keep the `_VERTEX_ID` Float attribute on the Point domain when editing
+converted clothes. It identifies matching vertices across body shapes,
+including vertices split at seams. IDs must cover every integer from zero
+to the largest. Edit positions without changing the matching triangles,
+winding or material assignments between shapes. Without this attribute,
+the exported vertex order decides correspondence; the scene check warns.
+
+Use **Check Clothing** before **Export Clothing GLB**. With **Check the
+scene first** enabled, errors cancel export before writing the file.
+Hidden and unselected shapes in the active scene are included; meshes
+from other scenes and imported bone display helpers are excluded.
+Run `ResourceConverter validate` on the result: the exporter may change
+vertex and primitive order, which only the exported GLB can verify.
+Clothing materials are untextured in game; put textures under
+`clothes/textures/<dictionary>/` as described in format section 8.2.
+Blender can change imported custom normals slightly during a round trip;
+check the shading of the exported item.
+
 ## Install the Blender add-on
 
 1. Copy [`extras/blender/resource_system`](../extras/blender/resource_system)
