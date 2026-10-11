@@ -2,6 +2,9 @@
 
 ## 0.4.0
 
+- Added clothing texture dictionary previews and body-stat blending of RGB
+  and UV coordinates in Blender.
+- Fixed clothing preview visibility restoration after renaming meshes.
 - Added a CJ Clothing panel and checks of body shapes, vertex IDs,
   topology, skeletons and weights before Blender export.
 - Added CJ clothing shape previews and Fat/Muscle sliders in Blender;

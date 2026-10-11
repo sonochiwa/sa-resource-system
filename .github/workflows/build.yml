@@ -27,3 +27,25 @@ jobs:
 
       - name: Run tests
         run: build\ResourceSystemTests.exe
+
+      - name: Install Blender 5.2.2
+        if: matrix.configuration == 'Release'
+        shell: pwsh
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP 'blender-5.2.2-windows-x64.zip'
+          Invoke-WebRequest 'https://download.blender.org/release/Blender5.2/blender-5.2.2-windows-x64.zip' -OutFile $archive
+          $expected = '3849d17a682cba006075aaa3f3597ecb5c9c30ec31035b2e092c53e40679b535'
+          if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant() -ne $expected) {
+              throw 'Blender download checksum mismatch.'
+          }
+          Expand-Archive -LiteralPath $archive -DestinationPath $env:RUNNER_TEMP
+          "BLENDER_EXE=$env:RUNNER_TEMP\blender-5.2.2-windows-x64\blender.exe" >> $env:GITHUB_ENV
+
+      - name: Test Blender workflows
+        if: matrix.configuration == 'Release'
+        shell: pwsh
+        run: |
+          & $env:BLENDER_EXE --factory-startup -b --python-exit-code 1 --python tests/blender_ped_parts.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $env:BLENDER_EXE --factory-startup -b --python-exit-code 1 --python tests/blender_clothing.py
+          exit $LASTEXITCODE

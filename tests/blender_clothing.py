@@ -17,6 +17,8 @@ from resource_system import checker, gtasa_data, glb_file, clothing_view
 class ClothingTests(unittest.TestCase):
     def setUp(self):
         clothing_view.restore(bpy.context)
+        for key in ("texture", "fat_texture", "muscle_texture"):
+            setattr(bpy.context.window_manager, "gtasa_clothing_" + key, "")
         if bpy.context.object and bpy.context.object.mode != "OBJECT":
             bpy.ops.object.mode_set(mode="OBJECT")
         for obj in list(bpy.data.objects):
@@ -161,8 +163,9 @@ class ClothingTests(unittest.TestCase):
         self.parts[1].hide_set(True)
         for shape in ("normal", "fat", "ripped"):
             clothing_view.apply(bpy.context, shape)
-            self.assertEqual([obj.hide_get() for obj in self.parts],
-                             [shape != value for value in ("normal", "fat", "ripped")])
+            self.assertTrue(all(obj.hide_get() for obj in self.parts))
+            copy = bpy.data.objects[next(iter(clothing_view.copies()))]
+            self.assertEqual(gtasa_data.get(copy, ("bodyShape",)), shape)
         clothing_view.restore(bpy.context)
         self.assertEqual([obj.hide_get() for obj in self.parts], [False, True, False])
 
@@ -233,6 +236,95 @@ class ClothingTests(unittest.TestCase):
             self.assertEqual([obj.hide_get() for obj in self.parts], [False, False, False])
         finally:
             resource_system.register()
+
+    def test_preview_failed_save_restores_view(self):
+        clothing_view.apply(bpy.context, "BLEND")
+        clothing_view._save_pre(None)
+        self.assertFalse(clothing_view.copies())
+        clothing_view._save_post(None)
+        self.assertEqual(clothing_view.state()["mode"], "BLEND")
+        self.assertEqual(len(clothing_view.copies()), 1)
+
+    def test_preview_load_handler_restores_sources(self):
+        clothing_view.apply(bpy.context, "BLEND")
+        clothing_view._load_pre(None)
+        self.assertFalse(clothing_view.state())
+        self.assertEqual([obj.hide_get() for obj in self.parts], [False, False, False])
+
+    def texture(self, shape, colour, size=2):
+        folder = self.path.parent / shape
+        folder.mkdir()
+        image = bpy.data.images.new("fixture", width=size, height=size, alpha=True)
+        image.pixels[:] = list(colour) * (size * size)
+        image.filepath_raw = str(folder / (shape + ".png"))
+        image.file_format = "PNG"
+        image.save()
+        bpy.data.images.remove(image)
+        return str(folder)
+
+    def test_preview_texture_blends_rgb_and_keeps_normal_alpha(self):
+        wm = bpy.context.window_manager
+        wm.gtasa_clothing_texture = self.texture("normal", (1, 0, 0, 1))
+        wm.gtasa_clothing_fat_texture = self.texture("fat", (0, 1, 0, .5))
+        wm.gtasa_clothing_muscle_texture = self.texture("ripped", (0, 0, 1, .25))
+        wm.gtasa_clothing_fat, wm.gtasa_clothing_muscle = 600, 250
+        images, materials = len(bpy.data.images), len(bpy.data.materials)
+        clothing_view.apply(bpy.context, "BLEND")
+        record = clothing_view.state()
+        image = bpy.data.images[record["images"][-1]]
+        for actual, expected in zip(image.pixels[:4], (63/255, 127/255, 63/255, 1)):
+            self.assertAlmostEqual(actual, expected, places=5)
+        self.assertTrue(all(len(obj.data.materials) == 0 for obj in self.parts))
+        self.validate()
+        document, _ = glb_file.read(str(self.path))
+        self.assertFalse(document.get("images"))
+        clothing_view.restore(bpy.context)
+        self.assertEqual(len(bpy.data.images), images)
+        self.assertEqual(len(bpy.data.materials), materials)
+
+    def test_preview_texture_dimension_error_cleans_up(self):
+        wm = bpy.context.window_manager
+        wm.gtasa_clothing_texture = self.texture("normal", (1, 1, 1, 1))
+        wm.gtasa_clothing_fat_texture = self.texture("fat", (1, 1, 1, 1), 4)
+        images, materials, meshes = len(bpy.data.images), len(bpy.data.materials), len(bpy.data.meshes)
+        with self.assertRaisesRegex(ValueError, "matching dimensions"):
+            clothing_view.apply(bpy.context, "BLEND")
+        self.assertFalse(clothing_view.state())
+        self.assertEqual((len(bpy.data.images), len(bpy.data.materials), len(bpy.data.meshes)),
+                         (images, materials, meshes))
+
+    def test_preview_rename_restores_visibility_and_removes_copy(self):
+        clothing_view.apply(bpy.context, "BLEND")
+        self.parts[1].name = "renamed source"
+        copy = bpy.data.objects[next(iter(clothing_view.copies()))]
+        copy.name = "renamed preview"
+        self.assertIn(copy.name, clothing_view.copies())
+        clothing_view.restore(bpy.context)
+        self.assertNotIn("renamed preview", bpy.data.objects)
+        self.assertFalse(self.parts[1].hide_get())
+
+    def test_preview_switch_scene_restores_original_scene(self):
+        clothing_view.apply(bpy.context, "BLEND")
+        other = bpy.data.scenes.new("preview switch")
+        old = bpy.context.window.scene
+        bpy.context.window.scene = other
+        try:
+            self.assertEqual(clothing_view.suspend(bpy.context), "OFF")
+        finally:
+            bpy.context.window.scene = old
+        self.assertTrue(all(not obj.hide_get() for obj in self.parts))
+        self.assertFalse(clothing_view.copies())
+
+    def test_preview_blends_uvs(self):
+        for obj, coordinate in zip(self.parts, (0, 1, .5)):
+            uv = obj.data.uv_layers.new(name="UVMap")
+            for item in uv.data:
+                item.uv = (coordinate, coordinate)
+        wm = bpy.context.window_manager
+        wm.gtasa_clothing_fat, wm.gtasa_clothing_muscle = 600, 250
+        clothing_view.apply(bpy.context, "BLEND")
+        copy = bpy.data.objects[next(iter(clothing_view.copies()))]
+        self.assertAlmostEqual(copy.data.uv_layers[0].data[0].uv.x, .625)
 
 
 if __name__ == "__main__":

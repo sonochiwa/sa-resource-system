@@ -262,8 +262,13 @@ class GTASA_PT_clothing(GTASA_PT_base):
                                              "%d meshes; needs one" % len(objects)),
                          icon="MESH_DATA" if len(objects) == 1 else "ERROR")
         layout.label(text="Keep matching vertex IDs and topology")
+        textures = layout.box()
+        textures.label(text="Preview texture dictionaries")
+        for key in ("texture", "fat_texture", "muscle_texture"):
+            textures.prop(context.window_manager, "gtasa_clothing_" + key)
         row = layout.row(align=True)
-        mode = clothing_view.state(context).get("mode", "OFF")
+        record = clothing_view.state(context)
+        mode = record.get("mode", "OFF") if record.get("scene") == context.scene.name else "OFF"
         for value, label in (("OFF", "Off"), ("normal", "Normal"), ("fat", "Fat"),
                              ("ripped", "Muscle"), ("BLEND", "Blend")):
             row.operator("gtasa.clothing_view", text=label, depress=mode == value).mode = value

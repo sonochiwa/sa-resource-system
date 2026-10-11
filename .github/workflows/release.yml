@@ -24,6 +24,9 @@ jobs:
       - name: Build Release Win32
         run: msbuild ResourceSystem.sln /t:Rebuild /p:Configuration=Release /p:Platform=Win32
 
+      - name: Run tests
+        run: build\ResourceSystemTests.exe
+
       - name: Package release
         id: package
         shell: pwsh

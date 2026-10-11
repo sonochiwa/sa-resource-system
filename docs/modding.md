@@ -351,13 +351,22 @@ Blender can change imported custom normals slightly during a round trip;
 check the shading of the exported item.
 
 The **CJ Clothing** preview buttons show **Normal**, **Fat** or **Muscle**
-alone. **Blend** creates a temporary copy and blends vertex positions by
+alone. Each mode creates a temporary copy. **Blend** blends positions and UVs by
 `_VERTEX_ID` (or vertex index without IDs). Fat and Muscle use game stat
 values from 0 to 1000: fat starts contributing above 200, muscle is divided
 by 1000, and their shares are normalized when their sum reaches one.
-The panel shows the resulting percentages. The copy keeps the normal
-shape's materials and skin weights; it previews body shape, not the game's
-texture composition or blending of skin weights for posed characters.
+The panel shows the resulting percentages. The blended copy keeps the normal
+shape's skin weights; posed skin-weight blending is not previewed.
+
+Under **Preview texture dictionaries**, choose a folder of converted PNGs
+for **Normal dictionary** and optionally folders for **Fat** and **Muscle**.
+Empty variant folders use the normal folder, preferring `_fat` and `_ripped`
+images when present. Otherwise the preview uses the first normal image in
+descending filename order. Images must have matching dimensions. The preview
+mixes RGB using the body-shape shares, keeps normal alpha and samples texels
+with nearest filtering. It previews the selected dictionaries; body, tattoo
+and clothing-layer composition is not included. Source materials and PNGs
+stay unchanged, and these folder choices are never exported.
 Use **Off** before editing the source meshes. It restores their previous
 visibility. Export and saving a `.blend` temporarily remove the preview,
 then restore it; GLBs and saved scenes keep the three original shapes.

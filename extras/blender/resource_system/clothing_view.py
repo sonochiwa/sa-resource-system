@@ -5,7 +5,7 @@ import json
 import bpy
 from bpy.app.handlers import persistent
 
-from . import clothing, game_view
+from . import clothing, clothing_texture, game_view
 
 _saving_mode = "OFF"
 
@@ -25,12 +25,17 @@ def state(context=None):
 
 
 def copies():
-    return set(state().get("copies", ()))
+    record = state()
+    names = set(record.get("copies", ()))
+    collection = bpy.data.collections.get(record.get("collection", ""))
+    if collection is not None:
+        names.update(obj.name for obj in collection.objects if obj.get("gtasa_preview_copy"))
+    return names
 
 
 def restore(context):
     record = state(context)
-    for name in record.get("copies", ()):
+    for name in copies():
         obj = bpy.data.objects.get(name)
         if obj is not None:
             mesh = obj.data
@@ -40,14 +45,33 @@ def restore(context):
     collection = bpy.data.collections.get(record.get("collection", ""))
     if collection is not None:
         bpy.data.collections.remove(collection)
+    clothing_texture.cleanup(record)
     scene = bpy.data.scenes.get(record.get("scene", ""))
     layer = scene.view_layers.get(record.get("layer", "")) if scene else None
     if layer is not None:
-        for name, hidden in record.get("hidden", {}).items():
-            obj = layer.objects.get(name)
+        for entry in record.get("hidden", ()):
+            obj = next((obj for obj in layer.objects if obj is not None and
+                        obj.session_uid == entry["uid"]), None)
             if obj is not None:
-                obj.hide_set(hidden, view_layer=layer)
+                obj.hide_set(entry["hidden"], view_layer=layer)
     context.window_manager.gtasa_clothing_view_state = ""
+
+
+def _blend_uvs(copy, objects, ids, weights):
+    for layer_index, target in enumerate(copy.data.uv_layers):
+        if any(len(obj.data.uv_layers) <= layer_index for obj in objects):
+            continue
+        tables = []
+        for obj, indices in zip(objects, ids):
+            table = {}
+            uv = obj.data.uv_layers[layer_index]
+            for loop in obj.data.loops:
+                table.setdefault(indices[loop.vertex_index], uv.data[loop.index].uv.copy())
+            tables.append(table)
+        for loop in copy.data.loops:
+            index = ids[0][loop.vertex_index]
+            target.data[loop.index].uv = sum((table[index] * weight for table, weight in zip(tables, weights)),
+                                           tables[0][index] * 0)
 
 
 def apply(context, mode):
@@ -64,16 +88,15 @@ def apply(context, mode):
     if any(obj.name not in context.view_layer.objects for obj in objects):
         raise ValueError("all body shapes must belong to the active view layer")
     record = {"scene": context.scene.name, "layer": context.view_layer.name,
-              "mode": mode, "hidden": {o.name: o.hide_get() for o in objects}, "copies": []}
+              "mode": mode, "hidden": [{"uid": o.session_uid, "hidden": o.hide_get()}
+                                         for o in objects], "copies": []}
     context.window_manager.gtasa_clothing_view_state = json.dumps(record)
     try:
-        if mode != "BLEND":
-            for shape, obj in zip(clothing.SHAPES, objects):
-                obj.hide_set(shape != mode)
-            return
-        normal = objects[0]
+        normal = objects[0] if mode == "BLEND" else objects[clothing.SHAPES.index(mode)]
         copy = normal.copy()
         copy.data = normal.data.copy()
+        copy["gtasa_preview_copy"] = True
+        copy.hide_viewport = False
         collection = bpy.data.collections.new("GTA SA clothing preview")
         context.scene.collection.children.link(collection)
         record.update(collection=collection.name, copies=[copy.name])
@@ -87,11 +110,17 @@ def apply(context, mode):
                 table.setdefault(index, vertex.co.copy())
             points.append(table)
         wm = context.window_manager
-        weights = ratios(wm.gtasa_clothing_fat, wm.gtasa_clothing_muscle)
-        for vertex, index in zip(copy.data.vertices, ids[0]):
+        weights = ratios(wm.gtasa_clothing_fat, wm.gtasa_clothing_muscle) if mode == "BLEND" else tuple(
+            float(shape == mode) for shape in clothing.SHAPES)
+        selected_ids = ids[0] if mode == "BLEND" else ids[clothing.SHAPES.index(mode)]
+        for vertex, index in zip(copy.data.vertices, selected_ids):
             vertex.co = sum((table[index] * weight for table, weight in zip(points, weights)),
                             points[0][index] * 0)
         copy.data.update()
+        if mode == "BLEND":
+            _blend_uvs(copy, objects, ids, weights)
+        record.update(clothing_texture.apply(copy, context, weights))
+        context.window_manager.gtasa_clothing_view_state = json.dumps(record)
         copy.hide_set(False)
         for obj in objects:
             obj.hide_set(True)
@@ -116,8 +145,9 @@ def resume(context, mode):
 
 
 def _update(self, context):
-    if state(context).get("mode") == "BLEND":
-        resume(context, "BLEND")
+    record = state(context)
+    if record.get("scene") == context.scene.name and record.get("mode", "OFF") != "OFF":
+        resume(context, record["mode"])
 
 
 class GTASA_OT_clothing_view(bpy.types.Operator):
@@ -126,6 +156,10 @@ class GTASA_OT_clothing_view(bpy.types.Operator):
     mode: bpy.props.EnumProperty(items=[("OFF", "Off", "Restore visibility")] +
                                 [(s, s.title(), "Show this body shape") for s in clothing.SHAPES] +
                                 [("BLEND", "Blend", "Blend using game fat and muscle stats")])
+
+    @classmethod
+    def poll(cls, context):
+        return context.mode == "OBJECT"
 
     def execute(self, context):
         try:
@@ -160,6 +194,11 @@ def register():
         name="Fat", min=0, max=1000, default=200, update=_update)
     bpy.types.WindowManager.gtasa_clothing_muscle = bpy.props.FloatProperty(
         name="Muscle", min=0, max=1000, default=0, update=_update)
+    for key, label in (("texture", "Normal dictionary"), ("fat_texture", "Fat dictionary"),
+                       ("muscle_texture", "Muscle dictionary")):
+        setattr(bpy.types.WindowManager, "gtasa_clothing_" + key, bpy.props.StringProperty(
+            name=label, subtype="DIR_PATH", update=_update,
+            description="Folder of PNG textures; Fat/Muscle use Normal when empty. Never exported"))
     bpy.utils.register_class(GTASA_OT_clothing_view)
     bpy.app.handlers.load_pre.append(_load_pre)
     bpy.app.handlers.save_pre.append(_save_pre)
@@ -176,5 +215,6 @@ def unregister():
     if hasattr(bpy.app.handlers, "save_post_fail"):
         bpy.app.handlers.save_post_fail.remove(_save_post)
     bpy.utils.unregister_class(GTASA_OT_clothing_view)
-    for name in ("gtasa_clothing_view_state", "gtasa_clothing_fat", "gtasa_clothing_muscle"):
+    for name in ("gtasa_clothing_view_state", "gtasa_clothing_fat", "gtasa_clothing_muscle",
+                 "gtasa_clothing_texture", "gtasa_clothing_fat_texture", "gtasa_clothing_muscle_texture"):
         delattr(bpy.types.WindowManager, name)
