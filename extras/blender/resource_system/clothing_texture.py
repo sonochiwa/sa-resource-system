@@ -45,8 +45,13 @@ def apply(obj, context, weights):
         for shape, folder in zip(("normal", "fat", "ripped"), folders):
             path = str(_file(folder, shape))
             if path not in loaded:
-                image = bpy.data.images.load(path, check_existing=False)
+                try:
+                    image = bpy.data.images.load(path, check_existing=False)
+                except RuntimeError as error:
+                    raise ValueError("cannot load clothing preview PNG: " + path) from error
                 record["images"].append(image.name)
+                if not all(image.size) or not image.has_data:
+                    raise ValueError("cannot load clothing preview PNG: " + path)
                 loaded[path] = image
             images.append(loaded[path])
         width, height = images[0].size

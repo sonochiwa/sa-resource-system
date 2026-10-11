@@ -293,6 +293,17 @@ class ClothingTests(unittest.TestCase):
         self.assertEqual((len(bpy.data.images), len(bpy.data.materials), len(bpy.data.meshes)),
                          (images, materials, meshes))
 
+    def test_preview_invalid_texture_cleans_up(self):
+        folder = self.path.parent / "invalid"
+        folder.mkdir()
+        (folder / "bad.png").write_bytes(b"not a PNG")
+        bpy.context.window_manager.gtasa_clothing_texture = str(folder)
+        count = len(bpy.data.meshes)
+        with self.assertRaisesRegex(ValueError, "cannot load clothing preview PNG"):
+            clothing_view.apply(bpy.context, "BLEND")
+        self.assertFalse(clothing_view.state())
+        self.assertEqual(len(bpy.data.meshes), count)
+
     def test_preview_rename_restores_visibility_and_removes_copy(self):
         clothing_view.apply(bpy.context, "BLEND")
         self.parts[1].name = "renamed source"
