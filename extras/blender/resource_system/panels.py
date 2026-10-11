@@ -6,6 +6,7 @@ import bpy
 
 from . import game_view
 from . import gtasa_data
+from . import ped_parts
 from . import proxies
 from . import schema
 
@@ -220,6 +221,30 @@ class GTASA_PT_asset(GTASA_PT_base):
         draw_unknown(layout, root, group.gtasa_schema, schema.node_keys())
 
 
+class GTASA_PT_ped_parts(GTASA_PT_base):
+    bl_idname = "GTASA_PT_ped_parts"
+    bl_label = "Ped Parts"
+
+    @classmethod
+    def poll(cls, context):
+        return gtasa_data.asset_type(context) == "ped"
+
+    def draw(self, context):
+        layout = self.layout
+        parts = ped_parts.parts(context.scene)
+        rigs = {ped_parts.armature(obj) for obj in parts}
+        if len(rigs) == 1 and None not in rigs:
+            rig = next(iter(rigs))
+            layout.label(text="Skeleton: " + rig.name, icon="ARMATURE_DATA")
+        else:
+            layout.label(text="Parts need one shared skeleton", icon="ERROR")
+        layout.label(text="%d parts; all visible together" % len(parts))
+        for obj in parts:
+            layout.label(text=obj.name, icon="MESH_DATA")
+        layout.operator("gtasa.check_scene", text="Check Ped Parts", icon="VIEWZOOM")
+        layout.operator("export_scene.gtasa_glb", text="Export Ped GLB", icon="EXPORT")
+
+
 class GTASA_PT_view(GTASA_PT_base):
     bl_idname = "GTASA_PT_view"
     bl_label = "View"
@@ -311,7 +336,8 @@ class GTASA_PT_tools(GTASA_PT_base):
 
 
 classes = (GTASA_OT_add_key, GTASA_OT_clear_key, GTASA_OT_set_object_type, GTASA_PT_asset,
-           GTASA_PT_view, GTASA_PT_object, GTASA_PT_mesh, GTASA_PT_material, GTASA_PT_tools)
+           GTASA_PT_ped_parts, GTASA_PT_view, GTASA_PT_object, GTASA_PT_mesh,
+           GTASA_PT_material, GTASA_PT_tools)
 
 
 def register():

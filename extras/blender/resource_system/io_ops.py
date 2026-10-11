@@ -13,6 +13,7 @@ from . import checker
 from . import game_view
 from . import glb_file
 from . import gtasa_data
+from . import ped_parts
 from . import schema
 from . import settings
 from . import shared_faces
@@ -191,8 +192,13 @@ class GTASA_OT_export_glb(bpy.types.Operator, ExportHelper):
             self.report({"WARNING"}, "the glb is in no category folder (vehicles, peds, "
                         "objects, ...), so the game does not load it as an asset")
         if self.check_first:
-            for level, subject, message in checker.check_scene(context.scene):
-                self.report({"WARNING"}, level.lower() + ": " + subject + ": " + message)
+            findings = checker.check_scene(context.scene)
+            for level, subject, message in findings:
+                self.report({"INFO" if level == "INFO" else "WARNING"},
+                            level.lower() + ": " + subject + ": " + message)
+            if category == "peds" and any(level == "ERROR" for level, _, _ in findings):
+                self.report({"ERROR"}, "ped export cancelled; fix the scene errors first")
+                return {"CANCELLED"}
         gltf_prefs = context.preferences.addons[GLTF_ADDON].preferences
         # Setting a preference runs its update even when the value stays:
         # the variants one registers its UI classes again, which fails.
@@ -200,7 +206,10 @@ class GTASA_OT_export_glb(bpy.types.Operator, ExportHelper):
             if hasattr(gltf_prefs, key) and getattr(gltf_prefs, key) != value:
                 setattr(gltf_prefs, key, value)
         options, _ = settings.supported(bpy.ops.export_scene.gltf, settings.EXPORT_OPTIONS)
-        result = bpy.ops.export_scene.gltf(filepath=self.filepath, **options)
+        if category == "peds":
+            result = ped_parts.export_scene(context, self.filepath, options)
+        else:
+            result = bpy.ops.export_scene.gltf(filepath=self.filepath, **options)
         if "FINISHED" not in result:
             return result
         noted = {glb_file.image_name({"name": i.name}): dict(i.items())

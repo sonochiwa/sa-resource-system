@@ -311,6 +311,18 @@ or change the player clothing format. The combined model must fit within
 65535 vertices after export. Run `ResourceConverter validate` to check
 the joint nodes, bind matrices, skin data and combined vertex count.
 
+In the Blender add-on, set the Asset folder to `peds`. The **Ped Parts**
+panel lists every mesh part and its shared armature. Use **Check Ped Parts**
+before **Export Ped GLB**. The check reports different armatures, missing
+stock bone IDs, parts on different bone parents, incompatible mesh settings
+and vertices without bone weights. Apply mesh transforms when warned.
+With **Check the scene first** enabled, scene errors cancel a ped export
+before writing the file. Warnings do not cancel it. Export includes every
+part in the active scene, even hidden or unselected ones; keep only this
+ped in that scene.
+The converter still checks the exported skins and vertex count, including
+vertices added at UV and normal seams.
+
 ## Install the Blender add-on
 
 1. Copy [`extras/blender/resource_system`](../extras/blender/resource_system)

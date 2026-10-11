@@ -6,6 +6,7 @@ import bpy
 
 from . import game_view
 from . import gtasa_data
+from . import ped_parts
 from . import schema
 
 MAX_FRAME_NAME = 23
@@ -110,6 +111,8 @@ def check_scene(scene):
     elif roots:
         asset_types = (schema.asset_type(category,
                                          gtasa_data.read(scene.objects[roots[0]]) or {}),)
+    if asset_types == ("ped",):
+        findings.extend(ped_parts.check(scene))
     view_copies = game_view.copies()
     for obj in scene.objects:
         if obj.name in view_copies:
