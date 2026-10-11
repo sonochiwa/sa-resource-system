@@ -112,7 +112,7 @@ type; below `objects/` its data does (section 4).
 | --- | --- | --- | --- |
 | `vehicle` | vehicles.ide `cars` | `vehicles/<model>.glb` | Vehicle parts with roles, collision, paintjobs (7) |
 | `upgrade` | veh_mods.ide, carmods.dat | `vehicles/upgrades/<model>.glb` | A vehicle upgrade part: meshes and damaged meshes as an object's (7.4) |
-| `ped` | peds.ide | `peds/<model>.glb` | One skinned mesh on the 32-bone ped skeleton (8.1) |
+| `ped` | peds.ide | `peds/<model>.glb` | Skinned meshes on the 32-bone ped skeleton (8.1) |
 | `clothing` | player.img | `clothes/models/<item>.glb` | Three body-shape meshes (8.2) |
 | `animationLibrary` | IFP files | `anims/<name>.glb` | A skeleton and one animation per clip (12) |
 | `weapon` | default.ide `weap` | `weapons/<model>.glb` | Weapon mesh and weapon roles (9.1) |
@@ -1029,9 +1029,20 @@ specifics and cheats stay tied to the vanilla model IDs.
 
 ### 8.1 Peds
 
-- One skinned mesh, bound to exactly the 32 stock bones below, each joint
-  with its `boneId`. Joint names in the glb are free; the game gets the
-  engine names.
+- One or more skinned meshes, bound to exactly the same 32 stock joint
+  nodes below, each joint with its `boneId`. Joint names in the glb are
+  free; the game gets the engine names.
+- Parts are merged into one geometry in node order, with their materials
+  and weights preserved. All parts are visible together; this does not
+  provide changeable clothing. The combined geometry has at most 65535
+  vertices. Each skin may list joints in a different order, but its inverse
+  bind matrices must match by joint. All parts must have the same nearest
+  joint ancestor (or all hang on the model root), and matching `normals`
+  and `lit` mesh settings. Mesh node transforms are ignored, as for a
+  single ped mesh; apply transforms and bind parts in the same space.
+  Each part's `usedJoints` is checked against its own weights; the merged
+  skin uses the union of those lists, or the bones used by weights when
+  no list is given.
 - The skeleton's shape should match the parent column: bind matrices and
   animations work with any shape, but IK and ragdoll limits assume this one
   (a different parent is a warning).

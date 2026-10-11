@@ -34,16 +34,14 @@ const cgltf_node* FindRoot(const model::GltfDocument& document, std::string& err
     return root;
 }
 
-// The ped glb holds one skinned mesh (format.md 8.1).
+// The first part supplies the shared skeleton (format.md 8.1).
 const cgltf_node* FindSkinnedMesh(const cgltf_data& data, std::string& error) {
     const cgltf_node* found = nullptr;
     for (cgltf_size i = 0; i < data.nodes_count; ++i) {
         if (data.nodes[i].mesh && data.nodes[i].skin) {
-            if (found) {
-                error = "more than one skinned mesh; merging them is not supported";
-                return nullptr;
+            if (!found) {
+                found = &data.nodes[i];
             }
-            found = &data.nodes[i];
         }
     }
     if (!found) {
@@ -173,6 +171,57 @@ void MapSkin(const model::GltfDocument& document, const cgltf_skin& skin,
     }
 }
 
+bool AddParts(const model::GltfDocument& document, const Joints& joints,
+              SkeletonPlan& plan, std::string& error) {
+    const cgltf_skin& first = *plan.meshNode->skin;
+    const cgltf_data& data = document.data();
+    for (cgltf_size i = 0; i < data.nodes_count; ++i) {
+        const cgltf_node* node = &data.nodes[i];
+        if (!node->mesh || !node->skin) {
+            continue;
+        }
+        const auto reject = [&](const char* reason) {
+            error = "mesh " + std::string(node->name ? node->name : "") + ": " + reason;
+            return false;
+        };
+        if (node->skin->joints_count != first.joints_count ||
+            FrameAncestor(node, joints) != FrameAncestor(plan.meshNode, joints)) {
+            return reject("parts must share the 32 joint nodes and the same atomic frame");
+        }
+        std::vector<uint8_t> mapping;
+        for (cgltf_size j = 0; j < node->skin->joints_count; ++j) {
+            const auto found = std::find(first.joints, first.joints + first.joints_count,
+                                         node->skin->joints[j]);
+            if (found == first.joints + first.joints_count ||
+                std::find(mapping.begin(), mapping.end(),
+                          static_cast<uint8_t>(found - first.joints)) != mapping.end()) {
+                return reject("parts must share the same joint nodes without duplicates");
+            }
+            const auto index = static_cast<uint8_t>(found - first.joints);
+            model::Mat4 a = model::Identity();
+            model::Mat4 b = model::Identity();
+            if (first.inverse_bind_matrices) {
+                cgltf_accessor_read_float(first.inverse_bind_matrices, index, a.m, 16);
+            }
+            if (node->skin->inverse_bind_matrices) {
+                cgltf_accessor_read_float(node->skin->inverse_bind_matrices, j, b.m, 16);
+            }
+            if (!std::equal(std::begin(a.m), std::end(a.m), std::begin(b.m))) {
+                return reject("parts must have the same inverse bind matrices by joint");
+            }
+            mapping.push_back(index);
+        }
+        const model::MeshExtras& a = document.Mesh(plan.meshNode->mesh);
+        const model::MeshExtras& b = document.Mesh(node->mesh);
+        if (a.normals != b.normals || a.lit != b.lit) {
+            return reject("parts must have matching normals and lit settings");
+        }
+        plan.meshNodes.push_back(node);
+        plan.jointMaps.push_back(std::move(mapping));
+    }
+    return true;
+}
+
 }  // namespace
 
 bool HierarchyOfTree(const std::array<int, kStockBoneCount>& parents,
@@ -235,6 +284,50 @@ bool PlanSkeleton(const model::GltfDocument& document, const std::string& modelN
     LogStockParents(joints, modelName);
     AddFrames(document, joints, hierarchy, plan);
     MapSkin(document, *plan.meshNode->skin, stockOfJoint, hierarchy, plan);
+    return AddParts(document, joints, plan, error);
+}
+
+bool BuildPedMesh(const model::GltfDocument& document, const SkeletonPlan& plan,
+                  model::MeshData& mesh, std::string& error) {
+    std::vector<int> used;
+    for (size_t p = 0; p < plan.meshNodes.size(); ++p) {
+        const cgltf_node* node = plan.meshNodes[p];
+        const std::vector<uint8_t>& mapping = plan.jointMaps[p];
+        model::MeshData part;
+        std::vector<uint8_t> bones;
+        for (uint8_t joint : mapping) {
+            bones.push_back(plan.boneOfJoint[joint]);
+        }
+        std::vector<uint8_t> skin;
+        if (!model::AppendMesh(document, node->mesh, model::Identity(), part, error) ||
+            !SkinStream(part, bones, plan.inverseBinds, plan.inverseBindWords, skin, error)) {
+            error = "mesh " + std::string(node->name ? node->name : "") + ": " + error;
+            return false;
+        }
+        const size_t base = mesh.positions.size();
+        if (!model::AppendMesh(document, node->mesh, model::Identity(), mesh, error)) {
+            return false;
+        }
+        for (size_t v = base; v < mesh.joints.size(); ++v) {
+            for (uint8_t& joint : mesh.joints[v]) {
+                joint = mapping[joint];
+            }
+        }
+        // SkinStream validated the explicit list, or computed it from weights.
+        for (size_t b = 0; b < skin[1]; ++b) {
+            const auto found = std::find(plan.boneOfJoint.begin(), plan.boneOfJoint.end(),
+                                         skin[4 + b]);
+            const int joint = static_cast<int>(found - plan.boneOfJoint.begin());
+            if (std::find(used.begin(), used.end(), joint) == used.end()) {
+                used.push_back(joint);
+            }
+        }
+    }
+    if (mesh.positions.size() > 65535) {
+        error = "the combined ped mesh has more than 65535 vertices";
+        return false;
+    }
+    mesh.usedJoints = std::move(used);
     return true;
 }
 

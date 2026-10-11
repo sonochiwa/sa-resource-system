@@ -2,6 +2,7 @@
 
 #include "model/clump_builder.h"
 #include "model/gltf_document.h"
+#include "model/mesh_data.h"
 #include "model/rigid_frames.h"
 #include "model/transform.h"
 #include "ped/ped_bones.h"
@@ -19,9 +20,13 @@ struct SkeletonPlan {
     // The clump root first, then one frame per joint, depth first in the
     // glb's child order, named after its bone, with its HAnim data.
     std::vector<model::FrameSpec> frames;
-    // The skinned mesh; its atomic hangs on atomicFrame, the frame of its
+    // The first skinned mesh; the merged atomic hangs on atomicFrame, its
     // nearest joint ancestor (the clump root when it has none).
     const cgltf_node* meshNode = nullptr;
+    // Parts merged into one atomic, with each skin's joints mapped to the
+    // first skin's joint order. Skins share joint nodes and inverse binds.
+    std::vector<const cgltf_node*> meshNodes;
+    std::vector<std::vector<uint8_t>> jointMaps;
     int atomicFrame = 0;
     // Hierarchy node of each skin joint, so JOINTS_0 values become the bone
     // indices of the hierarchy.
@@ -45,11 +50,15 @@ struct SkeletonPlan {
 bool HierarchyOfTree(const std::array<int, kStockBoneCount>& parents,
                      std::vector<HAnimNode>& nodes, std::string& error);
 
-// Finds the root by role and the skinned mesh, checks that the skin's joints
+// Finds the root by role and the skinned meshes, checks that their joints
 // carry exactly the 32 stock bone IDs (format.md 8.1), orders them as
 // HierarchyOfTree does and plans the frames. Joints whose parent differs from
 // 6.1 are logged.
 bool PlanSkeleton(const model::GltfDocument& document, const std::string& modelName,
                   SkeletonPlan& plan, std::string& error);
+
+// Builds the combined geometry, validating each part's skin before merging.
+bool BuildPedMesh(const model::GltfDocument& document, const SkeletonPlan& plan,
+                  model::MeshData& mesh, std::string& error);
 
 }  // namespace ped

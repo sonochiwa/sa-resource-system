@@ -13,6 +13,7 @@
 #include "ped/ped_bones.h"
 #include "ped/ped_skeleton.h"
 #include "test_support.h"
+#include "validate_support.h"
 #include "vehicle/hierarchy_plan.h"
 #include "vehicle/vehicle_tree.h"
 
@@ -70,7 +71,7 @@ bool Lists(const std::vector<model::RigidNode>& rigid, const char* name,
 
 // One triangle (positions, u16 indices) bound to joint 0 (JOINTS_0,
 // WEIGHTS_0), then 32 identity matrices.
-std::string Binary() {
+std::string Binary(float bindScale = 1.0f) {
     std::vector<float> floats = {0, 0, 0, 1, 0, 0, 0, 1, 0};
     std::string bin(reinterpret_cast<const char*>(floats.data()), floats.size() * sizeof(float));
     const uint16_t indices[4] = {0, 1, 2, 0};
@@ -81,7 +82,8 @@ std::string Binary() {
         bin.append(reinterpret_cast<const char*>(weights), sizeof(weights));
     }
     for (size_t j = 0; j < ped::kStockBoneCount; ++j) {
-        const model::Mat4 identity = model::Identity();
+        model::Mat4 identity = model::Identity();
+        identity.m[0] = bindScale;
         bin.append(reinterpret_cast<const char*>(identity.m), sizeof(identity.m));
     }
     return bin;
@@ -102,10 +104,11 @@ const char kTail[] =
     R"("WEIGHTS_0":3},"indices":1}]}])";
 
 // A glb whose node 0 is the scene.
-std::string SceneGlb(const std::string& nodes, const std::string& more = std::string()) {
+std::string SceneGlb(const std::string& nodes, const std::string& more = std::string(),
+                     float bindScale = 1.0f) {
     return MakeGlb(R"({"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0]}],"nodes":[)" +
                        nodes + "]," + more + kTail + "}",
-                   Binary());
+                   Binary(bindScale));
 }
 
 std::string Root(const std::string& children) {
@@ -265,8 +268,8 @@ void TestVehicleFrames() {
 }
 
 // A ped of the 32 stock joints with a scaled spine.
-std::string PedGlb() {
-    std::string nodes = Root("1,33");
+std::string PedGlb(bool parts = false, bool reverse = false, bool differentBind = false) {
+    std::string nodes = Root(parts ? "1,33,34" : "1,33");
     for (size_t bone = 0; bone < ped::kStockBoneCount; ++bone) {
         const int32_t id = ped::kStockBones[bone].boneId;
         std::string children;
@@ -281,11 +284,98 @@ std::string PedGlb() {
                  R"(,"extras":{"gtasa":{"boneId":)" + std::to_string(id) + "}}}";
     }
     nodes += R"(,{"name":"body","mesh":1,"skin":0})";
+    if (parts) {
+        nodes += R"(,{"name":"shirt","mesh":1,"skin":1})";
+    }
     std::string joints;
+    std::string other;
     for (size_t bone = 0; bone < ped::kStockBoneCount; ++bone) {
         joints += (bone == 0 ? "" : ",") + std::to_string(bone + 1);
+        other += (bone == 0 ? "" : ",") +
+                 std::to_string(reverse ? ped::kStockBoneCount - bone : bone + 1);
     }
-    return SceneGlb(nodes, R"("skins":[{"joints":[)" + joints + R"(],"inverseBindMatrices":4}],)");
+    std::string skins = R"("skins":[{"joints":[)" + joints + R"(],"inverseBindMatrices":4})";
+    if (parts) {
+        skins += R"(,{"joints":[)" + other + "]" +
+                 (differentBind ? "" : R"(,"inverseBindMatrices":4)") + "}";
+    }
+    return SceneGlb(nodes, skins + "],", differentBind ? 2.0f : 1.0f);
+}
+
+void TestPedParts() {
+    model::GltfDocument document;
+    ped::SkeletonPlan plan;
+    model::MeshData mesh;
+    std::string error;
+    if (!Load(L"ped_parts", PedGlb(true, true), document) ||
+        !ped::PlanSkeleton(document, "ped", plan, error) ||
+        !ped::BuildPedMesh(document, plan, mesh, error)) {
+        Check(false, "ped parts: " + error);
+        return;
+    }
+    Check(plan.meshNodes.size() == 2 && mesh.positions.size() == 6 &&
+              mesh.triangles.size() == 2 && mesh.materials.size() == 2 &&
+              mesh.triangles[1].vertices[0] == 3 && mesh.triangles[1].material == 1,
+          "ped parts merge vertices, indices and separate material slots");
+    Check(mesh.joints[0][0] == 0 && mesh.joints[3][0] == 31 &&
+              mesh.weights[0][0] == 1 && mesh.weights[3][0] == 1 &&
+              mesh.usedJoints == std::vector<int>({0, 31}),
+          "parts remap different skin joint orders and union their used bones");
+    std::vector<uint8_t> skin;
+    Check(ped::SkinStream(mesh, plan.boneOfJoint, plan.inverseBinds,
+                          plan.inverseBindWords, skin, error) && skin[1] == 2,
+          "the merged skin stream contains both parts' used bones");
+    model::MeshData oversized;
+    oversized.positions.resize(65530);
+    Check(!ped::BuildPedMesh(document, plan, oversized, error) &&
+              error.find("65535") != std::string::npos,
+          "the combined vertex limit is checked across parts");
+    cgltf_skin& other = document.data().skins[1];
+    cgltf_node* saved = other.joints[0];
+    other.joints[0] = other.joints[1];
+    ped::SkeletonPlan duplicate;
+    Check(!ped::PlanSkeleton(document, "ped", duplicate, error) &&
+              error.find("duplicates") != std::string::npos,
+          "a part cannot substitute or repeat the shared joints");
+    other.joints[0] = saved;
+    document.data().nodes[34].parent = &document.data().nodes[1];
+    ped::SkeletonPlan differentFrame;
+    Check(!ped::PlanSkeleton(document, "ped", differentFrame, error) &&
+              error.find("atomic frame") != std::string::npos,
+          "parts on different atomic frames are rejected");
+
+    model::GltfDocument mismatch;
+    ped::SkeletonPlan rejected;
+    if (Load(L"ped_parts_bind", PedGlb(true, false, true), mismatch)) {
+        Check(!ped::PlanSkeleton(mismatch, "ped", rejected, error) &&
+                  error.find("inverse bind matrices") != std::string::npos,
+              "parts with different inverse binds are rejected");
+    }
+    model::GltfDocument unskinned;
+    if (Load(L"ped_parts_skin", PedGlb(true), unskinned)) {
+        // Make only the second part lack weights; merging must not pad it.
+        unskinned.data().nodes[34].mesh = &unskinned.data().meshes[0];
+        ped::SkeletonPlan invalid;
+        model::MeshData invalidMesh;
+        Check(ped::PlanSkeleton(unskinned, "ped", invalid, error) &&
+                  !ped::BuildPedMesh(unskinned, invalid, invalidMesh, error) &&
+                  error.find("JOINTS_0") != std::string::npos,
+              "each part needs its own skin attributes");
+    }
+}
+
+void TestPedPartsValidation() {
+    const std::wstring mod = TemporaryDirectory(L"validate_ped_parts");
+    WriteAsset(mod, "peds/parts", R"({"loadedByName":true})", PedGlb(true, true));
+    ValidationResult valid;
+    RunValidate(mod, valid);
+    Check(!valid.Has(validate::Severity::kError, ""),
+          "validate accepts compatible ped parts" + valid.Dump());
+    WriteAsset(mod, "peds/parts", R"({"loadedByName":true})", PedGlb(true, false, true));
+    ValidationResult invalid;
+    RunValidate(mod, invalid);
+    Check(invalid.Has(validate::Severity::kError, "inverse bind matrices"),
+          "validate reports incompatible ped parts" + invalid.Dump());
 }
 
 // Ped and clothing joints drop scale; bone matrices come from animation.
@@ -392,6 +482,8 @@ void RunFrameTests() {
     TestClumpFrames();
     TestVehicleFrames();
     TestJoints();
+    TestPedParts();
+    TestPedPartsValidation();
     TestShapes();
     TestConverterTransforms();
 }

@@ -28,8 +28,8 @@ std::set<int32_t> g_loadedFromAsset;
 
 }  // namespace
 
-// One skinned atomic on the frame of its nearest joint, with the stock
-// hierarchy's HAnim data on the frames.
+// Parts share one skinned atomic on their nearest joint frame, with the
+// stock hierarchy's HAnim data on the frames.
 bool PlanPedRecord(const model::GltfDocument& document, const std::string& modelName,
                    model::ClumpRecord& record, std::string& error) {
     SkeletonPlan plan;
@@ -39,7 +39,7 @@ bool PlanPedRecord(const model::GltfDocument& document, const std::string& model
     model::LogRigid(modelName, plan.rigid);
     model::AtomicRecord atomic;
     model::MeshData& mesh = atomic.geometry.mesh;
-    if (!model::AppendMesh(document, plan.meshNode->mesh, model::Identity(), mesh, error)) {
+    if (!BuildPedMesh(document, plan, mesh, error)) {
         return false;
     }
     if (!SkinStream(mesh, plan.boneOfJoint, plan.inverseBinds, plan.inverseBindWords,

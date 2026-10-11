@@ -159,9 +159,11 @@ bool PlanPed(const model::GltfDocument& document, const std::string& modelName,
         return false;
     }
     AddFrames(plan.frames, clump);
-    return AddAtomic(document, plan.atomicFrame, {{plan.meshNode, model::Identity()}}, clump,
-                     error, &mesh) &&
-           ped::SkinStream(mesh, plan.boneOfJoint, plan.inverseBinds, plan.inverseBindWords,
+    if (!ped::BuildPedMesh(document, plan, mesh, error)) {
+        return false;
+    }
+    clump.atomics.push_back({plan.atomicFrame, LoaderGeometry(mesh)});
+    return ped::SkinStream(mesh, plan.boneOfJoint, plan.inverseBinds, plan.inverseBindWords,
                            stream, error) &&
            ParseSkinStream(stream, mesh.positions.size(), clump.atomics.back().geometry, error);
 }

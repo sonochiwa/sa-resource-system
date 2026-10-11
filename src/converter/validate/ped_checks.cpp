@@ -14,8 +14,6 @@
 namespace validate {
 namespace {
 
-constexpr size_t kMaxVertices = 65535;
-
 const ped::StockBone* FindBone(int32_t id) {
     const int index = ped::StockBoneIndex(id);
     return index < 0 ? nullptr : &ped::kStockBones[static_cast<size_t>(index)];
@@ -115,9 +113,8 @@ void CheckClothingPipeline(const GlbCheck& glb) {
 }
 
 
-// The loader's ped steps (ped_loader.cpp): skeleton plan, the skinned mesh
-// appended, the Skin PLG data. Skipped messages the checks above
-// already explained.
+// The loader's ped steps: shared skeleton, combined geometry and Skin PLG
+// data. Skip messages the checks above already explained.
 void CheckPedPipeline(const GlbCheck& glb) {
     const bool quiet = glb.Out().AssetHasErrors();
     ped::SkeletonPlan plan;
@@ -125,7 +122,7 @@ void CheckPedPipeline(const GlbCheck& glb) {
     if (!ped::PlanSkeleton(glb.Document(), glb.Subject().modelName, plan, error)) {
         if (!quiet) {
             glb.Out().Error(glb.File(), "the loader rejects the ped: " + error,
-                            "keep one skinned mesh on the 32 stock joints, parented like the "
+                            "bind the parts to the same 32 stock joints, parented like the "
                             "stock skeleton");
         }
         return;
@@ -133,17 +130,12 @@ void CheckPedPipeline(const GlbCheck& glb) {
     ReportRigidFrames(glb, plan.rigid);
     model::MeshData mesh;
     std::vector<uint8_t> skin;
-    if (!model::AppendMesh(glb.Document(), plan.meshNode->mesh, model::Identity(), mesh, error)) {
+    if (!ped::BuildPedMesh(glb.Document(), plan, mesh, error)) {
         glb.Out().Error(glb.Node(plan.meshNode), "the loader rejects the mesh: " + error);
         return;
     }
-    if (mesh.positions.size() > kMaxVertices) {
-        glb.Out().Error(glb.Node(plan.meshNode),
-                        std::to_string(mesh.positions.size()) +
-                            " vertices; a geometry holds at most 65535",
-                        "reduce the vertex count");
-    } else if (!ped::SkinStream(mesh, plan.boneOfJoint, plan.inverseBinds, plan.inverseBindWords,
-                                skin, error)) {
+    if (!ped::SkinStream(mesh, plan.boneOfJoint, plan.inverseBinds, plan.inverseBindWords,
+                         skin, error)) {
         glb.Out().Error(glb.Node(plan.meshNode), "the loader rejects the skin: " + error,
                         "limit the weights to 4 per vertex and export with skinning on");
     }

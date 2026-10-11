@@ -297,6 +297,20 @@ names is explicit data on the material (`gtasa` custom property):
 | `dirt` | Dirt texture (visible with SilentPatch's dirt fix) |
 | `envMap` | Reflection: `mode` `wave` or `camera`, optional `texture` |
 
+## Ped models with separate parts
+
+A ped GLB may contain separate meshes for the body, clothes and shoes.
+Bind every part to the same armature with all 32 stock bones, apply mesh
+transforms and export the parts together. Keep their bind pose, nearest
+joint ancestor and mesh `normals` and `lit` settings the same. Different
+skin joint orders are allowed.
+
+The loader combines the parts into one model, preserving materials and
+weights. All parts appear together; this does not add clothing selection
+or change the player clothing format. The combined model must fit within
+65535 vertices after export. Run `ResourceConverter validate` to check
+the joint nodes, bind matrices, skin data and combined vertex count.
+
 ## Install the Blender add-on
 
 1. Copy [`extras/blender/resource_system`](../extras/blender/resource_system)
