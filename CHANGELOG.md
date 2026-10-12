@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.4.1
+
+- Fixed skinned models accepting vertices with zero, negative or non-finite
+  bone weights; validate reports the affected mesh and vertex.
+- Fixed Blender checks accepting negative and non-finite bone weights in
+  ped parts and CJ clothing shapes.
+- Fixed Blender clothing checks accepting a skeleton outside the exported scene.
+- Fixed failed Blender exports overwriting an existing GLB; the file is
+  replaced only after export and texture restoration succeed.
+- Fixed missing-image warnings claiming the texture is absent when a DDS
+  alternative may still supply it.
+- Fixed object reload tests retaining the engine's marker templates.
+- Added a modding workflow for body, clothing and accessories in one ped GLB.
+
 ## 0.4.0
 
 - Added clothing texture dictionary previews and body-stat blending of RGB
