@@ -186,7 +186,7 @@ def write_export(context, path, category, options):
             result = bpy.ops.export_scene.gltf(filepath=staged, **options)
         if "FINISHED" not in result:
             return result, ((), 0, ())
-        noted = {glb_file.image_name({"name": i.name}): dict(i.items())
+        noted = {i.name: dict(i.items())
                  for i in bpy.data.images}
         restored = glb_file.restore(staged, noted)
         os.replace(staged, path)

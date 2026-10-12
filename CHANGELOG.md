@@ -13,6 +13,10 @@
   replaced only after export and texture restoration succeed.
 - Fixed missing-image warnings claiming the texture is absent when a DDS
   alternative may still supply it.
+- Fixed Blender exports mixing image-origin metadata for names with `.001`
+  suffixes, losing shared texture paths or DDS alternatives.
+- Fixed Blender exports failing to restore texture filters from image
+  properties and treating an omitted LINEAR magnification filter as different.
 - Fixed object reload tests retaining the engine's marker templates.
 - Fixed unreadable or empty model-list tests reporting a successful finish.
 - Added a modding workflow for body, clothing and accessories in one ped GLB.

@@ -276,11 +276,36 @@ def _drop_views(document, binary, dropped):
     return bytes(packed)
 
 
+def _image_properties(image, images, document=None, binary=None):
+    # Blender names identify datablocks; stripping .NNN here would merge
+    # different imports before the loader gives textures their game names.
+    name = image.get("name")
+    # The glTF exporter can use a PNG filename instead of the datablock
+    # name. Match unchanged image bytes before using that ambiguous name.
+    candidates = [properties for key, properties in images.items()
+                  if _strip_suffix(key) == image_name(image)]
+    if image.get("uri"):
+        matched = [properties for properties in candidates
+                   if properties.get(URI) == image["uri"]]
+    elif document is not None and binary is not None and "bufferView" in image:
+        digest = hashlib.sha256(view_bytes(document, binary, image["bufferView"])).hexdigest()
+        matched = [properties for properties in candidates
+                   if properties.get(SHA256) == digest
+                   or (properties.get(DDS) and dds_source(bytes(properties[DDS][:68])) == digest)]
+    else:
+        matched = []
+    if len(matched) == 1:
+        return matched[0]
+    if name in images:
+        return images[name]
+    return images.get(image_name(image), {})
+
+
 def _restore_uris(document, binary, images):
     dropped = set()
     restored = []
     for image in document.get("images", []):
-        source = images.get(image_name(image))
+        source = _image_properties(image, images, document, binary)
         if not source or "bufferView" not in image or not source.get(URI):
             continue
         data = view_bytes(document, binary, image["bufferView"])
@@ -300,7 +325,7 @@ def _texture_users(document, texture):
             if (_slot_info(material, slot) or {}).get("index") == texture]
 
 
-def _restore_samplers(document, images):
+def _restore_samplers(document, binary, images):
     """Gives the texture of each image's first use, the one the loader takes
     the sampler from, the noted sampler back when Blender kept its
     interpolation and wrap; a texture other slots share is copied for the
@@ -310,13 +335,14 @@ def _restore_samplers(document, images):
     materials = document.get("materials", [])
     restored = 0
     for source, (number, slot, index) in first_uses(document).items():
-        original = images.get(image_name(document["images"][source]), {}).get(SAMPLER)
+        original = _image_properties(document["images"][source], images, document, binary).get(SAMPLER)
         if index is None or not original:
             continue
         current = _sampler_values(document, textures[index])
-        same_interpolation = current[0] == original[0] or (
-            original[0] == 0 and current[0] == 9729)
-        if not same_interpolation or current[2:] != original[2:] or current[1] == original[1]:
+        # An omitted glTF magFilter means LINEAR, in either direction.
+        same_interpolation = (current[0] or 9729) == (original[0] or 9729)
+        if (not same_interpolation or tuple(current[2:]) != tuple(original[2:])
+                or current[1] == original[1]):
             continue
         wanted = {k: v for k, v in zip(("magFilter", "minFilter", "wrapS", "wrapT"), original)
                   if v and not (k.startswith("wrap") and v == REPEAT)}
@@ -354,7 +380,7 @@ def _attach_dds(document, binary, images):
     gltf_images = document.get("images", [])
     for index in range(len(gltf_images)):
         image = gltf_images[index]
-        noted = images.get(image_name(image), {})
+        noted = _image_properties(image, images, document, packed)
         dds_image = None
         if "uri" in image and noted.get(DDS_URI):
             dds_image = {"uri": noted[DDS_URI]}
@@ -404,12 +430,12 @@ def _restore_words(document):
 def restore(path, images):
     """Rewrites an exported glb with the image origins noted at import and
     the gtasa values Blender cannot hold as stored. `images` maps a texture
-    name to its noted properties. Returns the names of the images put back as
+    datablock name to its noted properties. Returns the names of the images put back as
     uris, the count of restored samplers and the names of the images that got
     their DDS back."""
     document, binary = read(path)
     dropped, restored = _restore_uris(document, binary, images)
-    samplers = _restore_samplers(document, images)
+    samplers = _restore_samplers(document, binary, images)
     if dropped:
         binary = _drop_views(document, binary, dropped)
     binary, attached = _attach_dds(document, binary, images)

@@ -81,9 +81,12 @@ class ExportTests(unittest.TestCase):
         self.assertFalse(self.path.exists())
         self.assertEqual(list(self.path.parent.iterdir()), [])
 
-    def test_relative_image_uri_survives_staging(self):
+    def _export_shared_texture(self, duplicate=False, suffix=False, nearest=False):
         texture = self.path.parent.parent / "textures" / "shared.png"
         texture.parent.mkdir()
+        if suffix:
+            other = bpy.data.images.new("shared", width=2, height=2)
+            self.addCleanup(lambda: bpy.data.images.remove(other))
         image = bpy.data.images.new("shared", width=2, height=2)
         self.addCleanup(lambda: bpy.data.images.remove(image))
         image.filepath_raw = str(texture)
@@ -91,18 +94,40 @@ class ExportTests(unittest.TestCase):
         image.save()
         image[glb_file.URI] = "../textures/shared.png"
         image[glb_file.SHA256] = hashlib.sha256(texture.read_bytes()).hexdigest()
+        image[glb_file.SAMPLER] = [9729, 9985, 10497, 10497]
+        image[glb_file.DDS_URI] = "../textures/shared.dds"
+        if duplicate:
+            other = bpy.data.images.new("shared", width=2, height=2)
+            self.addCleanup(lambda: bpy.data.images.remove(other))
         material = bpy.data.materials.new("shared texture")
         material.use_nodes = True
         node = material.node_tree.nodes.new("ShaderNodeTexImage")
         node.image = image
+        if nearest:
+            node.interpolation = "Closest"
         material.node_tree.links.new(node.outputs["Color"],
                                      material.node_tree.nodes.get("Principled BSDF").inputs["Base Color"])
         self.parts[0].data.materials.append(material)
         self.assertEqual(self.export(), {"FINISHED"})
         document, _ = glb_file.read(str(self.path))
         self.assertIn("../textures/shared.png", [entry.get("uri") for entry in document["images"]])
+        self.assertIn("../textures/shared.dds", [entry.get("uri") for entry in document["images"]])
+        self.assertIn(9984 if nearest else 9985,
+                      [entry.get("minFilter") for entry in document["samplers"]])
         self.assertTrue((self.path.parent / "../textures/shared.png").is_file())
         self.assertEqual(list(self.path.parent.glob(".gtasa_export_*")), [])
+
+    def test_relative_image_uri_survives_staging(self):
+        self._export_shared_texture()
+
+    def test_duplicate_image_name_preserves_origins(self):
+        self._export_shared_texture(duplicate=True)
+
+    def test_suffixed_image_preserves_its_own_origins(self):
+        self._export_shared_texture(suffix=True)
+
+    def test_changed_interpolation_keeps_exported_filter(self):
+        self._export_shared_texture(nearest=True)
 
 
 if __name__ == "__main__":

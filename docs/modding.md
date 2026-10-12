@@ -451,6 +451,9 @@ numbers (skin matrix words) are written back as stored. On import, a face
 that uses the same vertices as another face (the back of a double-sided
 surface) gets copies of them, since Blender keeps one face per set of
 vertices.
+Images with Blender's `.001` suffix keep their own path, sampler and DDS
+metadata during export; their game texture names still follow the format's
+suffix rule.
 
 ## The GTA SA sidebar
 
