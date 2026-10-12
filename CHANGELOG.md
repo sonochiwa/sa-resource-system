@@ -7,6 +7,8 @@
 - Fixed Blender checks accepting negative and non-finite bone weights in
   ped parts and CJ clothing shapes.
 - Fixed Blender clothing checks accepting a skeleton outside the exported scene.
+- Fixed ped and clothing exports being blocked by invalid materials used
+  only in another Blender scene.
 - Fixed failed Blender exports overwriting an existing GLB; the file is
   replaced only after export and texture restoration succeed.
 - Fixed missing-image warnings claiming the texture is absent when a DDS

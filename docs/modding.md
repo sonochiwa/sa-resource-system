@@ -328,6 +328,8 @@ validate reject all-zero, negative or non-finite weights; check vertex
 groups on newly created accessories as well as on separated clothing.
 The skeleton must belong to the scene being exported, for both ped parts
 and CJ clothing shapes; an armature kept only in another scene is not exported.
+Material checks for these exports include the scene's mesh slots and
+material variants; unrelated materials in another scene do not block export.
 The Blender check rejects negative and non-finite bone weights before
 export too; weights in groups that do not name bones do not skin a vertex.
 For a new coloured material, enable **Use Nodes** and set the **Base Color**

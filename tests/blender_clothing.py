@@ -75,6 +75,16 @@ class ClothingTests(unittest.TestCase):
         gtasa_data.write(self.parts[1], {})
         self.reject("bodyShape fat")
 
+    def test_foreign_scene_material_does_not_block_export(self):
+        other = bpy.data.scenes.new("unfinished foreign clothing")
+        foreign = make_part(other, self.rig, "foreign")
+        material = bpy.data.materials.new("foreign invalid paint")
+        gtasa_data.write(material, {"paint": "invalid"})
+        foreign.data.materials.append(material)
+        self.validate()
+        document, _ = glb_file.read(str(self.path))
+        self.assertNotIn(material.name, [entry.get("name") for entry in document.get("materials", [])])
+
     def test_duplicate_shape(self):
         gtasa_data.write(self.parts[1], {"bodyShape": "normal"})
         self.reject("bodyShape normal")

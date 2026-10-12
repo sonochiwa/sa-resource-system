@@ -116,6 +116,39 @@ class PedPartsTests(unittest.TestCase):
         self.parts[1].modifiers[0].object = None
         self.reject("Armature modifier")
 
+    def test_foreign_scene_material_does_not_block_export(self):
+        other = bpy.data.scenes.new("other scene with unfinished materials")
+        foreign = make_part(other, self.rig, "foreign part")
+        material = bpy.data.materials.new("foreign invalid paint")
+        gtasa_data.write(material, {"paint": "invalid"})
+        foreign.data.materials.append(material)
+        self.assertFalse(any(level == "ERROR" and subject == material.name
+                             for level, subject, _ in checker.check_scene(self.scene)))
+        self.assertEqual(self.export(), {"FINISHED"})
+        document, _ = glb_file.read(str(self.path))
+        self.assertNotIn(material.name, [entry.get("name") for entry in document.get("materials", [])])
+
+    def test_shared_material_is_still_checked(self):
+        other = bpy.data.scenes.new("other scene sharing a material")
+        foreign = make_part(other, self.rig, "foreign part")
+        material = bpy.data.materials.new("shared invalid paint")
+        gtasa_data.write(material, {"paint": "invalid"})
+        foreign.data.materials.append(material)
+        self.parts[0].data.materials.append(material)
+        self.reject("paint 'invalid'")
+
+    def test_variant_material_is_still_checked(self):
+        preferences = bpy.context.preferences.addons["io_scene_gltf2"].preferences
+        if not preferences.KHR_materials_variants_ui:
+            preferences.KHR_materials_variants_ui = True
+        self.parts[0].data.materials.append(bpy.data.materials.new("base material"))
+        material = bpy.data.materials.new("invalid variant paint")
+        gtasa_data.write(material, {"paint": "invalid"})
+        variant = self.parts[0].data.gltf2_variant_mesh_data.add()
+        variant.material_slot_index = 0
+        variant.material = material
+        self.reject("paint 'invalid'")
+
     def test_different_armature(self):
         other = self.rig.copy()
         other.data = self.rig.data.copy()

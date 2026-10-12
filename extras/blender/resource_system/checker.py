@@ -94,6 +94,18 @@ def _check_values(owner_kind, datablock, subject, findings, asset_types=()):
                              % (key, value, ", ".join(map(str, allowed[:12])))))
 
 
+def _part_materials(objects):
+    materials = set()
+    for obj in objects:
+        if obj.type != "MESH":
+            continue
+        materials.update(slot.material for slot in obj.material_slots if slot.material)
+        # Paintjob variants can name materials absent from the mesh slots.
+        materials.update(variant.material for variant in
+                         getattr(obj.data, "gltf2_variant_mesh_data", ()) if variant.material)
+    return sorted(materials, key=lambda material: material.name)
+
+
 def check_scene(scene):
     findings = []
     objects = ped_parts.export_objects(scene)
@@ -129,7 +141,9 @@ def check_scene(scene):
         if obj.type == "MESH":
             _check_mesh(obj, findings)
             _check_values("mesh", obj.data, obj.data.name, findings)
-    for material in bpy.data.materials:
+    materials = (_part_materials(objects) if asset_types in (("ped",), ("clothing",))
+                 else bpy.data.materials)
+    for material in materials:
         if material.users:
             _check_values("material", material, material.name, findings)
     for image in bpy.data.images:
