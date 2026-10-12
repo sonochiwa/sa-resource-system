@@ -72,8 +72,9 @@ def check(scene):
     topology = []
     for obj in meshes:
         bound = ped_parts.armature(obj)
-        if bound is None or bound.type != "ARMATURE":
-            findings.append(("ERROR", obj.name, "clothing needs exactly one Armature modifier with a skeleton"))
+        if bound is None or bound.type != "ARMATURE" or bound.name not in scene.objects:
+            findings.append(("ERROR", obj.name,
+                             "clothing needs exactly one Armature modifier with a skeleton in this scene"))
         elif bound != rig:
             findings.append(("ERROR", obj.name, "all body shapes must use the same skeleton"))
         else:

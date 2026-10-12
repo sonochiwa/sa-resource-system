@@ -110,6 +110,17 @@ class ClothingTests(unittest.TestCase):
         self.parts[1].modifiers[0].object = make_rig(self.scene)
         self.reject("same skeleton")
 
+    def test_skeleton_outside_export_scene(self):
+        other = bpy.data.scenes.new("skeleton storage")
+        other.collection.objects.link(self.rig)
+        for collection in list(self.rig.users_collection):
+            if collection != other.collection:
+                collection.objects.unlink(self.rig)
+        root = bpy.data.objects.new("clothing root", None)
+        self.scene.collection.objects.link(root)
+        gtasa_data.write(root, {"role": "root"})
+        self.reject("skeleton in this scene")
+
     def test_unweighted_vertex(self):
         self.parts[1].vertex_groups[0].remove([1])
         self.reject("no positive weight")
