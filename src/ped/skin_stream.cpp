@@ -3,6 +3,7 @@
 #include "game/rw_types.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <set>
@@ -61,6 +62,29 @@ bool ListedUsedBones(const std::vector<int>& usedJoints, const std::vector<uint8
         if (listed.count(bone) == 0) {
             error = "usedJoints leaves out bone " + std::to_string(bone) +
                     ", which has a non-zero weight";
+            return false;
+        }
+    }
+    return true;
+}
+
+bool CheckWeights(const model::MeshData& mesh, std::string& error) {
+    if (mesh.weights.size() != mesh.positions.size()) {
+        error = "WEIGHTS_0 does not have one entry per vertex";
+        return false;
+    }
+    for (size_t v = 0; v < mesh.weights.size(); ++v) {
+        bool positive = false;
+        for (const float weight : mesh.weights[v]) {
+            if (!std::isfinite(weight) || weight < 0.0f) {
+                error = "vertex " + std::to_string(v) +
+                        ": WEIGHTS_0 must be finite and non-negative";
+                return false;
+            }
+            positive = positive || weight > 0.0f;
+        }
+        if (!positive) {
+            error = "vertex " + std::to_string(v) + ": WEIGHTS_0 has no positive bone weight";
             return false;
         }
     }
@@ -134,6 +158,9 @@ bool SkinStream(const model::MeshData& mesh, const std::vector<uint8_t>& boneOfJ
     }
     if (mesh.joints.size() != mesh.positions.size()) {
         error = "the skinned mesh has no JOINTS_0 and WEIGHTS_0";
+        return false;
+    }
+    if (!CheckWeights(mesh, error)) {
         return false;
     }
     std::vector<uint8_t> indices;

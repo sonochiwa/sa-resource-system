@@ -581,6 +581,10 @@ The loader rejects values the engine cannot run, and validate reports them:
 - glTF allows one non-zero weight per joint and vertex, so a vertex that
   lists one bone twice in a DFF is stored with the sum of the two weights,
   which the engine skins with in the same way (converter note).
+- Each skinned vertex needs four finite, non-negative weights with at least
+  one positive weight. Missing weight entries, all-zero weights, negative
+  weights and non-finite values reject the skin. Positive stored weights
+  are preserved without renormalising their sum.
 - The skin's used-bone list holds every joint with a non-zero weight, in
   ascending order, unless the mesh sets `usedJoints`: then the list is those
   joints in that order, each at most once, every joint with a non-zero
@@ -1516,6 +1520,11 @@ outputs.
   So in a model's dictionary a later image of the glb replaces an earlier
   one of the same name; validate warns. The converter takes the texture the
   game finds and notes the hidden ones.
+
+An image URI that resolves to no file produces a validate warning. A usable
+DDS alternative may still supply the texture. With neither available, the
+material loads without that texture; this alone does not reject the model
+or make the loader use a lower layer's model.
 
 A PNG may carry a DDS: the block-compressed texture made from it. Converted
 content carries one for every vanilla DXT texture, holding the vanilla

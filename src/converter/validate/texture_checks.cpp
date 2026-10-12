@@ -76,8 +76,8 @@ void ReportUri(const GlbCheck& glb, UriState state, const std::string& subject,
     case UriState::kFound:
         break;
     case UriState::kMissing:
-        glb.Out().Warning(subject, "uri " + uri + " does not resolve in any layer; the texture "
-                                                  "will be missing",
+        glb.Out().Warning(subject, "uri " + uri + " does not resolve in any layer; the "
+                                                  "image will be missing",
                           "check the relative path; base textures are named like "
                           "../../textures/shared/vehicle/vehiclegeneric256.png");
         break;

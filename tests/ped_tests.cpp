@@ -8,6 +8,7 @@
 #include <array>
 #include <cstdint>
 #include <cstring>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -202,6 +203,32 @@ void TestUsedJoints() {
           "usedJoints that names a joint outside the skin is refused");
 }
 
+void TestInvalidWeights() {
+    model::MeshData mesh;
+    mesh.positions = {{0, 0, 0}};
+    mesh.joints = {{0, 0, 0, 0}};
+    const std::vector<model::Mat4> matrices(1, model::Identity());
+    std::vector<uint8_t> skin;
+    std::string error;
+    Check(!ped::SkinStream(mesh, {0}, matrices, {}, skin, error) &&
+              error.find("one entry per vertex") != std::string::npos,
+          "missing weight entries are rejected before indexing them");
+    mesh.weights = {{0, 0, 0, 0}};
+    Check(!ped::SkinStream(mesh, {0}, matrices, {}, skin, error) &&
+              error.find("no positive bone weight") != std::string::npos,
+          "an unweighted vertex is rejected");
+    for (const float invalid : {-1.0f, std::numeric_limits<float>::quiet_NaN(),
+                                std::numeric_limits<float>::infinity()}) {
+        mesh.weights = {{1, invalid, 0, 0}};
+        Check(!ped::SkinStream(mesh, {0}, matrices, {}, skin, error) &&
+                  error.find("finite and non-negative") != std::string::npos,
+              "negative and non-finite weights are rejected");
+    }
+    mesh.weights = {{0.25f, 0, 0, 0}};
+    Check(ped::SkinStream(mesh, {0}, matrices, {}, skin, error),
+          "positive stored weights need not be renormalised");
+}
+
 }  // namespace
 
 void RunPedTests() {
@@ -211,6 +238,7 @@ void RunPedTests() {
     TestStoredWords();
     TestEngineValues();
     TestUsedJoints();
+    TestInvalidWeights();
 }
 
 }  // namespace tests

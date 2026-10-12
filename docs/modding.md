@@ -323,6 +323,9 @@ before **Export Ped GLB**. The check reports different armatures, missing
 stock bone IDs, a skeleton without one root bone, parts on different bone
 parents, incompatible mesh settings and vertices without bone weights.
 Apply mesh transforms when warned.
+Every vertex needs at least one positive bone weight. The loader and
+validate reject all-zero, negative or non-finite weights; check vertex
+groups on newly created accessories as well as on separated clothing.
 For a new coloured material, enable **Use Nodes** and set the **Base Color**
 on its Principled BSDF node. Blender's glTF export does not use the viewport
 diffuse colour as that node's colour; changing only the viewport colour can
