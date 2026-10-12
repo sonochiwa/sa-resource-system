@@ -436,7 +436,11 @@ always writes them; without them the glb has no asset data and the game
 skips it), vertex colour and custom attributes, lights, tangents, skins,
 material variants, images no material uses and one animation per action.
 Both take the asset's folder from the file's path, so export into the
-folder of its kind. After export the add-on restores what Blender
+folder of its kind. Export writes a temporary GLB beside the destination
+and replaces the destination only after glTF export and restoration succeed.
+An export or restoration error preserves the previous file. Converter
+validation still runs after the completed file is written.
+After export the add-on restores what Blender
 changes: textures that came from a shared file and were not edited are
 referenced by their `uri` again, the texture each image is first used by
 gets back its original filter, every texture whose image you did not change

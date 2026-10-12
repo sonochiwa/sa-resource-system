@@ -173,6 +173,29 @@ def report_validate(operator, context, path):
                     "; details in the text block '" + REPORT_TEXT + "'")
 
 
+def write_export(context, path, category, options):
+    # Keep the staging file beside the destination so image URIs retain
+    # their base directory and replacement stays on the same filesystem.
+    descriptor, staged = tempfile.mkstemp(prefix=".gtasa_export_", suffix=".glb",
+                                         dir=os.path.dirname(os.path.abspath(path)))
+    os.close(descriptor)
+    try:
+        if category in ("peds", "clothes/models"):
+            result = ped_parts.export_scene(context, staged, options)
+        else:
+            result = bpy.ops.export_scene.gltf(filepath=staged, **options)
+        if "FINISHED" not in result:
+            return result, ((), 0, ())
+        noted = {glb_file.image_name({"name": i.name}): dict(i.items())
+                 for i in bpy.data.images}
+        restored = glb_file.restore(staged, noted)
+        os.replace(staged, path)
+        return result, restored
+    finally:
+        if os.path.exists(staged):
+            os.remove(staged)
+
+
 class GTASA_OT_export_glb(bpy.types.Operator, ExportHelper):
     """Export the scene as a GTA SA Resource System glb and validate it"""
     bl_idname = "export_scene.gtasa_glb"
@@ -219,15 +242,13 @@ class GTASA_OT_export_glb(bpy.types.Operator, ExportHelper):
             if hasattr(gltf_prefs, key) and getattr(gltf_prefs, key) != value:
                 setattr(gltf_prefs, key, value)
         options, _ = settings.supported(bpy.ops.export_scene.gltf, settings.EXPORT_OPTIONS)
-        if category in ("peds", "clothes/models"):
-            result = ped_parts.export_scene(context, self.filepath, options)
-        else:
-            result = bpy.ops.export_scene.gltf(filepath=self.filepath, **options)
+        try:
+            result, (uris, samplers, carried) = write_export(context, self.filepath, category, options)
+        except Exception as error:
+            self.report({"ERROR"}, "export failed; destination preserved: " + str(error))
+            return {"CANCELLED"}
         if "FINISHED" not in result:
             return result
-        noted = {glb_file.image_name({"name": i.name}): dict(i.items())
-                 for i in bpy.data.images}
-        uris, samplers, carried = glb_file.restore(self.filepath, noted)
         self.report({"INFO"}, "exported %s; %d textures by uri, %d samplers restored, %d "
                     "textures with their DDS" % (os.path.basename(self.filepath), len(uris),
                                                  samplers, len(carried)))

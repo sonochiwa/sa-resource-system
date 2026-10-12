@@ -48,4 +48,6 @@ jobs:
           & $env:BLENDER_EXE --factory-startup -b --python-exit-code 1 --python tests/blender_ped_parts.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & $env:BLENDER_EXE --factory-startup -b --python-exit-code 1 --python tests/blender_clothing.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $env:BLENDER_EXE --factory-startup -b --python-exit-code 1 --python tests/blender_export.py
           exit $LASTEXITCODE
