@@ -2,30 +2,25 @@
 
 ## 0.4.1
 
-- Fixed oversized 16-bit skin joint indices wrapping to a different bone;
-  validate reports the original index before byte conversion.
+- Added a modding workflow for body, clothing and accessories in one ped GLB.
+- Fixed skinned models accepting zero, negative or non-finite bone weights,
+  or truncating oversized 16-bit joint indices; validate reports the affected
+  vertex and original joint index.
 - Fixed render meshes accepting non-finite positions or coordinate overflow
   after applying node transforms; validate reports the affected vertex.
-- Fixed skinned models accepting vertices with zero, negative or non-finite
-  bone weights; validate reports the affected mesh and vertex.
-- Fixed Blender checks accepting negative and non-finite bone weights in
-  ped parts and CJ clothing shapes.
-- Fixed Blender clothing checks accepting a skeleton outside the exported scene.
+- Fixed Blender ped and CJ clothing checks accepting invalid bone weights,
+  and clothing checks accepting a skeleton outside the exported scene.
 - Fixed ped and clothing exports being blocked by invalid materials used
   only in another Blender scene.
 - Fixed failed Blender exports overwriting an existing GLB; the file is
   replaced only after export and texture restoration succeed.
+- Fixed Blender exports losing shared texture paths, DDS alternatives or
+  texture filters, mixing image metadata for `.001` names, and duplicating
+  identical images after imports into several scenes.
 - Fixed missing-image warnings claiming the texture is absent when a DDS
   alternative may still supply it.
-- Fixed Blender exports mixing image-origin metadata for names with `.001`
-  suffixes, losing shared texture paths or DDS alternatives.
-- Fixed Blender exports failing to restore texture filters from image
-  properties and treating an omitted LINEAR magnification filter as different.
-- Fixed Blender exports duplicating identical images and DDS alternatives
-  after importing the same model in several scenes.
-- Fixed object reload tests retaining the engine's marker templates.
-- Fixed unreadable or empty model-list tests reporting a successful finish.
-- Added a modding workflow for body, clothing and accessories in one ped GLB.
+- Fixed object reload tests retaining marker templates, and unreadable or
+  empty model-list tests reporting a successful finish.
 
 ## 0.4.0
 
