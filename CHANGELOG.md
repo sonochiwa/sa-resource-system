@@ -12,6 +12,7 @@
 - Fixed missing-image warnings claiming the texture is absent when a DDS
   alternative may still supply it.
 - Fixed object reload tests retaining the engine's marker templates.
+- Fixed unreadable or empty model-list tests reporting a successful finish.
 - Added a modding workflow for body, clothing and accessories in one ped GLB.
 
 ## 0.4.0

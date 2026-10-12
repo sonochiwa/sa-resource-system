@@ -13,6 +13,8 @@
 // dumped too, and a model list is followed by its reload pass (reload_pass.h).
 // A line "stay <seconds>" keeps the game running that long after the dumps
 // before it quits.
+// An unreadable or empty model list fails instead of reporting finished.
+// A list with a positive stay directive may intentionally name no models.
 namespace autotest {
 
 // True when the variable is set; the hooks are then queued and become live

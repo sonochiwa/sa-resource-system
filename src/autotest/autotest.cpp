@@ -170,6 +170,12 @@ void RunAll() {
     } else {
         const std::vector<int32_t> models = ReadModelList(g_listSource);
         core::Log("autotest: %u models", static_cast<unsigned>(models.size()));
+        if (models.empty() && g_staySeconds == 0) {
+            core::Log("autotest: FAILED: no models selected; use all-peds, all-vehicles "
+                      "or a non-empty model list");
+            game::RequestQuit();
+            return;
+        }
         KeepResidentObjects(models);
         for (const int32_t modelId : models) {
             const auto slot = g_slotNames.find(modelId);
