@@ -4,6 +4,8 @@ Uses generated geometry only. Build ResourceConverter before running.
 """
 
 import subprocess
+import importlib
+import os
 import sys
 import tempfile
 import unittest
@@ -14,10 +16,18 @@ import bpy
 from mathutils import Vector
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "extras" / "blender"))
-bpy.ops.preferences.addon_enable(module="resource_system")
+ADDON_MODULE = os.environ.get("RS_TEST_ADDON_MODULE", "resource_system")
+if ADDON_MODULE == "resource_system":
+    sys.path.insert(0, str(ROOT / "extras" / "blender"))
+bpy.ops.preferences.addon_enable(module=ADDON_MODULE)
 
-from resource_system import checker, glb_file, gtasa_data, ped_parts
+checker, glb_file, gtasa_data, ped_parts = (
+    importlib.import_module(ADDON_MODULE + "." + name)
+    for name in ("checker", "glb_file", "gtasa_data", "ped_parts"))
+if os.environ.get("RS_TEST_ADDON_DIRECTORY"):
+    installed = Path(importlib.import_module(ADDON_MODULE).__file__).resolve().parent
+    assert installed == Path(os.environ["RS_TEST_ADDON_DIRECTORY"]).resolve(), installed
+    print("INSTALLED ADDON CHECKED:", installed)
 
 # Public ped bone hierarchy (format.md 6.1); no game asset is needed.
 BONES = [(0, None), (1, 0), (2, 1), (3, 2), (4, 3), (5, 4), (8, 5), (6, 5), (7, 5),

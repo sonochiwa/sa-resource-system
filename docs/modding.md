@@ -429,6 +429,18 @@ then restore it; GLBs and saved scenes keep the three original shapes.
 
 The add-on needs Blender 5.2 or later.
 
+To build an installable extension ZIP from this checkout, run Blender's
+package command (use the path to `blender.exe` if it is not on PATH):
+
+```text
+blender --background --command extension build --source-dir extras/blender/resource_system --output-dir build
+```
+
+In **Edit > Preferences > Get Extensions**, open the menu and choose
+**Install from Disk**, then select the ZIP in `build`. The package includes
+the add-on, format schema, manifest and license; it contains no game files.
+It is separate from the plugin release archive.
+
 ## Import and export
 
 Use **File > Import > GTA SA Resource System (.glb)** and **File > Export >

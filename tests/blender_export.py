@@ -1,6 +1,7 @@
 """Export failure regression tests with generated geometry, no game files."""
 
 import sys
+import importlib
 import hashlib
 import unittest
 from pathlib import Path
@@ -9,8 +10,9 @@ from unittest import mock
 import bpy
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from blender_ped_parts import PedPartsTests
-from resource_system import glb_file, image_merge, io_ops, ped_parts
+from blender_ped_parts import ADDON_MODULE, PedPartsTests, glb_file, ped_parts
+image_merge = importlib.import_module(ADDON_MODULE + ".image_merge")
+io_ops = importlib.import_module(ADDON_MODULE + ".io_ops")
 
 
 class ExportTests(unittest.TestCase):

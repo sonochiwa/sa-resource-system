@@ -1,0 +1,91 @@
+"""Build, install and test the extension ZIP in an isolated Blender profile."""
+
+import argparse
+import ast
+import hashlib
+import json
+import os
+import re
+import subprocess
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--blender", required=True, help="Blender executable")
+    parser.add_argument("--out", required=True, help="fresh test output directory")
+    options = parser.parse_args()
+    out = Path(options.out).resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    if (out / "config").exists() or (out / "repository").exists():
+        raise RuntimeError("Use a fresh output directory; existing profiles are not overwritten")
+    source = ROOT / "extras" / "blender" / "resource_system"
+    version = re.search(r'^version\s*=\s*"([^"]+)"',
+                        (source / "blender_manifest.toml").read_text(encoding="utf-8"), re.M).group(1)
+    assignments = ast.parse((source / "__init__.py").read_text(encoding="utf-8")).body
+    info = next(ast.literal_eval(node.value) for node in assignments if isinstance(node, ast.Assign)
+                and any(isinstance(target, ast.Name) and target.id == "bl_info" for target in node.targets))
+    if info["version"] != tuple(map(int, version.split("."))):
+        raise RuntimeError("Add-on versions do not agree")
+    env = os.environ.copy()
+    for key, folder in (("BLENDER_USER_CONFIG", "config"), ("BLENDER_USER_SCRIPTS", "scripts"),
+                        ("BLENDER_USER_EXTENSIONS", "extensions")):
+        directory = out / folder
+        directory.mkdir()
+        env[key] = str(directory)
+    archive = out / "resource-system-blender.zip"
+
+    def run(label, arguments):
+        with (out / (label + ".log")).open("w", encoding="utf-8") as log:
+            result = subprocess.run([options.blender, "-b", *arguments], env=env,
+                                    stdout=log, stderr=subprocess.STDOUT)
+        if result.returncode:
+            raise RuntimeError(label + " failed; see " + str(out / (label + ".log")))
+        print(label + " passed", flush=True)
+
+    isolation = (
+        "import bpy, os; from pathlib import Path; "
+        "pairs=[('CONFIG','BLENDER_USER_CONFIG'),('SCRIPTS','BLENDER_USER_SCRIPTS'),"
+        "('EXTENSIONS','BLENDER_USER_EXTENSIONS')]; "
+        "assert all(Path(bpy.utils.user_resource(kind)).resolve()==Path(os.environ[key]).resolve() "
+        "for kind,key in pairs), 'Blender ignored a profile override'; print('PROFILE ISOLATION VERIFIED')")
+    run("isolation", ["--factory-startup", "--python-exit-code", "1", "--python-expr", isolation])
+    run("build", ["--factory-startup", "--command", "extension", "build",
+                  "--source-dir", str(source), "--output-filepath", str(archive)])
+    run("validate", ["--factory-startup", "--command", "extension", "validate", str(archive)])
+    with zipfile.ZipFile(archive) as package:
+        entries = sorted(package.namelist())
+        expected = {path.name for path in source.iterdir() if path.is_file()
+                    and (path.suffix in (".py", ".json", ".toml") or path.name == "LICENSE")}
+        if set(entries) != expected:
+            raise RuntimeError("Unexpected ZIP contents: " + repr(entries))
+        if package.read("LICENSE") != (ROOT / "LICENSE").read_bytes():
+            raise RuntimeError("Packaged license does not match the repository")
+    repository = out / "repository"
+    run("repo-add", ["--command", "extension", "repo-add", "rs_test",
+                     "--directory", str(repository)])
+    run("install", ["--command", "extension", "install-file", "--repo", "rs_test",
+                    "--enable", str(archive)])
+    installed = repository / "resource_system"
+    for name in expected:
+        if (installed / name).read_bytes() != (source / name).read_bytes():
+            raise RuntimeError("Installed file mismatch: " + name)
+    env["RS_TEST_ADDON_MODULE"] = "bl_ext.rs_test.resource_system"
+    env["RS_TEST_ADDON_DIRECTORY"] = str(installed)
+    suites = ("blender_ped_parts.py", "blender_clothing.py", "blender_export.py")
+    for name in suites:
+        run(name, ["--python-exit-code", "1", "--python", str(ROOT / "tests" / name)])
+        if "INSTALLED ADDON CHECKED:" not in (out / (name + ".log")).read_text(encoding="utf-8"):
+            raise RuntimeError("Installed module path was not verified: " + name)
+    proof = {"archive": str(archive), "version": version,
+             "sha256": hashlib.sha256(archive.read_bytes()).hexdigest(),
+             "entries": entries, "installed_module": env["RS_TEST_ADDON_MODULE"],
+             "installed_directory": str(installed), "suites": list(suites), "all_passed": True}
+    (out / "proof.json").write_text(json.dumps(proof, indent=2), encoding="utf-8")
+
+
+if __name__ == "__main__":
+    main()

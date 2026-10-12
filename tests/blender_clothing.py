@@ -1,6 +1,7 @@
 """Headless Blender regression tests; generated meshes, no game files."""
 
 import subprocess
+import importlib
 import shutil
 import sys
 import tempfile
@@ -10,8 +11,8 @@ from pathlib import Path
 import bpy
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from blender_ped_parts import ROOT, make_part, make_rig
-from resource_system import checker, gtasa_data, glb_file, clothing_view
+from blender_ped_parts import ROOT, ADDON_MODULE, make_part, make_rig, checker, gtasa_data, glb_file
+clothing_view = importlib.import_module(ADDON_MODULE + ".clothing_view")
 
 
 class ClothingTests(unittest.TestCase):
@@ -252,7 +253,7 @@ class ClothingTests(unittest.TestCase):
             self.assertNotIn("GTA SA clothing preview", source.collections)
 
     def test_preview_unregister_restores_sources(self):
-        import resource_system
+        resource_system = importlib.import_module(ADDON_MODULE)
         count = len(bpy.data.meshes)
         clothing_view.apply(bpy.context, "BLEND")
         resource_system.unregister()
