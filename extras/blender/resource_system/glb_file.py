@@ -433,13 +433,15 @@ def restore(path, images):
     datablock name to its noted properties. Returns the names of the images put back as
     uris, the count of restored samplers and the names of the images that got
     their DDS back."""
+    from . import image_merge
     document, binary = read(path)
     dropped, restored = _restore_uris(document, binary, images)
     samplers = _restore_samplers(document, binary, images)
     if dropped:
         binary = _drop_views(document, binary, dropped)
     binary, attached = _attach_dds(document, binary, images)
+    merged = image_merge.deduplicate(document, binary)
     words = _restore_words(document)
-    if dropped or samplers or attached or words:
+    if dropped or samplers or attached or words or merged:
         write(path, document, binary)
     return restored, samplers, attached

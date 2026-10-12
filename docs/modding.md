@@ -454,6 +454,10 @@ vertices.
 Images with Blender's `.001` suffix keep their own path, sampler and DDS
 metadata during export; their game texture names still follow the format's
 suffix rule.
+Export merges identical copies with the same game texture name, image bytes
+and DDS alternative. Different image bytes, DDS alternatives or explicit
+material filters stay separate. References are remapped; existing buffer
+views are retained because other data may share their storage.
 
 ## The GTA SA sidebar
 

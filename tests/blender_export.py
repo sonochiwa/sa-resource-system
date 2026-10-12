@@ -10,7 +10,7 @@ import bpy
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from blender_ped_parts import PedPartsTests
-from resource_system import glb_file, io_ops, ped_parts
+from resource_system import glb_file, image_merge, io_ops, ped_parts
 
 
 class ExportTests(unittest.TestCase):
@@ -130,7 +130,81 @@ class ExportTests(unittest.TestCase):
         self._export_shared_texture(nearest=True)
 
 
+class ImageMergeTests(unittest.TestCase):
+    def fixture(self, png=b"PNG", dds=b"DDS"):
+        binary = b"PNG" + b"DDS" + png + dds
+        chunks = [b"PNG", b"DDS", png, dds]
+        offset = 0
+        views = []
+        for chunk in chunks:
+            views.append({"buffer": 0, "byteOffset": offset, "byteLength": len(chunk)})
+            offset += len(chunk)
+        document = {"images": [{"name": "tex", "bufferView": 0, "mimeType": "image/png"},
+                               {"name": "tex.dds", "bufferView": 1, "mimeType": "image/vnd-ms.dds"},
+                               {"name": "tex.001", "bufferView": 2, "mimeType": "image/png"},
+                               {"name": "tex.dds", "bufferView": 3, "mimeType": "image/vnd-ms.dds"}],
+                    "bufferViews": views,
+                    "textures": [{"source": 0, "extensions": {glb_file.DDS_EXTENSION: {"source": 1}}},
+                                 {"source": 2, "extensions": {glb_file.DDS_EXTENSION: {"source": 3}}}],
+                    "materials": [{"pbrMetallicRoughness": {"baseColorTexture": {"index": 0}}}]}
+        return document, binary
+
+    def test_identical_png_and_dds_remap_both_links(self):
+        document, binary = self.fixture()
+        self.assertEqual(image_merge.deduplicate(document, binary), 2)
+        self.assertEqual(len(document["images"]), 2)
+        self.assertEqual(document["textures"][0], document["textures"][1])
+        self.assertEqual(glb_file.dds_links(document), {0: 1})
+
+    def test_different_png_bytes_remain_distinct(self):
+        document, binary = self.fixture(png=b"different PNG")
+        image_merge.deduplicate(document, binary)
+        self.assertNotEqual(document["textures"][0]["source"], document["textures"][1]["source"])
+
+    def test_different_dds_bytes_keep_png_sources_distinct(self):
+        document, binary = self.fixture(dds=b"different DDS")
+        self.assertEqual(image_merge.deduplicate(document, binary), 0)
+        self.assertEqual(len(document["images"]), 4)
+
+    def test_different_texture_names_remain_distinct(self):
+        document, binary = self.fixture()
+        document["images"][2]["name"] = "another texture"
+        image_merge.deduplicate(document, binary)
+        self.assertNotEqual(document["textures"][0]["source"], document["textures"][1]["source"])
+
+    def test_missing_dds_alternative_keeps_png_sources_distinct(self):
+        document, binary = self.fixture()
+        document["textures"][1].pop("extensions")
+        image_merge.deduplicate(document, binary)
+        self.assertNotEqual(document["textures"][0]["source"], document["textures"][1]["source"])
+        self.assertNotIn("extensions", document["textures"][1])
+
+    def test_different_explicit_filters_keep_png_sources_distinct(self):
+        document, binary = self.fixture()
+        document["samplers"] = [{"magFilter": 9728}, {"magFilter": 9729}]
+        for index, texture in enumerate(document["textures"]):
+            texture["sampler"] = index
+        document["materials"].append({"pbrMetallicRoughness": {"baseColorTexture": {"index": 1}}})
+        image_merge.deduplicate(document, binary)
+        self.assertNotEqual(document["textures"][0]["source"], document["textures"][1]["source"])
+
+    def test_used_copy_wins_over_unused_earlier_copy(self):
+        document, binary = self.fixture()
+        document["materials"][0]["pbrMetallicRoughness"]["baseColorTexture"]["index"] = 1
+        image_merge.deduplicate(document, binary)
+        self.assertEqual(document["images"][document["textures"][1]["source"]]["bufferView"], 2)
+        self.assertEqual(document["textures"][0], document["textures"][1])
+
+    def test_shared_accessor_storage_remains_valid(self):
+        document, binary = self.fixture()
+        document["accessors"] = [{"bufferView": 2}]
+        image_merge.deduplicate(document, binary)
+        self.assertEqual(document["accessors"][0]["bufferView"], 2)
+        self.assertEqual(glb_file.view_bytes(document, binary, 2), b"PNG")
+
+
 if __name__ == "__main__":
-    suite = unittest.defaultTestLoader.loadTestsFromTestCase(ExportTests)
+    suite = unittest.TestSuite(unittest.defaultTestLoader.loadTestsFromTestCase(test)
+                               for test in (ExportTests, ImageMergeTests))
     if not unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessful():
         raise RuntimeError("Blender export tests failed")
