@@ -3,12 +3,20 @@
 #include "core/pattern_hook.h"
 
 #include <cstdint>
+#include <cstddef>
 
 // The texture dictionaries the game loads by file path (companion of
 // game/addresses.h). Each pattern's first form is the original entry; "E9 ??
 // ?? ?? ??" accepts the jump of a plugin loaded earlier, which MinHook chains
 // through.
 namespace game {
+
+// CFileMgr keeps this directory even when its _chdir fails because the
+// original asset folder no longer exists. SetDir copies the root here.
+inline constexpr uintptr_t kFileMgrDirectory = 0xB71A60;
+inline constexpr size_t kFileMgrDirectorySize = 128;
+inline constexpr core::PatternSite kFileMgrSetDir = {
+    "CFileMgr::SetDir", 0x5387D0, "33 C0 8A 88 E0 1A B7 00 88 88 60 1A B7 00"};
 
 // CTxdStore::LoadTxd(int32 index, const char* path): mov eax,[esp+8]; nop,
 // then a jump into the relocated Hoodlum body, which opens the file and

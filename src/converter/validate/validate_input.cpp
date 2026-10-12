@@ -8,7 +8,6 @@
 #include <windows.h>
 
 #include <algorithm>
-#include <cctype>
 #include <filesystem>
 #include <system_error>
 
@@ -16,19 +15,6 @@ namespace validate {
 namespace {
 
 namespace fs = std::filesystem;
-
-// Top-level folders of the content layout (format.md 3); the folder above
-// the nearest one is the root of the layer an asset directory belongs to.
-constexpr const char* kCategories[] = {
-    "vehicles", "peds", "weapons", "objects", "maps", "cutscene", "clothes",
-    "anim", "anims", "textures", "ui", "data", "collision", "paths", "recordings", "scripts",
-};
-
-std::string Lower(std::string text) {
-    std::transform(text.begin(), text.end(), text.begin(),
-                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-    return text;
-}
 
 bool IsDirectory(const fs::path& path) {
     std::error_code ignored;
@@ -63,10 +49,7 @@ fs::path FindGameDirectory(const fs::path& start) {
 }
 
 bool IsCategory(const fs::path& dir) {
-    const std::string name = Lower(core::Narrow(dir.filename().wstring()));
-    return std::find_if(std::begin(kCategories), std::end(kCategories), [&](const char* c) {
-               return name == c;
-           }) != std::end(kCategories);
+    return vfs::IsContentFolder(core::Narrow(dir.filename().wstring()));
 }
 
 // The layer root and logical path of a directory inside a content layout.
@@ -183,9 +166,9 @@ bool ResolveInput(const InputOptions& options, ValidationInput& input, std::stri
     }
     fs::path game = options.gameDirectory.empty() ? FindGameDirectory(path)
                                                   : Absolute(options.gameDirectory);
-    const std::string extension = Lower(core::Narrow(path.extension().wstring()));
-    const bool isMods = IsDirectory(path) && Lower(core::Narrow(path.filename().wstring())) ==
-                                                 "mods";
+    const std::string extension = vfs::PathKey(core::Narrow(path.extension().wstring()));
+    const bool isMods = IsDirectory(path) &&
+                       vfs::EqualsIgnoreCase(core::Narrow(path.filename().wstring()), "mods");
     if (options.baseDirectory.empty() && !game.empty() &&
         (SamePath(path, game) || (isMods && SamePath(path.parent_path(), game)))) {
         input.idsFile = (game / "mods" / "ids.json").wstring();

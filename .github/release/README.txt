@@ -17,6 +17,9 @@ Installation
   into the mods folder of the game directory; each model is one .glb file
   that carries its game data. Check a mod with:
 
-    .\ResourceConverter.exe validate mods\<mod>
+    .\ResourceConverter.exe validate mods\my-mod
+
+  Blender add-on installation and modding guide:
+  https://github.com/sonochiwa/sa-resource-system/blob/main/docs/modding.md
 
 Created by sonochiwa. MIT license.

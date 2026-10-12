@@ -17,6 +17,7 @@
 #include <windows.h>
 
 #include <algorithm>
+#include <cstring>
 #include <map>
 #include <string>
 
@@ -40,11 +41,25 @@ std::map<int32_t, const TextureSet*> g_streamedSlots;
 bool g_streamedSlotsBound = false;
 
 // The path relative to the game directory of a file the game opens, which
-// may be relative to the current directory (CFileMgr::SetDir changes it).
+// may be relative to CFileMgr's directory. The OS directory can differ
+// when an original folder has been removed after conversion.
 bool RelativeGamePath(const char* path, std::string& relative) {
     wchar_t wide[MAX_PATH] = {};
     wchar_t full[MAX_PATH] = {};
-    if (!path || MultiByteToWideChar(CP_ACP, 0, path, -1, wide, MAX_PATH) == 0) {
+    if (!path || !*path) {
+        return false;
+    }
+    std::string resolved(path);
+    if (resolved.front() != '\\' && resolved.front() != '/' &&
+        (resolved.size() < 2 || resolved[1] != ':')) {
+        const char* directory = reinterpret_cast<const char*>(game::kFileMgrDirectory);
+        const size_t length = strnlen(directory, game::kFileMgrDirectorySize);
+        if (length == game::kFileMgrDirectorySize) {
+            return false;
+        }
+        resolved.insert(0, directory, length);
+    }
+    if (MultiByteToWideChar(CP_ACP, 0, resolved.c_str(), -1, wide, MAX_PATH) == 0) {
         return false;
     }
     const DWORD length = GetFullPathNameW(wide, MAX_PATH, full, nullptr);
@@ -156,7 +171,8 @@ void BindStreamedSlots() {
 }  // namespace
 
 bool CreateDictionaryHooks() {
-    const core::PatternSite* called[] = {&game::kTexDictionaryGtaStreamRead, &game::kFindTxdSlot};
+    const core::PatternSite* called[] = {&game::kTexDictionaryGtaStreamRead, &game::kFindTxdSlot,
+                                       &game::kFileMgrSetDir};
     for (const core::PatternSite* site : called) {
         if (!core::VerifyPattern(*site)) {
             core::Log("ui: texture folder hooks not installed");

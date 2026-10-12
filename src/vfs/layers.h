@@ -37,7 +37,7 @@ bool ReadLoadOrder(const std::wstring& path, std::vector<std::string>& order,
                    std::vector<std::string>& notes);
 
 // The mod root of an extracted zip: its only directory when the zip's root
-// holds exactly one directory and no files, else the extraction itself.
+// holds exactly one non-content directory and no files, else the extraction.
 std::wstring ZipModRoot(const std::wstring& directory);
 
 // Finds content and the mods of a game directory and extracts zip mods

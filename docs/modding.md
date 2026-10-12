@@ -23,6 +23,10 @@ After the conversion the game reads none of its IMG archives or its DFF,
 TXD, IFP, COL, IDE and IPL files; everything comes from `content` and
 the mods.
 
+Keep the game files that are not converted, including `data/fonts.dat`
+and `models/effects.fxp`. Original asset folders such as `models/txd`
+may be absent; texture loading follows the game's logical directory.
+
 ## Folder layout
 
 ```text
@@ -72,7 +76,9 @@ dictionary too. Textures several models share stay PNG files under
 
 - Every folder and every `.zip` in `mods/` is a mod.
 - A zip whose root holds exactly one folder and no files uses that folder as
-  the mod root, so both `my-mod.zip/vehicles/...` and
+  the mod root unless it is a content folder such as `vehicles`, `clothes`,
+  `textures`, `maps` or `plants`. Choose a different name for a wrapper.
+  Both `my-mod.zip/vehicles/...` and
   `my-mod.zip/my-mod/vehicles/...` work. Zips are extracted into
   `cache/mods/` and extracted again when the zip changes.
 - A folder and a zip with the same name are both ignored.

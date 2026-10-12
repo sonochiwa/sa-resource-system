@@ -112,6 +112,44 @@ void TestZipExtraction() {
     }
 }
 
+const vfs::AssetEntry* FindAsset(const vfs::FileIndex& index, const std::string& path) {
+    for (const vfs::AssetEntry& entry : index.Assets()) {
+        if (entry.path == path) {
+            return &entry;
+        }
+    }
+    return nullptr;
+}
+
+void TestZipModRoots() {
+    const std::wstring root = TemporaryDirectory(L"zip-roots");
+    const wchar_t* folders[] = {L"vehicles", L"peds", L"clothes", L"anims", L"objects",
+        L"cutscene", L"weapons", L"textures", L"ui", L"maps", L"collision", L"paths",
+        L"recordings", L"scripts", L"data", L"anim", L"plants", L"VeHiClEs"};
+    for (const wchar_t* folder : folders) {
+        const std::wstring direct = root + L"\\" + folder;
+        WriteFile(direct + L"\\" + folder + L"\\fixture.glb", "glb");
+        Check(vfs::ZipModRoot(direct) == direct,
+              "a single content folder remains part of the zip's logical path");
+    }
+    const std::wstring wrapped = root + L"\\wrapped";
+    WriteFile(wrapped + L"\\my-mod\\vehicles\\infernus.glb", "glb");
+    Check(vfs::ZipModRoot(wrapped) == wrapped + L"\\my-mod", "a mod wrapper is unwrapped");
+    WriteFile(wrapped + L"\\README.txt", "readme");
+    Check(vfs::ZipModRoot(wrapped) == wrapped, "a root file prevents wrapper unwrapping");
+
+    const std::wstring game = root + L"\\game";
+    WriteFile(game + L"\\content\\vehicles\\infernus.glb", "base");
+    WriteZip(game + L"\\mods\\direct.zip", {{"vehicles/infernus.glb", "replacement"}}, 6);
+    std::vector<std::string> notes;
+    const auto layers = vfs::DiscoverLayers(game, game + L"\\cache", notes);
+    vfs::FileIndex index;
+    index.Build(layers, notes);
+    const auto* asset = FindAsset(index, "vehicles/infernus");
+    Check(asset && asset->sources.size() == 2 && asset->sources[0].layer == 1,
+          "a one-category zip overrides the matching base asset");
+}
+
 // A game directory with content and two mods: a folder and a zip whose
 // single top-level directory is the mod root.
 std::wstring MakeGame() {
@@ -131,15 +169,6 @@ std::wstring MakeGame() {
              {{"zipped/vehicles/newcar.glb", "new"}, {"zipped/data/handling.cfg", "zip"}}, 6);
     WriteFile(game + L"\\mods\\load-order.json", "{\"order\": [\"zipped.zip\", \"cars\"]}");
     return game;
-}
-
-const vfs::AssetEntry* FindAsset(const vfs::FileIndex& index, const std::string& path) {
-    for (const vfs::AssetEntry& entry : index.Assets()) {
-        if (entry.path == path) {
-            return &entry;
-        }
-    }
-    return nullptr;
 }
 
 void TestFileIndex() {
@@ -243,6 +272,7 @@ void RunVfsTests() {
     TestLogicalPaths();
     TestModOrder();
     TestZipExtraction();
+    TestZipModRoots();
     TestFileIndex();
     TestIndexCache();
     TestDictionaryOwner();

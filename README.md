@@ -11,9 +11,9 @@ plugin reads the same content from glTF 2.0 models, one file per model with
 its game data inside, and PNG images that `ResourceConverter.exe` converts
 once from your own copy of the game, and from mod folders and zips dropped
 into `mods`. After the conversion the game opens none of its IMG archives
-or loose model, texture, animation, collision and map files; only its data
-files, such as `handling.cfg`, `carcols.dat` and `main.scm`, are still read
-from `data`.
+or loose model, texture, animation, collision and map files. Other game files,
+such as `data\handling.cfg`, `data\main.scm` and `models\effects.fxp`, stay in
+their original folders.
 
 ## Features
 
@@ -26,6 +26,8 @@ from `data`.
   same path, or adds a new one under a new path. An optional load order
   decides which mod wins.
 - New models get a free model ID automatically, kept in `mods\ids.json`.
+- Ped models can combine separate body, clothing and accessory meshes in one
+  GLB on a shared skeleton.
 - New tuning parts fit the vehicles or wheel sets they name and are sold in
   the mod garages; new map objects collide like the game's own.
 - New vehicles take their handling from their model file and can behave as a
@@ -76,9 +78,14 @@ game directory when it also holds `data\gta.dat`, `data\default.dat` and the
 other data files it reads:
 
 ```powershell
-.\ResourceConverter.exe convert <folder> .
-.\ResourceConverter.exe convert-data <folder> content
+$source = 'D:\GTA SA original files'
+.\ResourceConverter.exe convert $source .
+.\ResourceConverter.exe convert-data $source content
 ```
+
+Move only the converted original files. Leave the remaining game files,
+including `data\fonts.dat`, `models\effects.fxp`, audio and text, in place;
+the converter's source folder alone is not a complete game installation.
 
 Mods go into `mods` in the game directory, one folder or zip each. Check a
 mod before starting the game; the plugin itself writes no log, and this
@@ -95,7 +102,9 @@ rely on them.
 To make mods, see the [format specification](docs/format.md) and the
 [modding guide](docs/modding.md). The Blender add-on in
 [extras/blender](extras/blender/resource_system) imports and exports models
-with the right options and edits their game data.
+with the right options and edits their game data. It checks ped parts and CJ
+clothing before export and previews clothing body shapes and textures;
+installation and use are described in the modding guide.
 
 ## Release Integrity
 

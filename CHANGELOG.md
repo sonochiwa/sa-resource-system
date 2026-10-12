@@ -4,7 +4,6 @@
 
 - Added clothing texture dictionary previews and body-stat blending of RGB
   and UV coordinates in Blender.
-- Fixed clothing preview visibility restoration after renaming meshes.
 - Added a CJ Clothing panel and checks of body shapes, vertex IDs,
   topology, skeletons and weights before Blender export.
 - Added CJ clothing shape previews and Fat/Muscle sliders in Blender;
@@ -13,6 +12,9 @@
   one GLB on a shared skeleton.
 - Added a Ped Parts panel and checks before ped export in the Blender
   add-on; ped export includes only the active scene.
+- Fixed loading screen texture paths when original model folders are absent.
+- Fixed ZIP mods with one content folder being mistaken for a wrapper folder.
+- Fixed clothing preview visibility restoration after renaming meshes.
 - Fixed ped export accepting disconnected skeletons in the Blender add-on.
 - Fixed Blender import of untextured models with materials but no images.
 

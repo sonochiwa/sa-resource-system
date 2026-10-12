@@ -24,7 +24,26 @@ constexpr CategoryRoot kRoots[] = {
     {"peds/", AssetCategory::kPeds},
 };
 
+constexpr std::string_view kResourceFolders[] = {
+    "maps", "plants", "anim", "textures", "ui", "data", "collision", "paths",
+    "recordings", "scripts",
+};
+
 }  // namespace
+
+bool IsContentFolder(std::string_view name) {
+    for (const CategoryRoot& root : kRoots) {
+        if (EqualsIgnoreCase(name, root.prefix.substr(0, root.prefix.find('/')))) {
+            return true;
+        }
+    }
+    for (std::string_view folder : kResourceFolders) {
+        if (EqualsIgnoreCase(name, folder)) {
+            return true;
+        }
+    }
+    return false;
+}
 
 AssetCategory AssetCategoryOf(std::string_view filePath) {
     const std::string key = PathKey(filePath);

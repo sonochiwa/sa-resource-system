@@ -3,6 +3,7 @@
 #include "core/file.h"
 #include "core/json.h"
 #include "core/module.h"
+#include "vfs/asset_paths.h"
 #include "vfs/logical_path.h"
 #include "vfs/zip_extract.h"
 
@@ -44,12 +45,12 @@ std::vector<ModSource> FindMods(const std::wstring& modsDirectory) {
 
 }  // namespace
 
-// A zip whose root holds exactly one directory and no files uses that
-// directory as the mod root (format.md 2.1).
+// A lone content folder belongs to the logical path, not to a wrapper.
 std::wstring ZipModRoot(const std::wstring& directory) {
     const std::vector<std::wstring> directories = core::ListSubdirectories(directory);
     const std::vector<std::wstring> files = core::ListFiles(directory, L"*");
-    if (directories.size() == 1 && files.empty()) {
+    if (directories.size() == 1 && files.empty() &&
+        !IsContentFolder(core::Narrow(directories[0]))) {
         return directory + L"\\" + directories[0];
     }
     return directory;

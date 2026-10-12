@@ -21,6 +21,9 @@ enum class AssetCategory : uint8_t {
     kCutsceneModels,
 };
 
+// Top-level content folders, including folders of plain resource files.
+bool IsContentFolder(std::string_view name);
+
 // The category of a file's logical path ("vehicles/infernus.glb"), kNone for
 // a file that is no asset glb.
 AssetCategory AssetCategoryOf(std::string_view filePath);

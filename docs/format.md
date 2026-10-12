@@ -33,13 +33,21 @@ garages take their parts and prices from the assets (7.4). The game opens
 none of its IMG archives, DFF, TXD, IFP, COL, IDE or IPL files:
 `ResourceConverter` needs them only to convert.
 
+File-based texture dictionaries use CFileMgr's logical directory, including
+when the original directory (such as `models/txd`) no longer exists.
+Keep unconverted files such as `data/fonts.dat` and `models/effects.fxp`.
+
 ## 2. Mods
 
 ### 2.1 Folders, zips and load order
 
 - Every subdirectory and every `.zip` file of `mods/` is a mod. A zip whose
   root holds exactly one directory and no files uses that directory as the mod
-  root. A folder and a zip with the same name are both rejected.
+  root, unless its name is a top-level content folder (section 3). Content
+  folders, such as `vehicles`, `clothes`, `textures`, `maps` or `plants`, keep
+  their name in the logical path even when they are the only folder. A wrapper
+  must use a name other than a content folder. A folder and a zip with the same
+  name are both rejected.
 - `mods/load-order.json` sets the priority, lowest first:
 
   ```json
