@@ -28,6 +28,14 @@ inline constexpr core::PatternSite kRequestNamedModel = {
 // by the streaming (mov eax,[TheCamera.m_matrix]; sub esp,14h; test eax,eax).
 inline constexpr core::PatternSite kDeleteAllRwObjects = {
     "CStreaming::DeleteAllRwObjects", 0x4090A0, "A1 ?? ?? ?? ?? 83 EC 14 85 C0"};
+// Marker templates retain model references outside the world's RW objects.
+inline constexpr core::PatternSite kShutdown3dMarkers = {
+    "C3dMarkers::Shutdown", 0x722710, "53 56 57 BE B8 DD C7 00 33 DB"};
+inline constexpr core::PatternSite kInit3dMarkers = {
+    "C3dMarkers::Init", 0x724E40, "83 EC 10 53 55 56 C7 44 24 14 00 00 00 00"};
+constexpr int32_t kHoopModel = 1316;
+constexpr int32_t kCylinderModel = 1317;
+constexpr int32_t kDiamondMarkerModel = 1559;
 // MODEL_MALE01: CStreaming::Init requests it for good (the game "crashes
 // without it"), and CStreaming::RequestModelStream (0x40CBA0) streams no
 // animation block while it is not loaded.

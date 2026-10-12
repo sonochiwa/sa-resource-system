@@ -22,6 +22,21 @@ using GameFunction = void(__cdecl*)();
 std::vector<int32_t> g_waiting;
 int32_t g_framesLeft = 0;
 
+bool ReleaseMarkerTemplates(const std::vector<int32_t>& models) {
+    bool markers = false;
+    for (const int32_t id : models) {
+        markers = markers || id == game::kHoopModel || id == game::kCylinderModel ||
+                  id == game::kDiamondMarkerModel;
+    }
+    if (!markers || !core::VerifyPattern(game::kShutdown3dMarkers) ||
+        !core::VerifyPattern(game::kInit3dMarkers)) {
+        return false;
+    }
+    reinterpret_cast<GameFunction>(game::kShutdown3dMarkers.address)();
+    core::Log("autotest: marker templates released for reload");
+    return true;
+}
+
 }  // namespace
 
 void StartReloadPass(const std::vector<int32_t>& models,
@@ -37,6 +52,7 @@ void StartReloadPass(const std::vector<int32_t>& models,
     if (!resident.empty() && core::VerifyPattern(game::kDeleteAllRwObjects)) {
         reinterpret_cast<GameFunction>(game::kDeleteAllRwObjects.address)();
     }
+    const bool markersReleased = ReleaseMarkerTemplates(models);
     for (const int32_t modelId : models) {
         void* modelInfo = game::ModelInfo(modelId);
         if (!modelInfo) {
@@ -46,6 +62,11 @@ void StartReloadPass(const std::vector<int32_t>& models,
         if (game::ModelClump(modelInfo)) {
             core::Log("autotest: model %d stays referenced (%u references); not reloaded",
                       modelId, game::ModelRefCount(modelInfo));
+        } else if (markersReleased &&
+                   (modelId == game::kHoopModel || modelId == game::kCylinderModel ||
+                    modelId == game::kDiamondMarkerModel)) {
+            core::Log("autotest: marker model %d evicted (%u references)", modelId,
+                      game::ModelRefCount(modelInfo));
         }
     }
     core::Log("autotest: %u models the world used, reloaded after %d frames",
@@ -64,6 +85,10 @@ void StartReloadPass(const std::vector<int32_t>& models,
         TestModel(modelId, slot == slotNames.end() ? std::string() : slot->second);
     }
     game::LoadAllRequestedModels(false);
+    if (markersReleased) {
+        reinterpret_cast<GameFunction>(game::kInit3dMarkers.address)();
+        core::Log("autotest: marker templates restored after reload");
+    }
     g_framesLeft = kResidentFrames;
 }
 
