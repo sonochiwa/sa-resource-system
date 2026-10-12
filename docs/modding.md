@@ -329,6 +329,9 @@ groups on newly created accessories as well as on separated clothing.
 Render-mesh coordinates must also be finite after node transforms. Validate
 reports NaN, infinity or transform overflow with the mesh, primitive and
 vertex; repair those coordinates or transforms before exporting again.
+Joint indices must name bones within the skin; a 16-bit index that exceeds
+255 is rejected before it can wrap to a different bone. Validate reports
+the original index and vertex.
 Blender's scene check reports non-finite vertex coordinates before a ped
 or clothing export writes the file. Validate also checks the baked result.
 The skeleton must belong to the scene being exported, for both ped parts

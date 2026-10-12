@@ -2,6 +2,8 @@
 
 ## 0.4.1
 
+- Fixed oversized 16-bit skin joint indices wrapping to a different bone;
+  validate reports the original index before byte conversion.
 - Fixed render meshes accepting non-finite positions or coordinate overflow
   after applying node transforms; validate reports the affected vertex.
 - Fixed skinned models accepting vertices with zero, negative or non-finite

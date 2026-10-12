@@ -588,6 +588,9 @@ The loader rejects values the engine cannot run, and validate reports them:
   one positive weight. Missing weight entries, all-zero weights, negative
   weights and non-finite values reject the skin. Positive stored weights
   are preserved without renormalising their sum.
+- `JOINTS_0` indices must fit in the engine's unsigned byte and name joints
+  within the skin, including influences with zero weight. Larger 16-bit
+  indices are rejected before conversion to bytes; they are never wrapped.
 - The skin's used-bone list holds every joint with a non-zero weight, in
   ascending order, unless the mesh sets `usedJoints`: then the list is those
   joints in that order, each at most once, every joint with a non-zero

@@ -5,6 +5,7 @@
 #include "model/transform.h"
 #include "test_support.h"
 
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -134,6 +135,51 @@ void TestNonFinitePositions() {
     }
 }
 
+void TestSkinIndexRange() {
+    const char* json =
+        R"({"asset":{"version":"2.0"},"buffers":[{"byteLength":160}],)"
+        R"("bufferViews":[{"buffer":0,"byteLength":160}],"accessors":[)"
+        R"({"bufferView":0,"componentType":5126,"type":"VEC3","count":4,"min":[0,0,0],"max":[1,1,0]},)"
+        R"({"bufferView":0,"byteOffset":48,"componentType":5123,"type":"SCALAR","count":4},)"
+        R"({"bufferView":0,"byteOffset":64,"componentType":5123,"type":"VEC4","count":4},)"
+        R"({"bufferView":0,"byteOffset":96,"componentType":5126,"type":"VEC4","count":4}],)"
+        R"("meshes":[{"name":"skin","primitives":[{"mode":5,"indices":1,)"
+        R"("attributes":{"POSITION":0,"JOINTS_0":2,"WEIGHTS_0":3}}]}]})";
+    const auto read = [&](uint16_t joint, size_t component, bool expected) {
+        std::string binary = Binary();
+        std::array<uint16_t, 16> joints{};
+        joints[component] = joint;
+        const float weights[16] = {1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0};
+        binary.append(reinterpret_cast<const char*>(joints.data()), sizeof(joints));
+        binary.append(reinterpret_cast<const char*>(weights), sizeof(weights));
+        const std::wstring path = TemporaryDirectory(L"mesh_skin_index") + L"\\skin.glb";
+        WriteFile(path, MakeGlb(json, binary));
+        model::GltfDocument document;
+        model::MeshData mesh;
+        std::string error;
+        if (!document.Load(path, error)) {
+            Check(false, "the skin index fixture loads: " + error);
+            return;
+        }
+        const bool result = model::AppendMesh(document, &document.data().meshes[0],
+                                               model::Identity(), mesh, error);
+        Check(result == expected, "skin index range checked before narrowing: " + error);
+        if (result) {
+            Check(mesh.joints[0][component] == joint, "a valid u16 joint is kept without truncation");
+        } else {
+            Check(error.find("JOINTS_0 vertex 0 names joint " + std::to_string(joint)) !=
+                      std::string::npos, "the invalid joint diagnostic names the original value");
+        }
+    };
+    read(0, 0, true);
+    read(255, 0, true);
+    for (const uint16_t invalid : {uint16_t{256}, uint16_t{512}, uint16_t{65535}}) {
+        for (size_t component = 0; component < 4; ++component) {
+            read(invalid, component, false);
+        }
+    }
+}
+
 }  // namespace
 
 void RunMeshTests() {
@@ -142,6 +188,7 @@ void RunMeshTests() {
     TestStripHeader();
     TestAxisChange();
     TestNonFinitePositions();
+    TestSkinIndexRange();
 }
 
 }  // namespace tests

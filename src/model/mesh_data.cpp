@@ -125,18 +125,29 @@ void AppendTangents(const cgltf_accessor* accessor, const Mat4& bake, size_t bas
 constexpr std::array<uint8_t, 4> kNoJoints = {0, 0, 0, 0};
 constexpr std::array<float, 4> kFirstJointOnly = {1.0f, 0.0f, 0.0f, 0.0f};
 
-void AppendSkin(const PrimitiveInputs& inputs, size_t base, MeshData& out) {
+bool AppendSkin(const PrimitiveInputs& inputs, size_t base, MeshData& out, std::string& error) {
     PadTo(out.joints, base, kNoJoints);
     PadTo(out.weights, base, kFirstJointOnly);
     for (cgltf_size i = 0; i < inputs.joints->count; ++i) {
         cgltf_uint joints[4] = {};
         std::array<float, 4> weights = {};
-        cgltf_accessor_read_uint(inputs.joints, i, joints, 4);
-        cgltf_accessor_read_float(inputs.weights, i, weights.data(), 4);
+        if (!cgltf_accessor_read_uint(inputs.joints, i, joints, 4) ||
+            !cgltf_accessor_read_float(inputs.weights, i, weights.data(), 4)) {
+            error = "JOINTS_0 or WEIGHTS_0 vertex " + std::to_string(i) + " cannot be read";
+            return false;
+        }
+        for (const cgltf_uint joint : joints) {
+            if (joint > UINT8_MAX) {
+                error = "JOINTS_0 vertex " + std::to_string(i) + " names joint " +
+                        std::to_string(joint) + ", which cannot fit in an engine byte";
+                return false;
+            }
+        }
         out.joints.push_back({static_cast<uint8_t>(joints[0]), static_cast<uint8_t>(joints[1]),
                               static_cast<uint8_t>(joints[2]), static_cast<uint8_t>(joints[3])});
         out.weights.push_back(weights);
     }
+    return true;
 }
 
 // By value: an axis change of the identity holds negative zeros.
@@ -199,7 +210,7 @@ bool AppendVertices(const PrimitiveInputs& inputs, const Mat4& bake, size_t base
         AppendTangents(inputs.tangent, bake, base, out.tangents);
     }
     if (inputs.joints && inputs.weights) {
-        AppendSkin(inputs, base, out);
+        return AppendSkin(inputs, base, out, error);
     }
     return true;
 }
