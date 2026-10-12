@@ -138,6 +138,7 @@
     <ClCompile Include="autotest\clump_dump.cpp" />
     <ClCompile Include="autotest\collision_dump.cpp" />
     <ClCompile Include="autotest\content_test.cpp" />
+    <ClCompile Include="autotest\content_scene.cpp" />
     <ClCompile Include="autotest\cutscene_dump.cpp" />
     <ClCompile Include="autotest\cutscene_test.cpp" />
     <ClCompile Include="autotest\dump_text.cpp" />
@@ -410,6 +411,7 @@
     <ClInclude Include="autotest\clump_dump.h" />
     <ClInclude Include="autotest\collision_dump.h" />
     <ClInclude Include="autotest\content_test.h" />
+    <ClInclude Include="autotest\content_scene.h" />
     <ClInclude Include="autotest\dump_text.h" />
     <ClInclude Include="autotest\file_audit.h" />
     <ClInclude Include="autotest\legacy_files.h" />

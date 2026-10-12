@@ -1,4 +1,5 @@
 #include "autotest/content_test.h"
+#include "autotest/content_scene.h"
 
 #include "autotest/new_object_test.h"
 #include "autotest/new_upgrade_test.h"
@@ -59,6 +60,7 @@ Mode g_mode = Mode::kSave;
 GameFunction g_updatePads = nullptr;
 GameFunction g_gameProcess = nullptr;
 bool g_loadRequested = false;
+int32_t g_seedSlot = -1;
 bool g_newVehicleTest = false;
 bool g_newObjectTest = false;
 bool g_newUpgradeTest = false;
@@ -150,11 +152,8 @@ void Finish() {
     game::RequestQuit();
 }
 
-// The new object and upgrade tests. The save pass runs them in one frame
-// before the new vehicle test, which keeps the save at the moment of the
-// intro mission it always had (a save made later in the mission crashes
-// the mission script when it is loaded). The load pass runs them first, on
-// the start spot the new vehicle test expects the player back on.
+// The save pass checks collision and stores upgrades before creating the
+// generators. The load pass also checks landing and restores garage upgrades.
 bool RunModTests() {
     const bool save = g_mode == Mode::kSave;
     return (!g_newObjectTest || RunNewObjectTest(save)) &&
@@ -195,15 +194,17 @@ void Step() {
 
 void RequestLoad() {
     g_loadRequested = true;
-    if (!reinterpret_cast<SlotFunction>(game::kCheckSlotDataValid.address)(kSaveSlot)) {
-        core::Log("content test: slot %d holds no valid save; starting a new game", kSaveSlot + 1);
+    const int32_t slot = g_mode == Mode::kLoad ? kSaveSlot : g_seedSlot;
+    if (!reinterpret_cast<SlotFunction>(game::kCheckSlotDataValid.address)(slot)) {
+        core::Log("content test: required slot %d holds no valid save; test aborted", slot + 1);
+        game::RequestQuit();
         return;
     }
     reinterpret_cast<MenuFunction>(game::kDoSettingsBeforeStartingAGame.address)(
         reinterpret_cast<void*>(game::kFrontEndMenuManager));
     At<bool>(game::kMenuDontDrawFrontEnd) = true;
     At<bool>(game::kMenuLoadingData) = true;
-    core::Log("content test: loading slot %d", kSaveSlot + 1);
+    core::Log("content test: loading slot %d", slot + 1);
 }
 
 // Logs the address of an access violation and the code addresses on the
@@ -240,8 +241,15 @@ LONG CALLBACK LogAccessViolation(EXCEPTION_POINTERS* exception) {
 }
 
 void __cdecl UpdatePadsHook() {
-    if (g_mode == Mode::kLoad && !g_loadRequested && game::GameState() == kGameStateFrontendIdle) {
-        RequestLoad();
+    if ((g_mode == Mode::kLoad || g_seedSlot >= 0) && !g_loadRequested &&
+        game::GameState() == kGameStateFrontendIdle) {
+        // Let the frontend process at least once and initialise its state.
+        // Loading before the menu opens bypasses that initialisation.
+        g_updatePads();
+        if (At<bool>(game::kMenuActive)) {
+            RequestLoad();
+        }
+        return;
     }
     game::SkipToNewGame();
     g_updatePads();
@@ -251,7 +259,7 @@ void __cdecl UpdatePadsHook() {
 }
 
 void __cdecl GameProcessHook() {
-    if (game::GameState() == kGameStatePlaying) {
+    if (game::GameState() == kGameStatePlaying && ContentSceneReady()) {
         Step();
     }
     g_gameProcess();
@@ -266,6 +274,15 @@ bool CreateContentTestHooks() {
         return false;
     }
     g_mode = std::wstring(value) == L"load" ? Mode::kLoad : Mode::kSave;
+    wchar_t seed[4] = {};
+    const DWORD seedLength = GetEnvironmentVariableW(L"RESOURCESYSTEM_CONTENT_SEED_SLOT", seed, 4);
+    if (seedLength) {
+        if (seedLength != 1 || seed[0] < L'1' || seed[0] > L'7') {
+            core::Log("content test: seed slot must be 1-7; slot 8 is the test destination");
+            return false;
+        }
+        g_seedSlot = seed[0] - L'1';
+    }
     for (const core::PatternSite* site :
          {&game::kVehicleCheat, &game::kCreateCarGenerator, &game::kFindPlayerCoors,
           &game::kCheckSlotDataValid, &game::kSaveSlot, &game::kDoSettingsBeforeStartingAGame}) {
@@ -274,7 +291,7 @@ bool CreateContentTestHooks() {
             return false;
         }
     }
-    if (!game::VerifyAutotestSites() ||
+    if (!PrepareContentScene() || !game::VerifyAutotestSites() ||
         !core::CreateHook(game::kUpdatePads, reinterpret_cast<void*>(&UpdatePadsHook),
                           reinterpret_cast<void**>(&g_updatePads))) {
         return false;

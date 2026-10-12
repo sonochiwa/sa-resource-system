@@ -63,7 +63,7 @@ using PedInCarFunction = void(__cdecl*)(void*, void*, int32_t, bool);
 using WaterLevelFunction = bool(__cdecl*)(Vector, float*, float*, float*);
 using LoadSceneFunction = void(__cdecl*)(const Vector*);
 
-enum class Phase { kPolice, kBoat, kPlane, kDone };
+enum class Phase { kPolice, kBoat, kBoatDrive, kPlane, kDone };
 
 Phase g_phase = Phase::kPolice;
 uint8_t* g_police[2] = {};
@@ -79,6 +79,8 @@ float g_lowest = 0.0f;
 float g_throttle = 0.0f;
 int g_rewarps = 0;
 float g_startHeight = 0.0f;
+Vector g_boatStart = {};
+float g_boatThrottle = 1.0f;
 
 template <typename T>
 T& At(uintptr_t address) {
@@ -106,7 +108,7 @@ uint8_t* Spawn(const char* path) {
         id >= 0 ? reinterpret_cast<VehicleCheatFunction>(game::kVehicleCheat.address)(id)
                 : nullptr;
     if (vehicle) {
-        Field<uint32_t>(vehicle, game::kVehicleCreatedBy) = game::kMissionVehicle;
+        Field<uint8_t>(vehicle, game::kVehicleCreatedBy) = game::kMissionVehicle;
     }
     core::Log("new vehicle test: spawn %s (model %d): %s", path, id,
               vehicle ? "created" : "FAILED");
@@ -133,7 +135,7 @@ bool Flag(const core::PatternSite& site, void* vehicle) {
 }
 
 void LogHandling(const char* path, uint8_t* vehicle) {
-    const int16_t model = Field<int16_t>(vehicle, 0x22);
+    const int16_t model = Field<int16_t>(vehicle, game::kEntityModelIndex);
     const int32_t handlingId = limits::ModelHandlingId(model);
     const auto* record = Field<const game::HandlingRecord*>(vehicle, game::kVehicleHandlingData);
     core::Log("new vehicle test: %s: handling ID %d, record %p (%s), record ID %d, mass %.1f "
@@ -216,13 +218,13 @@ void StartBoat() {
 // Puts the player at the controls again when something took him out of the
 // plane (he comes from the water of the boat part, and his swim task can end
 // the first warp); returns true when it had to.
-bool KeepPlayerAtControls() {
-    const bool driving = Field<void*>(g_plane, game::kVehicleDriver) == Player();
+bool KeepPlayerAtControls(uint8_t* vehicle) {
+    const bool driving = Field<void*>(vehicle, game::kVehicleDriver) == Player();
     if (!driving) {
-        reinterpret_cast<PedInCarFunction>(game::kSetPedInCarDirect.address)(Player(), g_plane,
+        reinterpret_cast<PedInCarFunction>(game::kSetPedInCarDirect.address)(Player(), vehicle,
                                                                               0, true);
     }
-    Field<uint8_t>(g_plane, game::kEntityStatusByte) &= game::kEntityStatusKeep;
+    Field<uint8_t>(vehicle, game::kEntityStatusByte) &= game::kEntityStatusKeep;
     return !driving;
 }
 
@@ -233,7 +235,7 @@ void StartPlane() {
         return;
     }
     Teleport(g_plane, {g_water.x, g_water.y, g_water.z + kPlaneHeight});
-    KeepPlayerAtControls();
+    KeepPlayerAtControls(g_plane);
     const Vector forward = *reinterpret_cast<Vector*>(
         Field<uint8_t*>(g_plane, game::kPlaceableMatrix) + game::kMatrixForward);
     Field<Vector>(g_plane, game::kPhysicalMoveSpeed) = {forward.x * kPlaneSpeed,
@@ -282,8 +284,30 @@ void RunBoat() {
         core::Log("new vehicle test: %s %s (%.2f against water level %.2f)", kBoatClone,
                   std::fabs(z - g_water.z) < kFloatTolerance ? "floats" : "DOES NOT FLOAT", z,
                   g_water.z);
-        g_phase = Phase::kPlane;
+        KeepPlayerAtControls(g_boat);
+        Field<uint8_t>(g_boat, game::kVehicleEngineByte) |= game::kVehicleEngineBit;
+        g_boatStart = Position(g_boat);
+        g_start = g_lastLog = Now();
+        g_phase = Phase::kBoatDrive;
     }
+}
+
+void RunBoatDrive() {
+    KeepPlayerAtControls(g_boat);
+    if (Now() - g_start >= kLogMilliseconds) {
+        g_boatThrottle = std::min(g_boatThrottle, Field<float>(g_boat, game::kVehicleGasPedal));
+    }
+    if (!Measure(kBoatClone, g_boat)) {
+        return;
+    }
+    const Vector& position = Position(g_boat);
+    const float dx = position.x - g_boatStart.x;
+    const float dy = position.y - g_boatStart.y;
+    const float distance = std::sqrt(dx * dx + dy * dy);
+    core::Log("new vehicle test: %s driven %.1f m, throttle at least %.2f: %s", kBoatClone,
+              distance, g_boatThrottle,
+              distance > 5.0f && g_boatThrottle >= kFullThrottle ? "drives" : "DOES NOT DRIVE");
+    g_phase = Phase::kPlane;
 }
 
 void RunPlane() {
@@ -291,7 +315,7 @@ void RunPlane() {
         StartPlane();
         return;
     }
-    g_rewarps += KeepPlayerAtControls() ? 1 : 0;
+    g_rewarps += KeepPlayerAtControls(g_plane) ? 1 : 0;
     // The pad reaches the plane once the player sits in it; the first second
     // is left out.
     if (Now() - g_start >= kLogMilliseconds) {
@@ -334,6 +358,9 @@ bool RunNewVehicleTest(int32_t frame) {
     case Phase::kPlane:
         RunPlane();
         return g_phase == Phase::kDone;
+    case Phase::kBoatDrive:
+        RunBoatDrive();
+        return false;
     case Phase::kDone:
         return true;
     }
@@ -344,6 +371,11 @@ bool RunNewVehicleTest(int32_t frame) {
 // sinks below its start height or loses height, as a pilot holding level
 // flight would.
 void DriveNewVehiclePad() {
+    if (g_phase == Phase::kBoatDrive) {
+        At<int16_t>(game::kPlayerPad + game::kPadButtonCross) = kButtonDown;
+        At<int16_t>(game::kPlayerPad + game::kPadLeftStickY) = 0;
+        return;
+    }
     if (g_phase != Phase::kPlane || !g_plane) {
         return;
     }

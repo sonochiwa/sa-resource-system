@@ -88,6 +88,14 @@ constexpr size_t kPadLeftStickX = 0x00;
 constexpr size_t kPadLeftStickY = 0x02;
 constexpr size_t kPadButtonSquare = 0x1C;
 constexpr size_t kPadButtonCross = 0x20;
+// CPad::DisablePlayerControls: uint16 after Phase, Mode and ShakeDur.
+constexpr size_t kPadDisablePlayerControls = 0x10E;
+// CTimer pauses: gameplay helpers must not advance while the game is paused.
+constexpr uintptr_t kCodePause = 0xB7CB48;
+constexpr uintptr_t kUserPause = 0xB7CB49;
+// CTheScripts::IsPlayerOnAMission(): reads the mission flag in ScriptSpace.
+inline constexpr core::PatternSite kPlayerOnMission = {
+    "CTheScripts::IsPlayerOnAMission", 0x464D50, "A1 AC 76 A4 00|E9 ?? ?? ?? ??"};
 
 // Performance autotest (perf_test.h). CTheScripts::Process(): mov al,[...];
 // hooked to keep the mission scripts from moving the player or the camera.
