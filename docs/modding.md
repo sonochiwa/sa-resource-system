@@ -334,6 +334,32 @@ ped in that scene.
 The converter still checks the exported skins and vertex count, including
 vertices added at UV and normal seams.
 
+To build a ped with clothing and a rigid head accessory:
+
+1. Import a converted `peds/<name>.glb` into a scene containing only that
+   ped. Keep the imported armature and its bone IDs.
+2. In Edit Mode, select the clothing or shoe faces and use **Separate →
+   Selection**. This preserves their vertex groups and weights. Give the
+   resulting objects useful names such as `body`, `jacket` and `shoes`.
+3. Model the accessory against the imported head in its rest pose. Check
+   the mesh's local axes when positioning a visor or other small part.
+4. Parent the accessory to the shared armature and add an **Armature**
+   modifier targeting it. For a rigid head accessory, assign every vertex
+   with weight `1.0` to the head bone's vertex group; the stock head has
+   `boneId` `5`. Match the other parts' `normals` and `lit` settings.
+5. Enable **Use Nodes** on new materials and set the Principled BSDF
+   **Base Color**. Check texture assignments and the accessory's position
+   with the rig posed.
+6. Run **Check Ped Parts**, resolve errors and apply mesh transforms when
+   warned. Export through **Export Ped GLB** to
+   `mods/my-ped/peds/<name>.glb`.
+7. Run `ResourceConverter validate mods/my-ped --game .` from the game
+   directory. A folder mod may contain just this GLB. A ZIP mod may contain
+   `peds/<name>.glb` directly, with no wrapper directory.
+8. Check the exported ped in walking, crouching, jumping, weapon use and
+   car entry animations. Inspect the accessory from several camera angles
+   and make sure nearby world objects are not mistaken for detached parts.
+
 ## CJ clothing
 
 Set the Asset folder to `clothes/models`. In the **CJ Clothing** panel,
