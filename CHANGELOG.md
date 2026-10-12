@@ -2,6 +2,8 @@
 
 ## 0.4.1
 
+- Fixed render meshes accepting non-finite positions or coordinate overflow
+  after applying node transforms; validate reports the affected vertex.
 - Fixed skinned models accepting vertices with zero, negative or non-finite
   bone weights; validate reports the affected mesh and vertex.
 - Fixed Blender checks accepting negative and non-finite bone weights in

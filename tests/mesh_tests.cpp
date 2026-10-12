@@ -8,6 +8,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -35,9 +36,9 @@ const char kPartsGlb[] =
     R"({"attributes":{"POSITION":0},"indices":1,"mode":5,"material":0},)"
     R"({"attributes":{"POSITION":0},"indices":2,"material":1}]}]})";
 
-bool Load(model::GltfDocument& document) {
+bool Load(model::GltfDocument& document, const std::string& binary = Binary()) {
     const std::wstring path = TemporaryDirectory(L"mesh_parts") + L"\\parts.glb";
-    WriteFile(path, MakeGlb(kPartsGlb, Binary()));
+    WriteFile(path, MakeGlb(kPartsGlb, binary));
     std::string error;
     const bool loaded = document.Load(path, error);
     Check(loaded, "the parts glb loads: " + error);
@@ -98,6 +99,41 @@ void TestAxisChange() {
           "the axis change copies every element and keeps the bottom row");
 }
 
+void TestNonFinitePositions() {
+    for (const float invalid : {std::numeric_limits<float>::quiet_NaN(),
+                                std::numeric_limits<float>::infinity(),
+                                -std::numeric_limits<float>::infinity()}) {
+        for (size_t component = 0; component < 3; ++component) {
+            std::string binary = Binary();
+            std::memcpy(binary.data() + component * sizeof(float), &invalid, sizeof(float));
+            model::GltfDocument document;
+            if (!Load(document, binary)) {
+                continue;
+            }
+            model::MeshData mesh;
+            std::string error;
+            Check(!model::AppendMesh(document, &document.data().meshes[0], model::Identity(),
+                                     mesh, error) &&
+                      error.find("mesh parts: primitive 0: POSITION vertex 0") != std::string::npos &&
+                      error.find("not finite") != std::string::npos,
+                  "each non-finite coordinate is rejected with its mesh and vertex: " + error);
+        }
+    }
+    std::string binary = Binary();
+    const float large = std::numeric_limits<float>::max() / 2.0f;
+    std::memcpy(binary.data(), &large, sizeof(float));
+    model::GltfDocument document;
+    if (Load(document, binary)) {
+        model::Mat4 bake = model::Identity();
+        bake.m[0] = 4.0f;
+        model::MeshData mesh;
+        std::string error;
+        Check(!model::AppendMesh(document, &document.data().meshes[0], bake, mesh, error) &&
+                  error.find("not finite") != std::string::npos,
+              "a finite coordinate whose node transform overflows is rejected");
+    }
+}
+
 }  // namespace
 
 void RunMeshTests() {
@@ -105,6 +141,7 @@ void RunMeshTests() {
     TestPrimitives();
     TestStripHeader();
     TestAxisChange();
+    TestNonFinitePositions();
 }
 
 }  // namespace tests

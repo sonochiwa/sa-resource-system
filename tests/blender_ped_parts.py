@@ -188,6 +188,11 @@ class PedPartsTests(unittest.TestCase):
         self.parts[1].vertex_groups[0].remove([0])
         self.reject("positive weight")
 
+    def test_nonfinite_coordinates_cancel_export(self):
+        # Blender clamps infinities assigned through RNA, but retains NaN.
+        self.parts[1].data.vertices[0].co.x = float("nan")
+        self.reject("vertex 0 has non-finite coordinates")
+
     def test_invalid_bone_weights(self):
         # Blender clamps some values assigned through its API. Exercise the
         # shared check with raw values as stored in a damaged mesh instead.

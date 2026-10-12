@@ -149,14 +149,24 @@ bool IsIdentity(const Mat4& a) {
 // normals included; arithmetic with an identity matrix would still turn
 // -0 into +0. A bake moves positions, and normals by its inverse transpose,
 // made unit length again.
-void AppendVertices(const PrimitiveInputs& inputs, const Mat4& bake, size_t base, MeshData& out) {
+bool AppendVertices(const PrimitiveInputs& inputs, const Mat4& bake, size_t base, MeshData& out,
+                    std::string& error) {
     const bool moved = !IsIdentity(bake);
     const Mat4 normalMatrix = NormalMatrix(bake);
     for (cgltf_size i = 0; i < inputs.position->count; ++i) {
         Vec3 position = {};
-        cgltf_accessor_read_float(inputs.position, i, &position.x, 3);
+        if (!cgltf_accessor_read_float(inputs.position, i, &position.x, 3)) {
+            error = "POSITION vertex " + std::to_string(i) + " cannot be read";
+            return false;
+        }
         const Vec3 gta = GltfToGta(position);
-        out.positions.push_back(moved ? TransformPoint(bake, gta) : gta);
+        const Vec3 stored = moved ? TransformPoint(bake, gta) : gta;
+        if (!std::isfinite(stored.x) || !std::isfinite(stored.y) || !std::isfinite(stored.z)) {
+            error = "POSITION vertex " + std::to_string(i) +
+                    " is not finite after applying its node transform";
+            return false;
+        }
+        out.positions.push_back(stored);
     }
     if (inputs.normal) {
         PadTo(out.normals, base, Vec3{0.0f, 0.0f, 1.0f});
@@ -191,6 +201,7 @@ void AppendVertices(const PrimitiveInputs& inputs, const Mat4& bake, size_t base
     if (inputs.joints && inputs.weights) {
         AppendSkin(inputs, base, out);
     }
+    return true;
 }
 
 // Every primitive is a material slot of its own, as every RW material of a
@@ -356,7 +367,11 @@ bool AppendMesh(const GltfDocument& document, const cgltf_mesh* mesh, const Mat4
         const size_t base = found != shared.end() ? found->second : out.positions.size();
         if (found == shared.end()) {
             shared.emplace(key, base);
-            AppendVertices(inputs, bake, base, out);
+            if (!AppendVertices(inputs, bake, base, out, error)) {
+                error = "mesh " + std::string(mesh->name ? mesh->name : "") +
+                        ": primitive " + std::to_string(p) + ": " + error;
+                return false;
+            }
         }
         if (!AppendPart(primitive, base, inputs.position->count, mirrored,
                         MaterialSlot(primitive.material, out), out, error)) {

@@ -136,6 +136,10 @@ class ClothingTests(unittest.TestCase):
         self.parts[1].vertex_groups[0].remove([1])
         self.reject("no positive weight")
 
+    def test_nonfinite_coordinates_preserve_existing_export(self):
+        self.parts[1].data.vertices[0].co.x = float("nan")
+        self.reject("vertex 0 has non-finite coordinates")
+
     def test_nan_weight_preserves_existing_export(self):
         self.parts[1].vertex_groups.new(name="bone_5").add([0], float("nan"), "REPLACE")
         self.reject("negative or non-finite bone weights")

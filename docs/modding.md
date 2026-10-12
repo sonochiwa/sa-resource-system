@@ -326,6 +326,11 @@ Apply mesh transforms when warned.
 Every vertex needs at least one positive bone weight. The loader and
 validate reject all-zero, negative or non-finite weights; check vertex
 groups on newly created accessories as well as on separated clothing.
+Render-mesh coordinates must also be finite after node transforms. Validate
+reports NaN, infinity or transform overflow with the mesh, primitive and
+vertex; repair those coordinates or transforms before exporting again.
+Blender's scene check reports non-finite vertex coordinates before a ped
+or clothing export writes the file. Validate also checks the baked result.
 The skeleton must belong to the scene being exported, for both ped parts
 and CJ clothing shapes; an armature kept only in another scene is not exported.
 Material checks for these exports include the scene's mesh slots and

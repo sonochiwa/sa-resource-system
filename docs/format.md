@@ -407,6 +407,9 @@ keeps its vanilla name (`door_lf_ok` is node `door_lf` with `state: ok`,
 - One mesh is one engine geometry, at most 65535 vertices: one vertex per
   glTF vertex, as stored, equal ones included; primitives that read the same
   accessors share their vertices. Triangles, strips or fans only.
+- Render-mesh positions must be readable and finite after their node
+  transforms are baked. NaN, infinity and transform overflow reject the
+  mesh; validate names the mesh, primitive and vertex.
 - Each primitive is one engine mesh (RpMesh) with its material, in primitive
   order, which is the order the engine draws them in; its indices are kept
   as stored. When every primitive of the mesh is a `TRIANGLE_STRIP`, the

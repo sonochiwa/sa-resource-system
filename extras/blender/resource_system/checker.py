@@ -2,6 +2,8 @@
 # before a glb is written. Each finding is (level, subject, message), level
 # "ERROR" or "WARNING".
 
+import math
+
 import bpy
 
 from . import gtasa_data
@@ -50,6 +52,10 @@ def _check_colours(obj, mesh, findings):
 
 def _check_mesh(obj, findings):
     mesh = obj.data
+    invalid = next((vertex.index for vertex in mesh.vertices
+                    if any(not math.isfinite(value) for value in vertex.co)), None)
+    if invalid is not None:
+        findings.append(("ERROR", obj.name, "vertex %d has non-finite coordinates" % invalid))
     duplicates, repeated = _shared_vertex_sets(mesh)
     if duplicates or repeated:
         findings.append(("WARNING", obj.name,
