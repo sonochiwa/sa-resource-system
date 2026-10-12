@@ -317,6 +317,10 @@ before **Export Ped GLB**. The check reports different armatures, missing
 stock bone IDs, a skeleton without one root bone, parts on different bone
 parents, incompatible mesh settings and vertices without bone weights.
 Apply mesh transforms when warned.
+For a new coloured material, enable **Use Nodes** and set the **Base Color**
+on its Principled BSDF node. Blender's glTF export does not use the viewport
+diffuse colour as that node's colour; changing only the viewport colour can
+leave the exported part grey.
 With **Check the scene first** enabled, scene errors cancel a ped export
 before writing the file. Warnings do not cancel it. Export includes every
 part in the active scene, even hidden or unselected ones; keep only this
