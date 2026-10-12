@@ -8,6 +8,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 
 import bpy
 from mathutils import Vector
@@ -143,6 +144,30 @@ class PedPartsTests(unittest.TestCase):
     def test_unweighted_vertex(self):
         self.parts[1].vertex_groups[0].remove([0])
         self.reject("positive weight")
+
+    def test_invalid_bone_weights(self):
+        # Blender clamps some values assigned through its API. Exercise the
+        # shared check with raw values as stored in a damaged mesh instead.
+        for weight in (-1.0, float("nan"), float("inf"), -float("inf")):
+            with self.subTest(weight=weight):
+                vertex = SimpleNamespace(groups=[SimpleNamespace(group=0, weight=1.0),
+                                                  SimpleNamespace(group=0, weight=weight)])
+                obj = SimpleNamespace(name="cap", data=SimpleNamespace(vertices=[vertex]),
+                                      vertex_groups=[SimpleNamespace(index=0, name="bone_0")])
+                findings = []
+                ped_parts.check_weights(obj, self.rig, findings)
+                self.assertIn(("ERROR", "cap", "1 vertices have negative or non-finite bone weights"),
+                              findings)
+
+    def test_non_bone_group_does_not_supply_weights(self):
+        self.parts[1].vertex_groups[0].remove([0])
+        self.parts[1].vertex_groups.new(name="selection only").add([0], 1, "REPLACE")
+        self.reject("positive weight")
+
+    def test_nan_weight_cancels_export(self):
+        # A valid weight must not hide a corrupt influence on another bone.
+        self.parts[1].vertex_groups.new(name="bone_5").add([0], float("nan"), "REPLACE")
+        self.reject("negative or non-finite bone weights")
 
     def test_vertex_limit(self):
         mesh = bpy.data.meshes.new("too many vertices")

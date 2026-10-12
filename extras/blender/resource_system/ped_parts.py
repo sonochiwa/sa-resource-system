@@ -1,5 +1,7 @@
 # Checks Blender ped parts before the glTF exporter builds their skins.
 
+import math
+
 import bpy
 from mathutils import Matrix
 
@@ -60,6 +62,11 @@ def _ancestor(obj, rig):
 def check_weights(obj, rig, findings):
     bone_names = {bone.name for bone in rig.data.bones}
     groups = {group.index for group in obj.vertex_groups if group.name in bone_names}
+    invalid = sum(any(g.group in groups and (not math.isfinite(g.weight) or g.weight < 0)
+                      for g in vertex.groups) for vertex in obj.data.vertices)
+    if invalid:
+        findings.append(("ERROR", obj.name,
+                         "%d vertices have negative or non-finite bone weights" % invalid))
     missing = sum(not any(g.group in groups and g.weight > 0 for g in vertex.groups)
                   for vertex in obj.data.vertices)
     if missing:

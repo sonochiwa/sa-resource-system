@@ -114,6 +114,10 @@ class ClothingTests(unittest.TestCase):
         self.parts[1].vertex_groups[0].remove([1])
         self.reject("no positive weight")
 
+    def test_nan_weight_preserves_existing_export(self):
+        self.parts[1].vertex_groups.new(name="bone_5").add([0], float("nan"), "REPLACE")
+        self.reject("negative or non-finite bone weights")
+
     def test_duplicate_bone_id(self):
         gtasa_data.write(self.rig.data.bones["bone_1"], {"boneId": 0})
         self.reject("unique non-negative")
