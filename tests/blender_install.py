@@ -13,6 +13,17 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def checked_test_count(log, suite):
+    if "INSTALLED ADDON CHECKED:" not in log:
+        raise RuntimeError("Installed module path was not verified: " + suite)
+    summaries = re.findall(r"^Ran (\d+) tests? in .+$", log, re.M)
+    if len(summaries) != 1 or int(summaries[0]) == 0:
+        raise RuntimeError("No unique nonempty test result: " + suite)
+    if not re.search(r"^Ran \d+ tests? in [^\n]+\n\nOK(?:\n|$)", log, re.M):
+        raise RuntimeError("Test suite did not report success: " + suite)
+    return int(summaries[0])
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--blender", required=True, help="Blender executable")
@@ -76,14 +87,15 @@ def main():
     env["RS_TEST_ADDON_MODULE"] = "bl_ext.rs_test.resource_system"
     env["RS_TEST_ADDON_DIRECTORY"] = str(installed)
     suites = ("blender_ped_parts.py", "blender_clothing.py", "blender_export.py")
+    counts = {}
     for name in suites:
         run(name, ["--python-exit-code", "1", "--python", str(ROOT / "tests" / name)])
-        if "INSTALLED ADDON CHECKED:" not in (out / (name + ".log")).read_text(encoding="utf-8"):
-            raise RuntimeError("Installed module path was not verified: " + name)
+        counts[name] = checked_test_count((out / (name + ".log")).read_text(encoding="utf-8"), name)
     proof = {"archive": str(archive), "version": version,
              "sha256": hashlib.sha256(archive.read_bytes()).hexdigest(),
              "entries": entries, "installed_module": env["RS_TEST_ADDON_MODULE"],
-             "installed_directory": str(installed), "suites": list(suites), "all_passed": True}
+             "installed_directory": str(installed), "suites": list(suites),
+             "test_counts": counts, "tests_run": sum(counts.values()), "all_passed": True}
     (out / "proof.json").write_text(json.dumps(proof, indent=2), encoding="utf-8")
 
 

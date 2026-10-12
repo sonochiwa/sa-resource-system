@@ -41,6 +41,10 @@ jobs:
           Expand-Archive -LiteralPath $archive -DestinationPath $env:RUNNER_TEMP
           "BLENDER_EXE=$env:RUNNER_TEMP\blender-5.2.2-windows-x64\blender.exe" >> $env:GITHUB_ENV
 
+      - name: Test installed-extension result checks
+        if: matrix.configuration == 'Release'
+        run: python tests/blender_install_tests.py
+
       - name: Test Blender workflows
         if: matrix.configuration == 'Release'
         shell: pwsh
