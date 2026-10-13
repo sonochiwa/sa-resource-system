@@ -1152,6 +1152,11 @@ vertex IDs, topology and shared armature before export. These checks do
 not replace `validate` on the GLB: exported vertex and primitive order
 must still agree across shapes. See the modding guide's CJ clothing section.
 
+The add-on can prepare a clothing scene from one weighted mesh: a copied
+skeleton, three independent meshes with matching IDs and triangles, and
+no change to the source geometry. Shape positions initially match; artists
+edit them for each body. This does not register new item names in game data.
+
 ## 9. Weapons, world objects, named models
 
 ### 9.1 Weapons

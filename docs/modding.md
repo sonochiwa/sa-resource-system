@@ -387,6 +387,27 @@ To build a ped with clothing and a rigid head accessory:
 
 ## CJ clothing
 
+To start with your own garment, select one mesh with an Armature modifier
+and valid weights on a skeleton with GTA bone IDs, then use **Prepare CJ
+Clothing Shapes** in the Asset panel. It copies the skeleton and geometry
+into a separate scene in the skeleton's bind space, creates `normal`,
+`fat` and `ripped` meshes, and generates vertex IDs when none exist.
+The three shapes start identical. Sculpt their positions to fit each body;
+the tool does not invent fat or muscle geometry or register a shop item.
+Export under an existing item's name to replace it; a new item also needs
+the game's clothing and shopping data to reference that name.
+
+Quads and polygons are triangulated before duplication so later shape
+edits cannot pick different diagonals. UVs, weights and custom normals
+are kept through triangulation. Apply geometry modifiers first; source
+shape keys, constraints, animation, bone parenting and envelope-based
+skinning are rejected. Source meshes and skeletons remain in their scene.
+
+**Edit Normal**, **Edit Fat** and **Edit Muscle** end the clothing preview,
+show the chosen original mesh and select it for editing. The other shapes
+are hidden but are still checked and exported. Keep their vertex IDs,
+triangles and material assignments in agreement.
+
 Set the Asset folder to `clothes/models`. In the **CJ Clothing** panel,
 check that the item has one mesh for each `bodyShape`: `normal`, `fat` and
 `ripped`. Set `bodyShape` in each mesh object's Node panel. These are three

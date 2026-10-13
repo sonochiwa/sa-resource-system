@@ -10,6 +10,7 @@ from pathlib import Path
 from unittest import mock
 
 import bpy
+from mathutils import Matrix, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from blender_ped_parts import ADDON_MODULE, ROOT, make_rig, make_part
@@ -17,6 +18,8 @@ from blender_ped_parts import ADDON_MODULE, ROOT, make_rig, make_part
 templates, gtasa_data, glb_file, checker = (
     importlib.import_module(ADDON_MODULE + "." + name)
     for name in ("templates", "gtasa_data", "glb_file", "checker"))
+clothing_create = importlib.import_module(ADDON_MODULE + ".clothing_create")
+clothing = importlib.import_module(ADDON_MODULE + ".clothing")
 
 
 class TemplateTests(unittest.TestCase):
@@ -183,6 +186,137 @@ class TemplateTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "keep the existing"):
             templates.create(bpy.context, "own_clothes", str(path))
         self.assertEqual(templates.snapshot(), self.before)
+
+    def clothing_source(self):
+        rig = make_rig(self.scene)
+        source = make_part(self.scene, rig, "own garment")
+        return source, rig
+
+    def test_prepare_own_clothing_exports_three_shapes_and_validates(self):
+        source, source_rig = self.clothing_source()
+        source_data = source.data
+        original = [tuple(vertex.co) for vertex in source.data.vertices]
+        scene = clothing_create.prepare(bpy.context, source, "own_clothing")
+        self.assertEqual(set(clothing.shapes(scene)), {"normal", "fat", "ripped"})
+        shapes = [objects[0] for objects in clothing.shapes(scene).values()]
+        self.assertEqual(len({obj.data.as_pointer() for obj in shapes}), 3)
+        self.assertTrue(all(obj.data != source_data for obj in shapes))
+        rigs = {obj.modifiers[0].object for obj in shapes}
+        self.assertEqual(len(rigs), 1)
+        self.assertNotIn(source_rig, rigs)
+        self.assertNotEqual(next(iter(rigs)).data, source_rig.data)
+        self.assertEqual(source.data, source_data)
+        self.assertEqual([tuple(vertex.co) for vertex in source.data.vertices], original)
+        self.assertNotIn("_VERTEX_ID", source.data.attributes)
+        for obj in shapes:
+            self.assertEqual([item.value for item in obj.data.attributes["_VERTEX_ID"].data], [0., 1., 2.])
+        path = self.path("clothes/models", "own_clothing")
+        doc = self.export(path)
+        self.assertEqual(len(doc["meshes"]), 3)
+        result = subprocess.run([str(ROOT / "build/ResourceConverter.exe"), "validate", str(path)],
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        shapes[1].data.vertices[0].co.x += .1
+        self.assertEqual(tuple(shapes[0].data.vertices[0].co), original[0])
+        self.assertEqual(tuple(source.data.vertices[0].co), original[0])
+
+    def test_clothing_geometry_is_baked_into_common_bind_space(self):
+        source, rig = self.clothing_source()
+        rig.matrix_world = Matrix.Translation((10, 20, 0))
+        source.matrix_world = rig.matrix_world @ Matrix.Diagonal((-2., 3., 1., 1.))
+        bpy.context.view_layer.update()
+        expected = [rig.matrix_world.inverted() @ source.matrix_world @ vertex.co
+                    for vertex in source.data.vertices]
+        scene = clothing_create.prepare(bpy.context, source, "own_clothing")
+        for objects in clothing.shapes(scene).values():
+            obj = objects[0]
+            self.assertEqual(obj.matrix_local, Matrix.Identity(4))
+            for vertex, value in zip(obj.data.vertices, expected):
+                self.assertLess((vertex.co - value).length, 1e-6)
+        self.assertEqual(gtasa_data.root_object().matrix_world, Matrix.Identity(4))
+
+    def test_clothing_bad_weights_rejected_without_scene_creation(self):
+        source, _ = self.clothing_source()
+        source.vertex_groups.clear()
+        before = templates.snapshot()
+        with self.assertRaisesRegex(ValueError, "positive weight"):
+            clothing_create.prepare(bpy.context, source, "own_clothing")
+        self.assertEqual(templates.snapshot(), before)
+        self.assertEqual(bpy.context.scene, self.scene)
+
+    def test_clothing_bad_ids_and_extra_influences_rejected(self):
+        source, rig = self.clothing_source()
+        attr = source.data.attributes.new("_VERTEX_ID", "FLOAT", "POINT")
+        attr.data[1].value = .5
+        with self.assertRaisesRegex(ValueError, "whole numbers"):
+            clothing_create.prepare(bpy.context, source, "own_clothing")
+        source.data.attributes.remove(attr)
+        for bone in list(rig.data.bones)[1:5]:
+            source.vertex_groups.new(name=bone.name).add([0, 1, 2], .1, "REPLACE")
+        with self.assertRaisesRegex(ValueError, "four bone"):
+            clothing_create.prepare(bpy.context, source, "own_clothing")
+
+    def test_clothing_failed_second_copy_rolls_back_everything(self):
+        source, _ = self.clothing_source()
+        before = templates.snapshot()
+        original = clothing_create.make_shape
+        calls = []
+        def fail(*args):
+            calls.append(args[-1])
+            obj = original(*args)
+            if len(calls) == 2:
+                raise RuntimeError("shape copy failed")
+            return obj
+        with mock.patch.object(clothing_create, "make_shape", side_effect=fail):
+            with self.assertRaisesRegex(RuntimeError, "shape copy failed"):
+                clothing_create.prepare(bpy.context, source, "own_clothing")
+        self.assertEqual(templates.snapshot(), before)
+        self.assertEqual(bpy.context.scene, self.scene)
+        self.assertEqual(bpy.context.window_manager.gtasa_category, "NONE")
+
+    def test_clothing_quads_are_frozen_before_shape_edits(self):
+        source, _ = self.clothing_source()
+        source.data.clear_geometry()
+        source.data.from_pydata([(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0)], [], [(0, 1, 2, 3)])
+        source.vertex_groups.new(name="bone_0").add([0, 1, 2, 3], 1, "REPLACE")
+        uv = source.data.uv_layers.new(name="UVMap")
+        for item, coordinate in zip(uv.data, ((0, 0), (1, 0), (1, 1), (0, 1))):
+            item.uv = coordinate
+        source.data.normals_split_custom_set([Vector((i * .1, 0, 1)).normalized() for i in range(4)])
+        original_normals = [item.vector.copy() for item in source.data.corner_normals]
+        scene = clothing_create.prepare(bpy.context, source, "own_clothing")
+        shapes = [objects[0] for objects in clothing.shapes(scene).values()]
+        for obj in shapes:
+            self.assertEqual(len(obj.data.polygons), 2)
+            self.assertTrue(all(len(face.vertices) == 3 for face in obj.data.polygons))
+            self.assertNotIn("_rs_clothing_corner", obj.data.attributes)
+            for loop, item in zip(obj.data.loops, obj.data.corner_normals):
+                self.assertLess((item.vector - original_normals[loop.vertex_index]).length, 1e-4)
+            for loop, item in zip(obj.data.loops, obj.data.uv_layers[0].data):
+                self.assertEqual(tuple(item.uv), tuple(obj.data.vertices[loop.vertex_index].co[:2]))
+        shapes[1].data.vertices[1].co.z = 2
+        shapes[2].data.vertices[2].co.z = -1
+        self.assertFalse(any(level == "ERROR" for level, _, _ in clothing.check(scene)))
+        self.assertEqual(len(source.data.polygons), 1)
+        path = self.path("clothes/models", "own_clothing")
+        self.export(path)
+        result = subprocess.run([str(ROOT / "build/ResourceConverter.exe"), "validate", str(path)],
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_edit_clothing_selects_original_and_ends_preview(self):
+        source, _ = self.clothing_source()
+        scene = clothing_create.prepare(bpy.context, source, "own_clothing")
+        clothing_view = importlib.import_module(ADDON_MODULE + ".clothing_view")
+        clothing_view.apply(bpy.context, "BLEND")
+        self.assertTrue(clothing_view.copies())
+        self.assertEqual(bpy.ops.gtasa.edit_clothing_shape(shape="fat"), {"FINISHED"})
+        target = clothing.shapes(scene)["fat"][0]
+        self.assertEqual(bpy.context.object, target)
+        self.assertEqual(bpy.context.selected_objects, [target])
+        self.assertFalse(clothing_view.copies())
+        self.assertFalse(target.hide_get())
+        self.assertTrue(clothing.shapes(scene)["normal"][0].hide_get())
 
 
 if __name__ == "__main__":

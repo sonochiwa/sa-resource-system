@@ -8,6 +8,7 @@ import bpy
 
 from . import checker
 from . import clothing_view
+from . import clothing_create
 from . import game_view
 from . import io_ops
 from . import panels
@@ -44,7 +45,7 @@ class GTASA_Preferences(bpy.types.AddonPreferences):
         self.layout.prop(self, "game_directory")
 
 
-modules = (proxies, game_view, clothing_view, ped_accessory, templates,
+modules = (proxies, game_view, clothing_view, ped_accessory, templates, clothing_create,
            reference_texture, scene_report, panels, checker, io_ops)
 
 

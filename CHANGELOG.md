@@ -5,6 +5,8 @@
 - Added Blender resource creation in separate scenes: a new world object
   with box collision, or a template from your own converted GLB with a
   new model identity or the existing replacement identity.
+- Added CJ clothing preparation from a skinned mesh with matching body
+  shapes, vertex IDs and fixed triangles, plus direct shape editing buttons.
 - Fixed general Blender GLB exports and scene checks including objects,
   materials or unrelated images from other scenes; declared dictionary
   textures and material variants are retained.

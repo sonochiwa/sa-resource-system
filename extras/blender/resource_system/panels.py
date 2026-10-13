@@ -208,6 +208,7 @@ class GTASA_PT_asset(GTASA_PT_base):
         tools = layout.column(align=True)
         tools.operator("gtasa.new_object", icon="ADD")
         tools.operator("gtasa.reference_template", icon="IMPORT")
+        tools.operator("gtasa.prepare_clothing", icon="MOD_CLOTH")
         root = gtasa_data.root_object(context)
         if root is None:
             layout.label(text="No object has role root", icon="ERROR")
@@ -267,6 +268,10 @@ class GTASA_PT_clothing(GTASA_PT_base):
                                              "%d meshes; needs one" % len(objects)),
                          icon="MESH_DATA" if len(objects) == 1 else "ERROR")
         layout.label(text="Keep matching vertex IDs and topology")
+        row = layout.row(align=True)
+        for shape, label in (("normal", "Edit Normal"), ("fat", "Edit Fat"),
+                             ("ripped", "Edit Muscle")):
+            row.operator("gtasa.edit_clothing_shape", text=label).shape = shape
         textures = layout.box()
         textures.label(text="Preview texture dictionaries")
         for key in ("texture", "fat_texture", "muscle_texture"):
