@@ -1695,10 +1695,10 @@ color space. It copies reference raster settings to connected Principled
 slots; unsupported or channel-combining shader graphs still require export
 validation. This does not change the loader's texture rules.
 
-Ped and clothing exports include images used by their material graphs or
+Model exports include images used by their material graphs or
 glTF material texture slots, MatFX references and names in the root's
 `textures` settings. Their DDS alternatives are retained. Unrelated images
-in the Blender file are excluded from these exports. Declare an intentional
+in the Blender file are excluded from exports. Declare an intentional
 unused dictionary texture in the root's `textures` settings to retain it.
 
 Blender 5.2 or later with the Resource System add-on
@@ -1707,6 +1707,11 @@ installed as described in the [modding guide](modding.md#install-the-blender-add
 
 ### 15.1 Import and export
 
+- The Asset panel can create a new box object with box collision in its own
+  scene, or import a user-converted reference into a separate scene. A new
+  model drops `legacyId`; a new vehicle sets `basedOn` to the reference
+  path. Replacement mode keeps the original identity. These tools use the
+  existing format and do not register new clothing or animation names.
 - File > Import > GTA SA Resource System (.glb) and File > Export > GTA SA
   Resource System (.glb) use the right glTF options. Always use them instead of
   the plain glTF importer and exporter: the add-on always writes the custom
@@ -1722,6 +1727,8 @@ installed as described in the [modding guide](modding.md#install-the-blender-add
   path; export the glb into the category folder of its type.
 - Export runs Check Scene first and, when the path to `ResourceConverter.exe`
   is set in the add-on preferences, validates the file.
+- Every model export includes only the active scene. Other scenes in the
+  blend are kept for editing and are not additional exported resources.
 
 Options the add-on sets, for reference: export GLB with custom properties,
 attributes (for `_NIGHT_COLOR` and `_VERTEX_ID`), the active colour attribute

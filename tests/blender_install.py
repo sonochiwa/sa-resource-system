@@ -86,7 +86,8 @@ def main():
             raise RuntimeError("Installed file mismatch: " + name)
     env["RS_TEST_ADDON_MODULE"] = "bl_ext.rs_test.resource_system"
     env["RS_TEST_ADDON_DIRECTORY"] = str(installed)
-    suites = ("blender_ped_parts.py", "blender_clothing.py", "blender_export.py")
+    suites = ("blender_ped_parts.py", "blender_clothing.py", "blender_export.py",
+              "blender_templates.py")
     counts = {}
     for name in suites:
         run(name, ["--python-exit-code", "1", "--python", str(ROOT / "tests" / name)])

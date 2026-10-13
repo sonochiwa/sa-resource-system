@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.0
+
+- Added Blender resource creation in separate scenes: a new world object
+  with box collision, or a template from your own converted GLB with a
+  new model identity or the existing replacement identity.
+- Fixed general Blender GLB exports and scene checks including objects,
+  materials or unrelated images from other scenes; declared dictionary
+  textures and material variants are retained.
+
 ## 0.5.0
 
 - Added Blender reference texture reuse with RGBA checks, original PNG/DDS

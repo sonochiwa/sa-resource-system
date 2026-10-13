@@ -166,14 +166,13 @@ def check_scene(scene):
             local = []
             _check_values("mesh", obj.data, obj.data.name, local)
             findings.extend(scene_report.owned(local, asset_users.users(objects, obj.data)))
-    materials = (_part_materials(objects) if asset_types in (("ped",), ("clothing",))
-                 else bpy.data.materials)
+    materials = _part_materials(objects)
     for material in materials:
         if material.users:
             local = []
             _check_values("material", material, material.name, local)
             findings.extend(scene_report.owned(local, asset_users.users(objects, material)))
-    _check_images(objects, materials, asset_types in (("ped",), ("clothing",)), findings)
+    _check_images(objects, materials, True, findings)
     return findings
 
 

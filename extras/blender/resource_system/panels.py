@@ -205,6 +205,9 @@ class GTASA_PT_asset(GTASA_PT_base):
     def draw(self, context):
         layout = self.layout
         layout.prop(context.window_manager, "gtasa_category", text="Folder")
+        tools = layout.column(align=True)
+        tools.operator("gtasa.new_object", icon="ADD")
+        tools.operator("gtasa.reference_template", icon="IMPORT")
         root = gtasa_data.root_object(context)
         if root is None:
             layout.label(text="No object has role root", icon="ERROR")

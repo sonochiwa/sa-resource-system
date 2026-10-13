@@ -463,6 +463,40 @@ For a manual installation, copy
 the add-on and set its preferences as above. Use one installation method
 to avoid enabling duplicate copies.
 
+## Create a resource
+
+In the **GTA SA > Asset** panel, **New World Object** creates a separate
+scene with a one-metre box, a material, box collision and root data. Edit
+the mesh and collision, then export to `objects/<model>.glb`. The template
+has no requested model ID: a new path receives one when the game loads it.
+Placing the object in a map still needs an IPL and a stable requested ID
+as described in the format specification.
+
+**Create from Reference GLB** starts a separate scene from a GLB you
+converted from your own game. Choose a file inside its category folder,
+such as `peds`, `vehicles` or `clothes/models`. The reference file and
+existing Blender scenes stay unchanged; imported skeletons, parts and
+resource data provide an editable starting point.
+
+With **Create a new model** enabled, enter a unique model name. The new
+root drops `legacyId`; a vehicle also sets `basedOn` to the reference's
+logical path, preserving its game behaviour. The reference asset must
+exist in the destination game. Export to a new path in the same category.
+New weapon models still need the game's weapon data to use them.
+
+Turn **Create a new model** off to prepare a replacement. This keeps the
+reference's model name and requested ID; export to its original logical
+path inside your mod. Use this mode for CJ clothing, animation libraries
+and cutscene models, whose names are referenced by other game files.
+It does not register new clothing items or animation blocks.
+
+The tools require Object Mode. Invalid names or references cancel before
+creating a scene; a failed import restores the previous scene and removes
+data created by that attempt. Export only the active resource scene, use
+the correct category folder, and run validate against your game before
+installing the mod. Shared texture references still need the corresponding
+converted textures in that game.
+
 ## Import and export
 
 Use **File > Import > GTA SA Resource System (.glb)** and **File > Export >
@@ -472,7 +506,8 @@ always writes them; without them the glb has no asset data and the game
 skips it), vertex colour and custom attributes, lights, tangents, skins,
 material variants, images no material uses and one animation per action.
 Both take the asset's folder from the file's path, so export into the
-folder of its kind. Export writes a temporary GLB beside the destination
+folder of its kind. Export includes only the active scene, even when the
+blend holds other assets. It writes a temporary GLB beside the destination
 and replaces the destination only after glTF export and restoration succeed.
 An export or restoration error preserves the previous file. Converter
 validation still runs after the completed file is written.
@@ -495,6 +530,13 @@ Export merges identical copies with the same game texture name, image bytes
 and DDS alternative. Different image bytes, DDS alternatives or explicit
 material filters stay separate. References are remapped; existing buffer
 views are retained because other data may share their storage.
+
+Model exports keep images used by the active scene's material graphs,
+exported material variants, MatFX references and root `textures` settings.
+Images belonging to other scenes are excluded. Declare an intentional
+unused dictionary image in the root's `textures` settings, including weapon
+icons that no material samples. Scene checks use the active scene's
+materials and connected images too.
 
 ## The GTA SA sidebar
 

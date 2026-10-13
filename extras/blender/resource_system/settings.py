@@ -82,7 +82,7 @@ EXPORT_OPTIONS = {
     "use_visible": False,
     "use_renderable": False,
     "use_active_collection": False,
-    "use_active_scene": False,
+    "use_active_scene": True,
     "will_save_settings": False,
 }
 
