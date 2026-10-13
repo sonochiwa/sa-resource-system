@@ -572,10 +572,19 @@ applied object transforms and one Armature modifier per mesh. Constraints,
 shape keys, objects shared with another scene and an already prepared
 skeleton are rejected. Import a fresh DFF to prepare it again.
 
-Check materials and textures separately before export: preparation changes
-the skeleton and asset data, while existing material and image data stay
-as imported. Use the Material panel for GTA surface settings and the
-texture workflow above for names and DDS preservation. **Check Scene** and
+After skeleton preparation, select the imported meshes and use **Convert
+DragonFF Materials**. This copies their imported surface factors, MatFX
+environment/bump/dual texture settings, reflection and specular data, and
+base texture filter/addressing values into `gtasa`. Shared mesh/material
+data is copied; unselected users keep their data. Materials with no imported
+DragonFF surface properties keep their values. Existing GTA render values,
+conflicting MatFX combinations and UV animation are rejected before the
+batch changes anything. UV animation needs its keys converted separately.
+Use Undo to revert a completed conversion.
+
+Check texture names and resolve all MatFX images before export. This tool
+keeps shader nodes and image data as imported; use the texture workflow
+above for names and DDS preservation. **Check Scene** and
 converter validation remain required. A valid export does not imply an
 exact unchanged DFF round trip; Blender can split vertices at seams and
 change joint matrix precision and child order.

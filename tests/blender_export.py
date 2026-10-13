@@ -562,9 +562,187 @@ class DragonFFPedTests(unittest.TestCase):
         self.assertEqual(bpy.context.mode, "OBJECT")
 
 
+dragonff_material = importlib.import_module(ADDON_MODULE + ".dragonff_material")
+
+
+class DragonMaterialRnaFixture(bpy.types.PropertyGroup):
+    ambient: bpy.props.FloatProperty(default=.5)
+    diffuse: bpy.props.FloatProperty(default=.5)
+    specular: bpy.props.FloatProperty(default=.5)
+
+
+class DragonFFMaterialTests(unittest.TestCase):
+    setUp = PedPartsTests.setUp
+
+    def props(self, **values):
+        return {"ambient": .75, "diffuse": .5, "specular": .25, **values}
+
+    def material(self, **values):
+        material = bpy.data.materials.new("DragonFF source material")
+        material["dff"] = self.props(**values)
+        self.parts[0].data.materials.append(material)
+        return material
+
+    def test_registered_operator_exports_surface_properties_and_validates(self):
+        source = self.material(tex_name="base", tex_filters="6", tex_u_addr="2", tex_v_addr="3")
+        for obj in bpy.context.selected_objects:
+            obj.select_set(False)
+        self.parts[0].select_set(True)
+        self.assertEqual(bpy.ops.gtasa.convert_dragonff_materials(), {"FINISHED"})
+        copied = self.parts[0].material_slots[0].material
+        self.assertNotEqual(copied, source)
+        values = gtasa_data.read(copied)
+        self.assertEqual(values["surfaceProperties"], {"ambient": .75, "diffuse": .5, "specular": .25})
+        self.assertEqual(values["textureHints"]["baseColor"], {"filterMode": 6, "addressU": 2, "addressV": 3})
+        self.assertNotIn(gtasa_data.KEY, source)
+        self.assertEqual(PedPartsTests.export(self), {"FINISHED"})
+        result = io_ops.subprocess.run([str(Path(__file__).resolve().parents[1] / "build/ResourceConverter.exe"),
+                                       "validate", str(self.path)], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_environment_reflection_and_specular_mapping(self):
+        props = self.props(export_env_map=True, env_map_tex="xshine", env_map_coef=.6,
+                           env_map_fb_alpha=True, export_reflection=True, reflection_scale_x=2,
+                           reflection_scale_y=3, reflection_offset_x=4, reflection_offset_y=5,
+                           reflection_intensity=.8, export_specular=True, specular_texture="spec", specular_level=.4)
+        result = dragonff_material.mapping(props)
+        self.assertEqual(result["envMap"], {"mode": "wave", "texture": "xshine", "coefficient": .6,
+                                           "framebufferAlpha": True, "scale": [2, 3],
+                                           "transScale": [4, 5], "shininess": .8})
+        self.assertEqual(result["specular"], {"texture": "spec", "factor": .4})
+        self.assertNotIn("reflection", result)
+
+    def test_reflection_without_environment_and_empty_specular(self):
+        result = dragonff_material.mapping(self.props(export_reflection=True, export_specular=True, specular_level=0))
+        self.assertIn("reflection", result)
+        self.assertEqual(result["specular"], {"factor": 0})
+
+    def test_camera_environment_without_texture(self):
+        result = dragonff_material.mapping(self.props(export_env_map=True))
+        self.assertEqual(result["envMap"], {"mode": "camera", "coefficient": 1, "framebufferAlpha": False})
+
+    def test_dual_blend_values_and_bump_height_mapping(self):
+        result = dragonff_material.mapping(self.props(export_dual_tex=True, dual_tex="second",
+                                                      dual_src_blend="5", dual_dst_blend="6"))
+        self.assertEqual(result["dualTexture"], {"texture": "second", "sourceBlend": 5, "destinationBlend": 6})
+        result = dragonff_material.mapping(self.props(export_bump_map=True, bump_map_tex="bump",
+                                                      bump_map_intensity=-.5, bump_dif_alpha=True, tex_name="base"))
+        self.assertEqual(result["bumpMap"], {"texture": "bump", "bumpedTexture": "base", "coefficient": -.5})
+
+    def test_conflicting_matfx_and_uv_animation_are_rejected(self):
+        for values in ({"export_env_map": True, "export_dual_tex": True},
+                       {"export_bump_map": True, "export_dual_tex": True},
+                       {"export_animation": True}, {"force_dual_pass": True}):
+            with self.subTest(values=values), self.assertRaises(ValueError):
+                dragonff_material.mapping(self.props(**values))
+
+    def test_invalid_numeric_settings_are_rejected(self):
+        for values in ({"ambient": float("nan")}, {"ambient": 1e300}, {"diffuse": -1}, {"specular": True},
+                       {"tex_name": "base", "tex_filters": "oops"},
+                       {"export_dual_tex": True, "dual_src_blend": "12"},
+                       {"export_env_map": "yes"}, {"export_reflection": True, "reflection_intensity": float("inf")}):
+            with self.subTest(values=values), self.assertRaises(ValueError):
+                dragonff_material.mapping(self.props(**values))
+
+    def test_shared_material_and_mesh_peers_are_unchanged(self):
+        material = self.material()
+        old_mesh = self.parts[0].data
+        self.parts[1].data = old_mesh
+        dragonff_material.convert([self.parts[0]])
+        self.assertEqual(self.parts[1].data, old_mesh)
+        self.assertEqual(self.parts[1].material_slots[0].material, material)
+        self.assertNotIn(gtasa_data.KEY, material)
+
+    def test_two_selected_users_share_one_converted_material(self):
+        material = self.material()
+        self.parts[1].data.materials.append(material)
+        self.assertEqual(dragonff_material.convert(self.parts), 1)
+        self.assertEqual(self.parts[0].material_slots[0].material, self.parts[1].material_slots[0].material)
+
+    def test_object_override_material_is_converted_without_changing_peer(self):
+        material = self.material()
+        self.parts[0].material_slots[0].link = "OBJECT"
+        self.parts[0].material_slots[0].material = material
+        old_mesh = self.parts[0].data
+        self.parts[1].data = old_mesh
+        dragonff_material.convert([self.parts[0]])
+        self.assertNotEqual(self.parts[0].material_slots[0].material, material)
+        self.assertEqual(self.parts[1].material_slots[0].material, material)
+
+    def test_existing_gtasa_values_reject_whole_batch(self):
+        material = self.material()
+        gtasa_data.write(material, {"surfaceProperties": {"ambient": .1}})
+        mesh = self.parts[0].data
+        with self.assertRaises(ValueError):
+            dragonff_material.convert(self.parts)
+        self.assertEqual(self.parts[0].data, mesh)
+        self.assertEqual(gtasa_data.get(material, ("surfaceProperties", "ambient")), .1)
+
+    def test_material_write_failure_discards_all_staged_data(self):
+        material = self.material()
+        mesh = self.parts[0].data
+        counts = len(bpy.data.materials), len(bpy.data.meshes)
+        with mock.patch.object(gtasa_data, "write", side_effect=RuntimeError("simulated material failure")):
+            with self.assertRaises(RuntimeError):
+                dragonff_material.convert(self.parts)
+        self.assertEqual(self.parts[0].data, mesh)
+        self.assertEqual(self.parts[0].material_slots[0].material, material)
+        self.assertEqual((len(bpy.data.materials), len(bpy.data.meshes)), counts)
+
+    def test_assignment_failure_restores_data_and_object_overrides(self):
+        material = self.material()
+        self.parts[1].data.materials.append(material)
+        for obj in self.parts:
+            obj.material_slots[0].link = "OBJECT"
+            obj.material_slots[0].material = material
+        originals = [obj.data for obj in self.parts]
+        counts = len(bpy.data.materials), len(bpy.data.meshes)
+        assign = dragonff_material.assign
+
+        def fail_second(obj, *args):
+            assign(obj, *args)
+            if obj == self.parts[1]:
+                raise RuntimeError("simulated post-assignment failure")
+
+        with mock.patch.object(dragonff_material, "assign", side_effect=fail_second):
+            with self.assertRaises(RuntimeError):
+                dragonff_material.convert(self.parts)
+        self.assertEqual([obj.data for obj in self.parts], originals)
+        self.assertTrue(all(obj.material_slots[0].material == material for obj in self.parts))
+        self.assertEqual((len(bpy.data.materials), len(bpy.data.meshes)), counts)
+
+    def register_rna(self):
+        self.assertFalse(hasattr(bpy.types.Material, "dff"))
+        bpy.utils.register_class(DragonMaterialRnaFixture)
+        bpy.types.Material.dff = bpy.props.PointerProperty(type=DragonMaterialRnaFixture)
+
+        def cleanup():
+            del bpy.types.Material.dff
+            bpy.utils.unregister_class(DragonMaterialRnaFixture)
+
+        self.addCleanup(cleanup)
+
+    def test_registered_rna_fields_are_read_without_custom_property_dict(self):
+        self.register_rna()
+        material = bpy.data.materials.new("RNA imported material")
+        material.dff.ambient = .75
+        material.dff.diffuse = .5
+        material.dff.specular = 0
+        self.assertIsNone(material.get("dff"))
+        self.parts[0].data.materials.append(material)
+        dragonff_material.convert([self.parts[0]])
+        copied = self.parts[0].material_slots[0].material
+        self.assertEqual(gtasa_data.get(copied, ("surfaceProperties",)), {"ambient": .75, "diffuse": .5, "specular": 0})
+
+    def test_registered_but_unset_rna_defaults_are_not_imported(self):
+        self.register_rna()
+        material = bpy.data.materials.new("ordinary material with defaults")
+        self.assertIsNone(dragonff_material.imported(material))
+
+
 if __name__ == "__main__":
     suite = unittest.TestSuite(unittest.defaultTestLoader.loadTestsFromTestCase(test)
                                for test in (ExportTests, ImageMergeTests, ValidationTests,
-                                            SceneReportTests, DragonFFPedTests))
+                                            SceneReportTests, DragonFFPedTests, DragonFFMaterialTests))
     if not unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessful():
         raise RuntimeError("Blender export tests failed")
