@@ -9,10 +9,6 @@
   weights and bind space for export.
 - Added a Blender scene-check list with full messages, related-object
   selection and a text report, refreshed by checking or exporting.
-- Added preparation of stock ped skeletons imported with DragonFF, using a
-  converted reference GLB for bone metadata, root basis and asset settings.
-- Added conversion of DragonFF material surface factors, MatFX, reflection,
-  specular and texture sampling data for selected meshes.
 - Fixed Blender scene-check selection confusing objects with equally named
   meshes, materials or scenes; texture warnings now find related parts and
   exclude unrelated ped and clothing textures.

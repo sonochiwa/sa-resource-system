@@ -555,39 +555,14 @@ turn it off while they run, so an export with the view on writes the same
 file as with it off. Blender's own glTF export does not: turn the view off
 before using it.
 
-## Prepare a DragonFF ped
-
-For a stock 32-bone ped imported with
-[DragonFF](https://github.com/Parik27/DragonFF), select its skeleton or a
-skinned mesh in Object Mode. Use **Prepare DragonFF Ped** in **Export and
-Check**, then choose the converted ped you want to replace from
-`content/peds`. The reference supplies the asset settings, bone metadata
-and root basis. The tool maps DragonFF's `bone_id` to `gtasa.boneId` and
-changes the bones and mesh coordinates into the same bind space. Geometry
-and skeleton data are copied so their other users stay unchanged. Use Undo
-to revert preparation.
-
-Use one imported ped per scene, with an unposed, unanimated skeleton,
-applied object transforms and one Armature modifier per mesh. Constraints,
-shape keys, objects shared with another scene and an already prepared
-skeleton are rejected. Import a fresh DFF to prepare it again.
-
-After skeleton preparation, select the imported meshes and use **Convert
-DragonFF Materials**. This copies their imported surface factors, MatFX
-environment/bump/dual texture settings, reflection and specular data, and
-base texture filter/addressing values into `gtasa`. Shared mesh/material
-data is copied; unselected users keep their data. Materials with no imported
-DragonFF surface properties keep their values. Existing GTA render values,
-conflicting MatFX combinations and UV animation are rejected before the
-batch changes anything. UV animation needs its keys converted separately.
-Use Undo to revert a completed conversion.
+## Reuse reference textures
 
 For unchanged image textures, select the meshes and use **Reuse Reference
-Textures**, then choose their converted source GLB. It matches names,
-including DragonFF's `dictionary.txd/texture/0` names, and requires matching
-dimensions, color space and RGBA pixels. It packs the source PNG and keeps
-its verified DDS and sampler data. Reference compression, raster format
-and mip settings are copied to connected Principled texture slots. Existing
+Textures**, then choose their converted source GLB. It matches texture names
+and requires matching dimensions, color space and RGBA pixels. It packs the
+source PNG and keeps its verified DDS and sampler data. Reference
+compression, raster format and mip settings are copied to connected
+Principled texture slots. Existing
 RW filter/address values stay in place. Conflicting raster settings in a
 shader group are rejected. Shared meshes, materials and node groups are
 copied; other users retain their data. Use Undo to revert the operation.
@@ -598,12 +573,7 @@ separately when they are not present in the material graphs. Export and
 validate the result: changed shader graphs can combine channels and prevent
 the original DDS from being restored, even with unchanged source images.
 
-Check texture names and resolve all MatFX images before export. This tool
-keeps shader nodes and image data as imported; use the texture workflow
-above for names and DDS preservation. **Check Scene** and
-converter validation remain required. A valid export does not imply an
-exact unchanged DFF round trip; Blender can split vertices at seams and
-change joint matrix precision and child order.
+**Check Scene** and converter validation remain required after export.
 
 ## Check Scene
 

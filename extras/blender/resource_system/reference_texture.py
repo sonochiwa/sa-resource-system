@@ -12,13 +12,8 @@ from bpy_extras.io_utils import ImportHelper
 from . import asset_users, glb_file, gtasa_data
 
 
-def imported_name(image):
-    name = image.name.replace("\\", "/")
-    pieces = name.split("/")
-    # DragonFF uses dictionary.txd/texture/mip for imported TXD images.
-    if len(pieces) == 3 and pieces[0].lower().endswith(".txd") and pieces[2] == "0":
-        return pieces[1]
-    return glb_file.image_name({"name": name})
+def source_name(image):
+    return glb_file.image_name({"name": image.name})
 
 
 def payload(path, document, binary, image):
@@ -91,7 +86,7 @@ def prepare(images, path):
     try:
         with tempfile.TemporaryDirectory(prefix="gtasa_reference_") as directory:
             for index, image in enumerate(images):
-                entry = entries.get(imported_name(image).casefold())
+                entry = entries.get(source_name(image).casefold())
                 if entry is None:
                     raise ValueError(image.name + ": no matching reference texture")
                 name, png, digest, sampler, dds, _ = entry
@@ -166,7 +161,7 @@ def material_hints(material, entries):
             candidates = input_images(node.inputs[input_name])
             values = []
             for image in candidates:
-                reference = entries[imported_name(image).casefold()][5]
+                reference = entries[source_name(image).casefold()][5]
                 values.append({key: reference.get(key, default) for key, default in
                                (("compression", "auto"), ("mipmaps", True))}
                               | ({"rasterFormat": reference["rasterFormat"]} if "rasterFormat" in reference else {}))
