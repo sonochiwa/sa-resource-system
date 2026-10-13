@@ -582,6 +582,22 @@ conflicting MatFX combinations and UV animation are rejected before the
 batch changes anything. UV animation needs its keys converted separately.
 Use Undo to revert a completed conversion.
 
+For unchanged image textures, select the meshes and use **Reuse Reference
+Textures**, then choose their converted source GLB. It matches names,
+including DragonFF's `dictionary.txd/texture/0` names, and requires matching
+dimensions, color space and RGBA pixels. It packs the source PNG and keeps
+its verified DDS and sampler data. Reference compression, raster format
+and mip settings are copied to connected Principled texture slots. Existing
+RW filter/address values stay in place. Conflicting raster settings in a
+shader group are rejected. Shared meshes, materials and node groups are
+copied; other users retain their data. Use Undo to revert the operation.
+
+Edited textures, renamed textures with no matching reference, and missing
+images are rejected before any selected mesh changes. Resolve MatFX images
+separately when they are not present in the material graphs. Export and
+validate the result: changed shader graphs can combine channels and prevent
+the original DDS from being restored, even with unchanged source images.
+
 Check texture names and resolve all MatFX images before export. This tool
 keeps shader nodes and image data as imported; use the texture workflow
 above for names and DDS preservation. **Check Scene** and

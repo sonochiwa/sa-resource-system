@@ -373,6 +373,7 @@ class GTASA_PT_tools(GTASA_PT_base):
         column.operator("gtasa.check_scene", icon="VIEWZOOM")
         column.operator("gtasa.prepare_dragonff_ped", icon="ARMATURE_DATA")
         column.operator("gtasa.convert_dragonff_materials", icon="MATERIAL")
+        column.operator("gtasa.reuse_reference_textures", icon="TEXTURE")
         column.operator("gtasa.validate_file", icon="CHECKMARK")
         scene_report.draw(self.layout, context)
 

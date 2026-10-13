@@ -849,9 +849,167 @@ class ImageScopeTests(unittest.TestCase):
         self.assertEqual(list(self.path.parent.glob(".gtasa_export_*")), [])
 
 
+reference_texture = importlib.import_module(ADDON_MODULE + ".reference_texture")
+asset_users = importlib.import_module(ADDON_MODULE + ".asset_users")
+
+
+class ReferenceTextureTests(unittest.TestCase):
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        self.folder = Path(self.directory.name)
+        self.path = self.folder / "reference.glb"
+        generated = bpy.data.images.new("reference fixture", width=2, height=2, alpha=True)
+        generated.pixels[:] = [.25, .5, .75, 1] * 4
+        generated.filepath_raw = str(self.folder / "owned.png")
+        generated.file_format = "PNG"
+        generated.save()
+        bpy.data.images.remove(generated)
+        self.png = (self.folder / "owned.png").read_bytes()
+        self.source = bpy.data.images.load(str(self.folder / "owned.png"), check_existing=False)
+        self.source.name = "fixture.txd/owned/0"
+        self.addCleanup(lambda: bpy.data.images.remove(self.source))
+        self.dds = b"DDS " + bytes(28) + b"PNGH" + hashlib.sha256(self.png).digest() + bytes(60)
+        self.write_reference()
+
+    def write_reference(self, dds=None):
+        dds = self.dds if dds is None else dds
+        document = {"images": [{"name": "owned", "mimeType": "image/png", "bufferView": 0},
+                               {"name": "owned.dds", "mimeType": glb_file.DDS_MIME, "bufferView": 1}],
+                    "textures": [{"source": 0, "sampler": 0,
+                                  "extensions": {glb_file.DDS_EXTENSION: {"source": 1}}}],
+                    "materials": [{"pbrMetallicRoughness": {"baseColorTexture": {"index": 0}}}],
+                    "samplers": [{"magFilter": 9728, "minFilter": 9984}],
+                    "bufferViews": [{"buffer": 0, "byteOffset": 0, "byteLength": len(self.png)},
+                                    {"buffer": 0, "byteOffset": len(self.png), "byteLength": len(dds)}],
+                    "buffers": [{"byteLength": len(self.png) + len(dds)}]}
+        glb_file.write(str(self.path), document, self.png + dds)
+
+    def test_unchanged_rgba_stages_packed_png_dds_and_sampler(self):
+        result = reference_texture.prepare([self.source], self.path)
+        copied = result[self.source]
+        self.addCleanup(lambda: bpy.data.images.remove(copied))
+        self.assertIsNot(copied, self.source)
+        self.assertIsNotNone(copied.packed_file)
+        self.assertEqual(bytes(copied.packed_file.data), self.png)
+        self.assertEqual(bytes(copied[glb_file.DDS]), self.dds)
+        self.assertEqual(list(copied[glb_file.SAMPLER]), [9728, 9984, 10497, 10497])
+        self.assertNotIn(glb_file.DDS, self.source)
+
+    def test_alpha_edit_is_rejected_without_leaking_images(self):
+        values = list(self.source.pixels)
+        values[3] = .5
+        self.source.pixels[:] = values
+        before = set(bpy.data.images)
+        with self.assertRaisesRegex(ValueError, "including alpha"):
+            reference_texture.prepare([self.source], self.path)
+        self.assertEqual(set(bpy.data.images), before)
+
+    def test_unmatched_image_rolls_back_previously_staged_image(self):
+        unmatched = bpy.data.images.new("missing", width=2, height=2)
+        self.addCleanup(lambda: bpy.data.images.remove(unmatched))
+        before = set(bpy.data.images)
+        with self.assertRaisesRegex(ValueError, "no matching"):
+            reference_texture.prepare([self.source, unmatched], self.path)
+        self.assertEqual(set(bpy.data.images), before)
+
+    def test_stale_dds_hash_is_rejected(self):
+        self.write_reference(self.dds[:36] + bytes(32) + self.dds[68:])
+        with self.assertRaisesRegex(ValueError, "DDS does not match"):
+            reference_texture.prepare([self.source], self.path)
+
+    def test_color_space_change_is_rejected(self):
+        self.source.colorspace_settings.name = "Non-Color"
+        with self.assertRaisesRegex(ValueError, "color space"):
+            reference_texture.prepare([self.source], self.path)
+
+    def test_reference_raster_settings_replace_mipmap_request(self):
+        objects, material = self.mesh_users()
+        node = next(node for node in material.node_tree.nodes if node.type == "TEX_IMAGE")
+        shader = material.node_tree.nodes.get("Principled BSDF")
+        material.node_tree.links.new(node.outputs["Color"], shader.inputs["Base Color"])
+        gtasa_data.write(material, {"textureHints": {"baseColor": {"mipmaps": True, "filterMode": 6}}})
+        entries = reference_texture.catalog(self.path)
+        entries["owned"][5].update({"compression": "bc1", "mipmaps": False, "rasterFormat": "DXT1"})
+        values = reference_texture.material_hints(material, entries)
+        self.assertEqual(values["textureHints"]["baseColor"],
+                         {"compression": "bc1", "mipmaps": False, "rasterFormat": "DXT1", "filterMode": 6})
+        self.assertTrue(gtasa_data.get(material, ("textureHints", "baseColor", "mipmaps")))
+
+    def test_local_shared_png_is_read_but_network_uri_is_rejected(self):
+        document = {"images": [{"name": "owned", "uri": "owned.png"}]}
+        glb_file.write(str(self.path), document, b"")
+        self.assertEqual(reference_texture.catalog(self.path)["owned"][1], self.png)
+        document["images"][0]["uri"] = "https://example.com/owned.png"
+        glb_file.write(str(self.path), document, b"")
+        with self.assertRaisesRegex(ValueError, "local relative"):
+            reference_texture.catalog(self.path)
+
+    def mesh_users(self):
+        mesh = bpy.data.meshes.new("reference shared mesh")
+        mesh.from_pydata([(0, 0, 0), (1, 0, 0), (0, 1, 0)], [], [(0, 1, 2)])
+        material = bpy.data.materials.new("reference shared material")
+        material.use_nodes = True
+        material.node_tree.nodes.new("ShaderNodeTexImage").image = self.source
+        mesh.materials.append(material)
+        objects = [bpy.data.objects.new("reference user " + str(i), mesh) for i in range(2)]
+        for obj in objects:
+            bpy.context.scene.collection.objects.link(obj)
+
+        def cleanup():
+            for obj in objects:
+                bpy.data.objects.remove(obj, do_unlink=True)
+            for data in tuple(bpy.data.meshes):
+                if data.name.startswith("reference shared mesh"):
+                    bpy.data.meshes.remove(data)
+            for data in tuple(bpy.data.materials):
+                if data.name.startswith("reference shared material"):
+                    bpy.data.materials.remove(data)
+
+        self.addCleanup(cleanup)
+        return objects, material
+
+    def test_selected_user_copies_shared_mesh_material_and_group(self):
+        objects, material = self.mesh_users()
+        group = bpy.data.node_groups.new("reference shared group", "ShaderNodeTree")
+        self.addCleanup(lambda: bpy.data.node_groups.remove(group))
+        group.nodes.new("ShaderNodeTexImage").image = self.source
+        material.node_tree.nodes.new("ShaderNodeGroup").node_tree = group
+        old = objects[0].data
+        self.assertEqual(reference_texture.reuse(objects[:1], self.path), 1)
+        self.assertIs(objects[1].data, old)
+        self.assertIsNot(objects[0].data, old)
+        copied = objects[0].material_slots[0].material
+        staged = next(iter(asset_users.images(copied)))
+        self.addCleanup(lambda: bpy.data.images.remove(staged))
+        copied_group = next(node.node_tree for node in copied.node_tree.nodes if node.type == "GROUP")
+        self.addCleanup(lambda: bpy.data.node_groups.remove(copied_group))
+        self.assertIsNot(copied_group, group)
+        self.assertEqual(asset_users.images(material), {self.source})
+        self.assertEqual(asset_users.images(copied), {staged})
+
+    def test_post_assignment_failure_restores_whole_batch(self):
+        objects, material = self.mesh_users()
+        originals = [obj.data for obj in objects]
+        counts = tuple(len(data) for data in (bpy.data.images, bpy.data.meshes, bpy.data.materials))
+        original_assign = reference_texture.assign
+
+        def fail(obj, *args):
+            original_assign(obj, *args)
+            if obj == objects[-1]:
+                raise RuntimeError("simulated reference assignment failure")
+
+        with mock.patch.object(reference_texture, "assign", side_effect=fail):
+            with self.assertRaisesRegex(RuntimeError, "assignment failure"):
+                reference_texture.reuse(objects, self.path)
+        self.assertEqual([obj.data for obj in objects], originals)
+        self.assertEqual(tuple(len(data) for data in (bpy.data.images, bpy.data.meshes, bpy.data.materials)), counts)
+
+
 if __name__ == "__main__":
     suite = unittest.TestSuite(unittest.defaultTestLoader.loadTestsFromTestCase(test)
                                for test in (ExportTests, ImageMergeTests, ValidationTests,
-                                            SceneReportTests, DragonFFPedTests, DragonFFMaterialTests, ImageScopeTests))
+                                            SceneReportTests, DragonFFPedTests, DragonFFMaterialTests,
+                                            ImageScopeTests, ReferenceTextureTests))
     if not unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessful():
         raise RuntimeError("Blender export tests failed")

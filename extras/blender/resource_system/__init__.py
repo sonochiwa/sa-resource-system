@@ -15,6 +15,7 @@ from . import io_ops
 from . import panels
 from . import ped_accessory
 from . import proxies
+from . import reference_texture
 from . import scene_report
 
 bl_info = {
@@ -45,7 +46,7 @@ class GTASA_Preferences(bpy.types.AddonPreferences):
 
 
 modules = (proxies, game_view, clothing_view, ped_accessory, dragonff_ped, dragonff_material,
-           scene_report, panels, checker, io_ops)
+           reference_texture, scene_report, panels, checker, io_ops)
 
 
 def register():

@@ -1677,6 +1677,12 @@ sampling settings of its textures, which no PNG holds.
 
 ## 15. Blender workflow
 
+**Reuse Reference Textures** packs matching unchanged source PNGs and
+retains their verified DDS and sampler data. Matching includes alpha and
+color space. It copies reference raster settings to connected Principled
+slots; unsupported or channel-combining shader graphs still require export
+validation. This does not change the loader's texture rules.
+
 Ped and clothing exports include images used by their material graphs or
 glTF material texture slots, MatFX references and names in the root's
 `textures` settings. Their DDS alternatives are retained. Unrelated images

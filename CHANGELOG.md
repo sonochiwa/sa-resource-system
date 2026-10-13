@@ -2,6 +2,8 @@
 
 ## 0.5.0
 
+- Added Blender reference texture reuse with RGBA checks, original PNG/DDS
+  preservation and reference raster settings for connected texture slots.
 - Added a Blender tool that binds new rigid ped accessories to a chosen bone,
   preserves their placement and existing parts, and prepares their skin
   weights and bind space for export.
