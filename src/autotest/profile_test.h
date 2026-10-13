@@ -13,6 +13,9 @@
 // and writes <directory>\<label>-<scene>.csv, with <label> from
 // RESOURCESYSTEM_PROFILE_LABEL ("run" when unset). Then it quits. Every step
 // logs a line starting with "profile:".
+// RESOURCESYSTEM_PROFILE_CAPTURES=1 additionally saves a back-buffer PNG
+// every three recording seconds and logs its synchronous cost. Unset it
+// for the baseline; both cases retain the same frame-recording counters.
 namespace autotest {
 
 // Queues the hooks when the variable is set; live after

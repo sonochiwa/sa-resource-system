@@ -1,6 +1,7 @@
 #include "autotest/profile_test.h"
 
 #include "autotest/profile_scenes.h"
+#include "autotest/screenshot.h"
 #include "core/hook.h"
 #include "core/log.h"
 #include "core/module.h"
@@ -29,6 +30,8 @@ namespace {
 constexpr wchar_t kVariable[] = L"RESOURCESYSTEM_PROFILE_TEST";
 constexpr wchar_t kScenesVariable[] = L"RESOURCESYSTEM_PROFILE_SCENES";
 constexpr wchar_t kLabelVariable[] = L"RESOURCESYSTEM_PROFILE_LABEL";
+constexpr wchar_t kCaptureVariable[] = L"RESOURCESYSTEM_PROFILE_CAPTURES";
+constexpr double kCaptureSeconds = 3.0;
 constexpr int32_t kGameStatePlaying = 9;
 // A scene is recorded once the streaming has had nothing requested for
 // kQuietSeconds, but not before kMinSettleSeconds and at the latest after
@@ -81,6 +84,14 @@ int64_t g_quietSince = 0;
 int64_t g_lastFrame = 0;
 float g_viewGround = 0.0f;
 float g_cameraZ = 0.0f;
+bool g_captures = false;
+uint32_t g_capture = 0;
+struct CaptureEvent {
+    double atMs;
+    double costMs;
+    bool saved;
+};
+std::vector<CaptureEvent> g_captureEvents;
 
 template <typename T>
 T& At(uintptr_t address) {
@@ -253,6 +264,10 @@ void Finish() {
 
 void SaveScene() {
     const ProfileScene& scene = Scene();
+    for (const CaptureEvent& event : g_captureEvents) {
+        core::Log("profile: capture at %.3f ms took %.3f ms, saved %u", event.atMs,
+                  event.costMs, event.saved ? 1u : 0u);
+    }
     const std::string name = scene.name;
     const std::wstring path = g_directory + L"\\" + g_label + L"-" +
                               std::wstring(name.begin(), name.end()) + L".csv";
@@ -264,6 +279,19 @@ void SaveScene() {
         return;
     }
     g_step = Step::kPlace;
+}
+
+void CaptureFrame(double elapsed) {
+    if (!g_captures || elapsed < (g_capture + 1) * kCaptureSeconds) {
+        return;
+    }
+    const int64_t start = profile::Ticks();
+    const std::wstring scene(Scene().name, Scene().name + std::char_traits<char>::length(Scene().name));
+    const std::wstring path = g_directory + L"\\" + g_label + L"-" + scene + L"-" +
+                              std::to_wstring(g_capture++) + L".png";
+    const bool saved = SaveBackBuffer(path);
+    const double costMs = Seconds(profile::Ticks() - start) * 1000.0;
+    g_captureEvents.push_back({elapsed * 1000.0, costMs, saved});
 }
 
 void RunStep() {
@@ -288,6 +316,9 @@ void RunStep() {
             LogRecordingStart();
             profile::StartRecording();
             g_stepStart = now;
+            g_capture = 0;
+            g_captureEvents.clear();
+            g_captureEvents.reserve(64);
             g_step = Step::kRecord;
         }
         break;
@@ -296,6 +327,7 @@ void RunStep() {
         const double elapsed = SecondsSince(g_stepStart);
         const float distance = scene.speed * static_cast<float>(elapsed);
         HoldPose(distance, frameSeconds, false);
+        CaptureFrame(elapsed);
         const bool done = scene.speed > 0.0f ? distance >= PathLength(scene)
                                              : elapsed >= scene.seconds;
         if (done) {
@@ -371,6 +403,7 @@ bool CreateProfileTestHooks() {
         return false;
     }
     const std::wstring label = ReadVariable(kLabelVariable);
+    g_captures = ReadVariable(kCaptureVariable) == L"1";
     g_label = label.empty() ? g_label : label;
     core::Log("profile: results go to %s as %s-<scene>.csv", core::Narrow(g_directory).c_str(),
               core::Narrow(g_label).c_str());
