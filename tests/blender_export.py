@@ -4,8 +4,10 @@ import sys
 import importlib
 import hashlib
 import unittest
+import tempfile
 from pathlib import Path
 from unittest import mock
+from types import SimpleNamespace
 
 import bpy
 
@@ -205,8 +207,61 @@ class ImageMergeTests(unittest.TestCase):
         self.assertEqual(glb_file.view_bytes(document, binary, 2), b"PNG")
 
 
+class ValidationTests(unittest.TestCase):
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory(prefix="rs_validate_")
+        self.addCleanup(self.folder.cleanup)
+        self.exe = Path(self.folder.name) / "not-a-converter.exe"
+        self.exe.write_text("not executable")
+        self.prefs = SimpleNamespace(converter_path=str(self.exe), game_directory="")
+        patcher = mock.patch.object(io_ops, "preferences", return_value=self.prefs)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.report = bpy.data.texts.get(io_ops.REPORT_TEXT) or bpy.data.texts.new(io_ops.REPORT_TEXT)
+        self.report.from_string("previous successful validation")
+
+    def test_unlaunchable_converter_replaces_old_report(self):
+        code, output = io_ops.run_validate(bpy.context, "model.glb")
+        self.assertEqual(code, 1)
+        self.assertIn("cannot start ResourceConverter", output)
+        self.assertEqual(self.report.as_string(), output)
+
+    def test_missing_configured_converter_reports_error(self):
+        self.exe.unlink()
+        code, output = io_ops.run_validate(bpy.context, "model.glb")
+        self.assertEqual(code, 1)
+        self.assertIn("not found", output)
+        self.assertEqual(self.report.as_string(), output)
+
+    def test_unconfigured_validation_does_not_leave_old_success(self):
+        self.prefs.converter_path = ""
+        self.assertIsNone(io_ops.run_validate(bpy.context, "model.glb"))
+        self.assertNotIn("previous successful", self.report.as_string())
+
+    def test_start_error_is_reported_without_traceback(self):
+        messages = []
+        operator = SimpleNamespace(report=lambda level, message: messages.append((level, message)))
+        io_ops.report_validate(operator, bpy.context, "model.glb")
+        self.assertEqual(messages[0][0], {"ERROR"})
+        self.assertIn("cannot start ResourceConverter", messages[0][1])
+
+    def test_real_converter_refreshes_success_and_failure(self):
+        PedPartsTests.setUp(self)
+        self.prefs.converter_path = str(Path(__file__).resolve().parents[1] / "build" / "ResourceConverter.exe")
+        self.assertEqual(PedPartsTests.export(self), {"FINISHED"})
+        code, output = io_ops.run_validate(bpy.context, str(self.path))
+        self.assertEqual(code, 0, output)
+        self.assertIn("1 asset(s) checked: 0 error(s)", output)
+        self.assertEqual(self.report.as_string(), output)
+        self.path.write_bytes(b"broken GLB")
+        code, output = io_ops.run_validate(bpy.context, str(self.path))
+        self.assertEqual(code, 1, output)
+        self.assertNotIn("0 error(s)", output)
+        self.assertEqual(self.report.as_string(), output)
+
+
 if __name__ == "__main__":
     suite = unittest.TestSuite(unittest.defaultTestLoader.loadTestsFromTestCase(test)
-                               for test in (ExportTests, ImageMergeTests))
+                               for test in (ExportTests, ImageMergeTests, ValidationTests))
     if not unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessful():
         raise RuntimeError("Blender export tests failed")

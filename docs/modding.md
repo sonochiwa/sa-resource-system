@@ -462,6 +462,9 @@ folder of its kind. Export writes a temporary GLB beside the destination
 and replaces the destination only after glTF export and restoration succeed.
 An export or restoration error preserves the previous file. Converter
 validation still runs after the completed file is written.
+Each validation attempt replaces the `GTA SA validate` text block. A missing
+or unlaunchable configured converter produces an error there and in the
+notification; an empty converter path reports that validation was not run.
 After export the add-on restores what Blender
 changes: textures that came from a shared file and were not edited are
 referenced by their `uri` again, the texture each image is first used by

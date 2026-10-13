@@ -142,22 +142,31 @@ class GTASA_OT_import_glb(bpy.types.Operator, ImportHelper):
         return {"FINISHED"}
 
 
+def _validation_report(code, output):
+    text = bpy.data.texts.get(REPORT_TEXT) or bpy.data.texts.new(REPORT_TEXT)
+    text.from_string(output)
+    return None if code is None else (code, output)
+
+
 def run_validate(context, path):
     """Runs ResourceConverter validate on a file; returns (exit code, output)
     or None when no converter is configured."""
     prefs = preferences(context)
+    if not prefs.converter_path:
+        return _validation_report(None, "Validation was not run; set the ResourceConverter "
+                                  "path in the add-on preferences.\n")
     exe = bpy.path.abspath(prefs.converter_path)
-    if not exe or not os.path.isfile(exe):
-        return None
+    if not os.path.isfile(exe):
+        return _validation_report(1, "error: ResourceConverter not found: " + exe + "\n")
     command = [exe, "validate", path]
     if prefs.game_directory:
         command += ["--game", bpy.path.abspath(prefs.game_directory)]
-    done = subprocess.run(command, capture_output=True, text=True, errors="replace",
-                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-    output = done.stdout + done.stderr
-    text = bpy.data.texts.get(REPORT_TEXT) or bpy.data.texts.new(REPORT_TEXT)
-    text.from_string(output)
-    return done.returncode, output
+    try:
+        done = subprocess.run(command, capture_output=True, text=True, errors="replace",
+                              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except OSError as error:
+        return _validation_report(1, "error: cannot start ResourceConverter: " + str(error) + "\n")
+    return _validation_report(done.returncode, done.stdout + done.stderr)
 
 
 def report_validate(operator, context, path):
@@ -168,9 +177,12 @@ def report_validate(operator, context, path):
         return
     code, output = result
     summary = [line for line in output.splitlines() if "asset(s) checked" in line]
+    errors = [line.strip() for line in output.splitlines() if line.strip().startswith("error:")]
     level = "INFO" if code == 0 else "ERROR"
-    operator.report({level}, (summary[-1] if summary else "validate finished") +
-                    "; details in the text block '" + REPORT_TEXT + "'")
+    message = summary[-1] if summary else "validate finished"
+    if not summary and errors:
+        message = errors[0]
+    operator.report({level}, message + "; details in the text block '" + REPORT_TEXT + "'")
 
 
 def write_export(context, path, category, options):

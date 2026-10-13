@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.2
+
+- Fixed Blender validation leaving stale results or showing a traceback when
+  the converter path is missing or cannot be started; the report now shows
+  the current error or that validation was not run.
+
 ## 0.4.1
 
 - Added a modding workflow for body, clothing and accessories in one ped GLB.
