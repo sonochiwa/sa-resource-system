@@ -16,6 +16,7 @@ from . import glb_file
 from . import gtasa_data
 from . import ped_parts
 from . import schema
+from . import scene_report
 from . import settings
 from . import shared_faces
 
@@ -241,6 +242,7 @@ class GTASA_OT_export_glb(bpy.types.Operator, ExportHelper):
                         "objects, ...), so the game does not load it as an asset")
         if self.check_first:
             findings = checker.check_scene(context.scene)
+            scene_report.update(context, findings)
             for level, subject, message in findings:
                 self.report({"INFO" if level == "INFO" else "WARNING"},
                             level.lower() + ": " + subject + ": " + message)

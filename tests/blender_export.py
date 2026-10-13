@@ -260,8 +260,101 @@ class ValidationTests(unittest.TestCase):
         self.assertEqual(self.report.as_string(), output)
 
 
+scene_report = importlib.import_module(ADDON_MODULE + ".scene_report")
+
+
+class SceneReportTests(unittest.TestCase):
+    setUp = PedPartsTests.setUp
+
+    def report(self, subject):
+        scene_report.update(bpy.context, [("ERROR", subject, "repair this mesh")])
+        return bpy.context.window_manager.gtasa_scene_findings[0]
+
+    def test_registered_check_records_real_weight_error(self):
+        self.parts[0].vertex_groups.clear()
+        try:
+            bpy.ops.gtasa.check_scene()
+        except RuntimeError:
+            pass  # Blender reports ERROR findings as an operator exception.
+        items = bpy.context.window_manager.gtasa_scene_findings
+        self.assertTrue(any(i.level == "ERROR" and "no positive weight" in i.message for i in items))
+        self.assertIn("no positive weight", bpy.data.texts[scene_report.TEXT_NAME].as_string())
+
+    def test_select_real_object_and_survive_rename(self):
+        obj = self.parts[0]
+        self.report(obj.name)
+        obj.name = "renamed body"
+        self.assertEqual(bpy.ops.gtasa.select_finding(), {"FINISHED"})
+        self.assertEqual(list(bpy.context.selected_objects), [obj])
+        self.assertEqual(bpy.context.view_layer.objects.active, obj)
+
+    def test_shared_mesh_selects_both_users(self):
+        obj = self.parts[0]
+        self.parts[1].data = obj.data
+        obj.data.name = "shared geometry issue"
+        item = self.report(obj.data.name)
+        self.assertEqual({target.object for target in item.targets}, set(self.parts))
+        self.assertEqual(bpy.ops.gtasa.select_finding(), {"FINISHED"})
+        self.assertEqual(set(bpy.context.selected_objects), set(self.parts))
+
+    def test_material_selects_only_current_scene_users(self):
+        mat = bpy.data.materials.new("problem material")
+        self.parts[0].data.materials.append(mat)
+        other = bpy.data.scenes.new("foreign report scene")
+        self.addCleanup(lambda: bpy.data.scenes.remove(other))
+        obj = bpy.data.objects.new("foreign material user", self.parts[0].data)
+        other.collection.objects.link(obj)
+        item = self.report(mat.name)
+        self.assertEqual([target.object for target in item.targets], [self.parts[0]])
+
+    def test_hidden_target_preserves_selection_and_visibility(self):
+        obj = self.parts[0]
+        self.report(obj.name)
+        obj.hide_set(True)
+        selected = set(bpy.context.selected_objects)
+        self.assertEqual(bpy.ops.gtasa.select_finding(), {"CANCELLED"})
+        self.assertEqual(set(bpy.context.selected_objects), selected)
+        self.assertTrue(obj.hide_get())
+
+    def test_deleted_target_does_not_select_name_replacement(self):
+        obj = self.parts[0]
+        name = obj.name
+        self.report(name)
+        bpy.data.objects.remove(obj, do_unlink=True)
+        replacement = bpy.data.objects.new(name, None)
+        self.scene.collection.objects.link(replacement)
+        self.assertEqual(bpy.ops.gtasa.select_finding(), {"CANCELLED"})
+        self.assertFalse(replacement.select_get())
+
+    def test_other_scene_results_cannot_change_selection(self):
+        self.report(self.parts[0].name)
+        other = bpy.data.scenes.new("new active report scene")
+        self.addCleanup(lambda: bpy.data.scenes.remove(other))
+        context = SimpleNamespace(mode="OBJECT", scene=other, window_manager=bpy.context.window_manager)
+        self.assertFalse(scene_report.GTASA_OT_select_finding.poll(context))
+
+    def test_fresh_success_clears_old_error_and_text(self):
+        self.report(self.parts[0].name)
+        scene_report.update(bpy.context, [])
+        self.assertFalse(bpy.context.window_manager.gtasa_scene_findings)
+        self.assertIn("No problems found", bpy.data.texts[scene_report.TEXT_NAME].as_string())
+        self.assertNotIn("repair this mesh", bpy.data.texts[scene_report.TEXT_NAME].as_string())
+
+    def test_export_failure_keeps_destination_and_records_issue(self):
+        self.path.write_bytes(b"keep previous export")
+        self.parts[0].vertex_groups.clear()
+        try:
+            result = PedPartsTests.export(self)
+        except RuntimeError:
+            result = {"CANCELLED"}
+        self.assertEqual(result, {"CANCELLED"})
+        self.assertEqual(self.path.read_bytes(), b"keep previous export")
+        self.assertTrue(any("no positive weight" in i.message
+                            for i in bpy.context.window_manager.gtasa_scene_findings))
+
+
 if __name__ == "__main__":
     suite = unittest.TestSuite(unittest.defaultTestLoader.loadTestsFromTestCase(test)
-                               for test in (ExportTests, ImageMergeTests, ValidationTests))
+                               for test in (ExportTests, ImageMergeTests, ValidationTests, SceneReportTests))
     if not unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessful():
         raise RuntimeError("Blender export tests failed")

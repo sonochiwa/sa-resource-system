@@ -557,6 +557,15 @@ before using it.
 
 ## Check Scene
 
+**Check Scene** keeps the latest results in **Export and Check**. Select a
+result to read its full message, then use **Select Related Objects** to
+select its visible, selectable objects in Object Mode. A mesh or material
+shared by several objects selects its users in the current scene. Hidden
+objects remain hidden. Results belong to the checked scene; run the check
+again after editing or changing scenes. The Text Editor's **GTA SA Scene
+Check** report keeps the full list. Checked exports refresh both reports,
+including when a scene error cancels the export.
+
 Before each export the add-on looks for data Blender or the exporter would
 lose:
 

@@ -10,6 +10,7 @@ from . import gtasa_data
 from . import clothing
 from . import ped_parts
 from . import schema
+from . import scene_report
 
 MAX_FRAME_NAME = 23
 MAX_TEXTURE_NAME = 31
@@ -166,6 +167,7 @@ class GTASA_OT_check_scene(bpy.types.Operator):
 
     def execute(self, context):
         findings = check_scene(context.scene)
+        scene_report.update(context, findings)
         for level, subject, message in findings:
             self.report({level}, subject + ": " + message)
         if not findings:

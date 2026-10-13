@@ -13,6 +13,7 @@ from . import io_ops
 from . import panels
 from . import ped_accessory
 from . import proxies
+from . import scene_report
 
 bl_info = {
     "name": "GTA SA Resource System",
@@ -41,7 +42,7 @@ class GTASA_Preferences(bpy.types.AddonPreferences):
         self.layout.prop(self, "game_directory")
 
 
-modules = (proxies, game_view, clothing_view, ped_accessory, panels, checker, io_ops)
+modules = (proxies, game_view, clothing_view, ped_accessory, scene_report, panels, checker, io_ops)
 
 
 def register():

@@ -11,6 +11,7 @@ from . import gtasa_data
 from . import ped_parts
 from . import proxies
 from . import schema
+from . import scene_report
 
 # Node keys shown only with a matching role.
 ROLE_KEYS = {
@@ -371,6 +372,7 @@ class GTASA_PT_tools(GTASA_PT_base):
         column.operator("export_scene.gtasa_glb", icon="EXPORT")
         column.operator("gtasa.check_scene", icon="VIEWZOOM")
         column.operator("gtasa.validate_file", icon="CHECKMARK")
+        scene_report.draw(self.layout, context)
 
 
 classes = (GTASA_OT_add_key, GTASA_OT_clear_key, GTASA_OT_set_object_type, GTASA_PT_asset,
