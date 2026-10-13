@@ -124,6 +124,42 @@ only while the PNG is the one it was made from, so the vanilla texels stay
 exact and an edited PNG always shows your edit. The add-on keeps the DDS of
 every image you do not change.
 
+## Prepare vehicle components in Blender
+
+Start with **Create from Reference GLB** using a vehicle of the same class.
+Set the matching `ResourceConverter.exe` in the add-on preferences. In the
+Asset panel, **Add Vehicle Component** lists that class's part pivots,
+position dummies, extras and tuning mounts, read from the loader's own
+tables through the converter. Boats, aircraft, bikes and trains have their
+own lists; automobile tuning mounts are not offered to other classes.
+
+Place the 3D cursor where the new component belongs, choose its parent and
+create it. A part is an empty pivot: parent your mesh members below it and
+keep the hinge or wheel centre at that pivot. A main-wheel tooltip marks
+the wheel whose first mesh is copied to the class's other wheels. Dummies
+carry positions and do not draw geometry; mounts carry no meshes either.
+A dummy exactly at the model origin is absent in game. Extras are attached
+under the chassis or root according to the class's rules.
+
+Existing components are not duplicated, including damaged/low-detail part
+variants. Use their existing pivot and edit or add its mesh members. Normal
+and damaged mounts of slots that support both remain separate entries.
+The tool does not create a finished car, invent part geometry or collision,
+or change its handling. Export with the native add-on and validate against
+your converted game before use.
+
+The table can also be inspected without Blender:
+
+```powershell
+.\ResourceConverter.exe describe-vehicle automobile
+```
+
+The command prints JSON with `formatVersion: 1`, the vehicle type, component
+entries and extra-attachment rules. Its data comes from the same tables
+used to convert and load models. An unknown type or wrong arguments return
+exit code 2. Older converters without this command cannot populate the
+Blender component dialog; use the matching converter version.
+
 ## Add a new car
 
 1. Model the car, or start from a vanilla one, and export it to

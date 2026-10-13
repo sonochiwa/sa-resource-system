@@ -713,6 +713,11 @@ reference only when it names that file by uri.
 
 ### 7.2 Role tables
 
+`ResourceConverter describe-vehicle <vehicleType>` exposes these tables,
+the class's dummy and mount entries and its extra-attachment rules as JSON.
+The Blender component tool uses it to prepare correctly tagged empty
+pivots and markers. It does not change the resource format or supply meshes.
+
 Frame names are the engine names the loader gives the pivots. Column D:
 damageable. M: main wheel. ID: the engine's component ID.
 

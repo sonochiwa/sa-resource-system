@@ -18,6 +18,7 @@ from . import reference_texture
 from . import scene_report
 from . import templates
 from . import weight_transfer
+from . import vehicle_authoring
 
 bl_info = {
     "name": "GTA SA Resource System",
@@ -47,7 +48,7 @@ class GTASA_Preferences(bpy.types.AddonPreferences):
 
 
 modules = (proxies, game_view, clothing_view, ped_accessory, templates, clothing_create,
-           weight_transfer,
+           weight_transfer, vehicle_authoring,
            reference_texture, scene_report, panels, checker, io_ops)
 
 

@@ -219,6 +219,8 @@ class GTASA_PT_asset(GTASA_PT_base):
         if type_name is None:
             layout.label(text="Set the folder the glb goes in")
             return
+        if type_name == "vehicle":
+            layout.operator("gtasa.add_vehicle_component", icon="EMPTY_ARROWS")
         row = layout.row()
         row.label(text="Type: " + type_name)
         if context.window_manager.gtasa_category == "objects":

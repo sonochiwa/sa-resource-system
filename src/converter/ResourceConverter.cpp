@@ -1,5 +1,4 @@
-// ResourceConverter is the offline tool of Resource System. It has five
-// commands.
+// ResourceConverter is the offline tool of Resource System.
 //
 // inspect measures the game's legacy assets: DFF models and TXD texture
 // dictionaries inside the IMG archives and loose under models. It walks every
@@ -70,6 +69,7 @@
 #include "converter/inspect.h"
 #include "converter/validate/validate_command.h"
 #include "converter/verify/verify_command.h"
+#include "converter/vehicle_description.h"
 #include "version.h"
 
 #include <windows.h>
@@ -110,6 +110,7 @@ void PrintUsage() {
                  "  ResourceConverter validate <mod folder | mod.zip | texture folder | model.glb "
                  "| game or mods folder> [--game <gameDir>] [--base <contentDir>] "
                  "[--verbose]\n"
+                 "  ResourceConverter describe-vehicle <vehicleType>\n"
                  "  <selection>: vehicles | anims | peds | texturesets | clothes | objects | "
                  "weapons | upgrades | cutscenes | plants, or "
                  "<category>/<name>\n");
@@ -137,6 +138,9 @@ int wmain(int argc, wchar_t* argv[]) {
     }
     if (command == L"validate") {
         return RunValidate(args);
+    }
+    if (argc == 3 && command == L"describe-vehicle") {
+        return RunDescribeVehicle(argv[2]);
     }
     PrintUsage();
     return 2;
