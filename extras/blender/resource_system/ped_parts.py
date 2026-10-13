@@ -7,6 +7,7 @@ from mathutils import Matrix
 
 from . import game_view
 from . import gtasa_data
+from .diagnostics import Results
 
 STOCK_BONE_IDS = frozenset((0, 1, 2, 3, 4, 5, 6, 7, 8, 21, 22, 23, 24, 25, 26,
                             31, 32, 33, 34, 35, 36, 41, 42, 43, 44, 51, 52, 53, 54,
@@ -75,7 +76,7 @@ def check_weights(obj, rig, findings):
 
 
 def check(scene):
-    findings = []
+    findings = Results()
     meshes = parts(scene)
     if not meshes:
         return [("ERROR", scene.name, "a ped needs at least one skinned mesh part")]
@@ -84,6 +85,7 @@ def check(scene):
     frame = bone_parent(meshes[0], rig)
     identity = Matrix.Identity(4)
     for obj in meshes:
+        findings.target = obj
         bound = armature(obj)
         if bound is None or bound.type != "ARMATURE" or bound.name not in scene.objects:
             findings.append(("ERROR", obj.name,
@@ -105,6 +107,7 @@ def check(scene):
                              "the loader ignores mesh node transforms"))
         check_weights(obj, bound, findings)
     if rig is not None and rig.type == "ARMATURE":
+        findings.target = rig
         if sum(bone.parent is None for bone in rig.data.bones) != 1:
             findings.append(("ERROR", rig.name,
                              "the shared skeleton needs one root bone above all other bones"))
@@ -113,6 +116,7 @@ def check(scene):
                 or set(ids) != STOCK_BONE_IDS):
             findings.append(("ERROR", rig.name,
                              "the shared skeleton needs exactly the 32 stock boneId values"))
+    findings.target = None
     vertices = sum(len(obj.data.vertices) for obj in meshes)
     if vertices > MAX_VERTICES:
         findings.append(("ERROR", scene.name,

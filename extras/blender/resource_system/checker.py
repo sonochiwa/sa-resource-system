@@ -6,6 +6,7 @@ import math
 
 import bpy
 
+from . import asset_users
 from . import gtasa_data
 from . import clothing
 from . import ped_parts
@@ -106,11 +107,21 @@ def _part_materials(objects):
     for obj in objects:
         if obj.type != "MESH":
             continue
-        materials.update(slot.material for slot in obj.material_slots if slot.material)
-        # Paintjob variants can name materials absent from the mesh slots.
-        materials.update(variant.material for variant in
-                         getattr(obj.data, "gltf2_variant_mesh_data", ()) if variant.material)
+        materials.update(asset_users.materials(obj))
     return sorted(materials, key=lambda material: material.name)
+
+
+def _check_images(objects, materials, scoped, findings):
+    image_users = {}
+    for material in materials:
+        for image in asset_users.images(material):
+            image_users.setdefault(image, set()).update(asset_users.users(objects, material))
+    images = image_users if scoped else bpy.data.images
+    for image in images:
+        if image.users and len(image.name) > MAX_TEXTURE_NAME and image.type in ("IMAGE", "UV_TEST"):
+            findings.append(scene_report.Finding("WARNING", image.name,
+                             "texture names hold 31 characters; the loader leaves this image out",
+                             image_users.get(image, ())))
 
 
 def check_scene(scene):
@@ -131,32 +142,38 @@ def check_scene(scene):
     elif roots:
         asset_types = (schema.asset_type(category,
                                          gtasa_data.read(scene.objects[roots[0]]) or {}),)
+    findings = scene_report.owned(findings, ())
     if asset_types == ("ped",):
         findings.extend(ped_parts.check(scene))
     elif asset_types == ("clothing",):
         findings.extend(clothing.check(scene))
     for obj in objects:
-        _check_values("object", obj, obj.name, findings,
+        local = []
+        _check_values("object", obj, obj.name, local,
                       asset_types if obj.name in roots[:1] else ())
+        findings.extend(scene_report.owned(local, [obj]))
         data = gtasa_data.read(obj)
         name = obj.name.rsplit(".", 1)[0] if obj.name[-4:-3] == "." else obj.name
         data_node = data is not None and any(k in data for k in ("collision", "corona", "effect"))
         if not data_node and "role" not in (data or {}) and len(name) > MAX_FRAME_NAME:
-            findings.append(("WARNING", obj.name, "frame names hold 23 characters; vehicles, "
+            findings.append(scene_report.Finding("WARNING", obj.name, "frame names hold 23 characters; vehicles, "
                              "weapons, animated objects and clumps with a longer one are "
-                             "rejected"))
+                             "rejected", [obj]))
         if obj.type == "MESH":
-            _check_mesh(obj, findings)
-            _check_values("mesh", obj.data, obj.data.name, findings)
+            local = []
+            _check_mesh(obj, local)
+            findings.extend(scene_report.owned(local, [obj]))
+            local = []
+            _check_values("mesh", obj.data, obj.data.name, local)
+            findings.extend(scene_report.owned(local, asset_users.users(objects, obj.data)))
     materials = (_part_materials(objects) if asset_types in (("ped",), ("clothing",))
                  else bpy.data.materials)
     for material in materials:
         if material.users:
-            _check_values("material", material, material.name, findings)
-    for image in bpy.data.images:
-        if image.users and len(image.name) > MAX_TEXTURE_NAME and image.type == "IMAGE":
-            findings.append(("WARNING", image.name, "texture names hold 31 characters; the "
-                             "loader leaves this image out"))
+            local = []
+            _check_values("material", material, material.name, local)
+            findings.extend(scene_report.owned(local, asset_users.users(objects, material)))
+    _check_images(objects, materials, asset_types in (("ped",), ("clothing",)), findings)
     return findings
 
 

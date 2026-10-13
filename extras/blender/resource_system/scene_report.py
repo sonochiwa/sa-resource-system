@@ -3,6 +3,7 @@ import textwrap
 import bpy
 
 from . import ped_parts
+from .diagnostics import Finding, owned
 
 TEXT_NAME = "GTA SA Scene Check"
 ICONS = {"ERROR": "ERROR", "WARNING": "ERROR", "INFO": "INFO"}
@@ -33,10 +34,12 @@ def update(context, findings):
     wm.gtasa_report_scene = context.scene
     wm.gtasa_finding_index = 0
     lines = ["Scene: " + context.scene.name, "Run Check Scene again after editing.", ""]
-    for level, subject, message in findings:
+    for finding in findings:
+        level, subject, message = finding
         item = wm.gtasa_scene_findings.add()
         item.level, item.subject, item.message = level, subject, message
-        for obj in related(context.scene, subject):
+        targets = finding.targets if isinstance(finding, Finding) else related(context.scene, subject)
+        for obj in targets:
             item.targets.add().object = obj
         lines.append("%s: %s: %s" % (level, subject, message))
     if not findings:

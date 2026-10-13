@@ -4,6 +4,7 @@ import math
 
 from . import gtasa_data
 from . import ped_parts
+from .diagnostics import Results
 
 SHAPES = ("normal", "fat", "ripped")
 
@@ -59,7 +60,7 @@ def _skeleton(rig, findings):
 
 
 def check(scene):
-    findings = []
+    findings = Results()
     by_shape = shapes(scene)
     for shape, objects in by_shape.items():
         if len(objects) != 1:
@@ -71,6 +72,7 @@ def check(scene):
     rig = ped_parts.armature(meshes[0])
     topology = []
     for obj in meshes:
+        findings.target = obj
         bound = ped_parts.armature(obj)
         if bound is None or bound.type != "ARMATURE" or bound.name not in scene.objects:
             findings.append(("ERROR", obj.name,
@@ -90,7 +92,9 @@ def check(scene):
             findings.append(("WARNING", obj.name,
                              "clothing materials are untextured in game; textures come from clothes/textures"))
     if rig is not None and rig.type == "ARMATURE":
+        findings.target = rig
         _skeleton(rig, findings)
+    findings.target = None
     if len(topology) == 3 and any(value != topology[0] for value in topology[1:]):
         findings.append(("ERROR", scene.name,
                          "body shapes differ in vertex IDs, triangles, winding or material assignments"))

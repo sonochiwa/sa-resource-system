@@ -352,6 +352,78 @@ class SceneReportTests(unittest.TestCase):
         self.assertTrue(any("no positive weight" in i.message
                             for i in bpy.context.window_manager.gtasa_scene_findings))
 
+    def test_material_name_collision_does_not_select_named_object(self):
+        material = bpy.data.materials.new(self.parts[1].name)
+        self.parts[0].data.materials.append(material)
+        gtasa_data = importlib.import_module(ADDON_MODULE + ".gtasa_data")
+        gtasa_data.write(material, {"paint": "invalid paint"})
+        scene_report.update(bpy.context, importlib.import_module(ADDON_MODULE + ".checker").check_scene(self.scene))
+        wm = bpy.context.window_manager
+        wm.gtasa_finding_index = next(i for i, f in enumerate(wm.gtasa_scene_findings)
+                                     if "invalid paint" in f.message)
+        self.assertEqual(bpy.ops.gtasa.select_finding(), {"FINISHED"})
+        self.assertEqual(list(bpy.context.selected_objects), [self.parts[0]])
+
+    def test_mesh_name_collision_selects_data_users(self):
+        obj = self.parts[0]
+        obj.data.name = self.parts[1].name
+        gtasa_data = importlib.import_module(ADDON_MODULE + ".gtasa_data")
+        gtasa_data.write(obj.data, {"invalid_mesh_key": True})
+        scene_report.update(bpy.context, importlib.import_module(ADDON_MODULE + ".checker").check_scene(self.scene))
+        wm = bpy.context.window_manager
+        wm.gtasa_finding_index = next(i for i, f in enumerate(wm.gtasa_scene_findings)
+                                     if "invalid_mesh_key" in f.message)
+        self.assertEqual(bpy.ops.gtasa.select_finding(), {"FINISHED"})
+        self.assertEqual(list(bpy.context.selected_objects), [obj])
+
+    def test_scene_name_collision_keeps_object_provenance(self):
+        obj = self.parts[0]
+        obj.name = self.scene.name
+        gtasa_data = importlib.import_module(ADDON_MODULE + ".gtasa_data")
+        gtasa_data.write(obj, {"invalid_object_key": True})
+        scene_report.update(bpy.context, importlib.import_module(ADDON_MODULE + ".checker").check_scene(self.scene))
+        wm = bpy.context.window_manager
+        wm.gtasa_finding_index = next(i for i, f in enumerate(wm.gtasa_scene_findings)
+                                     if "invalid_object_key" in f.message)
+        self.assertEqual(bpy.ops.gtasa.select_finding(), {"FINISHED"})
+        self.assertEqual(list(bpy.context.selected_objects), [obj])
+
+    def test_nested_image_warning_selects_users_and_skips_foreign_images(self):
+        group = bpy.data.node_groups.new("nested texture group", "ShaderNodeTree")
+        image = bpy.data.images.new("owned texture name longer than thirty one characters", width=1, height=1)
+        self.addCleanup(lambda: bpy.data.images.remove(image))
+        group.nodes.new("ShaderNodeTexImage").image = image
+        material = bpy.data.materials.new("nested image material")
+        material.use_nodes = True
+        material.node_tree.nodes.new("ShaderNodeGroup").node_tree = group
+        self.parts[0].data.materials.append(material)
+        self.parts[1].data.materials.append(material)
+        foreign = bpy.data.images.new("foreign texture name longer than thirty one characters", width=1, height=1)
+        self.addCleanup(lambda: bpy.data.images.remove(foreign))
+        foreign_material = bpy.data.materials.new("foreign image material")
+        foreign_material.use_nodes = True
+        foreign_material.node_tree.nodes.new("ShaderNodeTexImage").image = foreign
+        checker = importlib.import_module(ADDON_MODULE + ".checker")
+        findings = checker.check_scene(self.scene)
+        self.assertFalse(any(subject == foreign.name for _, subject, _ in findings))
+        scene_report.update(bpy.context, findings)
+        wm = bpy.context.window_manager
+        wm.gtasa_finding_index = next(i for i, f in enumerate(wm.gtasa_scene_findings) if f.subject == image.name)
+        self.assertEqual(bpy.ops.gtasa.select_finding(), {"FINISHED"})
+        self.assertEqual(set(bpy.context.selected_objects), set(self.parts))
+
+    def test_weight_error_on_object_named_like_scene_selects_object(self):
+        obj = self.parts[0]
+        obj.name = self.scene.name
+        obj.vertex_groups.clear()
+        checker = importlib.import_module(ADDON_MODULE + ".checker")
+        scene_report.update(bpy.context, checker.check_scene(self.scene))
+        wm = bpy.context.window_manager
+        wm.gtasa_finding_index = next(i for i, f in enumerate(wm.gtasa_scene_findings)
+                                     if "no positive weight" in f.message)
+        self.assertEqual(bpy.ops.gtasa.select_finding(), {"FINISHED"})
+        self.assertEqual(list(bpy.context.selected_objects), [obj])
+
 
 if __name__ == "__main__":
     suite = unittest.TestSuite(unittest.defaultTestLoader.loadTestsFromTestCase(test)

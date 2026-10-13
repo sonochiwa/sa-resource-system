@@ -7,6 +7,9 @@
   weights and bind space for export.
 - Added a Blender scene-check list with full messages, related-object
   selection and a text report, refreshed by checking or exporting.
+- Fixed Blender scene-check selection confusing objects with equally named
+  meshes, materials or scenes; texture warnings now find related parts and
+  exclude unrelated ped and clothing textures.
 - Fixed Blender validation leaving stale results or showing a traceback when
   the converter path is missing or cannot be started; the report now shows
   the current error or that validation was not run.
