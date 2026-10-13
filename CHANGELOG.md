@@ -16,6 +16,8 @@
   scenes or unused Blender data; referenced textures and DDS are retained.
 - Fixed Blender exports dropping small positive ped and clothing bone
   weights; all four influences retain their stored Blender values.
+- Fixed unchanged imported clothing losing position and normal precision
+  on export; edited fields keep the current Blender data.
 - Fixed Blender validation leaving stale results or showing a traceback when
   the converter path is missing or cannot be started; the report now shows
   the current error or that validation was not run.

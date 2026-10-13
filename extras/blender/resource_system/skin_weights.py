@@ -5,7 +5,7 @@ import struct
 
 import bpy
 
-from . import glb_file, gtasa_data, image_scope, ped_parts, shared_faces
+from . import clothing_source, glb_file, gtasa_data, image_scope, ped_parts, shared_faces
 
 OWNER = "_rs_weight_owner"
 JOINTS = tuple("_RS_JOINT" + str(i) for i in range(4))
@@ -40,7 +40,10 @@ def staged(scene):
             mesh = obj.data.copy()
             copies.append((obj, obj.data, mesh))
             owner = len(owners)
-            owners[owner] = [gtasa_data.get(bone, ("boneId",)) for bone in rig.data.bones]
+            owners[owner] = {"bones": [gtasa_data.get(bone, ("boneId",)) for bone in rig.data.bones],
+                             "source": clothing_source.selected(obj)}
+            if clothing_source.CACHE in mesh:
+                del mesh[clothing_source.CACHE]
             mesh[OWNER] = owner
             for component in range(4):
                 for name, column in ((JOINTS[component], 0), (WEIGHTS[component], 1)):
@@ -113,7 +116,7 @@ def restore(path, owners):
         owner = mesh.get("extras", {}).get(OWNER)
         if owner is None:
             continue
-        bone_ids = owners[owner]
+        bone_ids = owners[owner]["bones"]
         joints = document["skins"][node["skin"]]["joints"]
         joint_map = {gtasa_data.as_plain(document["nodes"][joint].get("extras", {}).get("gtasa", {})).get("boneId"): index
                      for index, joint in enumerate(joints)}
@@ -128,6 +131,7 @@ def restore(path, owners):
             for name in JOINTS + WEIGHTS:
                 dropped.add(attributes.pop(name))
         del mesh["extras"][OWNER]
+        clothing_source.restore(document, binary, mesh, owners[owner]["source"])
     if dropped:
         binary = compact(document, binary, dropped)
         glb_file.write(path, document, binary)

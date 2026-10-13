@@ -11,6 +11,7 @@ from bpy_extras.io_utils import ExportHelper, ImportHelper
 
 from . import checker
 from . import clothing_view
+from . import clothing_source
 from . import game_view
 from . import glb_file
 from . import gtasa_data
@@ -129,6 +130,8 @@ class GTASA_OT_import_glb(bpy.types.Operator, ImportHelper):
         _remove_dds_images(images_before)
         noted, carried = _note_images(self.filepath, images_before)
         context.window_manager.gtasa_category = schema.category_of_path(self.filepath) or "NONE"
+        if context.window_manager.gtasa_category == "clothes/models":
+            clothing_source.note(self.filepath, context.scene, meshes_before)
         if split:
             self.report({"INFO"}, "%d faces that repeat another face's vertices got vertices "
                         "of their own, so Blender keeps them" % split)

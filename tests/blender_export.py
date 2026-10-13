@@ -3,6 +3,8 @@
 import sys
 import importlib
 import hashlib
+import json
+import struct
 import unittest
 import tempfile
 from pathlib import Path
@@ -731,10 +733,67 @@ class SkinWeightTests(unittest.TestCase):
         self.assertAlmostEqual(obj.vertex_groups['bone_1'].weight(0), .00001, places=10)
 
 
+clothing_source = importlib.import_module(ADDON_MODULE + ".clothing_source")
+
+
+class ClothingPrecisionTests(unittest.TestCase):
+    setUp = PedPartsTests.setUp
+
+    def cached(self):
+        obj = self.parts[0]
+        attribute = obj.data.attributes.new('_VERTEX_ID', 'FLOAT', 'POINT')
+        attribute.data.foreach_set('value', [0, 1, 2])
+        values = {'POSITION': {str(i): [v.co.x + 1e-8, v.co.z, -v.co.y]
+                               for i, v in enumerate(obj.data.vertices)},
+                  'NORMAL': {str(i): [1e-8, 1, 0] for i in range(3)}}
+        obj.data[clothing_source.CACHE] = json.dumps({
+            'values': values, 'signatures': {field: clothing_source.fingerprint(obj, field)
+                                           for field in values}})
+        return obj
+
+    def test_changed_positions_are_not_replaced_by_source(self):
+        obj = self.cached()
+        self.assertIn('POSITION', clothing_source.selected(obj))
+        obj.data.vertices[0].co.x += .1
+        self.assertNotIn('POSITION', clothing_source.selected(obj))
+
+    def test_changed_normals_keep_unchanged_position_source(self):
+        obj = self.cached()
+        obj.data.normals_split_custom_set_from_vertices([(1, 0, 0)] * 3)
+        obj.data.update()
+        values = clothing_source.selected(obj)
+        self.assertNotIn('NORMAL', values)
+        self.assertIn('POSITION', values)
+
+    def test_geometry_modifier_disables_source_restore(self):
+        obj = self.cached()
+        obj.modifiers.new('artist subdivision', 'SUBSURF')
+        self.assertEqual(clothing_source.selected(obj), {})
+
+    def test_real_export_preserves_precision_and_omits_private_cache(self):
+        obj = self.cached()
+        self.assertEqual(PedPartsTests.export(self), {'FINISHED'})
+        self.assertIn(clothing_source.CACHE, obj.data)
+        document, binary = glb_file.read(str(self.path))
+        self.assertNotIn(clothing_source.CACHE, json.dumps(document))
+        restored = False
+        for mesh in document['meshes']:
+            for primitive in mesh['primitives']:
+                attributes = primitive['attributes']
+                if '_VERTEX_ID' not in attributes:
+                    continue
+                values = [struct.unpack('<3f', row) for row in
+                          shared_faces._rows(document, binary, attributes['NORMAL'])]
+                self.assertTrue(all(abs(value[0] - 1e-8) < 1e-14 for value in values))
+                restored = True
+        self.assertTrue(restored)
+
+
 if __name__ == "__main__":
     suite = unittest.TestSuite(unittest.defaultTestLoader.loadTestsFromTestCase(test)
                                for test in (ExportTests, ImageMergeTests, ValidationTests,
                                             SceneReportTests,
-                                            ImageScopeTests, ReferenceTextureTests, SkinWeightTests))
+                                            ImageScopeTests, ReferenceTextureTests, SkinWeightTests,
+                                            ClothingPrecisionTests))
     if not unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessful():
         raise RuntimeError("Blender export tests failed")

@@ -577,6 +577,12 @@ the original DDS from being restored, even with unchanged source images.
 
 ## Check Scene
 
+Imported clothing retains its source positions and normals when those
+fields and the bind transforms are unchanged. Edits to a field use the
+current Blender data instead. Geometry modifiers, shape keys or object
+constraints disable this preservation. The source record stays in the
+Blender file and is omitted from the exported GLB.
+
 Ped and clothing exports preserve small positive bone weights that
 Blender's glTF exporter normally discards. A vertex needs one to four
 positive influences. Source mesh data and weights remain unchanged,

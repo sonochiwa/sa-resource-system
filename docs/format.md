@@ -1677,6 +1677,13 @@ sampling settings of its textures, which no PNG holds.
 
 ## 15. Blender workflow
 
+For imported clothing, unchanged positions and normals are restored at
+their source precision, avoiding Blender's bind-pose round-off and normal
+rounding. Per-field snapshots include vertex IDs and bind transforms;
+edited fields are exported from Blender. Geometry modifiers, shape keys
+and object constraints disable restoration. Private source records are
+not included in exported GLBs.
+
 Ped and clothing exports retain every positive bone influence, including
 weights below Blender's glTF exporter threshold. A vertex needs one to
 four positive bone influences. Temporary export attributes are removed
