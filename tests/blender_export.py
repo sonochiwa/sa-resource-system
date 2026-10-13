@@ -425,8 +425,146 @@ class SceneReportTests(unittest.TestCase):
         self.assertEqual(list(bpy.context.selected_objects), [obj])
 
 
+dragonff_ped = importlib.import_module(ADDON_MODULE + ".dragonff_ped")
+gtasa_data = importlib.import_module(ADDON_MODULE + ".gtasa_data")
+
+
+class DragonFFPedTests(unittest.TestCase):
+    def setUp(self):
+        PedPartsTests.setUp(self)
+        self.assertEqual(PedPartsTests.export(self), {"FINISHED"})
+        self.reference = str(self.path)
+        del self.rig[gtasa_data.KEY]
+        for bone in self.rig.data.bones:
+            bone["bone_id"] = gtasa_data.get(bone, ("boneId",))
+            del bone[gtasa_data.KEY]
+        bpy.context.view_layer.objects.active = self.rig
+        self.old_rig_data = self.rig.data
+        self.old_meshes = [obj.data for obj in self.parts]
+
+    def prepare(self):
+        return dragonff_ped.prepare(bpy.context, self.reference)
+
+    def assert_unchanged(self):
+        self.assertEqual(self.rig.data, self.old_rig_data)
+        self.assertEqual([obj.data for obj in self.parts], self.old_meshes)
+        self.assertNotIn(gtasa_data.KEY, self.rig)
+        self.assertFalse(any(obj.name.startswith("GTA SA skeleton preparation") for obj in bpy.data.objects))
+
+    def test_registered_operator_maps_ids_and_exports_valid_skin(self):
+        self.assertEqual(bpy.ops.gtasa.prepare_dragonff_ped(filepath=self.reference), {"FINISHED"})
+        self.assertEqual({gtasa_data.get(b, ("boneId",)) for b in self.rig.data.bones}, ped_parts.STOCK_BONE_IDS)
+        self.assertTrue(gtasa_data.get(self.rig, ("loadedByName",)))
+        self.assertEqual(PedPartsTests.export(self), {"FINISHED"})
+        result = io_ops.subprocess.run([str(Path(__file__).resolve().parents[1] / "build/ResourceConverter.exe"),
+                                       "validate", self.reference], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_duplicate_ids_fail_before_changes(self):
+        self.rig.data.bones[1]["bone_id"] = self.rig.data.bones[0]["bone_id"]
+        with self.assertRaises(ValueError):
+            self.prepare()
+        self.assert_unchanged()
+
+    def test_reference_with_incomplete_skin_is_rejected(self):
+        document, binary = glb_file.read(self.reference)
+        document["skins"][0]["joints"].pop()
+        glb_file.write(self.reference, document, binary)
+        with self.assertRaises(ValueError):
+            self.prepare()
+        self.assert_unchanged()
+
+    def test_reference_failure_preserves_geometry_and_selection(self):
+        selected = set(bpy.context.selected_objects)
+        self.reference = str(self.path.parent / "missing.glb")
+        with self.assertRaises(OSError):
+            self.prepare()
+        self.assertEqual(set(bpy.context.selected_objects), selected)
+        self.assert_unchanged()
+
+    def test_already_prepared_rig_cannot_flip_twice(self):
+        self.prepare()
+        matrices = [b.matrix_local.copy() for b in self.rig.data.bones]
+        with self.assertRaises(ValueError):
+            self.prepare()
+        self.assertEqual([b.matrix_local for b in self.rig.data.bones], matrices)
+
+    def test_shared_mesh_and_armature_data_leave_peers_unchanged(self):
+        other = bpy.data.objects.new("armature data peer", self.old_rig_data)
+        peer = bpy.data.objects.new("mesh data peer", self.old_meshes[0])
+        self.prepare()
+        self.assertEqual(other.data, self.old_rig_data)
+        self.assertEqual(peer.data, self.old_meshes[0])
+        self.assertNotEqual(self.rig.data, other.data)
+        self.assertNotEqual(self.parts[0].data, peer.data)
+        self.assertFalse(any(gtasa_data.has(b, ("boneId",)) for b in other.data.bones))
+
+    def test_mesh_failure_rolls_back_staged_data(self):
+        original = gtasa_data.write
+
+        def fail_mesh(datablock, values):
+            if isinstance(datablock, bpy.types.Mesh):
+                raise RuntimeError("simulated mesh preparation failure")
+            return original(datablock, values)
+
+        counts = len(bpy.data.armatures), len(bpy.data.meshes)
+        with mock.patch.object(gtasa_data, "write", side_effect=fail_mesh):
+            with self.assertRaises(RuntimeError):
+                self.prepare()
+        self.assert_unchanged()
+        self.assertEqual((len(bpy.data.armatures), len(bpy.data.meshes)), counts)
+
+    def test_root_metadata_failure_rolls_back_committed_data(self):
+        original = gtasa_data.write
+
+        def fail_root(datablock, values):
+            if datablock == self.rig:
+                original(datablock, values)
+                raise RuntimeError("simulated asset metadata failure")
+            return original(datablock, values)
+
+        with mock.patch.object(gtasa_data, "write", side_effect=fail_root):
+            with self.assertRaises(RuntimeError):
+                self.prepare()
+        self.assert_unchanged()
+
+    def test_posed_skeleton_is_rejected(self):
+        self.rig.pose.bones[0].rotation_mode = "XYZ"
+        self.rig.pose.bones[0].rotation_euler.z = .2
+        with self.assertRaises(ValueError):
+            self.prepare()
+        self.assert_unchanged()
+
+    def test_object_shared_with_another_scene_is_rejected(self):
+        other = bpy.data.scenes.new("shared imported ped")
+        self.addCleanup(lambda: bpy.data.scenes.remove(other))
+        other.collection.objects.link(self.parts[0])
+        with self.assertRaises(ValueError):
+            self.prepare()
+        self.assert_unchanged()
+
+    def test_bone_metadata_failure_restores_selection_and_staging(self):
+        selected = set(bpy.context.selected_objects)
+        counts = len(bpy.data.armatures), len(bpy.data.objects)
+        original = gtasa_data.write
+
+        def fail_bone(datablock, values):
+            if isinstance(datablock, bpy.types.Bone):
+                raise RuntimeError("simulated bone metadata failure")
+            return original(datablock, values)
+
+        with mock.patch.object(gtasa_data, "write", side_effect=fail_bone):
+            with self.assertRaises(RuntimeError):
+                self.prepare()
+        self.assert_unchanged()
+        self.assertEqual(set(bpy.context.selected_objects), selected)
+        self.assertEqual((len(bpy.data.armatures), len(bpy.data.objects)), counts)
+        self.assertEqual(bpy.context.mode, "OBJECT")
+
+
 if __name__ == "__main__":
     suite = unittest.TestSuite(unittest.defaultTestLoader.loadTestsFromTestCase(test)
-                               for test in (ExportTests, ImageMergeTests, ValidationTests, SceneReportTests))
+                               for test in (ExportTests, ImageMergeTests, ValidationTests,
+                                            SceneReportTests, DragonFFPedTests))
     if not unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessful():
         raise RuntimeError("Blender export tests failed")

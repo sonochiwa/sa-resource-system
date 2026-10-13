@@ -555,6 +555,31 @@ turn it off while they run, so an export with the view on writes the same
 file as with it off. Blender's own glTF export does not: turn the view off
 before using it.
 
+## Prepare a DragonFF ped
+
+For a stock 32-bone ped imported with
+[DragonFF](https://github.com/Parik27/DragonFF), select its skeleton or a
+skinned mesh in Object Mode. Use **Prepare DragonFF Ped** in **Export and
+Check**, then choose the converted ped you want to replace from
+`content/peds`. The reference supplies the asset settings, bone metadata
+and root basis. The tool maps DragonFF's `bone_id` to `gtasa.boneId` and
+changes the bones and mesh coordinates into the same bind space. Geometry
+and skeleton data are copied so their other users stay unchanged. Use Undo
+to revert preparation.
+
+Use one imported ped per scene, with an unposed, unanimated skeleton,
+applied object transforms and one Armature modifier per mesh. Constraints,
+shape keys, objects shared with another scene and an already prepared
+skeleton are rejected. Import a fresh DFF to prepare it again.
+
+Check materials and textures separately before export: preparation changes
+the skeleton and asset data, while existing material and image data stay
+as imported. Use the Material panel for GTA surface settings and the
+texture workflow above for names and DDS preservation. **Check Scene** and
+converter validation remain required. A valid export does not imply an
+exact unchanged DFF round trip; Blender can split vertices at seams and
+change joint matrix precision and child order.
+
 ## Check Scene
 
 **Check Scene** keeps the latest results in **Export and Check**. Select a
