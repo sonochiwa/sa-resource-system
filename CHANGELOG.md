@@ -1,7 +1,10 @@
 # Changelog
 
-## 0.4.2
+## 0.5.0
 
+- Added a Blender tool that binds new rigid ped accessories to a chosen bone,
+  preserves their placement and existing parts, and prepares their skin
+  weights and bind space for export.
 - Fixed Blender validation leaving stale results or showing a traceback when
   the converter path is missing or cannot be started; the report now shows
   the current error or that validation was not run.

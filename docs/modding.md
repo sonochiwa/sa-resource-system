@@ -360,10 +360,18 @@ To build a ped with clothing and a rigid head accessory:
    resulting objects useful names such as `body`, `jacket` and `shoes`.
 3. Model the accessory against the imported head in its rest pose. Check
    the mesh's local axes when positioning a visor or other small part.
-4. Parent the accessory to the shared armature and add an **Armature**
-   modifier targeting it. For a rigid head accessory, assign every vertex
-   with weight `1.0` to the head bone's vertex group; the stock head has
-   `boneId` `5`. Match the other parts' `normals` and `lit` settings.
+4. In Object Mode, select only the new unskinned accessory meshes and click
+   **Bind Rigid Accessory** in **Ped Parts**. Choose the existing skeleton
+   and a bone; when there is one skeleton, its head bone (`boneId` `5`) is
+   selected initially. The tool adds the Armature modifier and assigns every
+   vertex weight `1.0` on that bone. It bakes the accessory's transforms into
+   the other parts' bind space without moving its geometry, and matches
+   their `normals` and `lit` settings. Shared mesh data is copied, so other
+   objects using that data keep their geometry.
+   Reset the skeleton pose and apply the existing ped parts' mesh transforms
+   first. Apply modifiers on the new meshes before binding. Existing skin
+   modifiers or bone groups, shape keys, constraints and animation are
+   rejected rather than overwritten. Use Undo to revert a completed bind.
 5. Enable **Use Nodes** on new materials and set the Principled BSDF
    **Base Color**. Check texture assignments and the accessory's position
    with the rig posed.

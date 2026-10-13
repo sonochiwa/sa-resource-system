@@ -244,6 +244,7 @@ class GTASA_PT_ped_parts(GTASA_PT_base):
         for obj in parts:
             layout.label(text=obj.name, icon="MESH_DATA")
         layout.operator("gtasa.check_scene", text="Check Ped Parts", icon="VIEWZOOM")
+        layout.operator("gtasa.bind_ped_accessory", icon="BONE_DATA")
         layout.operator("export_scene.gtasa_glb", text="Export Ped GLB", icon="EXPORT")
 
 

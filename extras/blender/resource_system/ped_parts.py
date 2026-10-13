@@ -49,7 +49,7 @@ def export_scene(context, path, options):
         bpy.data.collections.remove(collection)
 
 
-def _ancestor(obj, rig):
+def bone_parent(obj, rig):
     while obj.parent:
         if obj.parent_type == "BONE":
             return obj.parent, obj.parent_bone
@@ -81,7 +81,7 @@ def check(scene):
         return [("ERROR", scene.name, "a ped needs at least one skinned mesh part")]
     rig = armature(meshes[0])
     settings = gtasa_data.read(meshes[0].data) or {}
-    frame = _ancestor(meshes[0], rig)
+    frame = bone_parent(meshes[0], rig)
     identity = Matrix.Identity(4)
     for obj in meshes:
         bound = armature(obj)
@@ -91,7 +91,7 @@ def check(scene):
             continue
         if bound != rig:
             findings.append(("ERROR", obj.name, "all ped parts must use the same armature object"))
-        if _ancestor(obj, bound) != frame:
+        if bone_parent(obj, bound) != frame:
             findings.append(("ERROR", obj.name,
                              "all ped parts must have the same nearest bone parent"))
         data = gtasa_data.read(obj.data) or {}

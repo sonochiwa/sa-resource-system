@@ -11,6 +11,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
 import bpy
 from mathutils import Vector
@@ -24,6 +25,7 @@ bpy.ops.preferences.addon_enable(module=ADDON_MODULE)
 checker, glb_file, gtasa_data, ped_parts = (
     importlib.import_module(ADDON_MODULE + "." + name)
     for name in ("checker", "glb_file", "gtasa_data", "ped_parts"))
+ped_accessory = importlib.import_module(ADDON_MODULE + ".ped_accessory")
 if os.environ.get("RS_TEST_ADDON_DIRECTORY"):
     installed = Path(importlib.import_module(ADDON_MODULE).__file__).resolve().parent
     assert installed == Path(os.environ["RS_TEST_ADDON_DIRECTORY"]).resolve(), installed
@@ -268,7 +270,158 @@ class PedPartsTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
 
+class AccessoryTests(unittest.TestCase):
+    setUp = PedPartsTests.setUp
+    export = PedPartsTests.export
+
+    def accessory(self):
+        mesh = bpy.data.meshes.new("new cap")
+        mesh.from_pydata([(0, 0, 0), (1, 0, 0), (0, 1, 0)], [], [(0, 1, 2)])
+        obj = bpy.data.objects.new("new cap", mesh)
+        self.scene.collection.objects.link(obj)
+        return obj
+
+    def bind(self, objects, bone="bone_5"):
+        bpy.context.view_layer.update()
+        return ped_accessory.bind(self.scene, objects, self.rig.name, bone)
+
+    def test_operator_binds_and_export_validates(self):
+        obj = self.accessory()
+        obj.select_set(True)
+        bpy.context.view_layer.objects.active = obj
+        self.assertEqual(bpy.ops.gtasa.bind_ped_accessory(rig=self.rig.name, bone="bone_5"), {"FINISHED"})
+        self.assertEqual(obj.modifiers[0].object, self.rig)
+        for vertex in obj.data.vertices:
+            self.assertEqual([(g.group, g.weight) for g in vertex.groups], [(0, 1.0)])
+        self.assertEqual(obj.vertex_groups[0].name, "bone_5")
+        self.assertEqual(self.export(), {"FINISHED"})
+        result = subprocess.run([str(ROOT / "build/ResourceConverter.exe"), "validate", str(self.path)],
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_transformed_geometry_keeps_world_position(self):
+        obj = self.accessory()
+        obj.location = (1, 2, 3)
+        obj.rotation_euler = (.2, .3, .4)
+        obj.scale = (2, 3, 4)
+        self.rig.location = (4, 5, 6)
+        bpy.context.view_layer.update()
+        before = [obj.matrix_world @ v.co for v in obj.data.vertices]
+        self.bind([obj])
+        bpy.context.view_layer.update()
+        for vertex, expected in zip(obj.data.vertices, before):
+            self.assertLess((obj.matrix_world @ vertex.co - expected).length, 1e-5)
+        self.assertEqual(obj.matrix_local, self.parts[0].matrix_local)
+
+    def test_shared_mesh_does_not_change_other_object(self):
+        obj = self.accessory()
+        peer = bpy.data.objects.new("other cap", obj.data)
+        self.scene.collection.objects.link(peer)
+        original = obj.data
+        obj.location = (3, 0, 0)
+        self.bind([obj])
+        self.assertEqual(peer.data, original)
+        self.assertNotEqual(obj.data, original)
+        self.assertEqual(tuple(original.vertices[0].co), (0, 0, 0))
+
+    def test_mirror_bake_preserves_face_orientation(self):
+        obj = self.accessory()
+        obj.scale.x = -1
+        self.bind([obj])
+        self.assertGreater(obj.data.polygons[0].normal.z, 0)
+
+    def test_existing_skin_rejects_entire_batch(self):
+        obj = self.accessory()
+        original = obj.data
+        with self.assertRaises(ValueError):
+            self.bind([obj, self.parts[0]])
+        self.assertEqual(obj.data, original)
+        self.assertFalse(obj.modifiers)
+        self.assertFalse(obj.vertex_groups)
+
+    def test_existing_bone_groups_are_preserved(self):
+        obj = self.accessory()
+        group = obj.vertex_groups.new(name="bone_0")
+        group.add([0], .5, "REPLACE")
+        with self.assertRaises(ValueError):
+            self.bind([obj])
+        self.assertEqual(obj.vertex_groups[0].weight(0), .5)
+
+    def test_nonbone_groups_and_mesh_settings_are_kept(self):
+        obj = self.accessory()
+        obj.vertex_groups.new(name="paint selection").add([0], .25, "REPLACE")
+        for part in self.parts:
+            gtasa_data.write(part.data, {"normals": False, "lit": False})
+        self.bind([obj])
+        self.assertEqual(obj.vertex_groups["paint selection"].weight(0), .25)
+        self.assertEqual(gtasa_data.read(obj.data), {"normals": False, "lit": False})
+
+    def test_posed_skeleton_is_rejected(self):
+        obj = self.accessory()
+        self.rig.pose.bones["bone_5"].rotation_mode = "XYZ"
+        self.rig.pose.bones["bone_5"].rotation_euler.z = .5
+        with self.assertRaises(ValueError):
+            self.bind([obj])
+        self.assertFalse(obj.modifiers)
+
+    def test_invalid_bone_does_not_change_mesh(self):
+        obj = self.accessory()
+        with self.assertRaises(ValueError):
+            self.bind([obj], "missing bone")
+        self.assertFalse(obj.modifiers)
+
+    def test_geometry_follows_head_after_binding(self):
+        obj = self.accessory()
+        self.bind([obj])
+        bpy.context.view_layer.update()
+        before = [obj.matrix_world @ v.co for v in obj.data.vertices]
+        bone = self.rig.pose.bones["bone_5"]
+        bone.rotation_mode = "XYZ"
+        bone.rotation_euler.z = .5
+        bpy.context.view_layer.update()
+        transform = self.rig.matrix_world @ bone.matrix @ bone.bone.matrix_local.inverted() @ self.rig.matrix_world.inverted()
+        evaluated = obj.evaluated_get(bpy.context.evaluated_depsgraph_get())
+        mesh = evaluated.to_mesh()
+        try:
+            for vertex, expected in zip(mesh.vertices, before):
+                self.assertLess((evaluated.matrix_world @ vertex.co - transform @ expected).length, 1e-5)
+        finally:
+            evaluated.to_mesh_clear()
+
+    def test_attachment_failure_restores_entire_batch(self):
+        objects = [self.accessory(), self.accessory()]
+        originals = [obj.data for obj in objects]
+        attach = ped_accessory._attach
+        calls = []
+
+        def fail_second(*args):
+            attach(*args)
+            calls.append(args[0])
+            if len(calls) == 2:
+                raise RuntimeError("simulated attachment failure")
+
+        with mock.patch.object(ped_accessory, "_attach", side_effect=fail_second):
+            with self.assertRaises(RuntimeError):
+                self.bind(objects)
+        for obj, data in zip(objects, originals):
+            self.assertEqual(obj.data, data)
+            self.assertIsNone(obj.parent)
+            self.assertFalse(obj.modifiers)
+            self.assertFalse(obj.vertex_groups)
+
+    def test_dialog_default_finds_head_by_bone_id(self):
+        self.rig.data.bones["bone_5"].name = "renamed head"
+        operator = SimpleNamespace(rig="", bone="")
+        manager = SimpleNamespace(invoke_props_dialog=lambda value: {"RUNNING_MODAL"})
+        context = SimpleNamespace(scene=self.scene, window_manager=manager)
+        result = ped_accessory.GTASA_OT_bind_ped_accessory.invoke(operator, context, None)
+        self.assertEqual(result, {"RUNNING_MODAL"})
+        self.assertEqual(operator.rig, self.rig.name)
+        self.assertEqual(operator.bone, "renamed head")
+
+
 if __name__ == "__main__":
-    suite = unittest.defaultTestLoader.loadTestsFromTestCase(PedPartsTests)
+    suite = unittest.TestSuite(unittest.defaultTestLoader.loadTestsFromTestCase(test)
+                               for test in (PedPartsTests, AccessoryTests))
     if not unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessful():
         raise RuntimeError("Blender ped part tests failed")

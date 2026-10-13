@@ -11,12 +11,13 @@ from . import clothing_view
 from . import game_view
 from . import io_ops
 from . import panels
+from . import ped_accessory
 from . import proxies
 
 bl_info = {
     "name": "GTA SA Resource System",
     "author": "sonochiwa",
-    "version": (0, 4, 2),
+    "version": (0, 5, 0),
     "blender": (5, 2, 0),
     "location": "File > Import/Export, 3D Viewport > Sidebar > GTA SA",
     "description": "Edit and export GTA San Andreas Resource System glb models",
@@ -40,7 +41,7 @@ class GTASA_Preferences(bpy.types.AddonPreferences):
         self.layout.prop(self, "game_directory")
 
 
-modules = (proxies, game_view, clothing_view, panels, checker, io_ops)
+modules = (proxies, game_view, clothing_view, ped_accessory, panels, checker, io_ops)
 
 
 def register():
