@@ -434,16 +434,9 @@ then restore it; GLBs and saved scenes keep the three original shapes.
 
 ## Install the Blender add-on
 
-1. Copy [`extras/blender/resource_system`](../extras/blender/resource_system)
-   into Blender's add-on folder,
-   `%APPDATA%\Blender Foundation\Blender\5.2\scripts\addons\`.
-2. In **Edit > Preferences > Add-ons**, enable **GTA SA Resource System**.
-3. In its preferences set **ResourceConverter.exe** and the **Game
-   directory** (the folder with `content`). Every export is then
-   validated, and **Show as in game** takes the paint palette from the
-   game's `data\carcols.dat`.
-
-The add-on needs Blender 5.2 or later.
+The add-on needs Blender 5.2 or later and is installed separately from
+`ResourceSystem.asi`. An extension ZIP contains the add-on, format schema,
+manifest and license; it contains no game files.
 
 To build an installable extension ZIP from this checkout, run Blender's
 package command (use the path to `blender.exe` if it is not on PATH):
@@ -453,9 +446,22 @@ blender --background --command extension build --source-dir extras/blender/resou
 ```
 
 In **Edit > Preferences > Get Extensions**, open the menu and choose
-**Install from Disk**, then select the ZIP in `build`. The package includes
-the add-on, format schema, manifest and license; it contains no game files.
-It is separate from the plugin release archive.
+**Install from Disk**, then select the extension ZIP. Use the ZIP built
+above, or a separately supplied Resource System Blender ZIP. The plugin
+release ZIP and GitHub's repository source ZIP are not extension packages.
+In **Edit > Preferences > Add-ons**, enable **GTA SA Resource System** if
+it was not enabled during installation.
+
+In the add-on's preferences set **ResourceConverter.exe** and the **Game
+directory** (the folder with `content`). Every export is then validated,
+and **Show as in game** takes the paint palette from the game's
+`data\carcols.dat`.
+
+For a manual installation, copy
+[`extras/blender/resource_system`](../extras/blender/resource_system) into
+`%APPDATA%\Blender Foundation\Blender\5.2\scripts\addons\`, then enable
+the add-on and set its preferences as above. Use one installation method
+to avoid enabling duplicate copies.
 
 ## Import and export
 
