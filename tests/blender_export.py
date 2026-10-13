@@ -694,10 +694,47 @@ class ReferenceTextureTests(unittest.TestCase):
         self.assertEqual(tuple(len(data) for data in (bpy.data.images, bpy.data.meshes, bpy.data.materials)), counts)
 
 
+skin_weights = importlib.import_module(ADDON_MODULE + ".skin_weights")
+shared_faces = importlib.import_module(ADDON_MODULE + ".shared_faces")
+
+
+class SkinWeightTests(unittest.TestCase):
+    setUp = PedPartsTests.setUp
+
+    def test_small_influence_survives_real_export_and_source_is_unchanged(self):
+        obj = self.parts[0]
+        obj.vertex_groups['bone_0'].add([0], .99999, 'REPLACE')
+        obj.vertex_groups.new(name='bone_1').add([0], .00001, 'REPLACE')
+        original = obj.data
+        self.assertEqual(PedPartsTests.export(self), {'FINISHED'})
+        self.assertIs(obj.data, original)
+        self.assertAlmostEqual(obj.vertex_groups['bone_1'].weight(0), .00001, places=10)
+        document, binary = glb_file.read(str(self.path))
+        restored = []
+        for mesh in document['meshes']:
+            for primitive in mesh['primitives']:
+                self.assertFalse(any(name.startswith('_RS_') for name in primitive['attributes']))
+                rows = shared_faces._rows(document, binary, primitive['attributes']['WEIGHTS_0'])
+                restored.extend(value for row in rows for value in __import__('struct').unpack('<4f', row))
+        self.assertTrue(any(abs(value-.00001)<1e-10 for value in restored))
+        self.assertFalse(any(skin_weights.OWNER in mesh.get('extras',{}) for mesh in document['meshes']))
+        self.assertFalse(any(name.startswith('_RS_') for name in obj.data.attributes.keys()))
+
+    def test_export_failure_restores_mesh_and_small_weights(self):
+        obj = self.parts[0]
+        obj.vertex_groups.new(name='bone_1').add([0], .00001, 'REPLACE')
+        original = obj.data
+        with mock.patch.object(ped_parts, 'export_scene', side_effect=RuntimeError('export failure')):
+            with self.assertRaises(RuntimeError):
+                io_ops.write_export(bpy.context, str(self.path), 'peds', {})
+        self.assertIs(obj.data, original)
+        self.assertAlmostEqual(obj.vertex_groups['bone_1'].weight(0), .00001, places=10)
+
+
 if __name__ == "__main__":
     suite = unittest.TestSuite(unittest.defaultTestLoader.loadTestsFromTestCase(test)
                                for test in (ExportTests, ImageMergeTests, ValidationTests,
                                             SceneReportTests,
-                                            ImageScopeTests, ReferenceTextureTests))
+                                            ImageScopeTests, ReferenceTextureTests, SkinWeightTests))
     if not unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessful():
         raise RuntimeError("Blender export tests failed")

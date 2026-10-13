@@ -577,6 +577,11 @@ the original DDS from being restored, even with unchanged source images.
 
 ## Check Scene
 
+Ped and clothing exports preserve small positive bone weights that
+Blender's glTF exporter normally discards. A vertex needs one to four
+positive influences. Source mesh data and weights remain unchanged,
+including when the export fails.
+
 Ped and clothing exports keep their material images, MatFX references and
 textures declared in the root's `textures` settings, including their DDS.
 Images from unrelated scenes or unused Blender data are left out. To keep

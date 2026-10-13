@@ -1677,6 +1677,11 @@ sampling settings of its textures, which no PNG holds.
 
 ## 15. Blender workflow
 
+Ped and clothing exports retain every positive bone influence, including
+weights below Blender's glTF exporter threshold. A vertex needs one to
+four positive bone influences. Temporary export attributes are removed
+from the GLB; original mesh and weight data in Blender stay unchanged.
+
 **Reuse Reference Textures** packs matching unchanged source PNGs and
 retains their verified DDS and sampler data. Matching includes alpha and
 color space. It copies reference raster settings to connected Principled

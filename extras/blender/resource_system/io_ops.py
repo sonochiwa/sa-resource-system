@@ -18,6 +18,7 @@ from . import image_scope
 from . import ped_parts
 from . import schema
 from . import scene_report
+from . import skin_weights
 from . import settings
 from . import shared_faces
 
@@ -195,7 +196,10 @@ def write_export(context, path, category, options):
     os.close(descriptor)
     try:
         if category in ("peds", "clothes/models"):
-            result = ped_parts.export_scene(context, staged, options)
+            with skin_weights.staged(context.scene) as owners:
+                result = ped_parts.export_scene(context, staged, options)
+                if "FINISHED" in result:
+                    skin_weights.restore(staged, owners)
         else:
             result = bpy.ops.export_scene.gltf(filepath=staged, **options)
         if "FINISHED" not in result:
