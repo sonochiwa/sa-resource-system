@@ -148,6 +148,32 @@ The tool does not create a finished car, invent part geometry or collision,
 or change its handling. Export with the native add-on and validate against
 your converted game before use.
 
+Select your own mesh members and use **Attach Vehicle Meshes**, choosing
+their part pivot. The tool copies shared mesh data, bakes placement into
+the pivot's space and keeps world geometry in place. Mirroring keeps the
+correct winding, UV corners and transformed normals; normal values remain
+subject to Blender's storage precision. Static unselected children keep
+their placement too. Apply modifiers first; constraints, animation and
+shape keys are not baked. Constrained, animated or vertex-parented children
+must be detached first. **State** and **Detail** either keep existing
+settings or choose intact/damaged and full/low detail; damage states require
+a part the class marks damageable. Dummies and tuning mounts do not take
+render meshes. On a main wheel, join the wheel geometry into one mesh first:
+only its first mesh is copied to the other wheels.
+
+For a part without damaged geometry, select all its intact render meshes
+and use **Create Damaged Variants**. The selected originals get `state: ok`;
+independent copies get `state: damaged` and retain their placement and
+detail level. Selected parent/child relationships are copied. Intact
+originals are hidden in the viewport while the copies are selected for
+reshaping; both versions still export. Materials and textures stay shared,
+so make them independent if the damaged look needs different paint.
+The tool copies the selected meshes, not an unselected subtree, and does
+not invent dents. A part that already has damaged geometry at that detail
+level is not duplicated: edit its existing version or attach additional
+meshes with the desired state. Failed batches restore geometry, metadata,
+parenting, visibility and transform channels.
+
 The table can also be inspected without Blender:
 
 ```powershell

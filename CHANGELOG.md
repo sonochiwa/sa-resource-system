@@ -11,6 +11,8 @@
   discarded-weight limits, shared-mesh preservation and batch rollback.
 - Added vehicle component creation in Blender using the converter's class
   tables for part pivots, dummies, extras and tuning mounts.
+- Added vehicle mesh attachment with bind-space baking and damaged-variant
+  preparation with independent geometry and checks for existing variants.
 - Fixed general Blender GLB exports and scene checks including objects,
   materials or unrelated images from other scenes; declared dictionary
   textures and material variants are retained.

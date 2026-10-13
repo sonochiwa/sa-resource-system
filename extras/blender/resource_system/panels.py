@@ -221,6 +221,8 @@ class GTASA_PT_asset(GTASA_PT_base):
             return
         if type_name == "vehicle":
             layout.operator("gtasa.add_vehicle_component", icon="EMPTY_ARROWS")
+            layout.operator("gtasa.attach_vehicle_members", icon="CONSTRAINT_BONE")
+            layout.operator("gtasa.vehicle_damage_pair", icon="MOD_EXPLODE")
         row = layout.row()
         row.label(text="Type: " + type_name)
         if context.window_manager.gtasa_category == "objects":

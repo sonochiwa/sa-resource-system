@@ -711,6 +711,12 @@ reference only when it names that file by uri.
   warns about every type but lights, sun glare and particles.
 - Collision is required and lives in the vehicle's glb (section 11).
 
+The Blender add-on can attach ordinary meshes to an existing part pivot,
+baking their transforms without changing world placement, and prepare
+independent damaged copies for damageable parts. The copies initially match
+the intact geometry; artists edit them. These tools use the existing
+`state`/`lod` conventions and do not generate damage shapes or collision.
+
 ### 7.2 Role tables
 
 `ResourceConverter describe-vehicle <vehicleType>` exposes these tables,
