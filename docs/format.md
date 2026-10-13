@@ -1157,6 +1157,12 @@ skeleton, three independent meshes with matching IDs and triangles, and
 no change to the source geometry. Shape positions initially match; artists
 edit them for each body. This does not register new item names in game data.
 
+The add-on's surface transfer can bind an unskinned mesh to an existing
+resource skeleton. It interpolates nearest-triangle weights, limits each
+vertex to four positive influences and checks user-set distance/discarded
+share limits before changing any target. This is an authoring aid; the
+exported resource still needs weight/pose inspection and validation.
+
 ## 9. Weapons, world objects, named models
 
 ### 9.1 Weapons

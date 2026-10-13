@@ -209,6 +209,7 @@ class GTASA_PT_asset(GTASA_PT_base):
         tools.operator("gtasa.new_object", icon="ADD")
         tools.operator("gtasa.reference_template", icon="IMPORT")
         tools.operator("gtasa.prepare_clothing", icon="MOD_CLOTH")
+        tools.operator("gtasa.transfer_weights", icon="MOD_ARMATURE")
         root = gtasa_data.root_object(context)
         if root is None:
             layout.label(text="No object has role root", icon="ERROR")

@@ -385,6 +385,34 @@ To build a ped with clothing and a rigid head accessory:
    car entry animations. Inspect the accessory from several camera angles
    and make sure nearby world objects are not mistaken for detached parts.
 
+## Transfer skin weights
+
+Place an unskinned body or garment mesh over a weighted reference in its
+rest pose. Select the target meshes, use **Transfer Skin Weights** in the
+Asset panel and choose the reference mesh. The tool interpolates the
+reference triangle's bone weights at each target vertex's nearest surface
+point, binds the targets to that skeleton and preserves their placement.
+For CJ clothes, use the normal body shape as the reference, then select the
+weighted garment and run **Prepare CJ Clothing Shapes**.
+
+**Max distance** is the allowed distance in Blender units from the reference
+surface, initially 0.25. Any vertex outside it cancels the whole batch.
+Each result has at most four positive influences. **Max discarded share**,
+initially 0.05, limits the weight lost when interpolation involves more
+than four bones. A larger loss cancels the batch; otherwise the strongest
+four are normalized and the report shows the affected count and largest
+discarded share. Small positive influences are kept when the count fits.
+
+The reference needs valid bone IDs, weights and a reset pose. Apply target
+modifiers first; existing skin groups, shape keys, constraints and animation
+are not overwritten. Other vertex groups and other users of a shared mesh
+stay unchanged. Failure restores every target, including partial binding.
+
+Nearest-surface matching cannot decide which limb a garment should follow
+where surfaces overlap. Inspect the transferred weights and poses, correct
+them with Blender's weight tools where needed, then check and validate the
+export. A completed transfer is not a guarantee of artist-approved motion.
+
 ## CJ clothing
 
 To start with your own garment, select one mesh with an Armature modifier

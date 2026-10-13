@@ -7,6 +7,8 @@
   new model identity or the existing replacement identity.
 - Added CJ clothing preparation from a skinned mesh with matching body
   shapes, vertex IDs and fixed triangles, plus direct shape editing buttons.
+- Added checked surface skin-weight transfer in Blender with distance and
+  discarded-weight limits, shared-mesh preservation and batch rollback.
 - Fixed general Blender GLB exports and scene checks including objects,
   materials or unrelated images from other scenes; declared dictionary
   textures and material variants are retained.
