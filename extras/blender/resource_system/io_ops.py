@@ -14,6 +14,7 @@ from . import clothing_view
 from . import game_view
 from . import glb_file
 from . import gtasa_data
+from . import image_scope
 from . import ped_parts
 from . import schema
 from . import scene_report
@@ -202,6 +203,8 @@ def write_export(context, path, category, options):
         noted = {i.name: dict(i.items())
                  for i in bpy.data.images}
         restored = glb_file.restore(staged, noted)
+        if category in ("peds", "clothes/models"):
+            restored = image_scope.trim(staged, context.scene, restored)
         os.replace(staged, path)
         return result, restored
     finally:

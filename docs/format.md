@@ -1677,6 +1677,12 @@ sampling settings of its textures, which no PNG holds.
 
 ## 15. Blender workflow
 
+Ped and clothing exports include images used by their material graphs or
+glTF material texture slots, MatFX references and names in the root's
+`textures` settings. Their DDS alternatives are retained. Unrelated images
+in the Blender file are excluded from these exports. Declare an intentional
+unused dictionary texture in the root's `textures` settings to retain it.
+
 Blender 5.2 or later with the Resource System add-on
 ([`extras/blender/resource_system/`](../extras/blender/resource_system),
 installed as described in the [modding guide](modding.md#install-the-blender-add-on)).

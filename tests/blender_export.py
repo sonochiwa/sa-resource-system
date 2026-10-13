@@ -740,9 +740,118 @@ class DragonFFMaterialTests(unittest.TestCase):
         self.assertIsNone(dragonff_material.imported(material))
 
 
+image_scope = importlib.import_module(ADDON_MODULE + ".image_scope")
+
+
+class ImageScopeTests(unittest.TestCase):
+    setUp = PedPartsTests.setUp
+
+    def document(self):
+        return {"images": [{"name": name, "bufferView": i, "mimeType": "image/png"}
+                           for i, name in enumerate(("foreign", "owned", "owned.dds", "declared"))],
+                "textures": [{"source": 0}, {"source": 1, "extensions": {"MSFT_texture_dds": {"source": 2}}}],
+                "materials": [{"pbrMetallicRoughness": {"baseColorTexture": {"index": 1}}}],
+                "bufferViews": [{"buffer": 0, "byteOffset": i*4, "byteLength": 4} for i in range(4)],
+                "buffers": [{"byteLength": 16}]}
+
+    def test_connected_texture_and_dds_are_reindexed_and_kept(self):
+        d = self.document()
+        binary, removed = image_scope.retain(d, b"FOREOWN!DDS!DECL", set())
+        self.assertEqual(removed, 2)
+        self.assertEqual([i["name"] for i in d["images"]], ["owned", "owned.dds"])
+        self.assertEqual(d["materials"][0]["pbrMetallicRoughness"]["baseColorTexture"]["index"], 0)
+        self.assertEqual(d["textures"][0]["extensions"]["MSFT_texture_dds"]["source"], 1)
+        self.assertEqual(binary, b"OWN!DDS!")
+
+    def test_declared_unused_texture_is_kept(self):
+        d = self.document()
+        d["nodes"] = [{"extras": {"gtasa": {"role": "root", "textures": {"declared": {}}}}}]
+        _, removed = image_scope.retain(d, b"FOREOWN!DDS!DECL", set())
+        self.assertEqual(removed, 1)
+        self.assertIn("declared", [i["name"] for i in d["images"]])
+
+    def test_named_matfx_and_uri_reference_images_are_kept(self):
+        d = self.document()
+        d["materials"][0]["extras"] = {"gtasa": {"envMap": {"texture": "declared", "mode": "camera"}}}
+        image_scope.retain(d, b"FOREOWN!DDS!DECL", set())
+        self.assertIn("declared", [i["name"] for i in d["images"]])
+        d = self.document()
+        d["images"][3]["uri"] = "../textures/declared.png"
+        d["materials"][0]["extras"] = {"gtasa": {"specular": {"factor": 1, "texture": "../textures/declared.png"}}}
+        image_scope.retain(d, b"FOREOWN!DDS!DECL", set())
+        self.assertIn("declared", [i["name"] for i in d["images"]])
+
+    def test_declared_name_ending_in_png_is_a_name(self):
+        d = self.document()
+        d["images"][3]["name"] = "declared.png"
+        d["nodes"] = [{"extras": {"gtasa": {"role": "root", "textures": {"declared.png": {}}}}}]
+        image_scope.retain(d, b"FOREOWN!DDS!DECL", set())
+        self.assertIn("declared.png", [i["name"] for i in d["images"]])
+
+    def test_foreign_same_name_does_not_displace_connected_image(self):
+        d = self.document()
+        d["images"][0]["name"] = "owned"
+        image_scope.retain(d, b"FOREOWN!DDS!DECL", {"owned"})
+        self.assertEqual(len([i for i in d["images"] if i["name"] == "owned"]), 1)
+        self.assertEqual(d["images"][0]["bufferView"], 0)
+
+    def test_view_shared_with_retained_image_and_accessor_is_not_removed(self):
+        d = self.document()
+        d["images"][0]["bufferView"] = 1
+        d["accessors"] = [{"bufferView": 3, "componentType": 5126, "count": 1, "type": "SCALAR"}]
+        binary, _ = image_scope.retain(d, b"FOREOWN!DDS!DECL", set())
+        self.assertEqual(glb_file.view_bytes(d, binary, d["images"][0]["bufferView"]), b"OWN!")
+        self.assertEqual(glb_file.view_bytes(d, binary, d["accessors"][0]["bufferView"]), b"DECL")
+
+    def test_extension_texture_indices_are_remapped(self):
+        d = self.document()
+        d["materials"] = [{"extensions": {"KHR_materials_specular": {"specularTexture": {"index": 1}}}}]
+        image_scope.retain(d, b"FOREOWN!DDS!DECL", set())
+        self.assertEqual(d["materials"][0]["extensions"]["KHR_materials_specular"]["specularTexture"]["index"], 0)
+
+    def test_real_export_excludes_foreign_scene_image(self):
+        owned = bpy.data.images.new("scope owned", width=2, height=2)
+        foreign = bpy.data.images.new("scope foreign image beyond thirty one characters", width=2, height=2)
+        self.addCleanup(lambda: bpy.data.images.remove(owned))
+        self.addCleanup(lambda: bpy.data.images.remove(foreign))
+        for image, obj in ((owned, self.parts[0]),):
+            material = bpy.data.materials.new("scope owned material")
+            material.use_nodes = True
+            node = material.node_tree.nodes.new("ShaderNodeTexImage")
+            node.image = image
+            material.node_tree.links.new(node.outputs["Color"], material.node_tree.nodes.get("Principled BSDF").inputs["Base Color"])
+            obj.data.materials.append(material)
+        material = bpy.data.materials.new("scope foreign material")
+        material.use_nodes = True
+        material.node_tree.nodes.new("ShaderNodeTexImage").image = foreign
+        self.assertEqual(PedPartsTests.export(self), {"FINISHED"})
+        document, _ = glb_file.read(str(self.path))
+        self.assertEqual([i["name"] for i in document.get("images", [])], [owned.name])
+
+    def test_report_counts_exclude_removed_reference_images(self):
+        d = self.document()
+        for index, uri in ((0, "foreign.png"), (1, "owned.png")):
+            d["images"][index].pop("bufferView")
+            d["images"][index]["uri"] = uri
+        glb_file.write(str(self.path), d, b"FOREOWN!DDS!DECL")
+        result = image_scope.trim(str(self.path), self.scene, (("foreign", "owned"), 1, ("foreign", "owned")))
+        self.assertEqual(result, (("owned",), 1, ("owned",)))
+
+    def test_filter_failure_preserves_existing_destination(self):
+        self.path.write_bytes(b"previous export")
+        with mock.patch.object(image_scope, "trim", side_effect=RuntimeError("simulated image filter failure")):
+            try:
+                result = PedPartsTests.export(self)
+            except RuntimeError:
+                result = {"CANCELLED"}
+        self.assertEqual(result, {"CANCELLED"})
+        self.assertEqual(self.path.read_bytes(), b"previous export")
+        self.assertEqual(list(self.path.parent.glob(".gtasa_export_*")), [])
+
+
 if __name__ == "__main__":
     suite = unittest.TestSuite(unittest.defaultTestLoader.loadTestsFromTestCase(test)
                                for test in (ExportTests, ImageMergeTests, ValidationTests,
-                                            SceneReportTests, DragonFFPedTests, DragonFFMaterialTests))
+                                            SceneReportTests, DragonFFPedTests, DragonFFMaterialTests, ImageScopeTests))
     if not unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessful():
         raise RuntimeError("Blender export tests failed")

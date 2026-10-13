@@ -591,6 +591,13 @@ change joint matrix precision and child order.
 
 ## Check Scene
 
+Ped and clothing exports keep their material images, MatFX references and
+textures declared in the root's `textures` settings, including their DDS.
+Images from unrelated scenes or unused Blender data are left out. To keep
+an intentional unused texture in the model's dictionary, declare its name
+in the root's `textures` settings. This changes only the export; images in
+the Blender file remain available.
+
 **Check Scene** keeps the latest results in **Export and Check**. Select a
 result to read its full message, then use **Select Related Objects** to
 select its visible, selectable objects in Object Mode. A mesh or material
