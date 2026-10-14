@@ -331,6 +331,30 @@ in the mesh. A converted collision mesh may carry `faceOrder`, the vanilla
 face order; delete it from the collision section after editing the mesh
 (format section 11).
 
+## Edit mesh index lists
+
+The **Mesh** panel edits `materialSlots` and `usedJoints`. Use **Derive From
+Current Export** to fill either list from an actual temporary Resource
+System export. Choose the resource folder first. The temporary export
+leaves your mesh data and files unchanged.
+
+Material positions describe where each exported primitive's material goes
+in the native material list. Swap or reorder positions; every position
+must occur once. This does not change the primitive draw order. Check the
+list again after changing geometry or Blender material slots.
+
+Used joints are indices into the exported skin's joint list, rather than
+GTA bone IDs or Blender vertex-group positions. **Add Unused Skin Joint**
+shows that export's names and GTA IDs beside the indices. Every joint with
+a positive weight must stay listed, including tiny weights; unused joints
+can be added or removed. Reordering preserves the native used-bone order.
+Shared mesh users need matching export plans; make their mesh data
+single-user if their skeletons differ.
+
+**Check Against Current Export** validates the current list. **Use Loader
+Default** removes it: primitive material order and ascending weighted
+joints become the defaults. Empty lists also select those defaults.
+
 ## Retexture the UI
 
 The HUD, fonts, menus, radar tiles, particles and loading screens are

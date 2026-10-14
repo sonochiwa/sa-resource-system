@@ -548,8 +548,8 @@ Keys starting with `gltf2_` are Blender's.
 | `normals` | true | false: drop `NORMAL` (prelit-only geometry). |
 | `lit` | true | false: dynamic lights do not light the geometry. |
 | `pipeline` | `default` | `building`, `buildingDayNight` or `vehicle` render pipeline; `default` lets the game decide as for a model without pipeline data (vehicles: vehicle pipeline; other models: the plain pipeline, lit like dynamic objects). Peds and clothes ignore it. |
-| `materialSlots` | primitive order | The material list position of each primitive's material, one entry per primitive, each position once (5.5); anything else rejects the mesh. |
-| `usedJoints` | every weighted joint, ascending | Skinned meshes: the skin's used-bone list as indices into the skin's joints (6.3). |
+| `materialSlots` | primitive order | The material list position of each primitive's material, one entry per primitive, each position once (5.5); anything else rejects the mesh. An empty list uses the default. |
+| `usedJoints` | every weighted joint, ascending | Skinned meshes: the skin's used-bone list as indices into the skin's joints (6.3). An empty list uses the default. |
 
 ### 6.3 Joints
 

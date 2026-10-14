@@ -23,6 +23,8 @@
   and ordered extra indices, with list controls and stale-dialog checks.
 - Added typed Blender UV animation and key editors with placeholder support,
   paged key lists, stable slot assignments and unchanged-field precision.
+- Added Blender mesh material-order and skin-joint editors derived from
+  actual exports, with permutation and positive-weight checks.
 - Fixed general Blender GLB exports and scene checks including objects,
   materials or unrelated images from other scenes; declared dictionary
   textures and material variants are retained.

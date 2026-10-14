@@ -90,7 +90,7 @@ def main():
               "blender_templates.py", "blender_weight_transfer.py",
               "blender_vehicle_authoring.py", "blender_vehicle_members.py",
               "blender_asset_prepare.py", "blender_wheel_sets.py", "blender_texture_settings.py",
-              "blender_extra_rules.py", "blender_uv_editor.py")
+              "blender_extra_rules.py", "blender_uv_editor.py", "blender_mesh_indices.py")
     counts = {}
     for name in suites:
         run(name, ["--python-exit-code", "1", "--python", str(ROOT / "tests" / name)])
