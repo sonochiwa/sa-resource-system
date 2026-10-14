@@ -3,6 +3,7 @@
 import copy
 import importlib
 import sys
+import struct
 import unittest
 from unittest import mock
 from pathlib import Path
@@ -13,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from blender_ped_parts import ADDON_MODULE
 animation = importlib.import_module(ADDON_MODULE + ".animation_source")
 channels = importlib.import_module(ADDON_MODULE + ".animation_channels")
+timing = importlib.import_module(ADDON_MODULE + ".animation_timing")
 
 
 class AnimationSourceTests(unittest.TestCase):
@@ -153,6 +155,60 @@ class AnimationSourceTests(unittest.TestCase):
         self.assertEqual(combined["channels"][1]["sampler"], 1)
         self.assertEqual(combined["samplers"][0], original["samplers"][0])
         self.assertEqual(combined["samplers"][1], restored["samplers"][0])
+
+    def timing_fixture(self):
+        document = {"accessors": [], "bufferViews": [], "buffers": [{"byteLength": 0}]}
+        binary = b""
+        for rows in ([0., 1.], [0., 0.5, 1.], [10., 20., 30.], [1., 2.]):
+            document["bufferViews"].append({"buffer": 0, "byteOffset": len(binary),
+                                           "byteLength": len(rows) * 4})
+            document["accessors"].append({"bufferView": len(document["bufferViews"]) - 1,
+                                          "componentType": 5126, "type": "SCALAR",
+                                          "count": len(rows)})
+            binary += struct.pack("<" + "f" * len(rows), *rows)
+        return document, binary
+
+    def test_original_times_keep_edited_values(self):
+        doc, binary = self.timing_fixture()
+        original = {"input": 0, "output": 3, "extras": {"gtasa": {
+            "start": 4, "storedTimes": [[0, 4.1]], "storedValues": [[0, 999]]}}}
+        result, binary = timing.restore(doc, binary, {"input": 1, "output": 2}, original)
+        self.assertEqual(result["input"], 0)
+        self.assertEqual(timing.values(doc, binary, result["output"]), [(10.,), (30.,)])
+        self.assertEqual(result["extras"]["gtasa"], {"start": 4, "storedTimes": [[0, 4.1]]})
+
+    def test_missing_exported_time_keeps_current_sampler(self):
+        doc, binary = self.timing_fixture()
+        binary = struct.pack("<f", 0.25) + binary[4:]
+        self.assertIsNone(timing.restore(doc, binary, {"input": 1, "output": 2},
+                                        {"input": 0, "output": 3}))
+
+    def test_changed_interpolation_disables_timing_reuse(self):
+        doc, binary = self.timing_fixture()
+        self.assertIsNone(timing.restore(doc, binary,
+                                        {"input": 1, "output": 2, "interpolation": "STEP"},
+                                        {"input": 0, "output": 3}))
+
+    def test_unchanged_key_values_and_overrides_survive(self):
+        doc, binary = self.timing_fixture()
+        original = {"input": 0, "output": 3, "extras": {"gtasa": {
+            "storedValues": [[0, 999], [1, 888]]}}}
+        result, binary = timing.restore(doc, binary, {"input": 1, "output": 2},
+                                        original, unchanged_frames=[0], rate=24)
+        self.assertEqual(timing.values(doc, binary, result["output"]), [(1.,), (30.,)])
+        self.assertEqual(result["extras"]["gtasa"]["storedValues"], [[0, 999]])
+
+    def test_value_edit_does_not_change_time_fingerprint(self):
+        key = [[1., 2.], [1., 2.], [1., 2.], "LINEAR", "AUTO", "AUTO", "AUTO", 0., 0., 0.]
+        entry = ["own", False, 0., 0., [[1, "location", 0, "CONSTANT", False, [key]]], {}]
+        before = channels.action_states([entry])["own"]
+        edited = copy.deepcopy(entry)
+        edited[4][0][5][0][0][1] = 3
+        after = channels.action_states([edited])["own"]
+        self.assertEqual(before["times"], after["times"])
+        self.assertNotEqual(before["keys"], after["keys"])
+        edited[4][0][5][0][0][0] = 2
+        self.assertNotEqual(before["times"], channels.action_states([edited])["own"]["times"])
 
 
 if __name__ == "__main__":

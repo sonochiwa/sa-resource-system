@@ -824,6 +824,11 @@ or name bindings.
 
 Changing curves disables source reuse for that transform channel; other
 unchanged channels and clips keep their original streams and metadata.
+When a channel's key times are unchanged, export keeps the original input
+times and native timing metadata. Output values come from the edited
+export; individual keys whose curve data is unchanged keep their original
+values and stored-value overrides. Original values never replace changed
+keys. If Blender omits a required input time, timing reuse is skipped.
 Changing action metadata or adding curve paths disables channel reuse for
 that clip. Changing rig rest transforms,
 bindings, timing or NLA settings disables reuse for the whole library.

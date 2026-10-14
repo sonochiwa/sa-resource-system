@@ -10,6 +10,7 @@ import bpy
 from . import glb_file
 from . import gtasa_data
 from . import animation_channels
+from . import animation_timing
 
 SOURCE = "_rs_animation_source"
 
@@ -92,7 +93,7 @@ def clip_fingerprints(scene):
     try:
         return {"structure": digest((state[:2], state[3])),
                 "actions": {entry[0]: digest(entry) for entry in state[2]},
-                "channels": animation_channels.action_states(state[2])}
+                "channels": animation_channels.action_states(state[2], state[0] / state[1])}
     except TypeError:
         return None
 
@@ -208,6 +209,7 @@ def merge(document, binary, source, source_binary, partial=False, channel_clips=
         for clip in document.get("animations", []):
             name = clip.get("name")
             if name in channel_clips and name in replacements:
+                binary = animation_timing.apply(document, binary, clip, replacements[name])
                 replacements[name] = animation_channels.combine(clip, replacements[name])
         exported = document.get("animations", [])
         names = [clip.get("name") for clip in exported]
