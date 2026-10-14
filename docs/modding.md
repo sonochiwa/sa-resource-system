@@ -324,6 +324,29 @@ cover, one collision slot per folder of their glbs, so keep one map area
 per folder. Two mods that both change `maps/gta.dat` replace each other's copy;
 merge their `IPL` lines into one mod.
 
+In Blender, **Export and Check > Add World Object Placement** reads an
+exported world-object GLB with an explicit `legacyId`. It creates an arrow
+marker in a separate placement scene at the 3D cursor, retaining your
+resource scene and geometry. Add more markers or duplicate them and move
+and rotate them in GTA world coordinates. The arrows mark origins and
+orientation; they do not preview the model geometry. The marker's interior
+and optional LOD target are editable in the same panel.
+
+**Export Map Placements (.ipl)** writes every marker in that scene, ordered
+by marker name, and derives LOD indices from the chosen targets. Save the
+placement scene as a blend file to retain the markers and links. Keep the
+source GLBs available: export checks that their names and IDs still match.
+Register the IPL's logical path in your mod's `maps/gta.dat` as above. The
+tool writes the IPL; it does not merge level files or reserve IDs for you.
+
+IPL has no instance scale or shear; edit those in the model geometry.
+Constraint/animated markers, cyclic or external LOD links and small tilts
+that GTA discards are rejected before the destination changes. Use a Z
+rotation or bake that small tilt into the model. Placement scenes export
+as IPL; export GLBs from the resource scene. Validate the mod against your
+game to check its resource IDs and dependencies, then check the placement
+in game: the converter does not validate IPL transform or LOD semantics.
+
 World object names hold at most 21 characters, the most a collision entry
 stores. The game tests a large collision mesh in groups of neighbouring
 faces taken from the face list, so keep faces that lie together together

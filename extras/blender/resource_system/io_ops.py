@@ -193,6 +193,8 @@ def report_validate(operator, context, path):
 
 
 def write_export(context, path, category, options):
+    if context.scene.get('_rs_placement_scene'):
+        raise ValueError("Export this placement scene as IPL; export model geometry from its resource scene")
     with dictionary_images.staged(context.scene):
         return _write_export(context, path, category, options)
 

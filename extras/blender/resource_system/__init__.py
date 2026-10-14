@@ -26,6 +26,7 @@ from . import texture_settings
 from . import extra_rules
 from . import uv_panels
 from . import mesh_indices
+from . import placements
 
 bl_info = {
     "name": "GTA SA Resource System",
@@ -56,7 +57,7 @@ class GTASA_Preferences(bpy.types.AddonPreferences):
 
 modules = (proxies, game_view, clothing_view, ped_accessory, templates, clothing_create,
            weight_transfer, vehicle_authoring, vehicle_members, asset_prepare, wheel_sets,
-           texture_settings, extra_rules, uv_panels, mesh_indices,
+           texture_settings, extra_rules, uv_panels, mesh_indices, placements,
            reference_texture, scene_report, panels, checker, io_ops)
 
 

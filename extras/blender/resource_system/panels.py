@@ -408,6 +408,8 @@ class GTASA_PT_tools(GTASA_PT_base):
         column.operator("gtasa.check_scene", icon="VIEWZOOM")
         column.operator("gtasa.reuse_reference_textures", icon="TEXTURE")
         column.operator("gtasa.validate_file", icon="CHECKMARK")
+        from . import placements
+        placements.draw(self.layout, context)
         scene_report.draw(self.layout, context)
 
 

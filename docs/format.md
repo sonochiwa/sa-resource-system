@@ -1708,6 +1708,18 @@ sampling settings of its textures, which no PNG holds.
   requests its ID with `legacyId` (2.3). Two mods that change
   `maps/gta.dat` replace each other's copy (2.2).
 
+The Blender add-on can create separate arrow-marker placement scenes from
+exported world-object GLBs with explicit `legacyId`, and write text IPL
+`inst` records. Markers store positions in GTA coordinates; IPL rotation
+uses the conjugate of the marker quaternion because the game conjugates
+it on loading. Name order determines instance indices; LOD object links
+are rewritten to those indices. Instance scale/shear, constraints,
+animation, invalid LOD links and small tilts discarded by the game's
+heading shortcut are rejected. Resource GLBs and level files stay separate;
+the user registers the new IPL path in the mod's `maps/gta.dat`.
+This helper does not extend the native map format or the converter's IPL
+validation coverage. Gameplay still checks placement and streaming.
+
 ## 15. Blender workflow
 
 For imported clothing, unchanged positions and normals are restored at

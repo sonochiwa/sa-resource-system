@@ -25,6 +25,8 @@
   paged key lists, stable slot assignments and unchanged-field precision.
 - Added Blender mesh material-order and skin-joint editors derived from
   actual exports, with permutation and positive-weight checks.
+- Added separate Blender world-object placement scenes and text IPL export
+  with interior, LOD links, source identity and transform checks.
 - Fixed general Blender GLB exports and scene checks including objects,
   materials or unrelated images from other scenes; declared dictionary
   textures and material variants are retained.
