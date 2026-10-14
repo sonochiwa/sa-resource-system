@@ -814,15 +814,20 @@ Press **N** in the 3D viewport and open the **GTA SA** tab:
 - **Export and Check**: import, export, **Check Scene** and **Validate
   File**.
 
-### Preserve imported cutscene bindings
+### Preserve imported model data
 
-Import a `cutscene/models/` GLB into an empty scene. The add-on records the
+Import a model GLB into an empty scene. The add-on records the
 complete exported scene and keeps the original asset inside the `.blend`.
 If an export still matches that record, it writes the original asset,
 preserving transforms and bindings Blender cannot represent faithfully.
 Saving and reopening the file retains this guard.
 
-For a single skinned mesh with one primitive, moving existing vertices can
+This applies to peds, vehicles, upgrades, weapons, objects, cutscene models
+and plain model GLBs such as grass. Clothing and animation libraries use
+their own retention rules. Changed model exports keep Blender's output;
+compare them with `ResourceConverter verify` before publishing.
+
+For a cutscene model with one skinned mesh and primitive, moving vertices can
 also retain the original frames, bindings and all other source data. The
 add-on transfers position deltas through the imported skin correction.
 This requires unchanged topology, weights, rig, modifiers, shading,

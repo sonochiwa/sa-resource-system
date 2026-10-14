@@ -154,13 +154,14 @@ class GTASA_OT_import_glb(bpy.types.Operator, ImportHelper):
             if not animation_source.note(self.filepath, context.scene, had_actions):
                 self.report({"WARNING"}, "Existing actions disable animation source retention; "
                             "import one animation library in a fresh file for unchanged keys")
-        if context.window_manager.gtasa_category == "cutscene/models":
+        category = context.window_manager.gtasa_category
+        if category not in ("anims", "clothes/models"):
             export_options, _ = settings.supported(bpy.ops.export_scene.gltf, settings.EXPORT_OPTIONS)
             recorded = clump_source.note(self.filepath, context.scene,
-                              lambda path: write_export(context, path, "cutscene/models", export_options),
+                              lambda path: write_export(context, path, category, export_options),
                               was_empty, skin_records)
             if not recorded:
-                self.report({"WARNING"}, "Cutscene source retention disabled; import into an empty scene")
+                self.report({"WARNING"}, "Model source retention disabled; import into an empty scene")
         if unreadable:
             self.report({"WARNING"}, "%d gtasa objects Blender could not store stay as text"
                         % unreadable)
@@ -244,7 +245,7 @@ def _write_export(context, path, category, options):
         restored = image_scope.trim(staged, context.scene, restored)
         if category == "anims":
             animation_source.restore(staged, animation)
-        if category == "cutscene/models":
+        if clump_source.SOURCE in context.scene:
             clump_source.restore(staged, context.scene,
                 lambda path: write_export(context, path, category, options))
         os.replace(staged, path)

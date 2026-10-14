@@ -1,4 +1,4 @@
-"""Keep checked source clump data across unchanged and position-only exports."""
+"""Keep checked source model data across unchanged and position-only exports."""
 
 import base64
 import hashlib
@@ -61,7 +61,7 @@ def restore(path, scene, export=None):
         if signature(path) == saved["signature"]:
             raw = base64.b64decode(saved["source"], validate=True)
             if hashlib.sha256(raw).hexdigest() != saved["source_hash"]:
-                raise ValueError("Stored cutscene source is corrupt; reimport the original")
+                raise ValueError("Stored model source is corrupt; reimport the original")
             Path(path).write_bytes(raw)
             return True
         if clump_positions.restore(path, scene, saved, export):

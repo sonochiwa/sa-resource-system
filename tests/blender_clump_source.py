@@ -3,6 +3,7 @@
 import importlib
 import hashlib
 import json
+import struct
 import sys
 import tempfile
 import unittest
@@ -81,6 +82,63 @@ class ClumpSourceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "corrupt"):
             clump.restore(self.path, self.scene)
         self.assertEqual(self.path.read_bytes(), original)
+
+    def import_generated_model(self):
+        original_scene = bpy.context.window.scene
+        self.addCleanup(lambda: setattr(bpy.context.window, "scene", original_scene))
+        bpy.context.window.scene = self.scene
+        document = {
+            "asset": {"version": "2.0"}, "buffers": [{"byteLength": 44}],
+            "bufferViews": [{"buffer": 0, "byteLength": 36},
+                            {"buffer": 0, "byteOffset": 36, "byteLength": 6}],
+            "accessors": [
+                {"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3",
+                 "min": [0, 0, 0], "max": [1, 1, 0]},
+                {"bufferView": 1, "componentType": 5123, "count": 3, "type": "SCALAR"}],
+            "meshes": [{"primitives": [{"attributes": {"POSITION": 0}, "indices": 1}]}],
+            "nodes": [{"name": "own generated root", "mesh": 0,
+                       "extras": {"gtasa": {"role": "root"}}}],
+            "scenes": [{"nodes": [0]}], "scene": 0}
+        binary = struct.pack("<9f3H", 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 2)
+        glb.write(self.path, document, binary)
+        raw = self.path.read_bytes()
+        objects = set(bpy.data.objects)
+        meshes = set(bpy.data.meshes)
+        texts = set(bpy.data.texts)
+
+        def cleanup():
+            for obj in set(bpy.data.objects) - objects:
+                bpy.data.objects.remove(obj, do_unlink=True)
+            for mesh in set(bpy.data.meshes) - meshes:
+                bpy.data.meshes.remove(mesh)
+            for text in set(bpy.data.texts) - texts:
+                bpy.data.texts.remove(text)
+
+        self.addCleanup(cleanup)
+        self.assertEqual(bpy.ops.import_scene.gtasa_glb(filepath=str(self.path)), {"FINISHED"})
+        self.assertTrue(self.scene.get(clump.SOURCE))
+        return raw
+
+    def test_plain_model_import_restores_complete_source(self):
+        raw = self.import_generated_model()
+        dest = Path(self.temp.name) / "export.glb"
+        self.assertEqual(bpy.ops.export_scene.gtasa_glb(filepath=str(dest), validate=False), {"FINISHED"})
+        self.assertEqual(dest.read_bytes(), raw)
+
+    def test_plain_model_position_edit_disables_complete_restore(self):
+        raw = self.import_generated_model()
+        obj = next(obj for obj in self.scene.objects if obj.type == "MESH")
+        obj.data.vertices[0].co.x = 0.5
+        dest = Path(self.temp.name) / "edited.glb"
+        self.assertEqual(bpy.ops.export_scene.gtasa_glb(filepath=str(dest), validate=False), {"FINISHED"})
+        self.assertNotEqual(dest.read_bytes(), raw)
+        document, binary = glb.read(dest)
+        accessor = document["accessors"][document["meshes"][0]["primitives"][0]["attributes"]["POSITION"]]
+        view = document["bufferViews"][accessor["bufferView"]]
+        start = view.get("byteOffset", 0) + accessor.get("byteOffset", 0)
+        values = [struct.unpack_from("<3f", binary, start + i * view.get("byteStride", 12))
+                  for i in range(accessor["count"])]
+        self.assertIn((0.5, 0, 0), values)
 
 
 if __name__ == "__main__":
