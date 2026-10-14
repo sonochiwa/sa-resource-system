@@ -280,6 +280,11 @@ spoiler):
   `veh_mods.ide`; other targets produce an explicit conversion error.
   Keep the wheel upgrade asset available at the emitted logical path.
   Bike and BMX steer angles are preserved without an ID lookup.
+  In Blender, **Asset > wheels > Wheel model** offers **Choose Wheel GLB**,
+  an explicit logical path, the own-wheel `null` value and removal of the
+  override. The picker checks the upgrade's `slot: wheel`; other wheel
+  settings stay unchanged. Export and validate against the game to resolve
+  the reference. This field does not affect bike or BMX steer angles.
 - A pair fitted together, such as left and right side skirts, names its
   partner in `linkedUpgrade`.
 - `garages` takes `transfender`, `locoLowCo` and `wheelArchAngels`. Without

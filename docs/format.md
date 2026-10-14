@@ -1891,6 +1891,12 @@ produce a conversion error. The default `-1` stays `null`. Bike and BMX
 column 12 is a steer angle and is never looked up as a model ID. This does
 not change the loader's existing logical wheel-reference format.
 
+The Blender wheel-model editor exposes the optional `wheels.model` path or
+`null` value. Selecting a GLB checks its upgrade category and wheel slot,
+then stores its logical path without a file extension. Removing the field
+preserves sibling wheel settings; absent and explicit null remain distinct
+stored values. The exported resource still needs dependency validation.
+
 `ResourceConverter verify <originalGameDir> <convertedGameDir> --asset plants`
 compares the grass DFFs with `content/plants/` and their shared grass
 textures, including native atomic layout, geometry, materials and effect

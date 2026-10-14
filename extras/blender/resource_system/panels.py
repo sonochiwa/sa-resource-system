@@ -121,6 +121,10 @@ def draw_group(layout, group, owner, datablock, path, skip=()):
                         child_path)
             continue
         if child_kind == "unsupported":
+            if owner == "asset_vehicle" and child_path == ("wheels", "model"):
+                from . import vehicle_wheel
+                vehicle_wheel.draw(layout, datablock)
+                continue
             if owner == "mesh" and child_path in (("materialSlots",), ("usedJoints",)):
                 mesh_indices.draw(layout, datablock, child_path[0])
                 continue
