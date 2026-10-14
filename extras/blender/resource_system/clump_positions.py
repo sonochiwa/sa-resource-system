@@ -14,8 +14,29 @@ from . import glb_file
 from . import ped_parts
 
 
+def imported_vertices(gltf, mappings, count):
+    if not mappings:
+        return {}
+    from io_scene_gltf2.io.imp.gltf2_io_binary import BinaryData
+    candidates = []
+    for mesh in gltf.data.meshes:
+        if len(mesh.primitives) != 1:
+            continue
+        primitive = mesh.primitives[0]
+        index = primitive.attributes.get("POSITION")
+        mapping = mappings.get(index)
+        if mapping is None:
+            continue
+        used = (np.unique(BinaryData.decode_accessor(gltf, primitive.indices).reshape(-1))
+                if primitive.indices is not None else np.arange(len(mapping["vertices"])))
+        if len(used) == count:
+            candidates.append({"source_accessor": mapping["accessor"],
+                               "vertices": [mapping["vertices"][int(i)] for i in used]})
+    return candidates[0] if len(candidates) == 1 else {"vertices": []}
+
+
 @contextlib.contextmanager
-def captured():
+def captured(mappings=None):
     from io_scene_gltf2.blender.imp import mesh
     original = mesh.skin_into_bind_pose
     records = []
@@ -35,7 +56,8 @@ def captured():
                 return
             if np.isfinite(inverse).all():
                 records.append({"skin": skin_idx, "positions": locs[0].tolist(),
-                                "inverse": inverse.tolist()})
+                                "inverse": inverse.tolist(),
+                                **imported_vertices(gltf, mappings, count)})
         finally:
             del locs[-4:]
 
@@ -76,13 +98,18 @@ def note(scene, document, records):
     if len(primitives) != 1 or node.get("skin") != record["skin"]:
         return None
     accessor = document["accessors"][primitives[0]["attributes"]["POSITION"]]
-    if (accessor["count"] != len(obj.data.vertices) or accessor["type"] != "VEC3" or
+    vertices = record.get("vertices", list(range(accessor["count"])))
+    if (len(vertices) != len(obj.data.vertices) or
+            any(index < 0 or index >= accessor["count"] for index in vertices) or
+            record.get("source_accessor", primitives[0]["attributes"]["POSITION"]) !=
+            primitives[0]["attributes"]["POSITION"] or accessor["type"] != "VEC3" or
             accessor["componentType"] != 5126 or "sparse" in accessor or modifiers(obj) is None):
         return None
     if any(np.max(np.abs(np.asarray(v.co) - p)) > 1e-6
            for v, p in zip(obj.data.vertices, record["positions"])):
         return None
     record.update({"owner": obj.name, "accessor": primitives[0]["attributes"]["POSITION"],
+                   "vertices": vertices,
                    "normals": normal_state(obj), "modifiers": modifiers(obj)})
     return record
 
@@ -141,6 +168,23 @@ def baseline_matches(path, scene, record, saved, export):
             os.remove(temporary)
 
 
+def position_deltas(obj, record):
+    vertices = record.get("vertices", list(range(len(record["positions"]))))
+    if len(vertices) != len(obj.data.vertices):
+        return None
+    changes = {}
+    for index, vertex in enumerate(obj.data.vertices):
+        delta = np.asarray(vertex.co) - record["positions"][index]
+        delta = np.asarray(record["inverse"][index]) @ delta
+        if not np.isfinite(delta).all():
+            raise ValueError("Model position edit contains a non-finite value")
+        origin = vertices[index]
+        if origin in changes and not np.array_equal(changes[origin], delta):
+            return None
+        changes[origin] = delta
+    return changes
+
+
 def restore(path, scene, saved, export=None):
     record = saved.get("positions")
     if not record:
@@ -151,6 +195,9 @@ def restore(path, scene, saved, export=None):
             len(obj.data.vertices) != len(record["positions"]) or
             modifiers(obj) != record["modifiers"] or
             normal_state(obj) != record["normals"]):
+        return False
+    changes = position_deltas(obj, record)
+    if changes is None:
         return False
     if (signature(path) != saved.get("position_signature") and
             not baseline_matches(path, scene, record, saved, export)):
@@ -166,13 +213,11 @@ def restore(path, scene, saved, export=None):
     view = document["bufferViews"][accessor["bufferView"]]
     start = view.get("byteOffset", 0) + accessor.get("byteOffset", 0)
     stride = view.get("byteStride", 12)
-    for index, vertex in enumerate(obj.data.vertices):
-        delta = np.asarray(vertex.co) - record["positions"][index]
+    for index, delta in changes.items():
+        if index < 0 or index >= accessor["count"]:
+            return False
         if not np.any(delta):
             continue
-        delta = np.asarray(record["inverse"][index]) @ delta
-        if not np.isfinite(delta).all():
-            raise ValueError("Model position edit contains a non-finite value")
         change = (delta[0], delta[2], -delta[1])
         offset = start + index * stride
         source = struct.unpack_from("<3f", binary, offset)

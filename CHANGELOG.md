@@ -13,6 +13,7 @@
 - Checked cutscene position edits that change exported vertex merging.
 - Preserved unchanged imported models across all model categories.
 - Preserved original ped bindings and frame order during guarded position edits.
+- Preserved agreeing position edits across imported repeated-face copies.
 - Added Blender resource creation in separate scenes: a new world object
   with box collision, or a template from your own converted GLB with a
   new model identity or the existing replacement identity.

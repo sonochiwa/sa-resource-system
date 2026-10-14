@@ -88,6 +88,48 @@ class PositionTests(unittest.TestCase):
         with patch.object(positions.ped_parts, "parts", return_value=[self.obj]):
             self.assertIsNone(positions.note(self.scene, document, [record]))
 
+    def test_note_accepts_known_imported_copies(self):
+        self.obj.name = "own"
+        record = copy.deepcopy(self.saved["positions"])
+        record.update(skin=0, source_accessor=0, vertices=[0, 0])
+        with patch.object(positions.ped_parts, "parts", return_value=[self.obj]):
+            self.assertEqual(positions.note(self.scene, self.document, [record])["vertices"], [0, 0])
+
+    def test_duplicate_edits_agree_and_write_source_once(self):
+        record = self.saved["positions"]
+        record["vertices"] = [0, 0]
+        self.obj.data.vertices[0].co += [0.5, 1, 2]
+        self.obj.data.vertices[1].co += [0.5, 1, 2]
+        self.assertTrue(positions.restore(self.path, self.scene, self.saved))
+        _, binary = glb.read(self.path)
+        self.assertEqual(struct.unpack_from("<3f", binary), (2, 10, 0))
+        self.assertEqual(binary[12:], self.binary[12:])
+
+    def test_conflicting_duplicate_edits_keep_generic_output(self):
+        self.saved["positions"]["vertices"] = [0, 0]
+        self.obj.data.vertices[0].co += [0.5, 1, 2]
+        raw = self.path.read_bytes()
+        self.assertFalse(positions.restore(self.path, self.scene, self.saved))
+        self.assertEqual(self.path.read_bytes(), raw)
+
+    def test_face_preparation_maps_copies_to_original_indices(self):
+        shared = importlib.import_module(ADDON_MODULE + ".shared_faces")
+        document = copy.deepcopy(self.document)
+        binary = self.binary + struct.pack("<6H", 0, 1, 0, 0, 1, 0)
+        document["buffers"][0]["byteLength"] = len(binary)
+        document["bufferViews"].append({"buffer": 0, "byteOffset": 56, "byteLength": 12})
+        document["accessors"].append({"bufferView": 1, "componentType": 5123,
+                                      "count": 6, "type": "SCALAR"})
+        document["meshes"][0]["primitives"][0]["indices"] = 2
+        glb.write(self.path, document, binary)
+        target = Path(self.temp.name) / "prepared.glb"
+        mappings = {}
+        self.assertEqual(shared.prepare_import(str(self.path), str(target), mappings), 1)
+        prepared, _ = glb.read(target)
+        index = prepared["meshes"][0]["primitives"][0]["attributes"]["POSITION"]
+        self.assertEqual(mappings[index], {"accessor": 0, "vertices": [0, 1, 0, 1, 0]})
+        self.assertNotIn("_RS_SOURCE_VERTEX", prepared["meshes"][0]["primitives"][0]["attributes"])
+
     def test_interleaved_weight_change_disables_transfer(self):
         binary = bytearray(self.binary)
         struct.pack_into("<f", binary, 12, 0.5)

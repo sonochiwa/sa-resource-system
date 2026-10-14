@@ -832,8 +832,10 @@ vertices can also retain the original frames, bindings and other data. The
 add-on transfers position deltas through the imported skin correction.
 This requires unchanged topology, weights, rig, modifiers, shading,
 materials and resource data; shape keys and constraints disable it.
-Imported vertices must still map one-to-one to the source accessor. Face
-splitting during import disables position retention for that model.
+Imported vertices must retain their source identity. For repeated faces,
+the add-on records which imported copies belong to each source vertex.
+Copies must receive identical position deltas to retain source bindings;
+conflicting copy edits use Blender's output and keep those edits.
 If moving vertices changes Blender's exported vertex merging, the add-on
 temporarily restores their imported positions and checks the complete
 baseline export. Any other exported change disables source retention.

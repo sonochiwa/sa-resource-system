@@ -85,7 +85,7 @@ def _add_indices(document, binary, triangles, vertices):
     return _add_accessor(document, binary, template, rows)
 
 
-def _split_group(document, binary, primitives):
+def _split_group(document, binary, primitives, mappings=None):
     """Rewrites primitives that share their attribute accessors. Returns the
     number of faces given vertices of their own, or None when nothing
     changes."""
@@ -118,6 +118,11 @@ def _split_group(document, binary, primitives):
         extended = rows[name] + [rows[name][vertex] for vertex in copies]
         new_attributes[name] = _add_accessor(document, binary,
                                              document["accessors"][index], extended)
+    if mappings is not None:
+        origin = mappings[attributes["POSITION"]]
+        mappings[new_attributes["POSITION"]] = {
+            "accessor": origin["accessor"],
+            "vertices": origin["vertices"] + [origin["vertices"][i] for i in copies]}
     for primitive, triangles in zip(primitives, faces):
         primitive["attributes"] = dict(new_attributes)
         primitive["indices"] = _add_indices(document, binary, triangles, count + len(copies))
@@ -125,13 +130,20 @@ def _split_group(document, binary, primitives):
     return len(copies) // 3
 
 
-def prepare_import(source, target):
+def prepare_import(source, target, mappings=None):
     """Writes `target`, a copy of the glb at `source` ready for Blender's
     importer, when a face needs vertices of its own or a primitive is a strip
     or a fan; its image uris then name the files next to `source`. Returns
     the number of faces given vertices of their own, or None when the file
     imports as it is."""
     document, binary = glb_file.read(source)
+    if mappings is not None:
+        for mesh in document.get("meshes", []):
+            for primitive in mesh.get("primitives", []):
+                index = primitive.get("attributes", {}).get("POSITION")
+                if index is not None:
+                    mappings[index] = {"accessor": index,
+                                       "vertices": list(range(document["accessors"][index]["count"]))}
     binary = bytearray(binary)
     # JSON's integer spelling -0 loses its sign in Blender's decoder.
     # Staging writes it as -0.0, keeping the original file unchanged.
@@ -146,7 +158,7 @@ def prepare_import(source, target):
                 key = json.dumps(primitive["attributes"], sort_keys=True)
                 groups.setdefault(key, []).append(primitive)
         for primitives in groups.values():
-            split = _split_group(document, binary, primitives)
+            split = _split_group(document, binary, primitives, mappings)
             if split is not None:
                 changed = True
                 faces += split

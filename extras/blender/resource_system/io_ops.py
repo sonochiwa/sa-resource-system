@@ -117,7 +117,8 @@ class GTASA_OT_import_glb(bpy.types.Operator, ImportHelper):
         folder = tempfile.mkdtemp(prefix="gtasa_import_")
         try:
             prepared = os.path.join(folder, os.path.basename(self.filepath))
-            split = shared_faces.prepare_import(self.filepath, prepared)
+            vertex_mappings = {}
+            split = shared_faces.prepare_import(self.filepath, prepared, vertex_mappings)
             path = self.filepath if split is None else prepared
             # Blender's unused-material import also iterates images without
             # checking whether the optional array exists (untextured clothes).
@@ -128,7 +129,7 @@ class GTASA_OT_import_glb(bpy.types.Operator, ImportHelper):
                     glb_file.write(prepared, document, binary)
                     path = prepared
             if schema.category_of_path(self.filepath) in ("cutscene/models", "peds"):
-                with clump_positions.captured() as skin_records:
+                with clump_positions.captured(vertex_mappings) as skin_records:
                     result = bpy.ops.import_scene.gltf(filepath=path, **options)
             else:
                 skin_records = []
