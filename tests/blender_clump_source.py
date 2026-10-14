@@ -83,7 +83,7 @@ class ClumpSourceTests(unittest.TestCase):
             clump.restore(self.path, self.scene)
         self.assertEqual(self.path.read_bytes(), original)
 
-    def import_generated_model(self):
+    def import_generated_model(self, draw_distance=None):
         original_scene = bpy.context.window.scene
         self.addCleanup(lambda: setattr(bpy.context.window, "scene", original_scene))
         bpy.context.window.scene = self.scene
@@ -99,6 +99,8 @@ class ClumpSourceTests(unittest.TestCase):
             "nodes": [{"name": "own generated root", "mesh": 0,
                        "extras": {"gtasa": {"role": "root"}}}],
             "scenes": [{"nodes": [0]}], "scene": 0}
+        if draw_distance is not None:
+            document["nodes"][0]["extras"]["gtasa"]["drawDistance"] = draw_distance
         binary = struct.pack("<9f3H", 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 2)
         glb.write(self.path, document, binary)
         raw = self.path.read_bytes()
@@ -139,6 +141,58 @@ class ClumpSourceTests(unittest.TestCase):
         values = [struct.unpack_from("<3f", binary, start + i * view.get("byteStride", 12))
                   for i in range(accessor["count"])]
         self.assertIn((0.5, 0, 0), values)
+
+    def test_draw_distance_edit_retains_original_geometry(self):
+        raw = self.import_generated_model(10)
+        data = importlib.import_module(ADDON_MODULE + ".gtasa_data")
+        obj = next(obj for obj in self.scene.objects if obj.type == "MESH")
+        data.put(obj, ("drawDistance",), 11)
+        dest = Path(self.temp.name) / "distance.glb"
+        self.assertEqual(bpy.ops.export_scene.gtasa_glb(filepath=str(dest), validate=False), {"FINISHED"})
+        document, binary = glb.read(dest)
+        source, original = glb.read(self.path)
+        source["nodes"][0]["extras"]["gtasa"]["drawDistance"] = 11
+        self.assertEqual(document, source)
+        self.assertEqual(binary, original)
+        self.assertNotEqual(dest.read_bytes(), raw)
+        self.assertEqual(data.get(obj, ("drawDistance",)), 11)
+
+    def test_geometry_plus_draw_distance_keeps_both_edits(self):
+        self.import_generated_model(10)
+        data = importlib.import_module(ADDON_MODULE + ".gtasa_data")
+        obj = next(obj for obj in self.scene.objects if obj.type == "MESH")
+        data.put(obj, ("drawDistance",), 11)
+        obj.data.vertices[0].co.x = 0.5
+        dest = Path(self.temp.name) / "both.glb"
+        self.assertEqual(bpy.ops.export_scene.gtasa_glb(filepath=str(dest), validate=False), {"FINISHED"})
+        document, binary = glb.read(dest)
+        self.assertEqual(document["nodes"][0]["extras"]["gtasa"]["drawDistance"], 11)
+        index = document["meshes"][0]["primitives"][0]["attributes"]["POSITION"]
+        accessor = document["accessors"][index]
+        view = document["bufferViews"][accessor["bufferView"]]
+        start = view.get("byteOffset", 0) + accessor.get("byteOffset", 0)
+        rows = [struct.unpack_from("<3f", binary, start + i * view.get("byteStride", 12))
+                for i in range(accessor["count"])]
+        self.assertIn((0.5, 0, 0), rows)
+        self.assertEqual(obj.data.vertices[0].co.x, 0.5)
+        self.assertEqual(data.get(obj, ("drawDistance",)), 11)
+
+    def test_metadata_baseline_error_restores_scene(self):
+        self.import_generated_model(10)
+        data = importlib.import_module(ADDON_MODULE + ".gtasa_data")
+        metadata = importlib.import_module(ADDON_MODULE + ".model_metadata")
+        obj = next(obj for obj in self.scene.objects if obj.type == "MESH")
+        reference = self.scene[clump.SOURCE]
+        saved = json.loads(bpy.data.texts[reference].as_string())
+        data.put(obj, ("drawDistance",), 11)
+
+        def export(path):
+            raise RuntimeError("own failure")
+
+        with self.assertRaisesRegex(RuntimeError, "own failure"):
+            metadata.restore(self.path, self.scene, saved, export)
+        self.assertEqual(data.get(obj, ("drawDistance",)), 11)
+        self.assertEqual(self.scene[clump.SOURCE], reference)
 
 
 if __name__ == "__main__":

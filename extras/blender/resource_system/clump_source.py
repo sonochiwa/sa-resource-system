@@ -11,6 +11,7 @@ import bpy
 
 from . import glb_file
 from . import clump_positions
+from . import model_metadata
 
 SOURCE = "_rs_clump_source"
 
@@ -41,6 +42,9 @@ def note(path, scene, export, was_empty, records=()):
                  "source": base64.b64encode(raw).decode(),
                  "source_hash": hashlib.sha256(raw).hexdigest()}
         document, _ = glb_file.read(path)
+        metadata = model_metadata.note(scene, document)
+        if metadata is not None:
+            saved["metadata"] = metadata
         positions = clump_positions.note(scene, document, records)
         if positions is not None:
             saved["positions"] = positions
@@ -64,7 +68,8 @@ def restore(path, scene, export=None):
                 raise ValueError("Stored model source is corrupt; reimport the original")
             Path(path).write_bytes(raw)
             return True
-        if clump_positions.restore(path, scene, saved, export):
+        if (model_metadata.restore(path, scene, saved, export) or
+                clump_positions.restore(path, scene, saved, export)):
             return True
     document, binary = glb_file.read(path)
     for item in document.get("scenes", []):
