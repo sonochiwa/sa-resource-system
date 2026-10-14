@@ -18,6 +18,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from blender_ped_parts import ADDON_MODULE
 positions = importlib.import_module(ADDON_MODULE + ".clump_positions")
 glb = importlib.import_module(ADDON_MODULE + ".glb_file")
+clump = importlib.import_module(ADDON_MODULE + ".clump_source")
+
+
+class Scene(dict):
+    pass
 
 
 class PositionTests(unittest.TestCase):
@@ -40,12 +45,15 @@ class PositionTests(unittest.TestCase):
         raw = self.path.read_bytes().replace(b"-0.0", b"-0  ")
         self.path.write_bytes(raw)
         self.obj = Item(data=Item(vertices=[Item(co=np.array([1., 2., 3.])),
-                                            Item(co=np.array([4., 5., 6.]))], shape_keys=None),
+                                            Item(co=np.array([4., 5., 6.]))], shape_keys=None,
+                                 update=lambda: None),
                         constraints=[], modifiers=[Item(type="ARMATURE")])
-        self.scene = Item(objects={"own": self.obj})
+        self.scene = Scene()
+        self.scene.objects = {"own": self.obj}
         self.saved = {"source": base64.b64encode(raw).decode(),
                       "source_hash": hashlib.sha256(raw).hexdigest(),
                       "position_signature": positions.signature(self.path),
+                      "signature": clump.signature(self.path),
                       "positions": {"owner": "own", "accessor": 0,
                                     "positions": [[1, 2, 3], [4, 5, 6]],
                                     "inverse": [np.diag([2, 3, 4]).tolist()] * 2,
@@ -152,6 +160,53 @@ class PositionTests(unittest.TestCase):
         self.assertEqual(records, [])
         self.assertEqual(len(locs), 1)
         np.testing.assert_array_equal(locs[0], np.zeros((1, 3)))
+
+    def baseline_case(self):
+        self.scene[clump.SOURCE] = "own cache"
+        self.obj.data.vertices[0].co += [0.5, 1, 2]
+        document = copy.deepcopy(self.document)
+        document["meshes"][0]["primitives"][0]["mode"] = 1
+        glb.write(self.path, document, self.binary)
+        return document
+
+    def test_changed_export_merging_uses_checked_baseline(self):
+        self.baseline_case()
+
+        def export(path):
+            self.assertNotIn(clump.SOURCE, self.scene)
+            self.assertEqual(list(self.obj.data.vertices[0].co), [1, 2, 3])
+            glb.write(path, self.document, self.binary)
+            return {"FINISHED"}, ()
+
+        self.assertTrue(positions.restore(self.path, self.scene, self.saved, export))
+        self.assertEqual(list(self.obj.data.vertices[0].co), [1.5, 3, 5])
+        self.assertEqual(self.scene[clump.SOURCE], "own cache")
+        _, binary = glb.read(self.path)
+        self.assertEqual(struct.unpack_from("<3f", binary), (2, 10, 0))
+
+    def test_baseline_rejects_other_exported_edits(self):
+        document = self.baseline_case()
+
+        def export(path):
+            glb.write(path, document, self.binary)
+            return {"FINISHED"}, ()
+
+        self.assertFalse(positions.restore(self.path, self.scene, self.saved, export))
+        self.assertEqual(list(self.obj.data.vertices[0].co), [1.5, 3, 5])
+        self.assertEqual(self.scene[clump.SOURCE], "own cache")
+
+    def test_baseline_error_restores_vertices_and_reference(self):
+        self.baseline_case()
+
+        def export(path):
+            raise RuntimeError("own export failure")
+
+        raw = self.path.read_bytes()
+        with self.assertRaisesRegex(RuntimeError, "own export failure"):
+            positions.restore(self.path, self.scene, self.saved, export)
+        self.assertEqual(self.path.read_bytes(), raw)
+        self.assertEqual(list(self.obj.data.vertices[0].co), [1.5, 3, 5])
+        self.assertEqual(self.scene[clump.SOURCE], "own cache")
 
 
 if __name__ == "__main__":

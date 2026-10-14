@@ -54,7 +54,7 @@ def note(path, scene, export, was_empty, records=()):
     return True
 
 
-def restore(path, scene):
+def restore(path, scene, export=None):
     text = bpy.data.texts.get(scene.get(SOURCE, ""))
     if text is not None:
         saved = json.loads(text.as_string())
@@ -64,7 +64,7 @@ def restore(path, scene):
                 raise ValueError("Stored cutscene source is corrupt; reimport the original")
             Path(path).write_bytes(raw)
             return True
-        if clump_positions.restore(path, scene, saved):
+        if clump_positions.restore(path, scene, saved, export):
             return True
     document, binary = glb_file.read(path)
     for item in document.get("scenes", []):

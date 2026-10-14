@@ -827,6 +827,9 @@ also retain the original frames, bindings and all other source data. The
 add-on transfers position deltas through the imported skin correction.
 This requires unchanged topology, weights, rig, modifiers, shading,
 materials and resource data; shape keys and constraints disable it.
+If moving vertices changes Blender's exported vertex merging, the add-on
+temporarily restores their imported positions and checks the complete
+baseline export. Any other exported change disables source retention.
 Original normals are retained, so edits needing new normals use the normal
 Blender export instead. Existing objects or repeated imports disable both
 forms of retention. Save and reopen preserves the position transfer data.

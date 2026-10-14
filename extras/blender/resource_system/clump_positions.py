@@ -4,7 +4,9 @@ import base64
 import contextlib
 import hashlib
 import json
+import os
 import struct
+import tempfile
 
 import numpy as np
 
@@ -111,9 +113,37 @@ def signature(path):
     return hashlib.sha256(json.dumps(document, sort_keys=True).encode() + binary).hexdigest()
 
 
-def restore(path, scene, saved):
+def baseline_matches(path, scene, record, saved, export):
+    if export is None:
+        return False
+    from . import clump_source
+    obj = scene.objects[record["owner"]]
+    current = [list(vertex.co) for vertex in obj.data.vertices]
+    reference = scene.get(clump_source.SOURCE)
+    descriptor, temporary = tempfile.mkstemp(suffix=".glb", dir=os.path.dirname(str(path)))
+    os.close(descriptor)
+    try:
+        if clump_source.SOURCE in scene:
+            del scene[clump_source.SOURCE]
+        for vertex, position in zip(obj.data.vertices, record["positions"]):
+            vertex.co = position
+        obj.data.update()
+        result, _ = export(temporary)
+        return ("FINISHED" in result and
+                clump_source.signature(temporary) == saved["signature"])
+    finally:
+        for vertex, position in zip(obj.data.vertices, current):
+            vertex.co = position
+        obj.data.update()
+        if reference is not None:
+            scene[clump_source.SOURCE] = reference
+        if os.path.exists(temporary):
+            os.remove(temporary)
+
+
+def restore(path, scene, saved, export=None):
     record = saved.get("positions")
-    if not record or signature(path) != saved.get("position_signature"):
+    if not record:
         return False
     obj = scene.objects.get(record["owner"])
     if (obj is None or obj.data.shape_keys or obj.constraints or
@@ -121,6 +151,9 @@ def restore(path, scene, saved):
             len(obj.data.vertices) != len(record["positions"]) or
             modifiers(obj) != record["modifiers"] or
             normal_state(obj) != record["normals"]):
+        return False
+    if (signature(path) != saved.get("position_signature") and
+            not baseline_matches(path, scene, record, saved, export)):
         return False
     raw = base64.b64decode(saved["source"], validate=True)
     if hashlib.sha256(raw).hexdigest() != saved["source_hash"]:

@@ -245,7 +245,8 @@ def _write_export(context, path, category, options):
         if category == "anims":
             animation_source.restore(staged, animation)
         if category == "cutscene/models":
-            clump_source.restore(staged, context.scene)
+            clump_source.restore(staged, context.scene,
+                lambda path: write_export(context, path, category, options))
         os.replace(staged, path)
         return result, restored
     finally:
