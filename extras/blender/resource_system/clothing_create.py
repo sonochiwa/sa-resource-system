@@ -4,7 +4,7 @@ import bpy
 import bmesh
 from mathutils import Matrix
 
-from . import clothing, clothing_source, clothing_view, gtasa_data, ped_parts, templates
+from . import clothing, clothing_source, clothing_view, geometry, gtasa_data, ped_parts, templates
 from .diagnostics import Results
 
 
@@ -66,9 +66,7 @@ def make_shape(scene, source, rig, bake, shape):
     obj.parent_bone = ""
     obj.matrix_parent_inverse = Matrix.Identity(4)
     obj.matrix_basis = Matrix.Identity(4)
-    obj.data.transform(bake)
-    if bake.determinant() < 0:
-        obj.data.flip_normals()
+    geometry.bake(obj.data, bake)
     triangulate(obj.data)
     if clothing_source.CACHE in obj.data:
         del obj.data[clothing_source.CACHE]

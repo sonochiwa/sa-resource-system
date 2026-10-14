@@ -5,7 +5,7 @@ import math
 import bpy
 from mathutils import Matrix
 
-from . import gtasa_data, ped_parts
+from . import geometry, gtasa_data, ped_parts
 
 
 def references(scene):
@@ -19,9 +19,7 @@ def _prepare(plans, reference):
         for obj, bake in plans:
             mesh = obj.data.copy()
             prepared.append((obj, mesh))
-            mesh.transform(bake)
-            if bake.determinant() < 0:
-                mesh.flip_normals()
+            geometry.bake(mesh, bake)
             values = gtasa_data.read(mesh) or {}
             settings = gtasa_data.read(reference.data) or {}
             for key in ("normals", "lit"):

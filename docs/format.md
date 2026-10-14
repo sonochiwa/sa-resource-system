@@ -1727,6 +1727,12 @@ validation coverage. Gameplay still checks placement and streaming.
 
 ## 15. Blender workflow
 
+Ped accessory binding and clothing preparation bake geometry transforms
+using the inverse transpose for corner normals. Mirrored transforms reverse
+winding while retaining normal and UV corner association. Blender packs
+custom normals, so the baked values need not equal ideal float vectors bit
+for bit; this does not change the native file format.
+
 For imported clothing, unchanged positions and normals are restored at
 their source precision, avoiding Blender's bind-pose round-off and normal
 rounding. Per-field snapshots include vertex IDs and bind transforms;

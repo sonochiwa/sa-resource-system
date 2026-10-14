@@ -477,6 +477,9 @@ To build a ped with clothing and a rigid head accessory:
    the other parts' bind space without moving its geometry, and matches
    their `normals` and `lit` settings. Shared mesh data is copied, so other
    objects using that data keep their geometry.
+   Nonuniform and mirrored transforms also preserve the corner normals
+   through inverse-transpose baking, with winding and UV corners kept
+   together. Custom normals use Blender's packed precision.
    Reset the skeleton pose and apply the existing ped parts' mesh transforms
    first. Apply modifiers on the new meshes before binding. Existing skin
    modifiers or bone groups, shape keys, constraints and animation are
@@ -536,7 +539,10 @@ the game's clothing and shopping data to reference that name.
 
 Quads and polygons are triangulated before duplication so later shape
 edits cannot pick different diagonals. UVs, weights and custom normals
-are kept through triangulation. Apply geometry modifiers first; source
+are kept through triangulation. Nonuniform and mirrored transforms bake
+normals with the inverse transpose and retain their corner association;
+Blender's packed custom-normal precision still applies.
+Apply geometry modifiers first; source
 shape keys, constraints, animation, bone parenting and envelope-based
 skinning are rejected. Source meshes and skeletons remain in their scene.
 

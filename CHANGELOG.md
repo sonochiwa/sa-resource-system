@@ -38,6 +38,8 @@
   converter verification treating an unset UV duration as zero.
 - Fixed UV slot conflicts missed after an empty name, and added checks for
   names exceeding the native byte limit or containing NUL characters.
+- Fixed custom normals during ped accessory and clothing preparation with
+  nonuniform or mirrored transforms, retaining winding and UV corners.
 
 ## 0.5.0
 
