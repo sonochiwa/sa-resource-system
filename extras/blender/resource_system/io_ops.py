@@ -11,6 +11,7 @@ from bpy_extras.io_utils import ExportHelper, ImportHelper
 
 from . import checker
 from . import animation_source
+from . import clump_source
 from . import clothing_view
 from . import clothing_source
 from . import game_view
@@ -110,6 +111,7 @@ class GTASA_OT_import_glb(bpy.types.Operator, ImportHelper):
             options["import_unused_materials"] = _has_materials(self.filepath)
         images_before = {i.name for i in bpy.data.images}
         had_actions = bool(bpy.data.actions)
+        was_empty = not context.scene.objects
         meshes_before = {m.name for m in bpy.data.meshes}
         folder = tempfile.mkdtemp(prefix="gtasa_import_")
         try:
@@ -146,6 +148,13 @@ class GTASA_OT_import_glb(bpy.types.Operator, ImportHelper):
             if not animation_source.note(self.filepath, context.scene, had_actions):
                 self.report({"WARNING"}, "Existing actions disable animation source retention; "
                             "import one animation library in a fresh file for unchanged keys")
+        if context.window_manager.gtasa_category == "cutscene/models":
+            export_options, _ = settings.supported(bpy.ops.export_scene.gltf, settings.EXPORT_OPTIONS)
+            recorded = clump_source.note(self.filepath, context.scene,
+                              lambda path: write_export(context, path, "cutscene/models", export_options),
+                              was_empty)
+            if not recorded:
+                self.report({"WARNING"}, "Cutscene source retention disabled; import into an empty scene")
         if unreadable:
             self.report({"WARNING"}, "%d gtasa objects Blender could not store stay as text"
                         % unreadable)
@@ -229,6 +238,8 @@ def _write_export(context, path, category, options):
         restored = image_scope.trim(staged, context.scene, restored)
         if category == "anims":
             animation_source.restore(staged, animation)
+        if category == "cutscene/models":
+            clump_source.restore(staged, context.scene)
         os.replace(staged, path)
         return result, restored
     finally:
@@ -294,6 +305,10 @@ class GTASA_OT_export_glb(bpy.types.Operator, ExportHelper):
             return {"CANCELLED"}
         if "FINISHED" not in result:
             return result
+        if (category == "cutscene/models" and clump_source.SOURCE in context.scene
+                and not clump_source.original_export(self.filepath, context.scene)):
+            self.report({"WARNING"}, "Edited cutscene uses Blender transforms; compare the "
+                        "export with ResourceConverter verify before publishing")
         self.report({"INFO"}, "exported %s; %d textures by uri, %d samplers restored, %d "
                     "textures with their DDS" % (os.path.basename(self.filepath), len(uris),
                                                  samplers, len(carried)))

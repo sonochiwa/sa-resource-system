@@ -814,6 +814,20 @@ Press **N** in the 3D viewport and open the **GTA SA** tab:
 - **Export and Check**: import, export, **Check Scene** and **Validate
   File**.
 
+### Preserve unchanged cutscene models
+
+Import a `cutscene/models/` GLB into an empty scene. The add-on records the
+complete exported scene and keeps the original asset inside the `.blend`.
+If an export still matches that record, it writes the original asset,
+preserving transforms and bindings Blender cannot represent faithfully.
+Saving and reopening the file retains this guard.
+
+Any change in exported geometry, rig, materials or resource data disables
+this complete-scene retention. Edited exports use Blender's output and
+need native comparison with `ResourceConverter verify --asset cutscenes`.
+This guard does not repair mirrored or sheared rest poses in edited models.
+Existing objects or repeated imports disable retention.
+
 ### Preserve imported animation libraries
 
 Import one `anims/` library into a fresh Blender file. The add-on stores
