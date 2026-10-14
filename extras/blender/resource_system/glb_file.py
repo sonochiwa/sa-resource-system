@@ -11,6 +11,7 @@
 # unsigned 32-bit gtasa values kept as signed integers get their bits back.
 
 import hashlib
+import math
 import json
 import os
 import struct
@@ -22,6 +23,14 @@ MAGIC = 0x46546C67
 JSON_CHUNK = 0x4E4F534A
 BIN_CHUNK = 0x004E4942
 REPEAT = 10497
+
+
+def has_negative_zero(value):
+    if isinstance(value, dict):
+        return any(has_negative_zero(child) for child in value.values())
+    if isinstance(value, list):
+        return any(has_negative_zero(child) for child in value)
+    return type(value) is float and value == 0. and math.copysign(1., value) < 0.
 
 # The extras key of the format's data.
 KEY = "gtasa"
@@ -54,7 +63,8 @@ def read(path):
         length, kind = struct.unpack_from("<II", data, offset)
         chunk = data[offset + 8:offset + 8 + length]
         if kind == JSON_CHUNK:
-            document = json.loads(chunk.decode("utf-8"))
+            document = json.loads(chunk.decode("utf-8"),
+                                  parse_int=lambda value: -0.0 if value == "-0" else int(value))
         elif kind == BIN_CHUNK:
             binary = chunk
         offset += 8 + length

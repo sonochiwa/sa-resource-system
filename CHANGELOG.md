@@ -30,6 +30,8 @@
   choose arbitrary pixels; export preserves its destination until resolved.
 - Fixed UV animations losing their original linear interpolation type on
   conversion and playback; parameter interpolation remains the default.
+- Fixed Blender import/export losing signed zero in JSON UV values, and
+  converter verification treating an unset UV duration as zero.
 
 ## 0.5.0
 

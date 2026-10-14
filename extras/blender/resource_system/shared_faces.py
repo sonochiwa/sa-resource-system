@@ -133,7 +133,9 @@ def prepare_import(source, target):
     imports as it is."""
     document, binary = glb_file.read(source)
     binary = bytearray(binary)
-    changed = False
+    # JSON's integer spelling -0 loses its sign in Blender's decoder.
+    # Staging writes it as -0.0, keeping the original file unchanged.
+    changed = glb_file.has_negative_zero(document)
     faces = 0
     for mesh in document.get("meshes", []):
         groups = {}
@@ -156,6 +158,7 @@ def prepare_import(source, target):
         if uri and not uri.startswith("data:"):
             path = os.path.normpath(os.path.join(folder, urllib.parse.unquote(uri)))
             image["uri"] = urllib.parse.quote(path.replace("\\", "/"), safe="/:")
-    document["buffers"][0]["byteLength"] = len(binary)
+    if document.get("buffers"):
+        document["buffers"][0]["byteLength"] = len(binary)
     glb_file.write(target, document, bytes(binary))
     return faces

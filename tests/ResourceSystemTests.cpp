@@ -42,6 +42,7 @@
 #include "texture_rule_tests.h"
 #include "texture_tests.h"
 #include "ui_tests.h"
+#include "uv_animation_tests.h"
 #include "upgrade_tests.h"
 #include "validate_model_tests.h"
 #include "validate_tests.h"
@@ -55,6 +56,7 @@ int main() {
     tests::RunHandlingTests();
     tests::RunUpgradeTests();
     tests::RunAnimationTests();
+    tests::RunUvAnimationTests();
     tests::RunRenderTests();
     tests::RunClothesTests();
     tests::RunPedTests();

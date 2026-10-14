@@ -4,6 +4,7 @@ import importlib
 import json
 import math
 import struct
+import tempfile
 import sys
 import unittest
 from pathlib import Path
@@ -13,8 +14,8 @@ import bpy
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from blender_ped_parts import ADDON_MODULE
 
-editor, data, templates = [importlib.import_module(ADDON_MODULE + "." + name)
-    for name in ("uv_editor", "gtasa_data", "templates")]
+editor, data, templates, glb, faces = [importlib.import_module(ADDON_MODULE + "." + name)
+    for name in ("uv_editor", "gtasa_data", "templates", "glb_file", "shared_faces")]
 
 
 class UvEditorTests(unittest.TestCase):
@@ -142,6 +143,54 @@ class UvEditorTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "no longer used"):
             bpy.ops.gtasa.uv_animation(action="ADD", target=foreign.name)
         self.assertEqual(data.read(self.material), original)
+
+    def test_integer_spelled_negative_zero_survives_import_export(self):
+        data.write(bpy.context.object, {"role": "root", "drawDistance": 100.})
+        bpy.context.window_manager.gtasa_category = "objects"
+        data.write(self.material, {"uvAnimations": [{"name": "signed", "keys": [
+            {"time": 0., "uv": [-0.0, 1., 1., 0., 0., 0.]},
+            {"time": 1., "uv": [0., 1., 1., 0., .5, 0.]}]}]})
+        with tempfile.TemporaryDirectory(prefix="rs_signed_zero_") as folder:
+            source = Path(folder) / "objects/own_signed.glb"
+            source.parent.mkdir()
+            self.assertEqual(bpy.ops.export_scene.gtasa_glb(filepath=str(source), validate=False), {"FINISHED"})
+            raw = source.read_bytes()
+            length = struct.unpack_from("<I", raw, 12)[0]
+            chunk = raw[20:20 + length].rstrip(b" ").replace(b"-0.0", b"-0")
+            chunk += b" " * (-len(chunk) % 4)
+            tail = raw[20 + length:]
+            source.write_bytes(struct.pack("<5I", glb.MAGIC, 2, 20 + len(chunk) + len(tail), len(chunk), glb.JSON_CHUNK) + chunk + tail)
+            original = source.read_bytes()
+            bpy.context.window.scene = bpy.data.scenes.new("signed imported")
+            before = {material.as_pointer() for material in bpy.data.materials}
+            self.assertEqual(bpy.ops.import_scene.gtasa_glb(filepath=str(source)), {"FINISHED"})
+            imported = next(material for material in bpy.data.materials if material.as_pointer() not in before
+                            and data.has(material, ("uvAnimations",)))
+            value = data.get(imported, ("uvAnimations",))[0]["keys"][0]["uv"][0]
+            self.assertEqual(math.copysign(1., value), -1.)
+            exported = source.parent / "own_exported.glb"
+            self.assertEqual(bpy.ops.export_scene.gtasa_glb(filepath=str(exported), validate=False), {"FINISHED"})
+            document, _ = glb.read(str(exported))
+            value = next(item["extras"]["gtasa"]["uvAnimations"][0]["keys"][0]["uv"][0]
+                         for item in document["materials"] if "uvAnimations" in item.get("extras", {}).get("gtasa", {}))
+            self.assertEqual(math.copysign(1., value), -1.)
+            self.assertEqual(source.read_bytes(), original)
+
+    def test_signed_zero_staging_keeps_relative_image_base(self):
+        with tempfile.TemporaryDirectory(prefix="rs_signed_uri_") as folder:
+            source, staged = Path(folder) / "source.glb", Path(folder) / "temp/staged.glb"
+            staged.parent.mkdir()
+            document = {"asset": {"version": "2.0"}, "materials": [{"extras": {"gtasa": {
+                "uvAnimations": [{"name": "signed", "keys": [{"time": 0., "uv": [-0., 1., 1., 0., 0., 0.]}]}]}}}],
+                "images": [{"uri": "textures/own.png"}]}
+            glb.write(str(source), document, b"")
+            original = source.read_bytes()
+            self.assertEqual(faces.prepare_import(str(source), str(staged)), 0)
+            copied, _ = glb.read(str(staged))
+            self.assertTrue(copied["images"][0]["uri"].endswith("/textures/own.png"))
+            self.assertTrue(copied["images"][0]["uri"].startswith(Path(folder).as_posix()))
+            self.assertTrue(glb.has_negative_zero(copied))
+            self.assertEqual(source.read_bytes(), original)
 
 
 if __name__ == "__main__":

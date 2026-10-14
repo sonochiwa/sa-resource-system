@@ -749,8 +749,10 @@ last key individually is rejected; removing an animation removes its keys.
 
 The key list shows 32 entries per page, with zero-based key indices. Dialogs
 retain untouched values at their original precision and reject stale
-material data. Edited values use Blender's stored float precision. This
-editor writes the format's UV metadata; it does not convert Blender Actions
+material data. Edited values use Blender's stored float precision.
+Stored keys retain signed zero, including the source spelling `-0`. Import
+staging leaves the source file and relative image paths unchanged.
+The editor writes the format's UV metadata; it does not convert Blender Actions
 or play a viewport animation. Validate the exported resource and check its
 animation in game before publishing it.
 

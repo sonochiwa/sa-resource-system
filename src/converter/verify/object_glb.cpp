@@ -265,10 +265,13 @@ private:
             const JsonValue* animations = gtasa->Find("uvAnimations");
             for (size_t a = 0; animations != nullptr && a < animations->items.size(); ++a) {
                 const JsonValue& animation = animations->items[a];
-                const float duration = static_cast<float>(animation.NumberOr("duration", 0));
+                const JsonValue* keys = animation.Find("keys");
+                const double last = keys && !keys->items.empty()
+                                        ? keys->items.back().NumberOr("time", 0)
+                                        : 0;
+                const float duration = static_cast<float>(animation.NumberOr("duration", last));
                 const int slot =
                     static_cast<int>(animation.NumberOr("slot", static_cast<double>(a)));
-                const JsonValue* keys = animation.Find("keys");
                 std::string line = owner + "/" + key + ": slot " + std::to_string(slot) + " " +
                                    animation.StringOr("name", "") + " " +
                                    (keys ? ExactNumber(duration) : "placeholder");

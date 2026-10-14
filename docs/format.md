@@ -1819,6 +1819,11 @@ keys determine the native channel grouping (6.4), which imported edits
 must preserve. Viewport playback and Blender Action conversion are not
 provided by this editor.
 
+The add-on preserves JSON's signed zero in stored UV values, including the
+integer spelling `-0`. Import stages it as `-0.0` for Blender's decoder;
+the source GLB and relative image locations stay unchanged. This does not
+promise bit parity for unrelated geometry or colour transformations.
+
 UV animation `interpolation` is `parameter` (default, preserving earlier
 Resource System files) or `linear`. The converter writes `linear` for the
 original RenderWare linear interpolator; other converted parameter keys

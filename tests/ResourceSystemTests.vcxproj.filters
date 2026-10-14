@@ -96,6 +96,10 @@
     <ClCompile Include="ped_tests.cpp" />
     <ClCompile Include="registry_tests.cpp" />
     <ClCompile Include="record_tests.cpp" />
+    <ClCompile Include="uv_animation_tests.cpp" />
+    <ClCompile Include="..\src\model\uv_animation_stream.cpp">
+      <Filter>src\model</Filter>
+    </ClCompile>
     <ClCompile Include="render_tests.cpp" />
     <ClCompile Include="test_support.cpp" />
     <ClCompile Include="texture_rule_tests.cpp" />
@@ -508,6 +512,10 @@
     <ClInclude Include="model_tests.h" />
     <ClInclude Include="registry_tests.h" />
     <ClInclude Include="record_tests.h" />
+    <ClInclude Include="uv_animation_tests.h" />
+    <ClInclude Include="..\src\model\uv_animation_stream.h">
+      <Filter>src\model</Filter>
+    </ClInclude>
     <ClInclude Include="render_tests.h" />
     <ClInclude Include="test_support.h" />
     <ClInclude Include="texture_rule_tests.h" />

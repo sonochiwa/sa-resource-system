@@ -222,6 +222,7 @@
     <ClCompile Include="model\tangents.cpp" />
     <ClCompile Include="model\transform.cpp" />
     <ClCompile Include="model\uv_animations.cpp" />
+    <ClCompile Include="model\uv_animation_stream.cpp" />
     <ClCompile Include="object\object_breakable.cpp" />
     <ClCompile Include="object\object_effects.cpp" />
     <ClCompile Include="object\object_geometry.cpp" />
@@ -378,6 +379,7 @@
     <ClInclude Include="model\clump_record.h" />
     <ClInclude Include="model\record_clump.h" />
     <ClInclude Include="model\uv_animations.h" />
+    <ClInclude Include="model\uv_animation_stream.h" />
     <ClInclude Include="object\object_breakable.h" />
     <ClInclude Include="object\object_effects.h" />
     <ClInclude Include="object\object_geometry.h" />
