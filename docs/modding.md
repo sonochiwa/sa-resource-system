@@ -814,6 +814,21 @@ Press **N** in the 3D viewport and open the **GTA SA** tab:
 - **Export and Check**: import, export, **Check Scene** and **Validate
   File**.
 
+### Preserve imported animation libraries
+
+Import one `anims/` library into a fresh Blender file. The add-on stores
+its original animation streams inside the `.blend`. An unchanged export
+keeps their key counts, native values and clip metadata, including after
+saving and reopening the file. Exported nodes must retain unique bone ID
+or name bindings.
+
+Changing curves, rig rest transforms, bindings, timing or NLA settings
+disables source reuse. Constraints, drivers and curve modifiers also
+disable it. Edited scenes export Blender's keys and report a warning;
+compare the exported library with `ResourceConverter verify --asset anims`
+before publishing. Existing actions or repeated library imports disable
+retention so another library's streams cannot overwrite those actions.
+
 ### Edit UV animations
 
 Select a render mesh and its material. **Material > UV animations** offers

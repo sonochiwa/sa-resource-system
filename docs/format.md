@@ -1876,7 +1876,7 @@ entries use the engine's placeholder regardless of this field.
 | Has no shear or mirroring in a bone's rest pose | Mirrored or sheared joints (the right cutscene hand `cspl1_r`) can come back changed; check such a model with `verify --glb` after a round trip. |
 | Flips some quaternion keys | Nothing; the loader aligns them (12.2). |
 | Merges keys closer than 0.01 frame | Keep keys apart; converted repeated times are 1 ms apart, which it keeps. |
-| Drops texture-level extras, glTF light range, texture and animation sampler extras | Keep GTA data on nodes, meshes and materials; an animation then loses its stored keys (12.3). |
+| Drops texture-level extras, glTF light range, texture and animation sampler extras | Keep GTA data on nodes, meshes and materials. The add-on retains an unchanged imported animation library's streams inside the blend file; edited libraries use Blender's keys and may lose stored keys (12.3). |
 | Adds `.001` to duplicate names | Stripped by the loader. |
 | Applies no modifiers on export | Apply them yourself (except armatures). |
 | Holds signed 32-bit integers only; its importer keeps a `gtasa` object with an unsigned value from 2^31 up (`inverseBindWords` pad words, `hierarchyFlags`, `positionRule`) as text | Nothing; the add-on's import and export turn such text back into data, keep the value as the negative number with the same 32 bits (the sidebar shows it so), and write it back unsigned. |

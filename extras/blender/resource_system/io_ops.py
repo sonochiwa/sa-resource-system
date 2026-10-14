@@ -10,6 +10,7 @@ import bpy
 from bpy_extras.io_utils import ExportHelper, ImportHelper
 
 from . import checker
+from . import animation_source
 from . import clothing_view
 from . import clothing_source
 from . import game_view
@@ -108,6 +109,7 @@ class GTASA_OT_import_glb(bpy.types.Operator, ImportHelper):
         if "import_unused_materials" in options:
             options["import_unused_materials"] = _has_materials(self.filepath)
         images_before = {i.name for i in bpy.data.images}
+        had_actions = bool(bpy.data.actions)
         meshes_before = {m.name for m in bpy.data.meshes}
         folder = tempfile.mkdtemp(prefix="gtasa_import_")
         try:
@@ -140,6 +142,10 @@ class GTASA_OT_import_glb(bpy.types.Operator, ImportHelper):
             self.report({"WARNING"}, "Blender dropped faces that reuse another face's "
                         "vertices: " + ", ".join(dropped))
         _, unreadable = gtasa_data.repair_words()
+        if context.window_manager.gtasa_category == "anims":
+            if not animation_source.note(self.filepath, context.scene, had_actions):
+                self.report({"WARNING"}, "Existing actions disable animation source retention; "
+                            "import one animation library in a fresh file for unchanged keys")
         if unreadable:
             self.report({"WARNING"}, "%d gtasa objects Blender could not store stay as text"
                         % unreadable)
@@ -200,6 +206,7 @@ def write_export(context, path, category, options):
 
 
 def _write_export(context, path, category, options):
+    animation = animation_source.unchanged(context.scene) if category == "anims" else None
     # Keep the staging file beside the destination so image URIs retain
     # their base directory and replacement stays on the same filesystem.
     descriptor, staged = tempfile.mkstemp(prefix=".gtasa_export_", suffix=".glb",
@@ -220,6 +227,8 @@ def _write_export(context, path, category, options):
         noted.update(dictionary_images.resolve(staged, context.scene))
         restored = glb_file.restore(staged, noted)
         restored = image_scope.trim(staged, context.scene, restored)
+        if category == "anims":
+            animation_source.restore(staged, animation)
         os.replace(staged, path)
         return result, restored
     finally:
@@ -274,6 +283,10 @@ class GTASA_OT_export_glb(bpy.types.Operator, ExportHelper):
             if hasattr(gltf_prefs, key) and getattr(gltf_prefs, key) != value:
                 setattr(gltf_prefs, key, value)
         options, _ = settings.supported(bpy.ops.export_scene.gltf, settings.EXPORT_OPTIONS)
+        if (category == "anims" and animation_source.SOURCE in context.scene
+                and animation_source.unchanged(context.scene) is None):
+            self.report({"WARNING"}, "Animation scene changed; Blender exports its edited "
+                        "keys. Compare key counts and native values with ResourceConverter verify")
         try:
             result, (uris, samplers, carried) = write_export(context, self.filepath, category, options)
         except Exception as error:
