@@ -11,6 +11,7 @@
 #include "converter/file_io.h"
 #include "converter/gltf/glb_writer.h"
 #include "converter/librw_session.h"
+#include "converter/verify/plant_verifier.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -26,27 +27,6 @@ constexpr const char* kGrassDirectory = "models/grass";
 constexpr const char* kGrassTxd = "models/grass/plant1.txd";
 constexpr const char* kGrassTextureUri = "../textures/grass/";
 constexpr const char* kPlantFolder = "plants";
-
-// The DFF stems of models\grass, sorted; the options select all or some.
-std::vector<std::string> PlantModels(const AssetOptions& options) {
-    std::vector<std::string> stems;
-    std::error_code code;
-    const std::filesystem::path directory =
-        options.gameDir / std::filesystem::u8path(kGrassDirectory);
-    for (const auto& entry : std::filesystem::directory_iterator(directory, code)) {
-        std::string stem;
-        std::string extension;
-        SplitFileName(PathToUtf8(entry.path().filename()), stem, extension);
-        const bool selected = !options.assetsGiven || options.allPlants ||
-                              std::find(options.plants.begin(), options.plants.end(), stem) !=
-                                  options.plants.end();
-        if (entry.is_regular_file(code) && extension == "dff" && selected) {
-            stems.push_back(stem);
-        }
-    }
-    std::sort(stems.begin(), stems.end());
-    return stems;
-}
 
 bool ConvertPlant(LibrwSession& session, const TextureDictionary& grass,
                   const AssetOptions& options, const std::string& stem,
@@ -82,19 +62,61 @@ bool ConvertPlant(LibrwSession& session, const TextureDictionary& grass,
 
 }
 
-int ConvertPlantAssets(const AssetOptions& options) {
+bool SelectPlantModels(const AssetOptions& options, std::vector<std::string>& stems,
+                       std::string& error) {
+    stems.clear();
+    std::error_code code;
+    const auto directory = options.gameDir / std::filesystem::u8path(kGrassDirectory);
+    std::filesystem::directory_iterator current(directory, code), end;
+    while (!code && current != end) {
+        std::string stem;
+        std::string extension;
+        SplitFileName(PathToUtf8(current->path().filename()), stem, extension);
+        const bool selected = !options.assetsGiven || options.allPlants ||
+                              std::find(options.plants.begin(), options.plants.end(), stem) !=
+                                  options.plants.end();
+        const bool regular = current->is_regular_file(code);
+        if (code) {
+            break;
+        }
+        if (regular && extension == "dff" && selected) {
+            stems.push_back(stem);
+        }
+        current.increment(code);
+    }
+    if (code) {
+        error = "cannot enumerate grass models: " + code.message();
+        return false;
+    }
+    std::sort(stems.begin(), stems.end());
+    for (const std::string& requested : options.plants) {
+        if (std::find(stems.begin(), stems.end(), requested) == stems.end()) {
+            error = "plant model " + requested + " has no models/grass DFF";
+            return false;
+        }
+    }
+    if (stems.empty()) {
+        error = "no plant models selected in models/grass";
+        return false;
+    }
+    return true;
+}
+
+namespace {
+
+int ConvertPlantFiles(const AssetOptions& options) {
     LibrwSession session;
     std::vector<uint8_t> bytes;
     TextureDictionary grass;
     std::string error;
-    if (!session.Start(error) ||
+    std::vector<std::string> stems;
+    if (!SelectPlantModels(options, stems, error) || !session.Start(error) ||
         !ReadFileBytes(options.gameDir / std::filesystem::u8path(kGrassTxd), bytes, error) ||
         !LoadTextureDictionary(session, bytes, "plant1", grass, error)) {
         // The librw session redirects stderr to capture its messages.
         std::printf("error: %s\n", error.c_str());
         return 1;
     }
-    const std::vector<std::string> stems = PlantModels(options);
     int failures = 0;
     for (const std::string& stem : stems) {
         std::vector<std::string> notes;
@@ -113,4 +135,12 @@ int ConvertPlantAssets(const AssetOptions& options) {
     return failures;
 }
 
+}  // namespace
+
+int ConvertPlantAssets(const AssetOptions& options) {
+    const int failures = ConvertPlantFiles(options);
+    // Conversion must release its librw session before verification opens one.
+    return failures == 0 && options.verify ? verify::VerifyPlantAssets(options) : failures;
 }
+
+}  // namespace convert

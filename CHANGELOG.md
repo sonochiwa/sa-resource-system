@@ -27,6 +27,8 @@
   actual exports, with permutation and positive-weight checks.
 - Added separate Blender world-object placement scenes and text IPL export
   with interior, LOD links, source identity and transform checks.
+- Added grass model verification against the player's original geometry,
+  native layout and textures; missing plant selections report errors.
 - Fixed general Blender GLB exports and scene checks including objects,
   materials or unrelated images from other scenes; declared dictionary
   textures and material variants are retained.

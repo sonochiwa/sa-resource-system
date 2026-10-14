@@ -431,6 +431,9 @@
     <ClCompile Include="verify\ped_verifier.cpp">
       <Filter>verify</Filter>
     </ClCompile>
+    <ClCompile Include="verify\plant_verifier.cpp">
+      <Filter>verify</Filter>
+    </ClCompile>
     <ClCompile Include="verify\ui_verifier.cpp">
       <Filter>verify</Filter>
     </ClCompile>
@@ -1247,6 +1250,9 @@
       <Filter>verify</Filter>
     </ClInclude>
     <ClInclude Include="verify\ped_verifier.h">
+      <Filter>verify</Filter>
+    </ClInclude>
+    <ClInclude Include="verify\plant_verifier.h">
       <Filter>verify</Filter>
     </ClInclude>
     <ClInclude Include="verify\ui_verifier.h">

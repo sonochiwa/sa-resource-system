@@ -28,6 +28,9 @@ jobs:
       - name: Run tests
         run: build\ResourceSystemTests.exe
 
+      - name: Test converter plant selection
+        run: python tests/converter_plants.py
+
       - name: Install Blender 5.2.2
         if: matrix.configuration == 'Release'
         shell: pwsh

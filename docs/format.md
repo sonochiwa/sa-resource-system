@@ -1883,6 +1883,15 @@ entries use the engine's placeholder regardless of this field.
 
 ## 16. Validation
 
+`ResourceConverter verify <originalGameDir> <convertedGameDir> --asset plants`
+compares the grass DFFs with `content/plants/` and their shared grass
+textures, including native atomic layout, geometry, materials and effect
+data. `--asset plants/<name> --glb <file>` checks one edited grass GLB.
+An empty selection, missing grass folder or unknown explicit name is an
+error. Plant conversion also runs this comparison with `--verify`;
+the output needs its converted `textures/grass` dictionary. These checks
+compare assets; they do not test in-game scattering or streaming.
+
 ```powershell
 ResourceConverter validate <path> [--game <gameDir>] [--verbose]
 ```

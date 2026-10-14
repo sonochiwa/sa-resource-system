@@ -354,6 +354,22 @@ in the mesh. A converted collision mesh may carry `faceOrder`, the vanilla
 face order; delete it from the collision section after editing the mesh
 (format section 11).
 
+## Check grass resources
+
+For grass models in `plants/`, compare an exported GLB with its original
+before publishing:
+
+```powershell
+.\ResourceConverter.exe verify 'D:\original game' 'D:\converted game' `
+  --asset plants/grass0_1 --glb 'D:\my mod\plants\grass0_1.glb'
+```
+
+Keep its shared `textures/grass` dependencies available beside the GLB as
+in the converted content. Run `--asset plants` without `--glb` to check the
+whole converted category. Missing selections are errors. Edited geometry
+will intentionally differ; inspect the differences and validate the mod,
+then check how the game places and shades its grass.
+
 ## Edit mesh index lists
 
 The **Mesh** panel edits `materialSlots` and `usedJoints`. Use **Derive From

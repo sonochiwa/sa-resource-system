@@ -6,6 +6,7 @@
 #include "converter/verify/clothes_verifier.h"
 #include "converter/verify/cutscene_verifier.h"
 #include "converter/verify/ped_verifier.h"
+#include "converter/verify/plant_verifier.h"
 #include "converter/verify/ui_verifier.h"
 #include "converter/verify/vehicle_verifier.h"
 
@@ -27,6 +28,7 @@ const AssetType kAssetTypes[] = {
     {convert::SelectsObjects, convert::VerifyObjectAssets},
     {convert::SelectsTextureSets, verify::VerifyTextureSetAssets},
     {convert::SelectsClothes, verify::VerifyClothesAssets},
+    {convert::SelectsPlants, verify::VerifyPlantAssets},
     {convert::SelectsCutscenes, verify::VerifyCutsceneAssets},
 };
 

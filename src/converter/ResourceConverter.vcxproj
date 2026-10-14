@@ -255,6 +255,7 @@
     <ClCompile Include="verify\ped_compare.cpp" />
     <ClCompile Include="verify\ped_state.cpp" />
     <ClCompile Include="verify\ped_verifier.cpp" />
+    <ClCompile Include="verify\plant_verifier.cpp" />
     <ClCompile Include="verify\ui_verifier.cpp" />
     <ClCompile Include="verify\geometry_compare.cpp" />
     <ClCompile Include="verify\glb_collision.cpp" />
@@ -864,6 +865,7 @@
     <ClInclude Include="verify\ped_compare.h" />
     <ClInclude Include="verify\ped_state.h" />
     <ClInclude Include="verify\ped_verifier.h" />
+    <ClInclude Include="verify\plant_verifier.h" />
     <ClInclude Include="verify\ui_verifier.h" />
     <ClInclude Include="verify\glb_image_files.h" />
     <ClInclude Include="verify\glb_parts.h" />
