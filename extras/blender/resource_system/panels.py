@@ -12,6 +12,7 @@ from . import ped_parts
 from . import proxies
 from . import schema
 from . import scene_report
+from . import wheel_sets
 
 # Node keys shown only with a matching role.
 ROLE_KEYS = {
@@ -116,6 +117,9 @@ def draw_group(layout, group, owner, datablock, path, skip=()):
                         child_path)
             continue
         if child_kind == "unsupported":
+            if owner == "asset_upgrade" and child_path == ("wheelSets",):
+                wheel_sets.draw(layout, datablock)
+                continue
             if present:
                 layout.label(text=key + ": kept as is (edit as a custom property)")
             continue

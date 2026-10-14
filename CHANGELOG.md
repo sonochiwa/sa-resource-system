@@ -15,6 +15,8 @@
   preparation with independent geometry and checks for existing variants.
 - Added weapon and tuning-part scene preparation from selected meshes,
   including packed HUD icons, upgrade fitment, wheel sets and garage data.
+- Added a typed Blender wheel-set editor with optional menu positions,
+  duplicate checks, list controls and protection against stale dialogs.
 - Fixed general Blender GLB exports and scene checks including objects,
   materials or unrelated images from other scenes; declared dictionary
   textures and material variants are retained.

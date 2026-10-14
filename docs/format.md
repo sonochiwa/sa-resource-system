@@ -1779,8 +1779,13 @@ panel shows the category folder, the type it gives and the keys of that
 type (handling, colours, flags, draw distance, `preload`, ...); in
 `objects` it changes the type of a world object by adding the keys the type
 needs and removing the others. "Add GTA SA data" gives an object an empty
-`gtasa` to fill in. `uvAnimations`, `extraRules`, `wheelSets` and
-`textures` are edited as custom properties.
+`gtasa` to fill in. Wheel upgrades have a typed `wheelSets` list with add,
+edit, remove and reorder controls. Entries choose set 0-3 and an optional
+position 0-14; an unset position follows explicitly positioned wheels.
+The editor preserves other root fields and rejects duplicate memberships,
+invalid entries and removal of the last set. Reordering this list does not
+change the explicit wheel position within a set. `uvAnimations`,
+`extraRules` and `textures` are edited as custom properties.
 
 ### 15.3 Things Blender changes
 
