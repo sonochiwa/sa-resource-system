@@ -365,6 +365,17 @@ in the mesh. A converted collision mesh may carry `faceOrder`, the vanilla
 face order; delete it from the collision section after editing the mesh
 (format section 11).
 
+## Check vehicle data
+
+`ResourceConverter verify --asset vehicles` compares the converted root
+data with the original IDE, carcols.dat, carmods.dat and handling.cfg:
+class, IDs, flags, extra rules, wheels, colours, upgrades and handling.
+Use `--asset vehicles/infernus --glb <exported.glb>` for one exported car.
+Intentional edits produce differences; inspect them and validate the mod.
+This checks the converter's data representation. Root texture settings
+are excluded from this data comparison; texture states are checked
+separately. Gameplay still needs an in-game check.
+
 ## Check grass resources
 
 For grass models in `plants/`, compare an exported GLB with its original

@@ -1897,6 +1897,14 @@ then stores its logical path without a file extension. Removing the field
 preserves sibling wheel settings; absent and explicit null remain distinct
 stored values. The exported resource still needs dependency validation.
 
+Vehicle verification also compares root data with the converter's
+representation of the original IDE, carcols.dat, carmods.dat and
+handling.cfg. This includes identity, class, flags, extra rules, wheels,
+colours, upgrades and handling blocks. The original IDE chooses the
+reference vehicle class; a changed `vehicleType` is a difference. Root
+texture settings are excluded from this data comparison because scene
+embedding determines them; texture states are compared separately.
+
 `ResourceConverter verify <originalGameDir> <convertedGameDir> --asset plants`
 compares the grass DFFs with `content/plants/` and their shared grass
 textures, including native atomic layout, geometry, materials and effect

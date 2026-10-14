@@ -5,8 +5,10 @@
 #include "converter/convert/colour_space.h"
 #include "converter/convert/dff_model.h"
 #include "converter/convert/frame_plan.h"
+#include "converter/convert/handling_definition.h"
 #include "converter/convert/vehicle_command.h"
 #include "converter/convert/vehicle_converter.h"
+#include "converter/convert/vehicle_data.h"
 #include "converter/convert/vehicle_definition.h"
 #include "converter/file_io.h"
 #include "converter/gltf/glb_reader.h"
@@ -28,7 +30,7 @@ namespace {
 constexpr size_t kMaxPaintjobs = 4;
 
 // The class the loader reads: the vehicleType of the root node's data.
-bool ReadDataClass(const std::filesystem::path& glb, vehicle::VehicleClass& vehicleClass,
+bool ReadDataClass(const std::filesystem::path& glb, vehicle::VehicleClass vehicleClass,
                    std::string& type, std::string& error) {
     JsonValue data;
     if (!ReadAssetData(glb, data, error)) {
@@ -36,9 +38,46 @@ bool ReadDataClass(const std::filesystem::path& glb, vehicle::VehicleClass& vehi
         return false;
     }
     type = data.StringOr("vehicleType", "");
-    if (!vehicle::ClassFromVehicleType(type, vehicleClass)) {
+    vehicle::VehicleClass actual;
+    if (!vehicle::ClassFromVehicleType(type, actual)) {
         error = PathToUtf8(glb) + ": unknown vehicleType '" + type + "'";
         return false;
+    }
+    if (actual != vehicleClass) {
+        error = PathToUtf8(glb) + ": vehicleType differs from the original IDE";
+        return false;
+    }
+    return true;
+}
+
+bool CompareData(const convert::GameFiles& files,
+                 const convert::VehicleDefinition& definition,
+                 vehicle::VehicleClass vehicleClass, const std::filesystem::path& glb,
+                 CompareReport& report, std::string& error) {
+    convert::HandlingDefinition handling;
+    JsonValue data;
+    std::string expected;
+    std::vector<std::string> notes;
+    if (!convert::LoadHandlingDefinition(files, definition.handlingId, handling, error) ||
+        !ReadAssetData(glb, data, error) ||
+        !convert::BuildVehicleData(definition, handling, vehicleClass, {}, expected, notes,
+                                   error)) {
+        return false;
+    }
+    // Texture metadata depends on which images the scene embeds; texture
+    // states are compared separately from the IDE and handling data.
+    for (size_t i = 0; i < data.memberNames.size(); ++i) {
+        if (data.memberNames[i] == "textures") {
+            data.memberNames.erase(data.memberNames.begin() + i);
+            data.memberValues.erase(data.memberValues.begin() + i);
+            break;
+        }
+    }
+    std::string difference;
+    if (!SameAssetData(data, expected, difference)) {
+        report.differences.push_back("vehicle data: " + difference);
+    } else {
+        report.summary.push_back("vehicle IDE, colours, upgrades and handling data match");
     }
     return true;
 }
@@ -122,11 +161,13 @@ bool VerifyVehicle(convert::GameFiles& files, LibrwSession& session,
     std::string error;
     const bool loaded =
         convert::LoadVehicleDefinition(files, model, definition, error) &&
+        vehicle::ClassFromIdeType(definition.ideType, vehicleClass) &&
         ReadDataClass(glbPath, vehicleClass, vehicleType, error) &&
         BuildReference(files, session, shared, definition, vehicleClass, source, reference,
                        report.explained, error) &&
         glb.Load(glbPath, error) &&
-        BuildGlbState(glb, glbPath, vehicleClass, model, converted, problems, error);
+        BuildGlbState(glb, glbPath, vehicleClass, model, converted, problems, error) &&
+        CompareData(files, definition, vehicleClass, glbPath, report, error);
     if (!loaded) {
         std::printf("  FAILED: %s\n", error.c_str());
         return false;
