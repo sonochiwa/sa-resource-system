@@ -13,6 +13,8 @@ OWNED = "_rs_owned_dictionary_image"
 
 
 def note(root, image, name):
+    if UID in image and sum(other.get(UID) == image[UID] for other in bpy.data.images) != 1:
+        raise ValueError("Copied dictionary images are ambiguous; load and assign a separate packed image")
     if UID not in image:
         image[UID] = uuid.uuid4().hex
     values = gtasa_data.as_plain(root.get(CACHE, {}))
@@ -24,6 +26,12 @@ def staged(scene):
     identifiers = {identifier for root in scene.objects if CACHE in root
                    for identifier in gtasa_data.as_plain(root[CACHE]).values()}
     saved = []
+    for identifier in identifiers:
+        matches = [image for image in bpy.data.images if image.get(UID) == identifier]
+        if not matches:
+            raise ValueError("Dictionary image is missing; assign a packed image again")
+        if len(matches) != 1:
+            raise ValueError("Copied dictionary images are ambiguous; load and assign a separate packed image")
     try:
         for image in bpy.data.images:
             if image.get(UID) in identifiers:
@@ -36,15 +44,21 @@ def staged(scene):
 
 
 def mark(document, binary, scene):
-    by_id = {image.get(UID): image for image in bpy.data.images if UID in image}
+    by_id = {}
+    for image in bpy.data.images:
+        if UID in image:
+            by_id.setdefault(image[UID], []).append(image)
     noted = {}
     for root in scene.objects:
         if CACHE not in root:
             continue
         for name, identifier in gtasa_data.as_plain(root[CACHE]).items():
-            source = by_id.get(identifier)
-            if source is None:
+            matches = by_id.get(identifier, [])
+            if not matches:
                 raise ValueError("Dictionary image is missing: " + name)
+            if len(matches) != 1:
+                raise ValueError("Copied dictionary images are ambiguous; load and assign a separate packed image")
+            source = matches[0]
             matches = [image for image in document.get("images", [])
                        if image.get("name") == "_rs_icon_" + identifier
                        or (image.get(OWNED) and image.get("name") == name)]

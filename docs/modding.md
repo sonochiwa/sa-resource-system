@@ -699,8 +699,10 @@ Press **N** in the 3D viewport and open the **GTA SA** tab:
   An optional **Packed Blender image** binds that exact image to the game
   name, surviving Blender renames and equally named images in other scenes.
   Pack the image first; this editor does not load or change image pixels.
-  One image has one dictionary name on each root; use an independent image
-  copy for another name. Removing settings clears that root's binding and
+  One image has one dictionary name on each root; load a separate packed
+  image for another name. Copies of an owned image can make its binding
+  ambiguous; export then preserves the destination and asks you to assign
+  a separately loaded packed image. Removing settings clears the binding and
   keeps the Blender image. Unused images without a declaration are excluded
   from exports; sampled textures keep their material-slot hints instead.
   Vehicle **Extra selection rules** edits up to two rules, A then B. Choose

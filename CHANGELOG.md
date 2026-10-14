@@ -24,6 +24,8 @@
 - Fixed general Blender GLB exports and scene checks including objects,
   materials or unrelated images from other scenes; declared dictionary
   textures and material variants are retained.
+- Fixed copied Blender dictionary images allowing an ambiguous binding to
+  choose arbitrary pixels; export preserves its destination until resolved.
 
 ## 0.5.0
 

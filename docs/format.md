@@ -1790,7 +1790,9 @@ unset; filters and addressing accept named or stored numeric modes. An
 optional packed Blender image binds the exact image to its game name,
 retaining verified DDS/URI metadata through export. Bindings survive blend
 saves and are not exported. Removing the declaration clears its binding but
-does not delete image data. Vehicle extra rules have typed add/edit/remove
+does not delete image data. Copied images with ambiguous ownership cancel
+export; assign a separately loaded packed image to resolve the binding.
+Vehicle extra rules have typed add/edit/remove
 and reorder controls, with at most two rules, A then B. Optional lists retain
 up to three distinct ordered indices 1-6, including explicit empty lists.
 `fullRandom` keeps but ignores its list; removing all rules restores the

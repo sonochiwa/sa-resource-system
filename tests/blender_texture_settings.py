@@ -134,6 +134,29 @@ class TextureSettingsTests(unittest.TestCase):
         self.assertEqual(image.filepath_raw, original_path)
         self.assertNotIn("_rs_", json.dumps(document))
 
+    def test_copied_image_identity_cannot_export_an_arbitrary_image(self):
+        image = self.image()
+        editor.change(self.root, "ADD", "own_weaponicon", {}, image)
+        copied = image.copy()
+        copied.pixels = [0., 1., 0., 1.] * 4
+        self.assertEqual(copied[dictionary.UID], image[dictionary.UID])
+        original = data.read(self.root)
+        with self.assertRaisesRegex(ValueError, "ambiguous"):
+            editor.change(self.root, "EDIT", "own_weaponicon", {}, copied)
+        self.assertEqual(data.read(self.root), original)
+        path = Path(self.folder.name) / "weapons/own_weapon.glb"
+        path.parent.mkdir(parents=True)
+        path.write_bytes(b"original destination")
+        original_path = image.filepath_raw
+        with self.assertRaisesRegex(RuntimeError, "ambiguous"):
+            bpy.ops.export_scene.gtasa_glb(filepath=str(path), validate=False)
+        self.assertEqual(path.read_bytes(), b"original destination")
+        self.assertEqual(image.filepath_raw, original_path)
+        replacement = self.image()
+        editor.change(self.root, "EDIT", "own_weaponicon", {}, replacement)
+        self.assertEqual(bpy.ops.export_scene.gtasa_glb(filepath=str(path), validate=False), {"FINISHED"})
+        self.assertEqual(glb.read(str(path))[0]["images"][0]["name"], "own_weaponicon")
+
 
 if __name__ == "__main__":
     result = unittest.TextTestRunner(verbosity=2).run(unittest.defaultTestLoader.loadTestsFromTestCase(TextureSettingsTests))
