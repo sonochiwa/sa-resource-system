@@ -215,6 +215,7 @@ def _write_export(context, path, category, options):
             return result, ((), 0, ())
         noted = {i.name: dict(i.items())
                  for i in bpy.data.images}
+        noted.update(dictionary_images.resolve(staged, context.scene))
         restored = glb_file.restore(staged, noted)
         restored = image_scope.trim(staged, context.scene, restored)
         os.replace(staged, path)

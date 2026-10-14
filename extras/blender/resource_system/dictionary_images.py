@@ -37,6 +37,7 @@ def staged(scene):
 
 def mark(document, binary, scene):
     by_id = {image.get(UID): image for image in bpy.data.images if UID in image}
+    noted = {}
     for root in scene.objects:
         if CACHE not in root:
             continue
@@ -45,7 +46,8 @@ def mark(document, binary, scene):
             if source is None:
                 raise ValueError("Dictionary image is missing: " + name)
             matches = [image for image in document.get("images", [])
-                       if image.get("name") == "_rs_icon_" + identifier]
+                       if image.get("name") == "_rs_icon_" + identifier
+                       or (image.get(OWNED) and image.get("name") == name)]
             if not matches:
                 matches = [image for image in document.get("images", []) if image.get("name") == source.name]
             if not matches and source.packed_file:
@@ -62,6 +64,16 @@ def mark(document, binary, scene):
                 raise ValueError("Cannot identify the exported dictionary image: " + name)
             matches[0]["name"] = name
             matches[0][OWNED] = True
+            noted[name] = dict(source.items())
+    return noted
+
+
+def resolve(path, scene):
+    document, binary = glb_file.read(path)
+    noted = mark(document, binary, scene)
+    if noted:
+        glb_file.write(path, document, binary)
+    return noted
 
 
 def clean(document):

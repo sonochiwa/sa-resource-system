@@ -692,7 +692,18 @@ Press **N** in the 3D viewport and open the **GTA SA** tab:
   and reordering memberships. Choose set 0-3 and optionally a menu position
   0-14; without it the wheel follows explicitly positioned entries. Moving
   a membership row does not change its position within the wheel set.
-  `extraRules` and `textures` are edited as custom properties.
+  **Dictionary texture settings** edits unused images such as weapon HUD
+  icons: add a game texture name and set only the hints you want to override.
+  Unchecked hints stay absent. Filtering and wrapping accept their named
+  choices or **Stored numeric mode** to retain the original RenderWare value.
+  An optional **Packed Blender image** binds that exact image to the game
+  name, surviving Blender renames and equally named images in other scenes.
+  Pack the image first; this editor does not load or change image pixels.
+  One image has one dictionary name on each root; use an independent image
+  copy for another name. Removing settings clears that root's binding and
+  keeps the Blender image. Unused images without a declaration are excluded
+  from exports; sampled textures keep their material-slot hints instead.
+  `extraRules` is edited as a custom property.
 - **View**: **Show as in game** (below).
 - **Node**: the `gtasa` data of the active object: role, side, index,
   state, lod, dummy, upgrade mount, bone ID, and the collision, corona and

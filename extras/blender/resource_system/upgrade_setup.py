@@ -7,8 +7,16 @@ from . import schema
 
 def check(value, rule, path):
     rule = schema.resolve(rule)
+    if "anyOf" in rule:
+        for option in rule["anyOf"]:
+            try:
+                check(value, option, path)
+                return
+            except ValueError:
+                pass
+        raise ValueError(path + " is outside the allowed types or values")
     kind = rule.get("type")
-    types = {"object": dict, "array": list, "string": str, "integer": int}
+    types = {"object": dict, "array": list, "string": str, "integer": int, "boolean": bool}
     if kind in types and type(value) is not types[kind]:
         raise ValueError(path + " must be " + kind)
     if "enum" in rule and value not in rule["enum"]:

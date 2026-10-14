@@ -13,6 +13,7 @@ from . import proxies
 from . import schema
 from . import scene_report
 from . import wheel_sets
+from . import texture_settings
 
 # Node keys shown only with a matching role.
 ROLE_KEYS = {
@@ -117,6 +118,9 @@ def draw_group(layout, group, owner, datablock, path, skip=()):
                         child_path)
             continue
         if child_kind == "unsupported":
+            if owner.startswith("asset_") and child_path == ("textures",):
+                texture_settings.draw(layout, datablock)
+                continue
             if owner == "asset_upgrade" and child_path == ("wheelSets",):
                 wheel_sets.draw(layout, datablock)
                 continue

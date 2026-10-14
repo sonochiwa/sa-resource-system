@@ -1784,8 +1784,14 @@ edit, remove and reorder controls. Entries choose set 0-3 and an optional
 position 0-14; an unset position follows explicitly positioned wheels.
 The editor preserves other root fields and rejects duplicate memberships,
 invalid entries and removal of the last set. Reordering this list does not
-change the explicit wheel position within a set. `uvAnimations`,
-`extraRules` and `textures` are edited as custom properties.
+change the explicit wheel position within a set. Dictionary texture settings
+have typed add/edit/remove controls for root `textures`. Each hint can remain
+unset; filters and addressing accept named or stored numeric modes. An
+optional packed Blender image binds the exact image to its game name,
+retaining verified DDS/URI metadata through export. Bindings survive blend
+saves and are not exported. Removing the declaration clears its binding but
+does not delete image data. `uvAnimations` and `extraRules` are edited as
+custom properties.
 
 ### 15.3 Things Blender changes
 
