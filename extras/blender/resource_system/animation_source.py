@@ -9,6 +9,7 @@ import bpy
 
 from . import glb_file
 from . import gtasa_data
+from . import animation_channels
 
 SOURCE = "_rs_animation_source"
 
@@ -90,7 +91,8 @@ def clip_fingerprints(scene):
                                         separators=(",", ":")).encode()).hexdigest()
     try:
         return {"structure": digest((state[:2], state[3])),
-                "actions": {entry[0]: digest(entry) for entry in state[2]}}
+                "actions": {entry[0]: digest(entry) for entry in state[2]},
+                "channels": animation_channels.action_states(state[2])}
     except TypeError:
         return None
 
@@ -106,7 +108,8 @@ def note(path, scene, had_actions=False):
     text.from_string(json.dumps({"document": document,
                                  "binary": base64.b64encode(binary).decode(),
                                  "fingerprint": fingerprint(scene),
-                                 "clips": clip_fingerprints(scene)}))
+                                 "clips": clip_fingerprints(scene),
+                                 "paths": animation_channels.source_paths(document, scene, binding)}))
     scene[SOURCE] = text.name
     return True
 
@@ -143,14 +146,28 @@ def retained(scene):
     names = {name for name, digest in before["actions"].items()
              if current["actions"].get(name) == digest}
     clips = [clip for clip in saved["document"]["animations"] if clip.get("name") in names]
+    channel_clips = []
+    for clip in saved["document"]["animations"]:
+        name = clip.get("name")
+        if name in names:
+            continue
+        paths = saved.get("paths", {}).get(name)
+        if paths is None:
+            continue
+        selected = animation_channels.selected(clip, paths,
+                    before.get("channels", {}).get(name), current["channels"].get(name))
+        if selected is not None:
+            clips.append(selected)
+            channel_clips.append(name)
     if not clips:
         return None
     saved["document"]["animations"] = clips
     saved["partial"] = True
+    saved["channel_clips"] = channel_clips
     return saved
 
 
-def merge(document, binary, source, source_binary, partial=False):
+def merge(document, binary, source, source_binary, partial=False, channel_clips=()):
     targets = {}
     for index, node in enumerate(document.get("nodes", [])):
         targets.setdefault(binding(node), []).append(index)
@@ -188,6 +205,10 @@ def merge(document, binary, source, source_binary, partial=False):
                 sampler[key] = accessors[index]
     if partial:
         replacements = {clip["name"]: clip for clip in animations}
+        for clip in document.get("animations", []):
+            name = clip.get("name")
+            if name in channel_clips and name in replacements:
+                replacements[name] = animation_channels.combine(clip, replacements[name])
         exported = document.get("animations", [])
         names = [clip.get("name") for clip in exported]
         if len(names) != len(set(names)):
@@ -206,7 +227,7 @@ def restore(path, saved):
     if saved is not None:
         document, binary = merge(document, binary, saved["document"],
                                  base64.b64decode(saved["binary"], validate=True),
-                                 saved.get("partial", False))
+                                 saved.get("partial", False), saved.get("channel_clips", ()))
     for scene in document.get("scenes", []):
         scene.get("extras", {}).pop(SOURCE, None)
     glb_file.write(path, document, binary)

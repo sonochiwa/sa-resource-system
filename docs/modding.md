@@ -822,10 +822,12 @@ keeps their key counts, native values and clip metadata, including after
 saving and reopening the file. Exported nodes must retain unique bone ID
 or name bindings.
 
-Changing curves disables source reuse for that clip; other unchanged clips
-keep their original streams and metadata. Changing rig rest transforms,
+Changing curves disables source reuse for that transform channel; other
+unchanged channels and clips keep their original streams and metadata.
+Changing action metadata or adding curve paths disables channel reuse for
+that clip. Changing rig rest transforms,
 bindings, timing or NLA settings disables reuse for the whole library.
-Constraints, drivers and curve modifiers also disable it. Edited clips
+Constraints, drivers and curve modifiers also disable it. Edited channels
 export Blender's keys and report a warning;
 compare the exported library with `ResourceConverter verify --asset anims`
 before publishing. Existing actions or repeated library imports disable

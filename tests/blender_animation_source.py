@@ -12,6 +12,7 @@ import bpy
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from blender_ped_parts import ADDON_MODULE
 animation = importlib.import_module(ADDON_MODULE + ".animation_source")
+channels = importlib.import_module(ADDON_MODULE + ".animation_channels")
 
 
 class AnimationSourceTests(unittest.TestCase):
@@ -130,6 +131,28 @@ class AnimationSourceTests(unittest.TestCase):
         result, _ = animation.merge(target, b"", source, b"own data", partial=True)
         self.assertEqual(result["animations"][0], edited)
         self.assertEqual(result["animations"][1]["extras"], source["animations"][0]["extras"])
+
+    def test_channel_selection_excludes_edited_path(self):
+        clip = self.fixture()["animations"][0]
+        clip["channels"].append({"sampler": 0, "target": {"node": 0, "path": "rotation"}})
+        before = {"metadata": "same", "paths": {"location": "original", "rotation": "same"}}
+        current = {"metadata": "same", "paths": {"location": "edited", "rotation": "same"}}
+        selected = channels.selected(clip, ["location", "rotation"], before, current)
+        self.assertEqual([c["target"]["path"] for c in selected["channels"]], ["rotation"])
+        current["metadata"] = "changed"
+        self.assertIsNone(channels.selected(clip, ["location", "rotation"], before, current))
+
+    def test_channel_merge_preserves_edited_sampler(self):
+        original = self.fixture()["animations"][0]
+        original["channels"].append({"sampler": 0, "target": {"node": 1, "path": "rotation"}})
+        restored = copy.deepcopy(original)
+        restored["channels"] = restored["channels"][1:]
+        restored["samplers"][0]["extras"] = {"stored": 7}
+        combined = channels.combine(original, restored)
+        self.assertEqual(combined["channels"][0], original["channels"][0])
+        self.assertEqual(combined["channels"][1]["sampler"], 1)
+        self.assertEqual(combined["samplers"][0], original["samplers"][0])
+        self.assertEqual(combined["samplers"][1], restored["samplers"][0])
 
 
 if __name__ == "__main__":
