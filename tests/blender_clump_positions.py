@@ -37,7 +37,8 @@ class PositionTests(unittest.TestCase):
         self.binary = struct.pack("<14f", 1, 2, 3, 1, 0, 0, 0,
                                   4, 5, 6, 1, 0, 0, 0)
         glb.write(self.path, self.document, self.binary)
-        raw = self.path.read_bytes()
+        raw = self.path.read_bytes().replace(b"-0.0", b"-0  ")
+        self.path.write_bytes(raw)
         self.obj = Item(data=Item(vertices=[Item(co=np.array([1., 2., 3.])),
                                             Item(co=np.array([4., 5., 6.]))], shape_keys=None),
                         constraints=[], modifiers=[Item(type="ARMATURE")])
