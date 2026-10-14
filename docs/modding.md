@@ -827,11 +827,13 @@ and plain model GLBs such as grass. Clothing and animation libraries use
 their own retention rules. Changed model exports keep Blender's output;
 compare them with `ResourceConverter verify` before publishing.
 
-For a cutscene model with one skinned mesh and primitive, moving vertices can
-also retain the original frames, bindings and all other source data. The
+For a ped or cutscene model with one skinned mesh and primitive, moving
+vertices can also retain the original frames, bindings and other data. The
 add-on transfers position deltas through the imported skin correction.
 This requires unchanged topology, weights, rig, modifiers, shading,
 materials and resource data; shape keys and constraints disable it.
+Imported vertices must still map one-to-one to the source accessor. Face
+splitting during import disables position retention for that model.
 If moving vertices changes Blender's exported vertex merging, the add-on
 temporarily restores their imported positions and checks the complete
 baseline export. Any other exported change disables source retention.

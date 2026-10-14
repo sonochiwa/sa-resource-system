@@ -157,7 +157,7 @@ def restore(path, scene, saved, export=None):
         return False
     raw = base64.b64decode(saved["source"], validate=True)
     if hashlib.sha256(raw).hexdigest() != saved["source_hash"]:
-        raise ValueError("Stored cutscene source is corrupt; reimport the original")
+        raise ValueError("Stored model source is corrupt; reimport the original")
     length = struct.unpack_from("<I", raw, 12)[0]
     document = json.loads(raw[20:20 + length],
                           parse_int=lambda value: -0.0 if value == "-0" else int(value))
@@ -172,7 +172,7 @@ def restore(path, scene, saved, export=None):
             continue
         delta = np.asarray(record["inverse"][index]) @ delta
         if not np.isfinite(delta).all():
-            raise ValueError("Cutscene position edit contains a non-finite value")
+            raise ValueError("Model position edit contains a non-finite value")
         change = (delta[0], delta[2], -delta[1])
         offset = start + index * stride
         source = struct.unpack_from("<3f", binary, offset)

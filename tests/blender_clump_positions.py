@@ -71,6 +71,23 @@ class PositionTests(unittest.TestCase):
         glb.write(self.path, document, binary)
         self.assertEqual(positions.signature(self.path), self.saved["position_signature"])
 
+    def test_note_accepts_original_vertex_mapping(self):
+        self.obj.name = "own"
+        record = copy.deepcopy(self.saved["positions"])
+        record["skin"] = 0
+        with patch.object(positions.ped_parts, "parts", return_value=[self.obj]):
+            retained = positions.note(self.scene, self.document, [record])
+        self.assertEqual(retained["owner"], "own")
+        self.assertEqual(retained["accessor"], 0)
+
+    def test_note_rejects_vertex_count_changed_by_import(self):
+        document = copy.deepcopy(self.document)
+        document["accessors"][0]["count"] = 3
+        record = copy.deepcopy(self.saved["positions"])
+        record["skin"] = 0
+        with patch.object(positions.ped_parts, "parts", return_value=[self.obj]):
+            self.assertIsNone(positions.note(self.scene, document, [record]))
+
     def test_interleaved_weight_change_disables_transfer(self):
         binary = bytearray(self.binary)
         struct.pack_into("<f", binary, 12, 0.5)

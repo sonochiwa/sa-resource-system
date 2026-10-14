@@ -12,6 +12,7 @@
 - Preserved imported cutscene bindings for guarded vertex position edits.
 - Checked cutscene position edits that change exported vertex merging.
 - Preserved unchanged imported models across all model categories.
+- Preserved original ped bindings and frame order during guarded position edits.
 - Added Blender resource creation in separate scenes: a new world object
   with box collision, or a template from your own converted GLB with a
   new model identity or the existing replacement identity.
