@@ -195,6 +195,7 @@ void DescribeUvAnimations(const std::string& owner, const convert::SourceGeometr
                 std::string line = owner + "/" + MaterialKey(described.materials[m]) +
                                    ": slot " + std::to_string(reference.slot) + " " +
                                    animation.name + " " + ExactNumber(animation.duration);
+                line += animation.typeId == 0x1C0 ? " linear" : " parameter";
                 for (const formats::UvAnimKeyFrame& frame : animation.frames) {
                     line += " " + ExactNumber(frame.time);
                     for (float value : frame.uv) {

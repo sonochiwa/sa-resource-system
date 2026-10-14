@@ -15,6 +15,7 @@ from . import scene_report
 from . import wheel_sets
 from . import texture_settings
 from . import extra_rules
+from . import uv_panels
 
 # Node keys shown only with a matching role.
 ROLE_KEYS = {
@@ -119,6 +120,9 @@ def draw_group(layout, group, owner, datablock, path, skip=()):
                         child_path)
             continue
         if child_kind == "unsupported":
+            if owner == "material" and child_path == ("uvAnimations",):
+                uv_panels.draw(layout, datablock)
+                continue
             if owner == "asset_vehicle" and child_path == ("extraRules",):
                 extra_rules.draw(layout, datablock)
                 continue

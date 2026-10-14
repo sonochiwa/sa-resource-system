@@ -401,6 +401,7 @@
       "properties": {
         "name": { "description": "Animation name, at most 31 characters.", "type": "string", "maxLength": 31 },
         "slot": { "description": "The UV Animation PLG slot (0-7) the animation plays in, as stored; the slots of one material differ. Default: its position in uvAnimations.", "type": "integer", "minimum": 0, "maximum": 7 },
+        "interpolation": { "description": "parameter (default): rotation in radians, U/V scale, skew and U/V offsets. linear: a 2x3 matrix. Matches the original RW interpolator type.", "enum": ["parameter", "linear"] },
         "duration": { "description": "Loop length in seconds. Default: time of the last key.", "type": "number", "minimum": 0 },
         "keys": {
           "description": "Keyframes in time order; linear interpolation. Without keys the entry is a name only, as a DFF that names an animation its dictionary does not hold: the engine plays its placeholder, two identity keys over one second.",
@@ -412,7 +413,7 @@
             "required": ["time", "uv"],
             "properties": {
               "time": { "description": "Key time in seconds.", "type": "number", "minimum": 0 },
-              "uv": { "description": "2x3 UV matrix [a, b, c, d, tx, ty] as stored by RpUVAnim.", "type": "array", "minItems": 6, "maxItems": 6, "items": { "type": "number" } }
+              "uv": { "description": "Six stored RpUVAnim values: parameter interpolation uses [theta, scaleU, scaleV, skew, offsetU, offsetV], with theta in radians; linear uses [a, b, c, d, tx, ty].", "type": "array", "minItems": 6, "maxItems": 6, "items": { "type": "number" } }
             }
           }
         }

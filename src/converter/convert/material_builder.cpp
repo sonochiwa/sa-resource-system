@@ -296,6 +296,9 @@ void MaterialBuilder::WriteUvAnimations(JsonWriter& json, const SourceMaterial& 
             continue;
         }
         json.FloatField("duration", animation->duration);
+        if (animation->typeId == 0x1C0) {
+            json.StringField("interpolation", "linear");
+        }
         json.BeginArrayField("keys");
         for (const formats::UvAnimKeyFrame& frame : animation->frames) {
             json.BeginObject();

@@ -272,6 +272,9 @@ private:
                 std::string line = owner + "/" + key + ": slot " + std::to_string(slot) + " " +
                                    animation.StringOr("name", "") + " " +
                                    (keys ? ExactNumber(duration) : "placeholder");
+                if (keys) {
+                    line += " " + std::string(animation.StringOr("interpolation", "parameter"));
+                }
                 for (size_t k = 0; keys != nullptr && k < keys->items.size(); ++k) {
                     const float time = static_cast<float>(keys->items[k].NumberOr("time", 0));
                     line += " " + ExactNumber(time);

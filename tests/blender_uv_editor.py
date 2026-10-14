@@ -1,0 +1,150 @@
+"""UV animation editing, slot identity and unchanged-field precision."""
+
+import importlib
+import json
+import math
+import struct
+import sys
+import unittest
+from pathlib import Path
+
+import bpy
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from blender_ped_parts import ADDON_MODULE
+
+editor, data, templates = [importlib.import_module(ADDON_MODULE + "." + name)
+    for name in ("uv_editor", "gtasa_data", "templates")]
+
+
+class UvEditorTests(unittest.TestCase):
+    def setUp(self):
+        previous = bpy.context.scene
+        category = bpy.context.window_manager.gtasa_category
+        before = templates.snapshot()
+        self.addCleanup(templates.rollback, bpy.context, previous, category, before)
+        bpy.context.window.scene = bpy.data.scenes.new("own UV scene")
+        mesh = bpy.data.meshes.new("own UV mesh")
+        mesh.from_pydata([(0, 0, 0), (1, 0, 0), (0, 1, 0)], [], [(0, 1, 2)])
+        obj = bpy.data.objects.new("own UV mesh", mesh)
+        bpy.context.scene.collection.objects.link(obj)
+        bpy.context.view_layer.objects.active = obj
+        self.material = bpy.data.materials.new("own UV material")
+        mesh.materials.append(self.material)
+        data.write(self.material, {"paint": "primary"})
+
+    def test_metadata_edits_preserve_keys_and_other_material_data(self):
+        editor.metadata(self.material, "ADD", entry={"name": "own"})
+        editor.key(self.material, 0, "IDENTITY")
+        keys = editor.animations(self.material)[0]["keys"]
+        editor.metadata(self.material, "EDIT", index=0, entry={"name": "renamed", "duration": 2.})
+        self.assertEqual(editor.animations(self.material)[0]["keys"], keys)
+        self.assertEqual(data.get(self.material, ("paint",)), "primary")
+        self.assertNotIn("slot", editor.animations(self.material)[0])
+
+    def test_reordering_and_removal_preserve_effective_slots(self):
+        editor.metadata(self.material, "ADD", entry={"name": "a"})
+        editor.metadata(self.material, "ADD", entry={"name": "b"})
+        editor.metadata(self.material, "UP", index=1)
+        self.assertEqual(editor.animations(self.material), [{"name": "b", "slot": 1}, {"name": "a", "slot": 0}])
+        editor.metadata(self.material, "REMOVE", index=0)
+        self.assertEqual(editor.animations(self.material), [{"name": "a", "slot": 0}])
+
+    def test_duplicate_slots_maximum_and_invalid_values_are_atomic(self):
+        editor.metadata(self.material, "ADD", entry={"name": "a", "slot": 0})
+        original = data.read(self.material)
+        for entry in ({"name": "bad", "slot": 0}, {"name": "bad", "slot": 8},
+                      {"name": "bad", "duration": -1}, {"name": "bad", "duration": math.inf},
+                      {"name": "bad", "duration": True}, {"name": "x" * 32}, {"name": "é" * 20}):
+            with self.subTest(entry=entry), self.assertRaises(ValueError):
+                editor.metadata(self.material, "ADD", entry=entry)
+            self.assertEqual(data.read(self.material), original)
+        with self.assertRaisesRegex(ValueError, "32-bit floats"):
+            editor.metadata(self.material, "ADD", entry={"name": "huge", "slot": 1, "duration": 1e40})
+        self.assertEqual(data.read(self.material), original)
+        for slot in range(1, 8):
+            editor.metadata(self.material, "ADD", entry={"name": str(slot), "slot": slot})
+        with self.assertRaises(ValueError):
+            editor.metadata(self.material, "ADD", entry={"name": "ninth"})
+
+    def test_equal_time_keys_preserve_order_and_insertion(self):
+        editor.metadata(self.material, "ADD", entry={"name": "a"})
+        a = {"time": 0., "uv": list(editor.IDENTITY)}
+        b = {"time": 0., "uv": [1., 0., 0., 1., .5, 0.]}
+        editor.key(self.material, 0, "ADD", entry=a)
+        editor.key(self.material, 0, "ADD", entry=b)
+        editor.key(self.material, 0, "ADD", index=1, entry=a)
+        self.assertEqual(editor.animations(self.material)[0]["keys"], [a, a, b])
+
+    def test_bad_key_shape_nonfinite_and_decreasing_times_do_not_mutate(self):
+        editor.metadata(self.material, "ADD", entry={"name": "a"})
+        editor.key(self.material, 0, "IDENTITY")
+        original = data.read(self.material)
+        for entry in ({"time": 2., "uv": [0.] * 5}, {"time": -1., "uv": list(editor.IDENTITY)},
+                      {"time": 2., "uv": [math.nan] * 6}, {"time": 2., "uv": [1e40] * 6},
+                      {"time": .5, "uv": list(editor.IDENTITY)}):
+            with self.subTest(entry=entry), self.assertRaises(ValueError):
+                editor.key(self.material, 0, "ADD", entry=entry)
+            self.assertEqual(data.read(self.material), original)
+
+    def test_clear_keys_restores_placeholder_and_last_removal_is_explicit(self):
+        editor.metadata(self.material, "ADD", entry={"name": "a"})
+        editor.key(self.material, 0, "ADD", entry={"time": 0., "uv": list(editor.IDENTITY)})
+        with self.assertRaises(ValueError):
+            editor.key(self.material, 0, "REMOVE", index=0)
+        editor.key(self.material, 0, "CLEAR")
+        self.assertEqual(editor.animations(self.material), [{"name": "a"}])
+
+    def test_collision_material_is_rejected(self):
+        data.write(self.material, {"surface": 0})
+        with self.assertRaises(ValueError):
+            editor.metadata(self.material, "ADD", entry={"name": "a"})
+        self.assertEqual(data.read(self.material), {"surface": 0})
+
+    def test_identity_values_follow_native_interpolator_semantics(self):
+        editor.metadata(self.material, "ADD", entry={"name": "parameters"})
+        editor.metadata(self.material, "ADD", entry={"name": "matrix", "interpolation": "linear"})
+        editor.key(self.material, 0, "IDENTITY")
+        editor.key(self.material, 1, "IDENTITY")
+        values = editor.animations(self.material)
+        # RW parameter identity: angle 0, scales 1/1, skew/offsets 0.
+        self.assertEqual(values[0]["keys"][0]["uv"], [0., 1., 1., 0., 0., 0.])
+        # RW linear identity: right (1,0), up (0,1), position (0,0).
+        self.assertEqual(values[1]["keys"][0]["uv"], [1., 0., 0., 1., 0., 0.])
+
+    def test_dialog_key_edit_retains_unchanged_original_components(self):
+        rounded = lambda value: struct.unpack("f", struct.pack("f", value))[0]
+        source = {"time": 1. / 7., "uv": [1. / 3., 0., 0., 1., 1. / 7., 0.]}
+        baseline = {"time": rounded(source["time"]), "uv": list(map(rounded, source["uv"]))}
+        editor.metadata(self.material, "ADD", entry={"name": "a"})
+        editor.key(self.material, 0, "ADD", entry=source)
+        edited = baseline["uv"][:]
+        edited[5] = .5
+        self.assertEqual(bpy.ops.gtasa.uv_key(action="EDIT", animation=0, index=0, time=baseline["time"], uv=edited,
+            original=json.dumps(source), baseline=json.dumps(baseline)), {"FINISHED"})
+        expected = {"time": source["time"], "uv": source["uv"][:5] + [.5]}
+        self.assertEqual(editor.animations(self.material)[0]["keys"][0], expected)
+
+    def test_dialog_metadata_retains_original_duration(self):
+        original = {"name": "a", "duration": 1. / 3.}
+        rounded = struct.unpack("f", struct.pack("f", original["duration"]))[0]
+        editor.metadata(self.material, "ADD", entry=original)
+        self.assertEqual(bpy.ops.gtasa.uv_animation(action="EDIT", index=0, animation_name="renamed",
+            explicit_duration=True, duration=rounded, baseline=rounded, original=json.dumps(original)), {"FINISHED"})
+        self.assertEqual(editor.animations(self.material), [{"name": "renamed", "duration": 1. / 3.}])
+
+    def test_stale_dialog_and_foreign_material_cannot_write(self):
+        editor.metadata(self.material, "ADD", entry={"name": "a"})
+        original = data.read(self.material)
+        with self.assertRaisesRegex(RuntimeError, "changed while editing"):
+            bpy.ops.gtasa.uv_animation(action="EDIT", index=0, expected="[]")
+        foreign = bpy.data.materials.new("foreign scene material")
+        with self.assertRaisesRegex(RuntimeError, "no longer used"):
+            bpy.ops.gtasa.uv_animation(action="ADD", target=foreign.name)
+        self.assertEqual(data.read(self.material), original)
+
+
+if __name__ == "__main__":
+    result = unittest.TextTestRunner(verbosity=2).run(unittest.defaultTestLoader.loadTestsFromTestCase(UvEditorTests))
+    if not result.wasSuccessful():
+        raise RuntimeError("Blender UV editor tests failed")

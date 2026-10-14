@@ -18,6 +18,7 @@ namespace {
 // then the UV animation custom data and key frames.
 constexpr uint32_t kAnimationVersion = 0x100;
 constexpr uint32_t kParamKeyFrames = 0x1C1;
+constexpr uint32_t kLinearKeyFrames = 0x1C0;
 constexpr size_t kNameSize = 32;
 constexpr size_t kChannelMapSize = 8;
 constexpr size_t kKeyValues = 6;
@@ -42,7 +43,9 @@ std::vector<uint8_t> AnimationStream(const core::JsonValue& animation) {
     const double last = keys->Items()[count - 1].NumberOr("time", 0.0);
     std::vector<uint8_t> out;
     Append(out, kAnimationVersion);
-    Append(out, kParamKeyFrames);
+    Append(out, animation.StringOr("interpolation", "parameter") == "linear"
+                    ? kLinearKeyFrames
+                    : kParamKeyFrames);
     Append(out, static_cast<int32_t>(count));
     Append(out, int32_t{0});
     Append(out, static_cast<float>(animation.NumberOr("duration", last)));

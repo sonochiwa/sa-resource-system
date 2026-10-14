@@ -1,6 +1,7 @@
 """Validate the authoring dialog's upgrade settings before scene creation."""
 
 import re
+import math
 
 from . import schema
 
@@ -19,6 +20,8 @@ def check(value, rule, path):
     types = {"object": dict, "array": list, "string": str, "integer": int, "boolean": bool}
     if kind in types and type(value) is not types[kind]:
         raise ValueError(path + " must be " + kind)
+    if kind == "number" and (type(value) not in (int, float) or not math.isfinite(value)):
+        raise ValueError(path + " must be a finite number")
     if "enum" in rule and value not in rule["enum"]:
         raise ValueError(path + " is outside the allowed values")
     if kind == "object":
@@ -42,7 +45,7 @@ def check(value, rule, path):
             raise ValueError(path + " has an invalid length")
         if "pattern" in rule and not re.fullmatch(rule["pattern"], value):
             raise ValueError(path + " has invalid characters")
-    elif kind == "integer":
+    elif kind in ("integer", "number"):
         if not rule.get("minimum", value) <= value <= rule.get("maximum", value):
             raise ValueError(path + " is outside the allowed range")
 

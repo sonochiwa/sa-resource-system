@@ -258,11 +258,24 @@ void TestUpgradeData(const validate::Schemas& schemas) {
           "an upgrade part needs a slot");
 }
 
+void TestUvInterpolation(const validate::Schemas& schemas) {
+    Check(Issues(schemas.extras, "#/$defs/uvAnimation",
+                 R"({"name":"matrix","interpolation":"linear"})").empty(),
+          "linear UV interpolation is explicit");
+    Check(Issues(schemas.extras, "#/$defs/uvAnimation",
+                 R"({"name":"parameters","interpolation":"parameter"})").empty(),
+          "parameter UV interpolation is explicit");
+    Check(!Issues(schemas.extras, "#/$defs/uvAnimation",
+                  R"({"name":"bad","interpolation":"cubic"})").empty(),
+          "unknown UV interpolation is rejected");
+}
+
 void TestEmbeddedSchemas() {
     validate::Schemas schemas;
     std::string error;
     Check(validate::LoadSchemas(schemas, error), "embedded schema loads: " + error);
     TestRootData(schemas);
+    TestUvInterpolation(schemas);
     const auto dummy = Issues(schemas.extras, "#/$defs/node", R"({"role":"dummy"})");
     Check(Has(dummy, "", "missing required key \"dummy\""), "dummy role needs dummy" +
                                                                 Dump(dummy));

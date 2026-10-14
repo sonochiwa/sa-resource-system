@@ -21,11 +21,15 @@
   hints, stored numeric modes and explicit packed-image ownership.
 - Added a typed Blender vehicle extra-rule editor preserving A/B positions
   and ordered extra indices, with list controls and stale-dialog checks.
+- Added typed Blender UV animation and key editors with placeholder support,
+  paged key lists, stable slot assignments and unchanged-field precision.
 - Fixed general Blender GLB exports and scene checks including objects,
   materials or unrelated images from other scenes; declared dictionary
   textures and material variants are retained.
 - Fixed copied Blender dictionary images allowing an ambiguous binding to
   choose arbitrary pixels; export preserves its destination until resolved.
+- Fixed UV animations losing their original linear interpolation type on
+  conversion and playback; parameter interpolation remains the default.
 
 ## 0.5.0
 

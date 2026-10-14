@@ -636,6 +636,17 @@ and the game finds no texture for them, as for the DFF. A uri there names a
 file (13.1), not an image of the same name: an image of the glb takes the
 reference only when it names that file by uri.
 
+UV animation `interpolation` is `parameter` (default) or `linear`, matching
+the RenderWare interpolator. Parameter `uv` values are
+`[theta,scaleU,scaleV,skew,offsetU,offsetV]`, with theta in radians and
+identity `[0,1,1,0,0,0]`. Linear values are `[a,b,c,d,tx,ty]`, with identity
+`[1,0,0,1,0,0]`. The converter records original linear interpolation; earlier
+files without the field keep parameter playback. Reconvert original linear
+animations with the current converter to recover their type.
+Opening keys at time zero determine the animated node count; later keys
+follow the key that many positions earlier. Preserve their order and channel
+layout. Name-only placeholders use the engine's built-in identity animation.
+
 ### 6.5 Animation keys
 
 | Where | Key | Default | Meaning |
@@ -1797,7 +1808,26 @@ and reorder controls, with at most two rules, A then B. Optional lists retain
 up to three distinct ordered indices 1-6, including explicit empty lists.
 `fullRandom` keeps but ignores its list; removing all rules restores the
 stock random-selection fallback. This edits selection metadata and does not
-create extra components. `uvAnimations` is edited as a custom property.
+create extra components. Material UV animations have typed metadata and key
+editors. They retain name-only placeholders, optional slot/duration fields,
+equal-time key order and untouched key values; edited keys must remain in
+time order with finite values representable as 32-bit floats. Names must fit
+31 UTF-8 bytes. Reordering/removing animations preserves effective slots by
+making old implicit assignments explicit where needed. The key list is
+paged in groups of 32; its page setting is not exported. Opening zero-time
+keys determine the native channel grouping (6.4), which imported edits
+must preserve. Viewport playback and Blender Action conversion are not
+provided by this editor.
+
+UV animation `interpolation` is `parameter` (default, preserving earlier
+Resource System files) or `linear`. The converter writes `linear` for the
+original RenderWare linear interpolator; other converted parameter keys
+keep the default. Parameter `uv` values are rotation in radians, U/V scale,
+skew and U/V offsets, with identity `[0,1,1,0,0,0]`. Linear values are
+`[a,b,c,d,tx,ty]`, with identity `[1,0,0,1,0,0]`. Changing this field changes
+how the stored six values are interpreted; it does not convert them. The
+loader writes the corresponding RenderWare interpolator type. Name-only
+entries use the engine's placeholder regardless of this field.
 
 ### 15.3 Things Blender changes
 

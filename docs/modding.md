@@ -719,9 +719,40 @@ Press **N** in the 3D viewport and open the **GTA SA** tab:
   creates an empty `gtasa` to fill in.
 - **Mesh**: `normals`, `lit` and `pipeline` of the active mesh.
 - **Material**: paint, light, plate, remap, dirt, reflection, specular,
-  texture hints, collision surface.
+  texture hints, collision surface, and the UV animation editor below.
 - **Export and Check**: import, export, **Check Scene** and **Validate
   File**.
+
+### Edit UV animations
+
+Select a render mesh and its material. **Material > UV animations** offers
+up to eight animations with names, optional slots 0-7 and optional durations
+in seconds. Interpolation defaults to **parameter**; **linear** is preserved
+for animations that use matrix keys. An unset slot is the list position;
+an unset duration uses the
+last key time. Reordering or removing entries preserves surviving slot
+assignments by making their old implicit slots explicit when needed.
+Two animations cannot share a slot. Material data is shared by all its
+users; make the material single-user before independent edits.
+
+A name-only entry uses the engine's placeholder. **Create Identity Keys**
+adds identity keys at 0 and 1 second without changing an existing duration.
+Append a key, insert before a displayed key, or edit its time and six stored
+UV values. Parameter keys are `[theta,scaleU,scaleV,skew,offsetU,offsetV]`,
+with rotation in radians; linear keys are `[a,b,c,d,tx,ty]`. Changing
+interpolation does not convert existing keys. Keys stay in time order;
+equal times keep their
+original order. Opening keys at time zero determine the native channel
+grouping, so preserve that layout when editing an imported animation.
+**Clear Keys (Placeholder)** removes all keys deliberately. Removing the
+last key individually is rejected; removing an animation removes its keys.
+
+The key list shows 32 entries per page, with zero-based key indices. Dialogs
+retain untouched values at their original precision and reject stale
+material data. Edited values use Blender's stored float precision. This
+editor writes the format's UV metadata; it does not convert Blender Actions
+or play a viewport animation. Validate the exported resource and check its
+animation in game before publishing it.
 
 The same values are scriptable:
 
