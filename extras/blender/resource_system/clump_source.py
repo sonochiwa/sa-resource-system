@@ -1,4 +1,4 @@
-"""Keep source clump data only when the complete exported scene is unchanged."""
+"""Keep checked source clump data across unchanged and position-only exports."""
 
 import base64
 import hashlib
@@ -10,6 +10,7 @@ from pathlib import Path
 import bpy
 
 from . import glb_file
+from . import clump_positions
 
 SOURCE = "_rs_clump_source"
 
@@ -25,7 +26,7 @@ def signature(path):
     return hashlib.sha256(encoded + binary).hexdigest()
 
 
-def note(path, scene, export, was_empty):
+def note(path, scene, export, was_empty, records=()):
     if not was_empty or SOURCE in scene:
         scene[SOURCE] = ""
         return False
@@ -39,6 +40,11 @@ def note(path, scene, export, was_empty):
         saved = {"signature": signature(temporary),
                  "source": base64.b64encode(raw).decode(),
                  "source_hash": hashlib.sha256(raw).hexdigest()}
+        document, _ = glb_file.read(path)
+        positions = clump_positions.note(scene, document, records)
+        if positions is not None:
+            saved["positions"] = positions
+            saved["position_signature"] = clump_positions.signature(temporary)
     finally:
         if os.path.exists(temporary):
             os.remove(temporary)
@@ -57,6 +63,8 @@ def restore(path, scene):
             if hashlib.sha256(raw).hexdigest() != saved["source_hash"]:
                 raise ValueError("Stored cutscene source is corrupt; reimport the original")
             Path(path).write_bytes(raw)
+            return True
+        if clump_positions.restore(path, scene, saved):
             return True
     document, binary = glb_file.read(path)
     for item in document.get("scenes", []):

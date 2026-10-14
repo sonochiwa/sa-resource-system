@@ -1,0 +1,151 @@
+"""Transfer position edits back through the imported skin correction."""
+
+import base64
+import contextlib
+import hashlib
+import json
+import struct
+
+import numpy as np
+
+from . import glb_file
+from . import ped_parts
+
+
+@contextlib.contextmanager
+def captured():
+    from io_scene_gltf2.blender.imp import mesh
+    original = mesh.skin_into_bind_pose
+    records = []
+
+    def capture(gltf, skin_idx, vert_joints, vert_weights, locs, vert_normals):
+        count = len(locs[0])
+        probes = [np.zeros((count, 3), dtype=np.float32) for _ in range(4)]
+        for axis in range(3):
+            probes[axis + 1][:, axis] = 1
+        locs.extend(probes)
+        try:
+            original(gltf, skin_idx, vert_joints, vert_weights, locs, vert_normals)
+            linear = np.stack([probes[i + 1] - probes[0] for i in range(3)], axis=2)
+            try:
+                inverse = np.linalg.inv(linear)
+            except np.linalg.LinAlgError:
+                return
+            if np.isfinite(inverse).all():
+                records.append({"skin": skin_idx, "positions": locs[0].tolist(),
+                                "inverse": inverse.tolist()})
+        finally:
+            del locs[-4:]
+
+    mesh.skin_into_bind_pose = capture
+    try:
+        yield records
+    finally:
+        mesh.skin_into_bind_pose = original
+
+
+def normal_state(obj):
+    attribute = obj.data.attributes.get("custom_normal")
+    if attribute is None:
+        return None
+    return {"custom": [list(item.value) for item in attribute.data],
+            "smooth": [face.use_smooth for face in obj.data.polygons],
+            "sharp": {name: [item.value for item in obj.data.attributes[name].data]
+                      for name in ("sharp_face", "sharp_edge") if name in obj.data.attributes}}
+
+
+def modifiers(obj):
+    if len(obj.modifiers) != 1 or obj.modifiers[0].type != "ARMATURE":
+        return None
+    mod = obj.modifiers[0]
+    return [mod.object.name if mod.object else None, mod.use_vertex_groups,
+            mod.use_bone_envelopes, mod.use_deform_preserve_volume, mod.show_viewport, mod.show_render]
+
+
+def note(scene, document, records):
+    owners = ped_parts.parts(scene)
+    nodes = [node for node in document.get("nodes", []) if "mesh" in node]
+    if len(owners) != 1 or len(nodes) != 1 or len(records) != 1:
+        return None
+    obj, node, record = owners[0], nodes[0], records[0]
+    if normal_state(obj) is None:
+        return None
+    primitives = document["meshes"][node["mesh"]]["primitives"]
+    if len(primitives) != 1 or node.get("skin") != record["skin"]:
+        return None
+    accessor = document["accessors"][primitives[0]["attributes"]["POSITION"]]
+    if (accessor["count"] != len(obj.data.vertices) or accessor["type"] != "VEC3" or
+            accessor["componentType"] != 5126 or "sparse" in accessor or modifiers(obj) is None):
+        return None
+    if any(np.max(np.abs(np.asarray(v.co) - p)) > 1e-6
+           for v, p in zip(obj.data.vertices, record["positions"])):
+        return None
+    record.update({"owner": obj.name, "accessor": primitives[0]["attributes"]["POSITION"],
+                   "normals": normal_state(obj), "modifiers": modifiers(obj)})
+    return record
+
+
+def signature(path):
+    document, binary = glb_file.read(path)
+    binary = bytearray(binary)
+    for scene in document.get("scenes", []):
+        scene.get("extras", {}).pop("_rs_clump_source", None)
+        if not scene.get("extras"):
+            scene.pop("extras", None)
+    for mesh in document.get("meshes", []):
+        for primitive in mesh["primitives"]:
+            for name in ("POSITION", "NORMAL", "TANGENT"):
+                index = primitive["attributes"].get(name)
+                if index is None:
+                    continue
+                accessor = document["accessors"][index]
+                accessor.pop("min", None)
+                accessor.pop("max", None)
+                view = document["bufferViews"][accessor["bufferView"]]
+                width = {"VEC3": 12, "VEC4": 16}[accessor["type"]]
+                start = view.get("byteOffset", 0) + accessor.get("byteOffset", 0)
+                stride = view.get("byteStride", width)
+                for row in range(accessor["count"]):
+                    offset = start + row * stride
+                    binary[offset:offset + width] = b"\0" * width
+    return hashlib.sha256(json.dumps(document, sort_keys=True).encode() + binary).hexdigest()
+
+
+def restore(path, scene, saved):
+    record = saved.get("positions")
+    if not record or signature(path) != saved.get("position_signature"):
+        return False
+    obj = scene.objects.get(record["owner"])
+    if (obj is None or obj.data.shape_keys or obj.constraints or
+            any(mod.type != "ARMATURE" for mod in obj.modifiers) or
+            len(obj.data.vertices) != len(record["positions"]) or
+            modifiers(obj) != record["modifiers"] or
+            normal_state(obj) != record["normals"]):
+        return False
+    raw = base64.b64decode(saved["source"], validate=True)
+    if hashlib.sha256(raw).hexdigest() != saved["source_hash"]:
+        raise ValueError("Stored cutscene source is corrupt; reimport the original")
+    length = struct.unpack_from("<I", raw, 12)[0]
+    document = json.loads(raw[20:20 + length],
+                          parse_int=lambda value: -0.0 if value == "-0" else int(value))
+    binary = bytearray(raw[28 + length:])
+    accessor = document["accessors"][record["accessor"]]
+    view = document["bufferViews"][accessor["bufferView"]]
+    start = view.get("byteOffset", 0) + accessor.get("byteOffset", 0)
+    stride = view.get("byteStride", 12)
+    for index, vertex in enumerate(obj.data.vertices):
+        delta = np.asarray(vertex.co) - record["positions"][index]
+        if not np.any(delta):
+            continue
+        delta = np.asarray(record["inverse"][index]) @ delta
+        if not np.isfinite(delta).all():
+            raise ValueError("Cutscene position edit contains a non-finite value")
+        change = (delta[0], delta[2], -delta[1])
+        offset = start + index * stride
+        source = struct.unpack_from("<3f", binary, offset)
+        struct.pack_into("<3f", binary, offset, *(a + b for a, b in zip(source, change)))
+    rows = [struct.unpack_from("<3f", binary, start + i * stride) for i in range(accessor["count"])]
+    accessor["min"] = [min(row[i] for row in rows) for i in range(3)]
+    accessor["max"] = [max(row[i] for row in rows) for i in range(3)]
+    glb_file.write(path, document, bytes(binary))
+    return True

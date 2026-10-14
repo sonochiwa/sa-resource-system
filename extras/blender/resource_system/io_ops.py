@@ -12,6 +12,7 @@ from bpy_extras.io_utils import ExportHelper, ImportHelper
 from . import checker
 from . import animation_source
 from . import clump_source
+from . import clump_positions
 from . import clothing_view
 from . import clothing_source
 from . import game_view
@@ -126,7 +127,12 @@ class GTASA_OT_import_glb(bpy.types.Operator, ImportHelper):
                     document["images"] = []
                     glb_file.write(prepared, document, binary)
                     path = prepared
-            result = bpy.ops.import_scene.gltf(filepath=path, **options)
+            if schema.category_of_path(self.filepath) == "cutscene/models":
+                with clump_positions.captured() as skin_records:
+                    result = bpy.ops.import_scene.gltf(filepath=path, **options)
+            else:
+                skin_records = []
+                result = bpy.ops.import_scene.gltf(filepath=path, **options)
             dropped = _dropped_faces(path, meshes_before) if "FINISHED" in result else []
         finally:
             shutil.rmtree(folder, ignore_errors=True)
@@ -152,7 +158,7 @@ class GTASA_OT_import_glb(bpy.types.Operator, ImportHelper):
             export_options, _ = settings.supported(bpy.ops.export_scene.gltf, settings.EXPORT_OPTIONS)
             recorded = clump_source.note(self.filepath, context.scene,
                               lambda path: write_export(context, path, "cutscene/models", export_options),
-                              was_empty)
+                              was_empty, skin_records)
             if not recorded:
                 self.report({"WARNING"}, "Cutscene source retention disabled; import into an empty scene")
         if unreadable:
@@ -307,7 +313,7 @@ class GTASA_OT_export_glb(bpy.types.Operator, ExportHelper):
             return result
         if (category == "cutscene/models" and clump_source.SOURCE in context.scene
                 and not clump_source.original_export(self.filepath, context.scene)):
-            self.report({"WARNING"}, "Edited cutscene uses Blender transforms; compare the "
+            self.report({"WARNING"}, "Edited cutscene: compare the "
                         "export with ResourceConverter verify before publishing")
         self.report({"INFO"}, "exported %s; %d textures by uri, %d samplers restored, %d "
                     "textures with their DDS" % (os.path.basename(self.filepath), len(uris),

@@ -9,6 +9,7 @@
 - Preserved untouched transform channels within edited animation clips.
 - Preserved original timing and untouched keys within value-edited channels.
 - Preserved unchanged cutscene models with a complete exported-scene guard.
+- Preserved imported cutscene bindings for guarded vertex position edits.
 - Added Blender resource creation in separate scenes: a new world object
   with box collision, or a template from your own converted GLB with a
   new model identity or the existing replacement identity.

@@ -1278,6 +1278,10 @@ skinned special characters without the stock skeleton included.
   hands included (5.2). Joints keep their own `boneId` values (-1 for a
   frame without tag) and their order, which must visit the joint tree depth
   first.
+- The Blender add-on retains the complete source for an unchanged imported
+  cutscene scene. Guarded position edits on a single skinned primitive can
+  also retain source frames and bindings; the modding guide lists the
+  required unchanged data. Other edits use Blender's exported transforms.
 - The converter drops the lights a DFF clump carries, with a note: a light
   acts only in a world, and the game never adds a model clump to one
   (`RpWorldAddClump`, 0x751300, and `RpClumpForAllLights`, 0x749C00, have no

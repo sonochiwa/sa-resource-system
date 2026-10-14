@@ -1,0 +1,157 @@
+"""Check position transfer and guards with generated skin data."""
+
+import base64
+import copy
+import hashlib
+import importlib
+import struct
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace as Item
+from unittest.mock import patch
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from blender_ped_parts import ADDON_MODULE
+positions = importlib.import_module(ADDON_MODULE + ".clump_positions")
+glb = importlib.import_module(ADDON_MODULE + ".glb_file")
+
+
+class PositionTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.path = Path(self.temp.name) / "generated.glb"
+        self.document = {
+            "asset": {"version": "2.0"}, "buffers": [{"byteLength": 56}],
+            "bufferViews": [{"buffer": 0, "byteLength": 56, "byteStride": 28}],
+            "accessors": [
+                {"bufferView": 0, "componentType": 5126, "count": 2, "type": "VEC3"},
+                {"bufferView": 0, "byteOffset": 12, "componentType": 5126,
+                 "count": 2, "type": "VEC4"}],
+            "nodes": [{"mesh": 0, "skin": 0, "translation": [-0.0, 0, 0]}],
+            "meshes": [{"primitives": [{"attributes": {"POSITION": 0, "WEIGHTS_0": 1}}]}]}
+        self.binary = struct.pack("<14f", 1, 2, 3, 1, 0, 0, 0,
+                                  4, 5, 6, 1, 0, 0, 0)
+        glb.write(self.path, self.document, self.binary)
+        raw = self.path.read_bytes()
+        self.obj = Item(data=Item(vertices=[Item(co=np.array([1., 2., 3.])),
+                                            Item(co=np.array([4., 5., 6.]))], shape_keys=None),
+                        constraints=[], modifiers=[Item(type="ARMATURE")])
+        self.scene = Item(objects={"own": self.obj})
+        self.saved = {"source": base64.b64encode(raw).decode(),
+                      "source_hash": hashlib.sha256(raw).hexdigest(),
+                      "position_signature": positions.signature(self.path),
+                      "positions": {"owner": "own", "accessor": 0,
+                                    "positions": [[1, 2, 3], [4, 5, 6]],
+                                    "inverse": [np.diag([2, 3, 4]).tolist()] * 2,
+                                    "normals": "own shading", "modifiers": "own rig"}}
+        self.shading = self.enterContext(patch.object(positions, "normal_state",
+                                                     return_value="own shading"))
+        self.rig = self.enterContext(patch.object(positions, "modifiers",
+                                                 return_value="own rig"))
+
+    def test_position_changes_keep_signature(self):
+        binary = bytearray(self.binary)
+        struct.pack_into("<f", binary, 0, 8)
+        document = copy.deepcopy(self.document)
+        document["accessors"][0]["min"] = [8, 2, 3]
+        glb.write(self.path, document, binary)
+        self.assertEqual(positions.signature(self.path), self.saved["position_signature"])
+
+    def test_interleaved_weight_change_disables_transfer(self):
+        binary = bytearray(self.binary)
+        struct.pack_into("<f", binary, 12, 0.5)
+        glb.write(self.path, self.document, binary)
+        self.assertFalse(positions.restore(self.path, self.scene, self.saved))
+
+    def test_rig_and_topology_changes_disable_transfer(self):
+        for change in (lambda doc: doc["nodes"][0].update(translation=[1, 0, 0]),
+                       lambda doc: doc["meshes"][0]["primitives"][0].update(mode=1)):
+            document = copy.deepcopy(self.document)
+            change(document)
+            glb.write(self.path, document, self.binary)
+            self.assertFalse(positions.restore(self.path, self.scene, self.saved))
+
+    def test_delta_uses_inverse_and_axis_conversion(self):
+        self.obj.data.vertices[0].co += [0.5, 1, 2]
+        self.assertTrue(positions.restore(self.path, self.scene, self.saved))
+        document, binary = glb.read(self.path)
+        self.assertEqual(struct.unpack_from("<3f", binary), (2, 10, 0))
+        self.assertEqual(binary[12:], self.binary[12:])
+        self.assertEqual(document["nodes"], self.document["nodes"])
+        self.assertEqual(document["accessors"][0]["min"], [2, 5, 0])
+        self.assertIn(b"-0.0", self.path.read_bytes())
+
+    def test_changed_shading_disables_transfer(self):
+        self.shading.return_value = "edited shading"
+        self.assertFalse(positions.restore(self.path, self.scene, self.saved))
+
+    def test_changed_modifier_disables_transfer(self):
+        self.rig.return_value = "edited rig"
+        self.assertFalse(positions.restore(self.path, self.scene, self.saved))
+
+    def test_corrupt_cache_preserves_destination(self):
+        raw = self.path.read_bytes()
+        self.saved["source_hash"] = "corrupt"
+        with self.assertRaisesRegex(ValueError, "corrupt"):
+            positions.restore(self.path, self.scene, self.saved)
+        self.assertEqual(self.path.read_bytes(), raw)
+
+    def test_nonfinite_edit_preserves_destination(self):
+        raw = self.path.read_bytes()
+        self.obj.data.vertices[0].co[0] = float("nan")
+        with self.assertRaisesRegex(ValueError, "non-finite"):
+            positions.restore(self.path, self.scene, self.saved)
+        self.assertEqual(self.path.read_bytes(), raw)
+
+    def test_capture_preserves_inputs_and_restores_hook(self):
+        from io_scene_gltf2.blender.imp import mesh
+        original = mesh.skin_into_bind_pose
+
+        def transform(gltf, skin_idx, joints, weights, locs, normals):
+            for array in locs:
+                array[:] = array @ np.diag([2, 3, 4]) + [5, 6, 7]
+
+        locs = [np.array([[1., 2., 3.]], dtype=np.float32)]
+        with patch.object(mesh, "skin_into_bind_pose", transform):
+            with positions.captured() as records:
+                mesh.skin_into_bind_pose(None, 0, None, None, locs, None)
+            self.assertIs(mesh.skin_into_bind_pose, transform)
+        self.assertIs(mesh.skin_into_bind_pose, original)
+        self.assertEqual(len(locs), 1)
+        np.testing.assert_allclose(locs[0], [[7, 12, 19]])
+        np.testing.assert_allclose(records[0]["inverse"], [np.diag([0.5, 1/3, 0.25])])
+
+    def test_failed_capture_restores_hook_and_probe_list(self):
+        from io_scene_gltf2.blender.imp import mesh
+        original = mesh.skin_into_bind_pose
+        locs = [np.zeros((1, 3), dtype=np.float32)]
+        with patch.object(mesh, "skin_into_bind_pose", side_effect=RuntimeError("own error")):
+            with self.assertRaisesRegex(RuntimeError, "own error"):
+                with positions.captured():
+                    mesh.skin_into_bind_pose(None, 0, None, None, locs, None)
+        self.assertIs(mesh.skin_into_bind_pose, original)
+        self.assertEqual(len(locs), 1)
+
+    def test_singular_skin_does_not_record_transfer(self):
+        from io_scene_gltf2.blender.imp import mesh
+
+        def collapse(gltf, skin_idx, joints, weights, locs, normals):
+            for array in locs:
+                array[:] = 0
+
+        locs = [np.ones((1, 3), dtype=np.float32)]
+        with patch.object(mesh, "skin_into_bind_pose", collapse):
+            with positions.captured() as records:
+                mesh.skin_into_bind_pose(None, 0, None, None, locs, None)
+        self.assertEqual(records, [])
+        self.assertEqual(len(locs), 1)
+        np.testing.assert_array_equal(locs[0], np.zeros((1, 3)))
+
+
+if __name__ == "__main__":
+    unittest.main(argv=[sys.argv[0]])

@@ -814,7 +814,7 @@ Press **N** in the 3D viewport and open the **GTA SA** tab:
 - **Export and Check**: import, export, **Check Scene** and **Validate
   File**.
 
-### Preserve unchanged cutscene models
+### Preserve imported cutscene bindings
 
 Import a `cutscene/models/` GLB into an empty scene. The add-on records the
 complete exported scene and keeps the original asset inside the `.blend`.
@@ -822,11 +822,18 @@ If an export still matches that record, it writes the original asset,
 preserving transforms and bindings Blender cannot represent faithfully.
 Saving and reopening the file retains this guard.
 
-Any change in exported geometry, rig, materials or resource data disables
-this complete-scene retention. Edited exports use Blender's output and
-need native comparison with `ResourceConverter verify --asset cutscenes`.
-This guard does not repair mirrored or sheared rest poses in edited models.
-Existing objects or repeated imports disable retention.
+For a single skinned mesh with one primitive, moving existing vertices can
+also retain the original frames, bindings and all other source data. The
+add-on transfers position deltas through the imported skin correction.
+This requires unchanged topology, weights, rig, modifiers, shading,
+materials and resource data; shape keys and constraints disable it.
+Original normals are retained, so edits needing new normals use the normal
+Blender export instead. Existing objects or repeated imports disable both
+forms of retention. Save and reopen preserves the position transfer data.
+
+Other edits use Blender's output and need native comparison with
+`ResourceConverter verify --asset cutscenes`. These guards do not repair
+mirrored or sheared rest poses for general rig or topology edits.
 
 ### Preserve imported animation libraries
 
