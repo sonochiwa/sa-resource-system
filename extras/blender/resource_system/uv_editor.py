@@ -24,8 +24,8 @@ def store(material, values):
     slots = [entry.get("slot", index) for index, entry in enumerate(values)]
     if len(set(slots)) != len(slots):
         raise ValueError("A material plays one UV animation per slot; choose distinct slots")
-    if any(len(entry["name"].encode("utf-8")) > 31 for entry in values):
-        raise ValueError("UV animation names hold at most 31 UTF-8 bytes")
+    if any(len(entry["name"].encode("utf-8")) > 31 or '\0' in entry["name"] for entry in values):
+        raise ValueError("UV animation names hold at most 31 UTF-8 bytes without NUL characters")
     for entry in values:
         numbers = [entry["duration"]] if "duration" in entry else []
         for item in entry.get("keys", []):

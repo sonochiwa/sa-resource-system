@@ -779,7 +779,11 @@ for animations that use matrix keys. An unset slot is the list position;
 an unset duration uses the
 last key time. Reordering or removing entries preserves surviving slot
 assignments by making their old implicit slots explicit when needed.
-Two animations cannot share a slot. Material data is shared by all its
+Names hold at most 31 UTF-8 bytes and cannot contain NUL characters; both
+the editor and converter check the native string limit. Two animations
+cannot share a slot, including entries with an empty name. An empty
+name-only entry reserves its slot but attaches no animation.
+Material data is shared by all its
 users; make the material single-user before independent edits.
 
 A name-only entry uses the engine's placeholder. **Create Identity Keys**

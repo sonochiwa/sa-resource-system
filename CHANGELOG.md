@@ -36,6 +36,8 @@
   conversion and playback; parameter interpolation remains the default.
 - Fixed Blender import/export losing signed zero in JSON UV values, and
   converter verification treating an unset UV duration as zero.
+- Fixed UV slot conflicts missed after an empty name, and added checks for
+  names exceeding the native byte limit or containing NUL characters.
 
 ## 0.5.0
 

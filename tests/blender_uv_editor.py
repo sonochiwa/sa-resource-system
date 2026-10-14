@@ -4,6 +4,7 @@ import importlib
 import json
 import math
 import struct
+import subprocess
 import tempfile
 import sys
 import unittest
@@ -101,6 +102,38 @@ class UvEditorTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             editor.metadata(self.material, "ADD", entry={"name": "a"})
         self.assertEqual(data.read(self.material), {"surface": 0})
+
+    def test_native_name_byte_limit_and_nul_are_atomic(self):
+        original = data.read(self.material)
+        for name in ('я' * 16, 'own\0suffix'):
+            with self.assertRaisesRegex(ValueError, '31 UTF-8 bytes'):
+                editor.metadata(self.material, 'ADD', entry={'name': name})
+            self.assertEqual(data.read(self.material), original)
+        editor.metadata(self.material, 'ADD', entry={'name': 'я' * 15 + 'a'})
+        self.assertEqual(len(editor.animations(self.material)[0]['name'].encode('utf-8')), 31)
+
+    def test_converter_catches_empty_owner_and_native_string_limits(self):
+        data.write(bpy.context.object, {'role': 'root', 'drawDistance': 100.})
+        data.write(self.material, {})
+        bpy.context.window_manager.gtasa_category = 'objects'
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'objects/own_uv_checks.glb'
+            path.parent.mkdir()
+            self.assertEqual(bpy.ops.export_scene.gtasa_glb(filepath=str(path), validate=False), {'FINISHED'})
+            document, binary = glb.read(str(path))
+            cases = [([{'name': 'я' * 15 + 'a'}], 0, '0 error(s)'),
+                     ([{'name': 'я' * 16}], 1, '31-byte native string'),
+                     ([{'name': 'own\0suffix'}], 1, '31-byte native string'),
+                     ([{'name': '', 'slot': 0}, {'name': 'later', 'slot': 0}], 1, 'share slot 0'),
+                     ([{'name': 'first', 'slot': 0}, {'name': 'later', 'slot': 0}], 1, 'share slot 0')]
+            converter = Path(__file__).resolve().parents[1] / 'build/ResourceConverter.exe'
+            for values, expected_exit, message in cases:
+                with self.subTest(values=values):
+                    document['materials'][0]['extras'] = {'gtasa': {'uvAnimations': values}}
+                    glb.write(str(path), document, binary)
+                    result = subprocess.run([str(converter), 'validate', str(path)], capture_output=True, text=True)
+                    self.assertEqual(result.returncode, expected_exit, result.stdout + result.stderr)
+                    self.assertIn(message, result.stdout)
 
     def test_identity_values_follow_native_interpolator_semantics(self):
         editor.metadata(self.material, "ADD", entry={"name": "parameters"})

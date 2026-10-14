@@ -1,8 +1,12 @@
 #include "model/uv_animation_stream.h"
+#include "model/uv_animations.h"
+#include "core/log.h"
 
 #include "core/json.h"
 
+#include <algorithm>
 #include <cstring>
+#include <string>
 
 namespace model {
 namespace {
@@ -61,6 +65,43 @@ std::vector<uint8_t> UvAnimationStream(const core::JsonValue& animation) {
         Append(out, static_cast<int32_t>(i >= nodes ? i - nodes : 0));
     }
     return out;
+}
+
+UvAnimationSlots UvAnimationStreams(const cgltf_material* material) {
+    const char* json = material ? material->extras.data : nullptr;
+    core::JsonValue root;
+    std::string error;
+    if (!json || !core::ParseJson(json, std::strlen(json), root, error)) {
+        return {};
+    }
+    const core::JsonValue* gtasa = root.Find("gtasa");
+    const core::JsonValue* animations = gtasa ? gtasa->Find("uvAnimations") : nullptr;
+    UvAnimationSlots slots;
+    std::vector<bool> occupied(kUvAnimationSlots, false);
+    for (size_t i = 0; animations && i < animations->Items().size(); ++i) {
+        const core::JsonValue& animation = animations->Items()[i];
+        const size_t slot = static_cast<size_t>(animation.NumberOr("slot", static_cast<double>(i)));
+        if (slot >= kUvAnimationSlots) {
+            core::Log("UV animation %s: slot %u is past the eight the plugin has",
+                      animation.StringOr("name", "").c_str(), static_cast<unsigned>(slot));
+            continue;
+        }
+        slots.resize(std::max(slots.size(), slot + 1));
+        // The UV Animation PLG holds one animation per slot.
+        UvAnimationSlot& target = slots[slot];
+        if (occupied[slot]) {
+            core::Log("UV animation %s: slot %u already plays another animation; dropped",
+                      animation.StringOr("name", "").c_str(), static_cast<unsigned>(slot));
+            continue;
+        }
+        occupied[slot] = true;
+        if (animation.Find("keys")) {
+            target.stream = UvAnimationStream(animation);
+        } else {
+            target.placeholder = animation.StringOr("name", "");
+        }
+    }
+    return slots;
 }
 
 }  // namespace model

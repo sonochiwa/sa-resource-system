@@ -636,6 +636,11 @@ and the game finds no texture for them, as for the DFF. A uri there names a
 file (13.1), not an image of the same name: an image of the glb takes the
 reference only when it names that file by uri.
 
+UV animation names hold at most 31 UTF-8 bytes without embedded NUL;
+validate checks the native byte limit in addition to the schema's character
+limit. A name-only entry with an empty name attaches no animation but still
+reserves its slot, so later entries cannot take it.
+
 UV animation `interpolation` is `parameter` (default) or `linear`, matching
 the RenderWare interpolator. Parameter `uv` values are
 `[theta,scaleU,scaleV,skew,offsetU,offsetV]`, with theta in radians and

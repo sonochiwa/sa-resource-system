@@ -2,6 +2,7 @@
 
 #include "core/json.h"
 #include "model/uv_animation_stream.h"
+#include "model/uv_animations.h"
 #include "test_support.h"
 
 #include <cmath>
@@ -67,12 +68,32 @@ void TestKeyBytesAndChannelLinks() {
           "name-only UV entry has no key stream");
 }
 
+void TestSlotOwnership() {
+    const std::string json = R"({"gtasa":{"uvAnimations":[)"
+                             R"({"name":"","slot":0},)"
+                             R"({"name":"second","slot":0,"keys":[{"time":0,"uv":[0,1,1,0,0,0]}]},)"
+                             R"({"name":"placeholder","slot":3},)"
+                             R"({"name":"linear","slot":7,"interpolation":"linear","keys":[{"time":0,"uv":[1,0,0,1,0,0]}]})"
+                             R"(]}})";
+    cgltf_material material{};
+    material.extras.data = const_cast<char*>(json.c_str());
+    const auto slots = model::UvAnimationStreams(&material);
+    Check(slots.size() == 8, "sparse UV slots keep their original positions");
+    Check(slots[0].stream.empty() && slots[0].placeholder.empty(),
+          "empty-name first entry still owns its slot; later keys are dropped");
+    Check(slots[3].placeholder == "placeholder", "name-only UV slot retains its name");
+    Check(Read<uint32_t>(slots[7].stream, 4) == 0x1C0,
+          "slot plan retains the linear interpolator");
+    Check(model::UvAnimationStreams(nullptr).empty(), "absent UV material has no slots");
+}
+
 }  // namespace
 
 void RunUvAnimationTests() {
     std::printf("UV animation streams\n");
     TestInterpolatorAndHeader();
     TestKeyBytesAndChannelLinks();
+    TestSlotOwnership();
 }
 
 }  // namespace tests

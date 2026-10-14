@@ -84,22 +84,32 @@ void CheckUvAnimationSlots(const GlbCheck& glb, const core::JsonValue* gtasa,
     const core::JsonValue* animations =
         gtasa && gtasa->IsObject() ? gtasa->Find("uvAnimations") : nullptr;
     std::vector<std::string> taken(model::kUvAnimationSlots);
+    std::vector<bool> occupied(model::kUvAnimationSlots, false);
     for (size_t i = 0; animations && i < animations->Items().size(); ++i) {
         const core::JsonValue& animation = animations->Items()[i];
+        const std::string name = animation.StringOr("name", "");
+        if (name.size() > 31 || name.find('\0') != std::string::npos) {
+            glb.Out().Error(subject, "UV animation #" + std::to_string(i) +
+                                        " name does not fit its 31-byte native string",
+                            "use at most 31 UTF-8 bytes without embedded NUL characters");
+        }
         const double slot = animation.NumberOr("slot", static_cast<double>(i));
         if (slot < 0.0 || slot >= static_cast<double>(model::kUvAnimationSlots)) {
             continue;
         }
         std::string& owner = taken[static_cast<size_t>(slot)];
-        const std::string name = animation.StringOr("name", ("#" + std::to_string(i)).c_str());
-        if (!owner.empty()) {
+        const std::string label = name.empty() ? "#" + std::to_string(i) : name;
+        if (occupied[static_cast<size_t>(slot)]) {
             glb.Out().Error(subject,
-                            "UV animations " + owner + " and " + name + " share slot " +
+                            "UV animations " + owner + " and " + label + " share slot " +
                                 std::to_string(static_cast<int>(slot)) +
                                 "; a slot plays one animation and the loader keeps " + owner,
                             "give each UV animation of the material its own slot");
         }
-        owner = owner.empty() ? name : owner;
+        if (!occupied[static_cast<size_t>(slot)]) {
+            owner = label;
+            occupied[static_cast<size_t>(slot)] = true;
+        }
     }
 }
 
