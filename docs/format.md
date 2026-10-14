@@ -1883,6 +1883,14 @@ entries use the engine's placeholder regardless of this field.
 
 ## 16. Validation
 
+Vehicle conversion resolves a non-default wheel model ID through the final
+loaded IDE catalog. It writes the logical `vehicles/upgrades/<name>` path
+in `wheels.model`. The supported target is an atomic `wheel_` part in
+`veh_mods.ide` registered by `carmods.dat`; missing IDs and other targets
+produce a conversion error. The default `-1` stays `null`. Bike and BMX
+column 12 is a steer angle and is never looked up as a model ID. This does
+not change the loader's existing logical wheel-reference format.
+
 `ResourceConverter verify <originalGameDir> <convertedGameDir> --asset plants`
 compares the grass DFFs with `content/plants/` and their shared grass
 textures, including native atomic layout, geometry, materials and effect

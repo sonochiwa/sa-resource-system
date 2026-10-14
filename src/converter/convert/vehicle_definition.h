@@ -25,6 +25,8 @@ struct VehicleDefinition {
     // Columns 12-14: wheel model ID (bike steer angle for bikes), wheel scales.
     bool hasWheelColumns = false;
     int wheelModel = -1;
+    // Logical path resolved through the final model catalog for non-bikes.
+    std::string wheelAsset;
     double wheelScaleFront = 0.7;
     double wheelScaleRear = 0.7;
     bool hasUpgradeClass = false;

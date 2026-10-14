@@ -29,6 +29,8 @@
   with interior, LOD links, source identity and transform checks.
 - Added grass model verification against the player's original geometry,
   native layout and textures; missing plant selections report errors.
+- Added conversion of non-default vehicle wheel IDs into registered wheel
+  upgrade paths, retaining bike steer angles and diagnosing other targets.
 - Fixed general Blender GLB exports and scene checks including objects,
   materials or unrelated images from other scenes; declared dictionary
   textures and material variants are retained.

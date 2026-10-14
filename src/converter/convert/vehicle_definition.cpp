@@ -3,6 +3,7 @@
 #include "converter/ascii_text.h"
 #include "converter/convert/carmods_file.h"
 #include "converter/convert/data_sections.h"
+#include "converter/convert/vehicle_wheel_reference.h"
 
 #include <cstdlib>
 
@@ -109,7 +110,18 @@ bool LoadVehicleDefinition(const GameFiles& files, const std::string& model,
         error = std::string(kVehiclesIde) + " has no cars line for " + model;
         return false;
     }
-    return ReadColors(files, definition, error) && ReadUpgrades(files, definition, error);
+    if (!ReadColors(files, definition, error) || !ReadUpgrades(files, definition, error)) {
+        return false;
+    }
+    definition.wheelAsset.clear();
+    if (definition.hasWheelColumns && definition.wheelModel != -1 &&
+        definition.ideType != "bike" && definition.ideType != "bmx") {
+        ModelCatalog catalog;
+        return catalog.Load(files.Directory(), error) &&
+               VehicleWheelAsset(catalog.ById(definition.wheelModel), definition.wheelModel,
+                                 definition.wheelAsset, error);
+    }
+    return true;
 }
 
 bool ListVehicleModels(const GameFiles& files, std::vector<std::string>& models,

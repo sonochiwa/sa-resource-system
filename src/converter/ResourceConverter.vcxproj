@@ -128,6 +128,7 @@
     <ClCompile Include="convert\ipl_lods.cpp" />
     <ClCompile Include="convert\level_file.cpp" />
     <ClCompile Include="convert\unused_textures.cpp" />
+    <ClCompile Include="convert\unused_texture_settings.cpp" />
     <ClCompile Include="convert\material_builder.cpp" />
     <ClCompile Include="convert\material_semantics.cpp" />
     <ClCompile Include="convert\mesh_builder.cpp" />
@@ -150,6 +151,7 @@
     <ClCompile Include="convert\ped_data.cpp" />
     <ClCompile Include="convert\ped_scene.cpp" />
     <ClCompile Include="convert\plant_command.cpp" />
+    <ClCompile Include="convert\vehicle_wheel_reference.cpp" />
     <ClCompile Include="convert\skeleton_extras.cpp" />
     <ClCompile Include="convert\skin_data.cpp" />
     <ClCompile Include="convert\surface_names.cpp" />
@@ -777,6 +779,7 @@
     <ClInclude Include="convert\ped_data.h" />
     <ClInclude Include="convert\ped_scene.h" />
     <ClInclude Include="convert\plant_command.h" />
+    <ClInclude Include="convert\vehicle_wheel_reference.h" />
     <ClInclude Include="convert\skeleton_extras.h" />
     <ClInclude Include="convert\skin_data.h" />
     <ClInclude Include="convert\surface_names.h" />

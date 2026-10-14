@@ -147,6 +147,9 @@
     <ClCompile Include="convert\unused_textures.cpp">
       <Filter>convert</Filter>
     </ClCompile>
+    <ClCompile Include="convert\unused_texture_settings.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
     <ClCompile Include="convert\material_builder.cpp">
       <Filter>convert</Filter>
     </ClCompile>
@@ -211,6 +214,9 @@
       <Filter>convert</Filter>
     </ClCompile>
     <ClCompile Include="convert\plant_command.cpp">
+      <Filter>convert</Filter>
+    </ClCompile>
+    <ClCompile Include="convert\vehicle_wheel_reference.cpp">
       <Filter>convert</Filter>
     </ClCompile>
     <ClCompile Include="convert\skeleton_extras.cpp">
@@ -1036,6 +1042,9 @@
       <Filter>convert</Filter>
     </ClInclude>
     <ClInclude Include="convert\plant_command.h">
+      <Filter>convert</Filter>
+    </ClInclude>
+    <ClInclude Include="convert\vehicle_wheel_reference.h">
       <Filter>convert</Filter>
     </ClInclude>
     <ClInclude Include="convert\skeleton_extras.h">

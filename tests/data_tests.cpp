@@ -4,6 +4,11 @@
 #include "converter/convert/level_file.h"
 #include "converter/convert/object_catalog.h"
 #include "converter/convert/upgrade_catalog.h"
+#include "converter/convert/vehicle_wheel_reference.h"
+#include "converter/convert/vehicle_data.h"
+#include "converter/ascii_text.h"
+#include "core/json.h"
+#include "registry/vehicle_ide_line.h"
 #include "test_support.h"
 #include "vfs/streaming_order.h"
 
@@ -57,6 +62,24 @@ void TestUpgradeParts() {
           "upgrade parts: the models of link, mods and wheel lines, hydralics and stereo");
     Check(!part("bnt_lr_slv1"), "upgrade parts: a model carmods.dat never names is no part");
     Check(!part("chain_lr_slv1"), "upgrade parts: a name without a part prefix is no part");
+    std::string path;
+    Check(convert::VehicleWheelAsset(catalog.ById(1083), 1083, path, error) &&
+              path == "vehicles/upgrades/wheel_lr2",
+          "vehicle wheel ID resolves through the loaded upgrade catalog");
+    for (const int id : {1009, 1111, 1200, 19000}) {
+        Check(!convert::VehicleWheelAsset(catalog.ById(id), id, path, error) && path.empty(),
+              "non-wheel, unregistered or missing wheel references fail without a stale path");
+    }
+    convert::ModelDefinition overridden = *catalog.ById(1083);
+    overridden.kind = convert::ObjectKind::Clump;
+    Check(!convert::VehicleWheelAsset(&overridden, 1083, path, error),
+          "a wheel-named clump is not a convertible wheel upgrade");
+    overridden = *catalog.ById(1083);
+    overridden.vehicleUpgrade = false;
+    Check(!convert::VehicleWheelAsset(&overridden, 1083, path, error),
+          "a wheel not registered by carmods.dat is rejected");
+    Check(!convert::VehicleWheelAsset(catalog.ById(1083), 1082, path, error),
+          "wheel reference must match the requested final model ID");
     Check(catalog.TextureSearch(*catalog.ByName("bnt_lr_slv1")) ==
                   std::vector<std::string>({"slamvan", "vehicle"}) &&
               catalog.TextureSearch(*catalog.ByName("bbb_lr_slv1")) ==
@@ -66,6 +89,68 @@ void TestUpgradeParts() {
 
 std::vector<std::string> Names(std::initializer_list<const char*> names) {
     return std::vector<std::string>(names.begin(), names.end());
+}
+
+void TestVehicleWheelDefinition() {
+    const std::wstring game = TemporaryDirectory(L"vehicle_wheel_reference");
+    WriteFile(game + L"\\models\\gta3.img", std::string("VER2\0\0\0\0", 8));
+    WriteFile(game + L"\\data\\default.dat", "");
+    WriteFile(game + L"\\data\\gta.dat", "IDE data/maps/veh_mods/veh_mods.ide\n");
+    WriteFile(game + L"\\data\\maps\\veh_mods\\veh_mods.ide",
+              "objs\n1073, wheel_old, vehicle, 100, 0\n"
+              "1073, Wheel_Own, vehicle, 100, 0\nend\n");
+    WriteFile(game + L"\\data\\carcols.dat", "car\nend\n");
+    WriteFile(game + L"\\data\\carmods.dat", "wheel\n0 Wheel_Own\nend\n");
+    const auto line = [&game](const std::string& type, int wheel) {
+        WriteFile(game + L"\\data\\vehicles.ide",
+                  "cars\n400, own_car, own_car, " + type +
+                      ", OWN, OWN, null, normal, 10, 0, 0, " + std::to_string(wheel) +
+                      ", 0.7, 0.8, 0\nend\n");
+    };
+    convert::GameFiles files;
+    std::string error;
+    Check(files.Open(game, error), "own wheel-reference IMG fixture opens: " + error);
+    convert::VehicleDefinition definition;
+    line("car", 1073);
+    Check(convert::LoadVehicleDefinition(files, "own_car", definition, error) &&
+              definition.wheelAsset == "vehicles/upgrades/Wheel_Own",
+          "wheel lookup uses the final IDE owner and keeps its logical name");
+    convert::HandlingDefinition handling;
+    handling.id = "OWN";
+    handling.car.assign(convert::kHandlingCarColumns, "0");
+    handling.car[0] = "1000";
+    handling.car[1] = "1000";
+    handling.car[10] = "5";
+    handling.car[14] = "R";
+    handling.car[15] = "P";
+    std::string json;
+    std::vector<std::string> notes;
+    core::JsonValue root;
+    Check(convert::BuildVehicleData(definition, handling, vehicle::VehicleClass::kAutomobile,
+                                    {}, json, notes, error) &&
+              core::ParseJson(json.data(), json.size(), root, error) && root.Find("wheels") &&
+              root.Find("wheels")->StringOr("model", "") == definition.wheelAsset,
+          "resolved wheel reference is written into vehicle JSON");
+    std::string tail;
+    Check(registry::BuildVehicleTail(root, [](std::string_view path) {
+              return path == "vehicles/upgrades/Wheel_Own" ? 1073 : -1;
+          }, tail, error), "loader regenerates the IDE from resolved wheel data: " + error);
+    const auto columns = SplitFields(tail);
+    Check(columns.size() >= 4 && columns[columns.size() - 4] == "1073",
+          "resolved wheel path reaches the native wheel ID column");
+    line("car", -1);
+    Check(convert::LoadVehicleDefinition(files, "own_car", definition, error) &&
+              definition.wheelAsset.empty(), "default wheel clears a reused resolved path");
+    for (const std::string type : {"bike", "bmx"}) {
+        line(type, 35);
+        Check(convert::LoadVehicleDefinition(files, "own_car", definition, error) &&
+                  definition.wheelAsset.empty() && definition.wheelModel == 35,
+              "bike steer-angle column is never treated as a wheel model ID");
+    }
+    line("car", 19000);
+    Check(!convert::LoadVehicleDefinition(files, "own_car", definition, error) &&
+              error.find("no loaded IDE model") != std::string::npos,
+          "unknown wheel ID fails definition loading with its diagnostic");
 }
 
 // CVehicleModelInfo::LoadVehicleUpgrades: section words count only outside a
@@ -153,6 +238,7 @@ void TestCarModsLines() {
 
 void RunDataTests() {
     TestUpgradeParts();
+    TestVehicleWheelDefinition();
     TestCarModsLines();
     const std::string text =
         "# comment IDE DATA\\X.IDE\r\n"

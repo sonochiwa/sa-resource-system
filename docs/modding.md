@@ -274,6 +274,12 @@ spoiler):
   `vehicles`: every vehicle whose `wheels.upgradeClass` is 1 is offered
   them. Set 3 is empty in the vanilla game; a mod can fill it and give its
   cars `upgradeClass` 3.
+- A vehicle's `wheels.model` can name a wheel upgrade to replace its own
+  wheel mesh. Conversion resolves non-default IDE wheel IDs through the
+  final loaded model catalog. It accepts registered `wheel_` parts from
+  `veh_mods.ide`; other targets produce an explicit conversion error.
+  Keep the wheel upgrade asset available at the emitted logical path.
+  Bike and BMX steer angles are preserved without an ID lookup.
 - A pair fitted together, such as left and right side skirts, names its
   partner in `linkedUpgrade`.
 - `garages` takes `transfender`, `locoLowCo` and `wheelArchAngels`. Without

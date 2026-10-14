@@ -393,6 +393,30 @@
     <ClCompile Include="..\src\converter\convert\object_catalog.cpp">
       <Filter>src\converter\convert</Filter>
     </ClCompile>
+    <ClCompile Include="..\src\converter\convert\vehicle_wheel_reference.cpp">
+      <Filter>src\converter\convert</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\converter\convert\vehicle_data.cpp">
+      <Filter>src\converter\convert</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\converter\convert\vehicle_definition.cpp">
+      <Filter>src\converter\convert</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\converter\convert\game_files.cpp">
+      <Filter>src\converter\convert</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\converter\img_archive.cpp">
+      <Filter>src\converter\convert</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\converter\convert\handling_data.cpp">
+      <Filter>src\converter\convert</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\converter\convert\unused_texture_settings.cpp">
+      <Filter>src\converter\convert</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\converter\convert\texture_hints.cpp">
+      <Filter>src\converter\convert</Filter>
+    </ClCompile>
     <ClCompile Include="..\src\converter\convert\upgrade_catalog.cpp">
       <Filter>src\converter\convert</Filter>
     </ClCompile>
@@ -485,6 +509,30 @@
       <Filter>src\converter\convert</Filter>
     </ClInclude>
     <ClInclude Include="..\src\converter\convert\object_catalog.h">
+      <Filter>src\converter\convert</Filter>
+    </ClInclude>
+    <ClInclude Include="..\src\converter\convert\vehicle_wheel_reference.h">
+      <Filter>src\converter\convert</Filter>
+    </ClInclude>
+    <ClInclude Include="..\src\converter\convert\vehicle_data.h">
+      <Filter>src\converter\convert</Filter>
+    </ClInclude>
+    <ClInclude Include="..\src\converter\convert\vehicle_definition.h">
+      <Filter>src\converter\convert</Filter>
+    </ClInclude>
+    <ClInclude Include="..\src\converter\convert\game_files.h">
+      <Filter>src\converter\convert</Filter>
+    </ClInclude>
+    <ClInclude Include="..\src\converter\img_archive.h">
+      <Filter>src\converter\convert</Filter>
+    </ClInclude>
+    <ClInclude Include="..\src\converter\convert\handling_data.h">
+      <Filter>src\converter\convert</Filter>
+    </ClInclude>
+    <ClInclude Include="..\src\converter\convert\unused_textures.h">
+      <Filter>src\converter\convert</Filter>
+    </ClInclude>
+    <ClInclude Include="..\src\converter\convert\texture_hints.h">
       <Filter>src\converter\convert</Filter>
     </ClInclude>
     <ClInclude Include="..\src\converter\convert\upgrade_catalog.h">

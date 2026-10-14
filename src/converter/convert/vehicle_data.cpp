@@ -96,9 +96,11 @@ bool WriteWheels(JsonWriter& json, const VehicleDefinition& vehicle,
             json.DoubleField("bikeSteerAngle", vehicle.wheelModel);
         } else if (vehicle.wheelModel == -1) {
             json.NullField("model");
+        } else if (!vehicle.wheelAsset.empty()) {
+            json.StringField("model", vehicle.wheelAsset);
         } else {
             error = "wheel model ID " + std::to_string(vehicle.wheelModel) +
-                    " needs a veh_mods.ide lookup, which is not implemented";
+                    " has no resolved converted wheel asset";
             return false;
         }
         json.DoubleField("scaleFront", vehicle.wheelScaleFront);
