@@ -1,4 +1,4 @@
-from . import asset_users, glb_file, ped_parts
+from . import asset_users, dictionary_images, glb_file, ped_parts
 
 
 def texture_infos(value):
@@ -94,7 +94,8 @@ def retain(document, binary, names):
         candidates = [i for i, image in enumerate(images) if i not in alternatives
                       and ((image.get("uri") == reference) if uri else
                            glb_file.image_name(image).lower() == glb_file.image_name({"name": reference}).lower())]
-        preferred = [i for i in candidates if i in scoped or i in needed]
+        owned = [i for i in candidates if images[i].get(dictionary_images.OWNED)]
+        preferred = owned or [i for i in candidates if i in scoped or i in needed]
         if preferred or candidates:
             needed.add((preferred or candidates)[0])
     linked_images(textures, needed)
@@ -125,8 +126,10 @@ def retain(document, binary, names):
 
 def trim(path, scene, restored):
     document, binary = glb_file.read(path)
+    dictionary_images.mark(document, binary, scene)
     binary, removed = retain(document, binary, scene_names(scene))
-    if removed:
+    cleaned = dictionary_images.clean(document)
+    if removed or cleaned:
         glb_file.write(path, document, binary)
         images = document.get("images", [])
         uris = tuple(glb_file.image_name(image) for image in images

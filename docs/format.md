@@ -1723,6 +1723,15 @@ glTF material texture slots, MatFX references and names in the root's
 in the Blender file are excluded from exports. Declare an intentional
 unused dictionary texture in the root's `textures` settings to retain it.
 
+**Prepare Weapon Model** packs an optional HUD icon PNG and records its
+dictionary name independently of the Blender image name. The record
+survives saving the blend; exports retain that image and remove private
+ownership records. Renaming the Blender image does not rename its game
+texture. **Prepare Tuning Part** sets the existing upgrade fields for slot,
+vehicle fitment or wheel sets and optional shop data. Both tools copy
+selected unskinned geometry into a separate scene with the cursor at zero;
+they do not register weapon types or create vehicle tuning mounts.
+
 Blender 5.2 or later with the Resource System add-on
 ([`extras/blender/resource_system/`](../extras/blender/resource_system),
 installed as described in the [modding guide](modding.md#install-the-blender-add-on)).

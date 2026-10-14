@@ -20,6 +20,7 @@ from . import templates
 from . import weight_transfer
 from . import vehicle_authoring
 from . import vehicle_members
+from . import asset_prepare
 
 bl_info = {
     "name": "GTA SA Resource System",
@@ -49,7 +50,7 @@ class GTASA_Preferences(bpy.types.AddonPreferences):
 
 
 modules = (proxies, game_view, clothing_view, ped_accessory, templates, clothing_create,
-           weight_transfer, vehicle_authoring, vehicle_members,
+           weight_transfer, vehicle_authoring, vehicle_members, asset_prepare,
            reference_texture, scene_report, panels, checker, io_ops)
 
 

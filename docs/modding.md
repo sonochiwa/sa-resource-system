@@ -543,6 +543,36 @@ Use **Off** before editing the source meshes. It restores their previous
 visibility. Export and saving a `.blend` temporarily remove the preview,
 then restore it; GLBs and saved scenes keep the three original shapes.
 
+## Prepare weapons and tuning parts in Blender
+
+Select your own unskinned meshes in Object Mode and place the 3D cursor at
+their intended model origin. In **GTA SA > Asset**, **Prepare Weapon Model**
+and **Prepare Tuning Part** copy them into a separate scene with root data.
+The cursor becomes zero; geometry, UVs and custom normals are baked into
+that space. Source objects and meshes stay unchanged. Materials and
+textures remain shared, so make them single-user before independent edits.
+Apply modifiers first; animated, constrained or skinned meshes are rejected.
+
+For a weapon, choose its model name and optionally a HUD icon PNG. The PNG
+is packed and retained as `<model>icon`, including after saving the blend
+or renaming the Blender image. Other scenes' equally named icons are
+excluded. Edit this packed image for your icon; the exported dictionary
+name stays the one assigned at preparation. Export to
+`weapons/<model>.glb`. Replacing `colt45.glb`, for example, uses the existing
+weapon entry. A new model path still needs `data/weapon.dat` to use its ID;
+this tool does not create a weapon type. Special mesh roles are preserved
+when already assigned; crosshairs and behaviour need separate authoring.
+
+For tuning, choose a slot and logical vehicle paths, one per line, such as
+`vehicles/sultan`. Wheel parts instead choose a wheel set, 0-3. Enable
+**Sell in garages** to supply a price, garage and ASCII display name.
+Export to `vehicles/upgrades/<model>.glb` and validate with your game folder
+to check vehicle fitment, mounts and shop data. The vehicle still needs the
+right tuning mount or replacement part; the tool does not add one. Existing
+mesh states and LODs are retained, including inherited values. Damaged
+geometry needs an intact version too. Limits remain 16 ordinary parts per
+vehicle, 15 wheels per set and 30 linked pairs, as in the format specification.
+
 ## Install the Blender add-on
 
 The add-on needs Blender 5.2 or later and is installed separately from

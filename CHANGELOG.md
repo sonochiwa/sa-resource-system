@@ -13,6 +13,8 @@
   tables for part pivots, dummies, extras and tuning mounts.
 - Added vehicle mesh attachment with bind-space baking and damaged-variant
   preparation with independent geometry and checks for existing variants.
+- Added weapon and tuning-part scene preparation from selected meshes,
+  including packed HUD icons, upgrade fitment, wheel sets and garage data.
 - Fixed general Blender GLB exports and scene checks including objects,
   materials or unrelated images from other scenes; declared dictionary
   textures and material variants are retained.

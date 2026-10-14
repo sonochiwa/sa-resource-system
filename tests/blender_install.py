@@ -88,7 +88,8 @@ def main():
     env["RS_TEST_ADDON_DIRECTORY"] = str(installed)
     suites = ("blender_ped_parts.py", "blender_clothing.py", "blender_export.py",
               "blender_templates.py", "blender_weight_transfer.py",
-              "blender_vehicle_authoring.py", "blender_vehicle_members.py")
+              "blender_vehicle_authoring.py", "blender_vehicle_members.py",
+              "blender_asset_prepare.py")
     counts = {}
     for name in suites:
         run(name, ["--python-exit-code", "1", "--python", str(ROOT / "tests" / name)])

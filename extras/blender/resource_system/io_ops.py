@@ -16,6 +16,7 @@ from . import game_view
 from . import glb_file
 from . import gtasa_data
 from . import image_scope
+from . import dictionary_images
 from . import ped_parts
 from . import schema
 from . import scene_report
@@ -192,6 +193,11 @@ def report_validate(operator, context, path):
 
 
 def write_export(context, path, category, options):
+    with dictionary_images.staged(context.scene):
+        return _write_export(context, path, category, options)
+
+
+def _write_export(context, path, category, options):
     # Keep the staging file beside the destination so image URIs retain
     # their base directory and replacement stays on the same filesystem.
     descriptor, staged = tempfile.mkstemp(prefix=".gtasa_export_", suffix=".glb",
