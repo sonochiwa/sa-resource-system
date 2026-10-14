@@ -1790,8 +1790,12 @@ unset; filters and addressing accept named or stored numeric modes. An
 optional packed Blender image binds the exact image to its game name,
 retaining verified DDS/URI metadata through export. Bindings survive blend
 saves and are not exported. Removing the declaration clears its binding but
-does not delete image data. `uvAnimations` and `extraRules` are edited as
-custom properties.
+does not delete image data. Vehicle extra rules have typed add/edit/remove
+and reorder controls, with at most two rules, A then B. Optional lists retain
+up to three distinct ordered indices 1-6, including explicit empty lists.
+`fullRandom` keeps but ignores its list; removing all rules restores the
+stock random-selection fallback. This edits selection metadata and does not
+create extra components. `uvAnimations` is edited as a custom property.
 
 ### 15.3 Things Blender changes
 

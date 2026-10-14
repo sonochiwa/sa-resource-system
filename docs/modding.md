@@ -703,7 +703,12 @@ Press **N** in the 3D viewport and open the **GTA SA** tab:
   copy for another name. Removing settings clears that root's binding and
   keeps the Blender image. Unused images without a declaration are excluded
   from exports; sampled textures keep their material-slot hints instead.
-  `extraRules` is edited as a custom property.
+  Vehicle **Extra selection rules** edits up to two rules, A then B. Choose
+  `always`, `onlyWhenRaining`, `maybeHide` or `fullRandom`; an optional ordered
+  list names up to three distinct extra indices, 1-6. These refer to existing
+  extra components; the editor does not create geometry. Moving a rule swaps
+  its A/B position and preserves its indices. `fullRandom` ignores its stored
+  list. Remove both rules to return to the stock random-selection fallback.
 - **View**: **Show as in game** (below).
 - **Node**: the `gtasa` data of the active object: role, side, index,
   state, lod, dummy, upgrade mount, bone ID, and the collision, corona and

@@ -19,6 +19,8 @@
   duplicate checks, list controls and protection against stale dialogs.
 - Added typed Blender dictionary texture settings with optional raster
   hints, stored numeric modes and explicit packed-image ownership.
+- Added a typed Blender vehicle extra-rule editor preserving A/B positions
+  and ordered extra indices, with list controls and stale-dialog checks.
 - Fixed general Blender GLB exports and scene checks including objects,
   materials or unrelated images from other scenes; declared dictionary
   textures and material variants are retained.
