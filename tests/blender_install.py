@@ -42,6 +42,9 @@ def main():
     if info["version"] != tuple(map(int, version.split("."))):
         raise RuntimeError("Add-on versions do not agree")
     env = os.environ.copy()
+    temporary = out / "temp"
+    temporary.mkdir(parents=True, exist_ok=True)
+    env["TEMP"] = env["TMP"] = str(temporary.resolve())
     for key, folder in (("BLENDER_USER_CONFIG", "config"), ("BLENDER_USER_SCRIPTS", "scripts"),
                         ("BLENDER_USER_EXTENSIONS", "extensions")):
         directory = out / folder

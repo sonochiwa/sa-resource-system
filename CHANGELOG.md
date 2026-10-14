@@ -5,6 +5,7 @@
 - Added vehicle root data comparison against original definitions.
 - Preserved unchanged imported animation streams through Blender save and
   export, with guards against replacing edited animation data.
+- Preserved untouched clips when another clip in the library is edited.
 - Added Blender resource creation in separate scenes: a new world object
   with box collision, or a template from your own converted GLB with a
   new model identity or the existing replacement identity.

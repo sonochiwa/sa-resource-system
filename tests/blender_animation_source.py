@@ -4,6 +4,7 @@ import copy
 import importlib
 import sys
 import unittest
+from unittest import mock
 from pathlib import Path
 
 import bpy
@@ -89,6 +90,46 @@ class AnimationSourceTests(unittest.TestCase):
         scene.render.fps = original + 1
         self.assertNotEqual(animation.fingerprint(scene), before)
         scene.render.fps = original
+
+    def test_partial_retention_keeps_only_unchanged_clip(self):
+        scene = bpy.context.scene
+        owners = []
+        for name in ("own edited clip", "own untouched clip"):
+            obj = bpy.data.objects.new(name, None)
+            scene.collection.objects.link(obj)
+            obj.keyframe_insert("location", frame=1)
+            owners.append(obj)
+        actions = [obj.animation_data.action for obj in owners]
+        source = self.fixture()
+        source["animations"] = [dict(source["animations"][0], name=action.name)
+                                for action in actions]
+        with mock.patch.object(animation.glb_file, "read", return_value=(source, b"own data")):
+            animation.note("own.glb", scene)
+        curve = actions[0].layers[0].strips[0].channelbags[0].fcurves[0]
+        curve.keyframe_points[0].co.y += 1
+        saved = animation.retained(scene)
+        self.assertTrue(saved["partial"])
+        self.assertEqual([clip["name"] for clip in saved["document"]["animations"]],
+                         [actions[1].name])
+        old_fps = scene.render.fps
+        scene.render.fps += 1
+        self.assertIsNone(animation.retained(scene))
+        scene.render.fps = old_fps
+        text = bpy.data.texts.get(scene[animation.SOURCE])
+        del scene[animation.SOURCE]
+        bpy.data.texts.remove(text)
+        for obj, action in zip(owners, actions):
+            bpy.data.objects.remove(obj, do_unlink=True)
+            bpy.data.actions.remove(action)
+
+    def test_partial_merge_preserves_exported_edits(self):
+        source = self.fixture()
+        edited = {"name": "edited", "channels": [], "samplers": [],
+                  "extras": {"own edit": 42}}
+        target = {"nodes": source["nodes"], "animations": [edited, {"name": "own"}]}
+        result, _ = animation.merge(target, b"", source, b"own data", partial=True)
+        self.assertEqual(result["animations"][0], edited)
+        self.assertEqual(result["animations"][1]["extras"], source["animations"][0]["extras"])
 
 
 if __name__ == "__main__":

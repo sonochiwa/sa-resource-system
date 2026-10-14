@@ -8,6 +8,7 @@ import subprocess
 import tempfile
 import sys
 import unittest
+import urllib.parse
 from pathlib import Path
 
 import bpy
@@ -221,7 +222,8 @@ class UvEditorTests(unittest.TestCase):
             self.assertEqual(faces.prepare_import(str(source), str(staged)), 0)
             copied, _ = glb.read(str(staged))
             self.assertTrue(copied["images"][0]["uri"].endswith("/textures/own.png"))
-            self.assertTrue(copied["images"][0]["uri"].startswith(Path(folder).as_posix()))
+            self.assertEqual(urllib.parse.unquote(copied["images"][0]["uri"]),
+                             (Path(folder) / "textures/own.png").as_posix())
             self.assertTrue(glb.has_negative_zero(copied))
             self.assertEqual(source.read_bytes(), original)
 

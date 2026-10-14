@@ -81,6 +81,20 @@ def fingerprint(scene):
     return hashlib.sha256(encoded).hexdigest()
 
 
+def clip_fingerprints(scene):
+    state = snapshot(scene)
+    if state is None:
+        return None
+    def digest(value):
+        return hashlib.sha256(json.dumps(value, sort_keys=True,
+                                        separators=(",", ":")).encode()).hexdigest()
+    try:
+        return {"structure": digest((state[:2], state[3])),
+                "actions": {entry[0]: digest(entry) for entry in state[2]}}
+    except TypeError:
+        return None
+
+
 def note(path, scene, had_actions=False):
     document, binary = glb_file.read(path)
     if not document.get("animations"):
@@ -91,7 +105,8 @@ def note(path, scene, had_actions=False):
     text = bpy.data.texts.new("Resource System animation source")
     text.from_string(json.dumps({"document": document,
                                  "binary": base64.b64encode(binary).decode(),
-                                 "fingerprint": fingerprint(scene)}))
+                                 "fingerprint": fingerprint(scene),
+                                 "clips": clip_fingerprints(scene)}))
     scene[SOURCE] = text.name
     return True
 
@@ -110,7 +125,32 @@ def binding(node):
     return ("bone", data["boneId"]) if "boneId" in data else ("name", node.get("name", ""))
 
 
-def merge(document, binary, source, source_binary):
+def retained(scene):
+    saved = unchanged(scene)
+    if saved is not None:
+        return saved
+    text = bpy.data.texts.get(scene.get(SOURCE, ""))
+    if text is None:
+        return None
+    saved = json.loads(text.as_string())
+    before, current = saved.get("clips"), clip_fingerprints(scene)
+    if before is None or current is None:
+        return None
+    # Curves may change independently; rig, timing and NLA changes can
+    # affect every clip and therefore disable partial retention.
+    if before["structure"] != current["structure"]:
+        return None
+    names = {name for name, digest in before["actions"].items()
+             if current["actions"].get(name) == digest}
+    clips = [clip for clip in saved["document"]["animations"] if clip.get("name") in names]
+    if not clips:
+        return None
+    saved["document"]["animations"] = clips
+    saved["partial"] = True
+    return saved
+
+
+def merge(document, binary, source, source_binary, partial=False):
     targets = {}
     for index, node in enumerate(document.get("nodes", [])):
         targets.setdefault(binding(node), []).append(index)
@@ -146,7 +186,17 @@ def merge(document, binary, source, source_binary):
                     accessors[index] = len(document.setdefault("accessors", []))
                     document["accessors"].append(accessor)
                 sampler[key] = accessors[index]
-    document["animations"] = animations
+    if partial:
+        replacements = {clip["name"]: clip for clip in animations}
+        exported = document.get("animations", [])
+        names = [clip.get("name") for clip in exported]
+        if len(names) != len(set(names)):
+            raise ValueError("Animation export has ambiguous clip names")
+        document["animations"] = [replacements.pop(clip.get("name"), clip)
+                                  for clip in exported]
+        document["animations"].extend(replacements.values())
+    else:
+        document["animations"] = animations
     document["buffers"] = [{"byteLength": len(binary)}]
     return document, binary
 
@@ -155,7 +205,8 @@ def restore(path, saved):
     document, binary = glb_file.read(path)
     if saved is not None:
         document, binary = merge(document, binary, saved["document"],
-                                 base64.b64decode(saved["binary"], validate=True))
+                                 base64.b64decode(saved["binary"], validate=True),
+                                 saved.get("partial", False))
     for scene in document.get("scenes", []):
         scene.get("extras", {}).pop(SOURCE, None)
     glb_file.write(path, document, binary)
