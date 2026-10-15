@@ -14,6 +14,13 @@ checks a mod against it and against the rules below (section 16).
 
 ## 1. Game layout
 
+The converter writes each output file through a unique temporary sibling
+and replaces the destination only after writing, flushing and closing it.
+A failed write or replacement leaves the previous destination intact.
+This is per-file protection, not a transaction across the content tree.
+Hard termination can leave a `<name>.rs-<process>-<counter>.tmp` sibling;
+it is not an asset, and a later conversion uses a different temporary name.
+
 ```text
 <game>/
   content/             converted vanilla content (do not edit)

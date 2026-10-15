@@ -2,6 +2,8 @@
 
 ## 0.6.0
 
+- Preserved complete converter output files when replacement fails or a
+  write is interrupted.
 - Kept imported linear vertex colours in float attributes in Blender.
 - Preserved model bindings and unrelated streams during guarded day-colour
   edits.

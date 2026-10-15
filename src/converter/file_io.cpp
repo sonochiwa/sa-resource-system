@@ -1,5 +1,9 @@
 #include "converter/file_io.h"
 
+#include <windows.h>
+
+#include <algorithm>
+#include <atomic>
 #include <cerrno>
 #include <cstdio>
 #include <cstring>
@@ -7,10 +11,55 @@
 
 namespace {
 
+std::atomic<unsigned long long> g_temporaryId{0};
+
 std::string DescribeErrno(int code) {
     char buffer[128];
     strerror_s(buffer, sizeof(buffer), code);
     return buffer;
+}
+
+HANDLE CreateTemporary(const std::filesystem::path& path, std::filesystem::path& temporary,
+                       std::string& error) {
+    for (int attempt = 0; attempt < 32; ++attempt) {
+        temporary = path.native() + L".rs-" + std::to_wstring(GetCurrentProcessId()) + L"-" +
+                    std::to_wstring(g_temporaryId.fetch_add(1)) + L".tmp";
+        HANDLE file = CreateFileW(temporary.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW,
+                                  FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (file != INVALID_HANDLE_VALUE) {
+            return file;
+        }
+        const DWORD code = GetLastError();
+        if (code != ERROR_FILE_EXISTS && code != ERROR_ALREADY_EXISTS) {
+            error = "cannot create temporary file for " + PathToUtf8(path) + " (error " +
+                    std::to_string(code) + ")";
+            return INVALID_HANDLE_VALUE;
+        }
+    }
+    error = "cannot create a unique temporary file for " + PathToUtf8(path);
+    return INVALID_HANDLE_VALUE;
+}
+
+bool WriteComplete(HANDLE file, const void* data, size_t size, DWORD& code) {
+    const auto* bytes = static_cast<const uint8_t*>(data);
+    for (size_t offset = 0; offset < size;) {
+        const DWORD chunk = static_cast<DWORD>((std::min)(size - offset, size_t{1} << 20));
+        DWORD written = 0;
+        if (!WriteFile(file, bytes + offset, chunk, &written, nullptr)) {
+            code = GetLastError();
+            return false;
+        }
+        if (written != chunk) {
+            code = ERROR_WRITE_FAULT;
+            return false;
+        }
+        offset += written;
+    }
+    if (!FlushFileBuffers(file)) {
+        code = GetLastError();
+        return false;
+    }
+    return true;
 }
 
 }
@@ -68,19 +117,31 @@ bool ReadFileLines(const std::filesystem::path& path, std::vector<std::string>& 
 
 bool WriteFileBytes(const std::filesystem::path& path, const void* data, size_t size,
                     std::string& error) {
-    FILE* file = nullptr;
-    const errno_t openResult = _wfopen_s(&file, path.c_str(), L"wb");
-    if (openResult != 0 || file == nullptr) {
-        error = "cannot create " + PathToUtf8(path) + ": " + DescribeErrno(openResult);
+    std::filesystem::path temporary;
+    HANDLE file = CreateTemporary(path, temporary, error);
+    if (file == INVALID_HANDLE_VALUE) {
         return false;
     }
-    const size_t written = size == 0 ? 0 : std::fwrite(data, 1, size, file);
-    const bool closed = std::fclose(file) == 0;
-    if (written != size || !closed) {
-        error = "cannot write " + PathToUtf8(path);
-        return false;
+    DWORD code = ERROR_SUCCESS;
+    bool ok = WriteComplete(file, data, size, code);
+    if (!CloseHandle(file) && ok) {
+        code = GetLastError();
+        ok = false;
     }
-    return true;
+    if (ok && !MoveFileExW(temporary.c_str(), path.c_str(),
+                           MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
+        code = GetLastError();
+        ok = false;
+    }
+    if (!ok) {
+        error = "cannot replace " + PathToUtf8(path) + " (error " + std::to_string(code) + ")";
+        if (!DeleteFileW(temporary.c_str())) {
+            const DWORD cleanupCode = GetLastError();
+            error += "; cannot remove temporary file " + PathToUtf8(temporary) + " (error " +
+                     std::to_string(cleanupCode) + ")";
+        }
+    }
+    return ok;
 }
 
 bool WriteFileText(const std::filesystem::path& path, std::string_view text, std::string& error) {

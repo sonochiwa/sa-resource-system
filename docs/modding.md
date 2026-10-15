@@ -74,6 +74,13 @@ dictionary too. Textures several models share stay PNG files under
 
 ## Mods, zips and load order
 
+Conversion replaces complete output files individually. If a conversion
+is interrupted, rerun the same command to finish the remaining content.
+Already complete files remain complete, but the whole content tree may
+still mix old and new results until conversion succeeds. A hard stop may
+leave `.rs-<process>-<counter>.tmp` siblings; with the converter closed,
+these temporary files can be removed. Do not distribute them with a mod.
+
 - Every folder and every `.zip` in `mods/` is a mod.
 - A zip whose root holds exactly one folder and no files uses that folder as
   the mod root unless it is a content folder such as `vehicles`, `clothes`,

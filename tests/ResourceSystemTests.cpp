@@ -31,6 +31,7 @@
 #include "engine_tests.h"
 #include "frame_rule_tests.h"
 #include "frame_tests.h"
+#include "file_io_tests.h"
 #include "handling_tests.h"
 #include "mesh_tests.h"
 #include "model_tests.h"
@@ -49,8 +50,13 @@
 #include "vfs_tests.h"
 
 #include <cstdio>
+#include <cwchar>
 
-int main() {
+int wmain(int argc, wchar_t** argv) {
+    if (argc == 3 && std::wcscmp(argv[1], L"--atomic-write-fixture") == 0) {
+        return tests::RunAtomicWriteFixture(argv[2]);
+    }
+    tests::RunFileIoTests();
     tests::RunVfsTests();
     tests::RunRegistryTests();
     tests::RunHandlingTests();

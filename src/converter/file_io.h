@@ -14,6 +14,8 @@ bool ReadFileBytes(const std::filesystem::path& path, std::vector<uint8_t>& byte
 bool ReadFileLines(const std::filesystem::path& path, std::vector<std::string>& lines,
                    std::string& error);
 
+// Replaces one complete file through a unique sibling. A failed write or
+// replacement keeps the destination intact; hard termination can leave a sibling.
 bool WriteFileBytes(const std::filesystem::path& path, const void* data, size_t size,
                     std::string& error);
 
