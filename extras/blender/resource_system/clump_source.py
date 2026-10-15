@@ -13,6 +13,7 @@ from . import glb_file
 from . import clump_positions
 from . import clump_topology
 from . import model_metadata
+from . import rest_guard
 
 SOURCE = "_rs_clump_source"
 
@@ -47,6 +48,9 @@ def note(path, scene, export, was_empty, records=()):
         if metadata is not None:
             saved["metadata"] = metadata
         positions = clump_positions.note(scene, document, records)
+        rest = rest_guard.note(scene, document, binary, positions)
+        if rest is not None:
+            saved["rest_rig"] = rest
         if positions is not None:
             saved["positions"] = positions
             saved["position_signature"] = clump_positions.signature(temporary)
@@ -66,6 +70,7 @@ def restore(path, scene, export=None):
     text = bpy.data.texts.get(scene.get(SOURCE, ""))
     if text is not None:
         saved = json.loads(text.as_string())
+        rest_guard.check(scene, saved)
         if signature(path) == saved["signature"]:
             raw = base64.b64decode(saved["source"], validate=True)
             if hashlib.sha256(raw).hexdigest() != saved["source_hash"]:

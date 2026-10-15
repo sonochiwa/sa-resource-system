@@ -897,7 +897,15 @@ their values need reconstruction. A singular weighted correction stops the
 export with an error. Explicit `usedJoints` keeps its order and includes
 newly weighted joints.
 
-Rig edits and unsupported layouts use Blender's general export.
+For newly imported models covered by source retention, mirrored, scaled or
+sheared joint frames or inverse binds get an additional guard: changing
+rest bones stops export with an error. This avoids
+silently replacing source affine transforms with Blender's rest transforms.
+The previous destination file and the edited scene remain intact. Restore
+the imported rest skeleton to export mesh and weight edits. Reimport older
+`.blend` scenes to capture this guard. Faithful edited-rest conversion is
+not supported yet. Other rig edits and unsupported layouts use Blender's
+general export.
 
 Rebuilt geometry reuses private accessor slots and removes unused buffer
 payload when the source has one embedded buffer and only known texture

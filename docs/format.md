@@ -1298,7 +1298,11 @@ skinned special characters without the stock skeleton included.
   unchanged skeleton. Positive weights keep their values. This requires
   float position/normal/weight streams, 8- or 16-bit joints, no tangents
   and compatible other attribute layouts. Singular weighted corrections
-  stop export; rig edits still use Blender's exported transforms.
+  stop export. Newly retained models with mirrored, scaled or sheared joint
+  frames or inverse binds stop export if their rest skeleton changes, keeping
+  the previous destination. Older scene records need reimport for this
+  guard. Faithful edited-rest conversion is not supported; other rig edits
+  still use Blender's exported transforms.
   Rebuilt geometry can reuse private accessor slots and repack unreferenced
   buffer views without renumbering skin accessors. Unknown extensions or
   opaque extras disable this compaction; referenced images and binds stay.
