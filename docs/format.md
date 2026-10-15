@@ -1291,6 +1291,8 @@ skinned special characters without the stock skeleton included.
   unchanged; positions can move and corner differences may split vertices.
   Internal point identities survive Blender vertex reordering and saving;
   they are not exported. Invalid identities disable this retention.
+  Deleting imported vertices can retain bindings too: rebuilt streams
+  remove source points with no surviving imported copy and remap indices.
   These face edits can be combined with an existing root `drawDistance`.
   The modding guide lists the required unchanged data. Other edits use
   Blender's exported transforms.

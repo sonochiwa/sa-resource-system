@@ -867,18 +867,20 @@ or repeated imports disable retention. Save and reopen keeps the records.
 Face edits can also retain source frames and bindings on a single skinned
 mesh with one triangle-list primitive and existing float positions and
 normals. The imported triangles must match the source before editing.
-Keep vertex count, weights, rig, modifiers, materials and
+Keep surviving vertex weights, rig, modifiers, materials and
 resource data unchanged, apart from an existing `drawDistance`. Export maps
 the edited corners to the original vertices, keeps untouched source
 attribute values and splits vertices
 where different corner data requires it. The complete exported hierarchy,
 bindings and other data must still match the recorded import.
 
-Deleting or reversing faces and moving existing vertices can be combined.
+Deleting vertices or faces, reversing faces and moving surviving vertices
+can be combined. Rebuilt streams drop source points whose imported copies
+were all deleted; points still used by another copy keep their source data.
 An internal point attribute tracks the imported vertices across index
 reordering and saving the file; it is not written to the GLB. Keep that
 attribute intact. Missing, duplicated or invalid identities disable source
-retention. Added or removed vertices, changed weights and rig edits use
+retention. Added vertices, changed weights and rig edits use
 Blender's general export. Reimport older `.blend` scenes to create the
 vertex identity record.
 

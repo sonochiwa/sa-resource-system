@@ -123,6 +123,41 @@ class TopologyTests(unittest.TestCase):
             streams.merge(self.source, self.binary, self.document, self.current,
                           self.record, self.saved, [[float("nan"), 0, 0]] * 4)
 
+    def test_deleted_point_compacts_streams_and_remaps_moved_survivors(self):
+        values = streams.rows(self.document, self.current, streams.primitive(self.document))
+        for key, rows in values.items():
+            self.replace(key, [rows[index] for index in (0, 2, 3)])
+        self.indices([[0, 1, 2]])
+        edited = {0: [0, 0, 0], 2: [0.25, 0, 0], 3: [0, 0, 0]}
+        rows, triangles = streams.merge(self.source, self.binary, self.document, self.current,
+                                         self.record, self.saved, edited, [3, 0, 2])
+        self.assertEqual(triangles, [[0, 1, 2]])
+        self.assertEqual([struct.unpack("<3f", row) for row in rows["POSITION"]],
+                         [(0, 0, 0), (1.25, 1, 0), (0, 1, 0)])
+        original = streams.rows(self.source, self.binary, streams.primitive(self.source))
+        for key in original:
+            if key != "POSITION":
+                self.assertEqual(rows[key], [original[key][index] for index in (0, 2, 3)])
+
+    def test_deleted_copy_keeps_source_point_used_by_another_copy(self):
+        self.record["vertices"] = [0, 1, 2, 1]
+        attributes = {"POSITION": [b"own0", b"own1", b"own2", b"unused"]}
+        rows, triangles = streams.prune(attributes, [[0, 1, 2]], self.record, [0, 2, 3])
+        self.assertEqual(rows, attributes)
+        self.assertEqual(triangles, [[0, 1, 2]])
+
+    def test_exported_identity_of_deleted_point_disables_merge(self):
+        self.assertIsNone(streams.merge(self.source, self.binary, self.document, self.current,
+                                         self.record, self.saved, None, [0, 2, 3]))
+
+    def test_empty_export_disables_stream_reconstruction(self):
+        item = streams.primitive(self.document)
+        for index in item["attributes"].values():
+            self.document["accessors"][index]["count"] = 0
+        self.indices([])
+        self.assertIsNone(streams.merge(self.source, self.binary, self.document, self.current,
+                                         self.record, self.saved, {}, []))
+
     def test_incompatible_stream_layout_disables_merging(self):
         index = streams.primitive(self.source)["attributes"]["NORMAL"]
         self.source["accessors"][index]["componentType"] = 5122
@@ -252,6 +287,40 @@ class TopologyTests(unittest.TestCase):
             mesh.attributes.remove(mesh.attributes[identity.NAME])
             self.assertIsNone(topology.unchanged_vertices(scene, record, saved))
             self.assertFalse(positions.restore("unused.glb", scene, {"positions": record}))
+        finally:
+            bpy.data.objects.remove(obj)
+            bpy.data.meshes.remove(mesh)
+
+    def test_deleted_and_reordered_points_check_only_surviving_weights(self):
+        mesh = bpy.data.meshes.new("own deleted point mesh")
+        mesh.from_pydata([(0, 0, 0), (1, 0, 0), (0, 1, 0), (1, 1, 0)], [],
+                         [(0, 1, 2), (0, 2, 3)])
+        obj = bpy.data.objects.new("own deleted point owner", mesh)
+        group = obj.vertex_groups.new(name="own bone")
+        for index in range(4):
+            group.add([index], (index + 1) / 4, "REPLACE")
+        record = {"owner": obj.name, "positions": [list(v.co) for v in mesh.vertices],
+                  "modifiers": []}
+        saved = {"weights": topology.weights(obj)}
+        scene = Item(objects={obj.name: obj})
+        try:
+            self.assertTrue(identity.capture(obj, record))
+            bm = bmesh.new()
+            try:
+                bm.from_mesh(mesh)
+                bm.verts.ensure_lookup_table()
+                bmesh.ops.delete(bm, geom=[bm.verts[1]], context="VERTS")
+                bm.verts.index_update()
+                bm.verts.sort(key=lambda vertex: -vertex.index)
+                bm.to_mesh(mesh)
+            finally:
+                bm.free()
+            self.assertEqual(identity.read(obj, record), [3, 2, 0])
+            mesh.vertices[0].co.z += 0.125
+            self.assertIs(topology.unchanged_vertices(scene, record, saved), obj)
+            self.assertFalse(positions.restore("unused.glb", scene, {"positions": record}))
+            group.add([0], 0.5, "REPLACE")
+            self.assertIsNone(topology.unchanged_vertices(scene, record, saved))
         finally:
             bpy.data.objects.remove(obj)
             bpy.data.meshes.remove(mesh)

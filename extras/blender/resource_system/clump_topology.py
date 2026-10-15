@@ -98,18 +98,21 @@ def note(scene, source, source_binary, record, path, export):
 def unchanged_vertices(scene, record, saved):
     obj = scene.objects.get(record["owner"])
     if (obj is None or obj.data.shape_keys or obj.constraints or
-            clump_positions.modifiers(obj) != record["modifiers"] or
-            len(obj.data.vertices) != len(record["positions"])):
+            clump_positions.modifiers(obj) != record["modifiers"]):
         return None
     current = weights(obj)
     if "identity" in record:
         ids = vertex_identity.read(obj, record)
         if ids is None:
             return None
-        current["vertices"] = [value for _, value in sorted(zip(ids, current["vertices"]))]
-    elif not np.array_equal([list(vertex.co) for vertex in obj.data.vertices], record["positions"]):
+        expected = {"groups": saved["weights"]["groups"],
+                    "vertices": [saved["weights"]["vertices"][index] for index in ids]}
+    elif (len(obj.data.vertices) != len(record["positions"]) or
+          not np.array_equal([list(vertex.co) for vertex in obj.data.vertices], record["positions"])):
         return None
-    if current != saved["weights"]:
+    else:
+        expected = saved["weights"]
+    if current != expected:
         return None
     return obj
 
@@ -129,7 +132,7 @@ def restore(path, scene, saved, export):
         if clump_source.SOURCE in scene:
             del scene[clump_source.SOURCE]
         ids = vertex_identity.read(obj, record) if "identity" in record else None
-        positions = ([list(vertex.co) for _, vertex in sorted(zip(ids, obj.data.vertices))]
+        positions = ({index: list(vertex.co) for index, vertex in zip(ids, obj.data.vertices)}
                      if ids is not None else None)
         with tagged(obj, ids):
             result, _ = export(temporary)
@@ -145,7 +148,7 @@ def restore(path, scene, saved, export):
         source = json.loads(raw[20:20 + length],
                             parse_int=lambda value: -0.0 if value == "-0" else int(value))
         source_binary = bytearray(raw[28 + length:])
-        merged = streams.merge(source, source_binary, document, binary, record, topology, positions)
+        merged = streams.merge(source, source_binary, document, binary, record, topology, positions, ids)
         if merged is None:
             return False
         streams.write(source, source_binary, merged)

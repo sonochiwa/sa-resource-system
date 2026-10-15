@@ -16,10 +16,11 @@ def read(obj, record):
     attribute = obj.data.attributes.get(record["identity"])
     count = len(record["positions"])
     if (attribute is None or attribute.domain != "POINT" or attribute.data_type != "INT" or
-            len(attribute.data) != count or len(obj.data.vertices) != count):
+            len(attribute.data) != len(obj.data.vertices) or len(attribute.data) > count):
         return None
     values = [item.value for item in attribute.data]
-    return values if sorted(values) == list(range(count)) else None
+    return (values if len(set(values)) == len(values) and
+            all(0 <= value < count for value in values) else None)
 
 
 def in_order(obj, record):

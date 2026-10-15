@@ -114,7 +114,17 @@ def converted(key, value, vertex, record, source, original, current, baseline, p
     return value
 
 
-def merge(source, source_binary, document, binary, record, saved, positions=None):
+def prune(attributes, triangles, record, active):
+    if active is None:
+        return attributes, triangles
+    removed = set(record["vertices"]) - {record["vertices"][index] for index in active}
+    keep = [index for index in range(len(attributes["POSITION"])) if index not in removed]
+    mapping = {index: target for target, index in enumerate(keep)}
+    return ({key: [values[index] for index in keep] for key, values in attributes.items()},
+            [[mapping[index] for index in triangle] for triangle in triangles])
+
+
+def merge(source, source_binary, document, binary, record, saved, positions=None, active=None):
     original, item = primitive(source), primitive(document)
     if (original is None or item is None or
             not layout(source, original) or not layout(document, item)):
@@ -125,7 +135,9 @@ def merge(source, source_binary, document, binary, record, saved, positions=None
             not set(previous).issubset(saved["rows"])):
         return None
     ids = identities(current[TAG], len(record["positions"]))
-    if ids is None or any(len(value) != len(ids) for value in current.values()):
+    if not ids or any(len(value) != len(ids) for value in current.values()):
+        return None
+    if active is not None and not set(ids).issubset(active):
         return None
     keys = list(previous)
     groups, mapping = {}, {}
@@ -157,7 +169,7 @@ def merge(source, source_binary, document, binary, record, saved, positions=None
     triangles = [[mapping[index] for index in indices[i:i + 3]] for i in range(0, len(indices), 3)]
     if saved["reverse"]:
         triangles = [triangle[::-1] for triangle in triangles]
-    return result, triangles
+    return prune(result, triangles, record, active)
 
 
 def write(document, binary, result):
