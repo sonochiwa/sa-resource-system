@@ -25,6 +25,9 @@
 - Fixed source skeleton retention for new vertices and changed skin weights.
 - Fixed unused geometry payload accumulating across supported Blender edits.
 - Rejected rest edits that would lose imported affine joint transforms.
+- Preserved affine source frames and original weights during supported rest edits.
+- Repaired damaged Blender smooth fans that decode nonunit imported normals.
+- Kept unchanged source normals stable across repeated rest edits.
 - Preserved combined face and draw-distance edits on imported skinned objects.
 - Added Blender resource creation in separate scenes: a new world object
   with box collision, or a template from your own converted GLB with a

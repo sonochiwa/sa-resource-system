@@ -19,6 +19,8 @@ from . import skin_affine
 from . import skin_rebuild
 from . import topology_streams as streams
 from . import vertex_identity
+from . import rest_edit
+from . import rig_transform
 
 
 def weights(obj):
@@ -27,7 +29,7 @@ def weights(obj):
                          for vertex in obj.data.vertices]}
 
 
-def structure(document, binary):
+def structure_record(document, binary):
     result = copy.deepcopy(document)
     for skin in result.get("skins", []):
         index = skin.get("inverseBindMatrices")
@@ -44,7 +46,11 @@ def structure(document, binary):
         scene.get("extras", {}).pop("_rs_clump_source", None)
         if not scene.get("extras"):
             scene.pop("extras", None)
-    return hashlib.sha256(json.dumps(result, sort_keys=True).encode()).hexdigest()
+    return result
+
+
+def structure(document, binary):
+    return hashlib.sha256(json.dumps(structure_record(document, binary), sort_keys=True).encode()).hexdigest()
 
 
 @contextmanager
@@ -94,7 +100,8 @@ def note(scene, source, source_binary, record, path, export):
     if rows is None or reverse is None or not vertex_identity.capture(obj, record):
         return None
     return {"structure": structure(document, binary), "weights": weights(obj),
-            "rows": rows, "reverse": reverse}
+            "rows": rows, "reverse": reverse, "rig_structure": structure_record(document, binary),
+            "geometry": skin_rebuild.geometry(obj)}
 
 
 def unchanged_vertices(scene, record, saved):
@@ -119,12 +126,23 @@ def unchanged_vertices(scene, record, saved):
     return obj
 
 
-def restore(path, scene, saved, export):
+def structure_matches(path, document, binary, topology, export, rig):
+    if rig is None:
+        return structure(document, binary) == topology["structure"]
+    with rest_edit.baseline(rig), tagged(rig["owner"]):
+        result, _ = export(path)
+    if "FINISHED" not in result:
+        return False
+    baseline, payload = glb_file.read(path)
+    return rest_edit.matches(structure_record(baseline, payload), topology.get("rig_structure"))
+
+
+def restore(path, scene, saved, export, rig=None):
     record, topology = saved.get("positions"), saved.get("topology")
     if record is None or topology is None or export is None:
         return False
     obj = unchanged_vertices(scene, record, topology)
-    rebuild = obj is None
+    rebuild = obj is None or rig is not None
     if rebuild:
         obj = skin_affine.owner(scene, record)
     if obj is None:
@@ -145,7 +163,7 @@ def restore(path, scene, saved, export):
         if "FINISHED" not in result:
             return False
         document, binary = glb_file.read(temporary)
-        if not supported(document) or structure(document, binary) != topology["structure"]:
+        if not supported(document) or not structure_matches(temporary, document, binary, topology, export, rig):
             return False
         raw = base64.b64decode(saved["source"], validate=True)
         if hashlib.sha256(raw).hexdigest() != saved["source_hash"]:
@@ -154,6 +172,10 @@ def restore(path, scene, saved, export):
         source = json.loads(raw[20:20 + length],
                             parse_int=lambda value: -0.0 if value == "-0" else int(value))
         source_binary = bytearray(raw[28 + length:])
+        if rig is not None:
+            record = rig_transform.apply(source, source_binary, record, rig["bones"], rig["current"])
+            if record is None:
+                return False
         merged = (skin_rebuild.merge(source, source_binary, document, binary, obj, record, topology)
                   if rebuild else streams.merge(source, source_binary, document, binary,
                                                  record, topology, positions, ids))

@@ -14,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from blender_ped_parts import ADDON_MODULE
 
 guard = importlib.import_module(ADDON_MODULE + ".rest_guard")
+edit = importlib.import_module(ADDON_MODULE + ".rest_edit")
 shared = importlib.import_module(ADDON_MODULE + ".shared_faces")
 
 
@@ -120,6 +121,54 @@ class RestGuardTests(unittest.TestCase):
         self.assertIsNone(guard.note(self.scene, self.document, b"", None))
         self.record["skin"] = None
         self.assertIsNone(guard.note(self.scene, self.document, b"", self.record))
+
+    def test_baseline_failure_restores_rig_pose_selection_and_data(self):
+        saved = guard.snapshot(self.rig)
+        lengths = {bone.name: bone.length for bone in self.rig.data.bones}
+        self.edit(lambda: setattr(self.data.edit_bones[0].head, "x", .1))
+        current = guard.snapshot(self.rig)
+        original = self.rig.data
+        count = len(bpy.data.armatures)
+        self.rig.pose.bones[0].location.x = .2
+        self.rig.pose.bones[0].rotation_mode = "XYZ"
+        self.rig.pose.bones[0].rotation_euler = (10, -6, 7)
+        euler = tuple(self.rig.pose.bones[0].rotation_euler)
+        pose = self.rig.pose.bones[0].matrix_basis.copy()
+        active = bpy.context.view_layer.objects.active
+        selected = list(bpy.context.selected_objects)
+        with self.assertRaisesRegex(RuntimeError, "own failure"):
+            with edit.baseline({"rig": self.rig, "bones": saved, "lengths": lengths}):
+                self.assertNotEqual(self.rig.data, original)
+                raise RuntimeError("own failure")
+        self.assertEqual(self.rig.data, original)
+        self.assertEqual(guard.snapshot(self.rig), current)
+        self.assertEqual(self.rig.pose.bones[0].matrix_basis, pose)
+        self.assertEqual(tuple(self.rig.pose.bones[0].rotation_euler), euler)
+        self.assertEqual(len(bpy.data.armatures), count)
+        self.assertEqual(bpy.context.view_layer.objects.active, active)
+        self.assertEqual(list(bpy.context.selected_objects), selected)
+
+    def test_changed_bone_set_refuses_rest_transfer(self):
+        self.record["affine"] = {"names": ["own bone"], "binds": [list(map(list, Matrix.Identity(4)))]}
+        saved = {"positions": self.record, "rig_edit": edit.note(self.scene, self.record)}
+        self.edit(lambda: self.data.edit_bones.new("own extra bone"))
+        self.assertTrue(edit.changed(self.scene, saved))
+        self.assertIsNone(edit.eligible(self.scene, saved))
+
+    def test_raw_rest_geometry_roundtrip_preserves_original_basis(self):
+        def shape():
+            bone = self.data.edit_bones[0]
+            bone.head, bone.tail, bone.roll = (.013, -.027, .031), (.127, .683, -.197), .547
+        self.edit(shape)
+        saved = guard.snapshot(self.rig)
+        raw = edit.geometry(self.rig)
+        self.assertEqual(guard.snapshot(self.rig), saved)
+        self.edit(lambda: setattr(self.data.edit_bones[0].head, "x", .3))
+        current = guard.snapshot(self.rig)
+        with edit.baseline({"rig": self.rig, "geometry": raw}):
+            actual = guard.snapshot(self.rig)
+            np.testing.assert_allclose(actual["own bone"]["matrix"], saved["own bone"]["matrix"], atol=3e-7)
+        self.assertEqual(guard.snapshot(self.rig), current)
 
 
 if __name__ == "__main__":

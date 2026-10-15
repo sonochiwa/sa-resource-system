@@ -1298,11 +1298,25 @@ skinned special characters without the stock skeleton included.
   unchanged skeleton. Positive weights keep their values. This requires
   float position/normal/weight streams, 8- or 16-bit joints, no tangents
   and compatible other attribute layouts. Singular weighted corrections
-  stop export. Newly retained models with mirrored, scaled or sheared joint
-  frames or inverse binds stop export if their rest skeleton changes, keeping
-  the previous destination. Older scene records need reimport for this
-  guard. Faithful edited-rest conversion is not supported; other rig edits
-  still use Blender's exported transforms.
+  stop export. Newly retained skinned models with explicit inverse binds
+  can move or rotate existing rest bones with the same names and hierarchy.
+  The add-on preserves local affine stretch, shear and reflection while
+  updating source frames, inverse binds and corrected geometry together.
+  Original joint/weight rows survive when retained point identities and
+  their imported group values remain unchanged, including weights clipped
+  by Blender's group representation. Changed weights use authored values.
+  A temporary original-rest export checks other structure, allowing only
+  `0.000003` absolute rounding in node transforms and inverse binds.
+  Unsupported rest changes stop export and keep the previous destination.
+  Older scene records need reimport for this path; earlier affine guard
+  records still reject unsafe rest edits.
+  For unchanged mesh geometry, normal data and vertex weights, source
+  normals stay byte-exact when old and new skin corrections give normalized
+  directions within `0.00001` per component. This avoids decoding drift
+  across repeated rest edits; changed geometry disables this reuse.
+  Supported model imports repair Blender's nonunit custom-normal fans by
+  separating their incident sharp edges and restoring imported directions
+  within `0.0007` per component, without changing positions or faces.
   Rebuilt geometry can reuse private accessor slots and repack unreferenced
   buffer views without renumbering skin accessors. Unknown extensions or
   opaque extras disable this compaction; referenced images and binds stay.
@@ -1904,7 +1918,7 @@ entries use the engine's placeholder regardless of this field.
 | Writes Closest as a mip filter | Harmless; the add-on restores the original filter. |
 | Drops `MSFT_texture_dds` and loads each DDS as an image of its own | Nothing; the add-on removes those images and gives the DDS back to each PNG that is unchanged. An edited PNG is compressed by the game. |
 | Rebinds skinned meshes to the rest pose | Expected; clothes handle it. |
-| Has no shear or mirroring in a bone's rest pose | Mirrored or sheared joints (the right cutscene hand `cspl1_r`) can come back changed; check such a model with `verify --glb` after a round trip. |
+| Has no shear or mirroring in a bone's rest pose | Use the guarded source-retention paths above for existing-bone motion and rotation. Changes to the joint hierarchy remain unsupported by these paths. |
 | Flips some quaternion keys | Nothing; the loader aligns them (12.2). |
 | Merges keys closer than 0.01 frame | Keep keys apart; converted repeated times are 1 ms apart, which it keeps. |
 | Drops texture-level extras, glTF light range, texture and animation sampler extras | Keep GTA data on nodes, meshes and materials. The add-on retains unchanged imported clips and transform channels inside the blend file; edited channels use Blender's keys and may lose stored keys (12.3). |

@@ -13,6 +13,7 @@ from . import checker
 from . import animation_source
 from . import clump_source
 from . import clump_positions
+from . import normal_fans
 from . import clothing_view
 from . import clothing_source
 from . import game_view
@@ -129,7 +130,7 @@ class GTASA_OT_import_glb(bpy.types.Operator, ImportHelper):
                     glb_file.write(prepared, document, binary)
                     path = prepared
             if schema.category_of_path(self.filepath) in ("cutscene/models", "peds", "objects"):
-                with clump_positions.captured(vertex_mappings) as skin_records:
+                with clump_positions.captured(vertex_mappings) as skin_records, normal_fans.captured():
                     result = bpy.ops.import_scene.gltf(filepath=path, **options)
             else:
                 skin_records = []

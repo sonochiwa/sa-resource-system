@@ -1,11 +1,13 @@
 """Reconstruct edited skin streams under the unchanged source skeleton."""
 
 import struct
+import hashlib
 
 import numpy as np
 
 from . import shared_faces
 from . import skin_affine
+from . import clump_positions
 from . import topology_streams as streams
 
 
@@ -13,9 +15,25 @@ def vector(value):
     return struct.pack("<3f", value[0], value[2], -value[1])
 
 
+def geometry(obj):
+    mesh = obj.data
+    values = (np.asarray([len(mesh.vertices), len(mesh.loops), len(mesh.polygons)], dtype="<u8").tobytes(),
+              np.asarray([list(v.co) for v in mesh.vertices], dtype="<f4").tobytes(),
+              np.asarray([loop.vertex_index for loop in mesh.loops], dtype="<u4").tobytes(),
+              np.asarray([[face.loop_start, face.loop_total] for face in mesh.polygons], dtype="<u4").tobytes())
+    return hashlib.sha256(b"".join(values)).hexdigest()
+
+
 def row(key, raw, state, record, saved, previous, original, current):
     index = state["origin"]
-    if index is not None and state["same_weights"]:
+    if state.get("source_skin") and key in ("JOINTS_0", "WEIGHTS_0"):
+        return previous[record["vertices"][index]]
+    if (index is not None and key not in ("POSITION", "NORMAL", "JOINTS_0", "WEIGHTS_0") and
+            raw.hex() in saved["rows"][key][index]):
+        return previous[record["vertices"][index]]
+    if key == "NORMAL" and state.get("retained_normal") is not None:
+        return state["retained_normal"]
+    if index is not None and state["same_weights"] and not state.get("rest"):
         source = previous[record["vertices"][index]]
         if key == "POSITION":
             return streams.moved_position(index, record, source, {index: state["position"]})
@@ -39,6 +57,33 @@ def row(key, raw, state, record, saved, previous, original, current):
            for field in ("componentType", "type", "normalized")):
         return None
     return raw
+
+
+def retained_normal(state, record, previous):
+    index = state["origin"]
+    matrices = record["affine"].get("previous")
+    if index is None or not state["same_weights"] or matrices is None:
+        return None
+    raw = previous[record["vertices"][index]]
+    x, y, z = struct.unpack("<3f", raw)
+    vector = np.asarray([x, -z, y], dtype=np.float32)
+    matrix = np.zeros((3, 3), dtype=np.float32)
+    total = np.float32(0)
+    for joint, weight in zip(state["joints"], state["weights"]):
+        matrix += np.float32(weight) * np.asarray(matrices[joint], dtype=np.float32)[:3, :3]
+        total += np.float32(weight)
+    before, after = (matrix / total) @ vector, state["linear"] @ vector
+    lengths = np.linalg.norm(before), np.linalg.norm(after)
+    if min(lengths) > 0 and np.isfinite(lengths).all() and np.max(np.abs(
+            before / lengths[0] - after / lengths[1])) <= 1e-5:
+        return raw
+    return None
+
+
+def source_rows(previous, accessor):
+    code = {5121: "B", 5123: "H"}[accessor["componentType"]]
+    return [(list(struct.unpack("<" + code * 4, joints)), list(struct.unpack("<4f", weights)))
+            for joints, weights in zip(previous["JOINTS_0"], previous["WEIGHTS_0"])]
 
 
 def layout(document, item):
@@ -65,7 +110,13 @@ def merge(source, source_binary, document, binary, obj, record, saved):
     ids = streams.identities(current[streams.TAG], len(obj.data.vertices))
     if not ids or any(len(values) != len(ids) for values in current.values()):
         return None
-    states = skin_affine.points(obj, record, saved["weights"]["vertices"])
+    original_skin = source_rows(previous, source["accessors"][original["attributes"]["JOINTS_0"]])
+    states = skin_affine.points(obj, record, saved["weights"]["vertices"], original_skin)
+    if ("NORMAL" in previous and record["affine"].get("rest") and
+            geometry(obj) == saved.get("geometry") and
+            clump_positions.normal_state(obj) == record["normals"]):
+        for state in states:
+            state["retained_normal"] = retained_normal(state, record, previous["NORMAL"])
     result = {key: [] for key in previous}
     unique, mapping = {}, []
     for number, vertex in enumerate(ids):

@@ -897,15 +897,42 @@ their values need reconstruction. A singular weighted correction stops the
 export with an error. Explicit `usedJoints` keeps its order and includes
 newly weighted joints.
 
-For newly imported models covered by source retention, mirrored, scaled or
-sheared joint frames or inverse binds get an additional guard: changing
-rest bones stops export with an error. This avoids
-silently replacing source affine transforms with Blender's rest transforms.
-The previous destination file and the edited scene remain intact. Restore
-the imported rest skeleton to export mesh and weight edits. Reimport older
-`.blend` scenes to capture this guard. Faithful edited-rest conversion is
-not supported yet. Other rig edits and unsupported layouts use Blender's
-general export.
+Newly imported models covered by skinned source retention can also move or
+rotate existing rest bones. Keep bone names, parents, group order,
+modifiers, materials and other resource data unchanged. This needs the same
+supported skin streams, one joint hierarchy and explicit inverse binds.
+The add-on transfers the rigid edit onto each source joint's affine frame,
+preserving local stretch, shear and reflection, updates inverse binds and
+reconstructs the mesh under the new import correction. Vertex, face and
+weight edits can accompany the rest edit.
+Unchanged imported point weights keep their original source rows when
+their retained vertex identities remain valid, including values Blender
+clips in its vertex groups. Changed weights use the authored Blender data.
+The correction uses the serialized bind values and accounts for Blender's
+bone display rotation and affine decomposition when recovering the edited
+rest pose.
+When mesh geometry and custom-normal data stay unchanged, source normal
+bytes can also stay unchanged: the point's weights must still match and
+the old and new skin corrections must give that normal directions within
+`0.00001` per component. Geometry changes disable this reuse. This prevents
+repeated rest edits from creating seams through normal decoding drift.
+
+A disposable original-rest export checks the remaining scene data. Its
+node transforms and inverse binds allow at most `0.000003` absolute
+rounding from restoring Blender bones; other checked structure must match.
+Renaming, adding or reparenting bones, incompatible streams, constraints,
+changed resource data or an unrecoverable affine rotation stop this path
+with an error. The previous destination and edited scene remain intact.
+Reimport older `.blend` scenes for the rest-edit record. Earlier records
+with the affine rest guard still reject unsafe rest edits; scenes without
+either record retain Blender's general export behavior.
+
+For supported model imports, Blender can decode an almost planar smooth
+fan into a nonunit custom normal. The add-on separates edges incident to
+the affected vertices and reapplies the imported normal directions. It
+keeps positions and faces unchanged and requires the repaired directions
+to agree within `0.0007` per component. Valid fans keep their smoothing.
+An unrecoverable damaged fan reports an import error.
 
 Rebuilt geometry reuses private accessor slots and removes unused buffer
 payload when the source has one embedded buffer and only known texture
@@ -915,8 +942,9 @@ keep their source payload conservatively, so repeated reimport/edit cycles
 can still grow those files. The add-on does not rewrite the imported file.
 
 Other edits use Blender's output and need native comparison with
-`ResourceConverter verify --asset cutscenes`. These guards do not repair
-mirrored or sheared rest poses for general rig or topology edits.
+`ResourceConverter verify --asset cutscenes`. The retained rest-edit path
+does not support changes to the joint hierarchy or arbitrary affine bone
+authoring in Blender.
 
 ### Preserve imported animation libraries
 

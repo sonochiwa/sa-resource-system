@@ -14,6 +14,7 @@ from . import clump_positions
 from . import clump_topology
 from . import model_metadata
 from . import rest_guard
+from . import rest_edit
 
 SOURCE = "_rs_clump_source"
 
@@ -51,6 +52,9 @@ def note(path, scene, export, was_empty, records=()):
         rest = rest_guard.note(scene, document, binary, positions)
         if rest is not None:
             saved["rest_rig"] = rest
+        rig = rest_edit.note(scene, positions)
+        if rig is not None:
+            saved["rig_edit"] = rig
         if positions is not None:
             saved["positions"] = positions
             saved["position_signature"] = clump_positions.signature(temporary)
@@ -70,6 +74,12 @@ def restore(path, scene, export=None):
     text = bpy.data.texts.get(scene.get(SOURCE, ""))
     if text is not None:
         saved = json.loads(text.as_string())
+        if rest_edit.changed(scene, saved):
+            rig = rest_edit.eligible(scene, saved)
+            if rig is not None and clump_topology.restore(path, scene, saved, export, rig):
+                return True
+            raise ValueError("Cannot preserve this edited rest skeleton; keep bone names, "
+                             "parents and other resource data unchanged and use supported skin streams")
         rest_guard.check(scene, saved)
         if signature(path) == saved["signature"]:
             raw = base64.b64decode(saved["source"], validate=True)
