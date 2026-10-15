@@ -11,6 +11,14 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+SUITES = ("blender_ped_parts.py", "blender_clothing.py", "blender_export.py",
+          "blender_templates.py", "blender_weight_transfer.py",
+          "blender_vehicle_authoring.py", "blender_vehicle_members.py",
+          "blender_asset_prepare.py", "blender_wheel_sets.py", "blender_texture_settings.py",
+          "blender_extra_rules.py", "blender_uv_editor.py", "blender_mesh_indices.py",
+          "blender_placements.py", "blender_geometry_preparation.py", "blender_vehicle_wheel.py",
+          "blender_animation_source.py", "blender_clump_source.py",
+          "blender_clump_positions.py", "blender_topology.py", "blender_skin_rebuild.py")
 
 
 def checked_test_count(log, suite):
@@ -89,14 +97,7 @@ def main():
             raise RuntimeError("Installed file mismatch: " + name)
     env["RS_TEST_ADDON_MODULE"] = "bl_ext.rs_test.resource_system"
     env["RS_TEST_ADDON_DIRECTORY"] = str(installed)
-    suites = ("blender_ped_parts.py", "blender_clothing.py", "blender_export.py",
-              "blender_templates.py", "blender_weight_transfer.py",
-              "blender_vehicle_authoring.py", "blender_vehicle_members.py",
-              "blender_asset_prepare.py", "blender_wheel_sets.py", "blender_texture_settings.py",
-              "blender_extra_rules.py", "blender_uv_editor.py", "blender_mesh_indices.py",
-              "blender_placements.py", "blender_geometry_preparation.py", "blender_vehicle_wheel.py",
-              "blender_animation_source.py", "blender_clump_source.py",
-              "blender_clump_positions.py", "blender_topology.py")
+    suites = SUITES
     counts = {}
     for name in suites:
         run(name, ["--python-exit-code", "1", "--python", str(ROOT / "tests" / name)])

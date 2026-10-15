@@ -12,14 +12,15 @@ def capture(obj, record):
     return True
 
 
-def read(obj, record):
+def read(obj, record, duplicates=False):
     attribute = obj.data.attributes.get(record["identity"])
     count = len(record["positions"])
     if (attribute is None or attribute.domain != "POINT" or attribute.data_type != "INT" or
-            len(attribute.data) != len(obj.data.vertices) or len(attribute.data) > count):
+            len(attribute.data) != len(obj.data.vertices) or
+            (not duplicates and len(attribute.data) > count)):
         return None
     values = [item.value for item in attribute.data]
-    return (values if len(set(values)) == len(values) and
+    return (values if (duplicates or len(set(values)) == len(values)) and
             all(0 <= value < count for value in values) else None)
 
 

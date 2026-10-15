@@ -1293,6 +1293,12 @@ skinned special characters without the stock skeleton included.
   they are not exported. Invalid identities disable this retention.
   Deleting imported vertices can retain bindings too: rebuilt streams
   remove source points with no surviving imported copy and remap indices.
+  Added vertices or changed weights can use captured per-joint affine
+  corrections to reconstruct source-space points and normals under the
+  unchanged skeleton. Positive weights keep their values. This requires
+  float position/normal/weight streams, 8- or 16-bit joints, no tangents
+  and compatible other attribute layouts. Singular weighted corrections
+  stop export; rig edits still use Blender's exported transforms.
   These face edits can be combined with an existing root `drawDistance`.
   The modding guide lists the required unchanged data. Other edits use
   Blender's exported transforms.

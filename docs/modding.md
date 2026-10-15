@@ -879,10 +879,25 @@ can be combined. Rebuilt streams drop source points whose imported copies
 were all deleted; points still used by another copy keep their source data.
 An internal point attribute tracks the imported vertices across index
 reordering and saving the file; it is not written to the GLB. Keep that
-attribute intact. Missing, duplicated or invalid identities disable source
-retention. Added vertices, changed weights and rig edits use
-Blender's general export. Reimport older `.blend` scenes to create the
-vertex identity record.
+attribute intact. Missing, duplicated or invalid identities disable exact
+source-row retention for those points. Reimport older `.blend` scenes to
+create the vertex identity and joint correction records.
+
+Added vertices and changed weights can also keep the source skeleton.
+The add-on captures each joint's complete import correction, including
+translation, and inverts the normalized weighted correction for each
+current point. Stored positive weights keep their authored values. New or
+ambiguous point identities use this reconstruction rather than another
+point's source data. Corner attributes can split points. The original rig,
+group names/order, modifiers, materials and other resource data must still
+match; an existing `drawDistance` may change. The source needs one triangle
+primitive, float positions/normals/weights, 8- or 16-bit joints and no
+tangents. Other attribute layouts must match Blender's export layout when
+their values need reconstruction. A singular weighted correction stops the
+export with an error. Explicit `usedJoints` keeps its order and includes
+newly weighted joints.
+
+Rig edits and unsupported layouts use Blender's general export.
 
 Other edits use Blender's output and need native comparison with
 `ResourceConverter verify --asset cutscenes`. These guards do not repair

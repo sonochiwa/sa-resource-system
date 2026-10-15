@@ -1,4 +1,4 @@
-"""Keep source skinning for face and position edits on imported vertices."""
+"""Keep source skeletons while rebuilding supported edited geometry."""
 
 import base64
 import copy
@@ -15,6 +15,8 @@ import numpy as np
 from . import clump_positions
 from . import glb_file
 from . import shared_faces
+from . import skin_affine
+from . import skin_rebuild
 from . import topology_streams as streams
 from . import vertex_identity
 
@@ -122,6 +124,9 @@ def restore(path, scene, saved, export):
     if record is None or topology is None or export is None:
         return False
     obj = unchanged_vertices(scene, record, topology)
+    rebuild = obj is None
+    if rebuild:
+        obj = skin_affine.owner(scene, record)
     if obj is None:
         return False
     from . import clump_source
@@ -131,9 +136,10 @@ def restore(path, scene, saved, export):
     try:
         if clump_source.SOURCE in scene:
             del scene[clump_source.SOURCE]
-        ids = vertex_identity.read(obj, record) if "identity" in record else None
+        ids = (list(range(len(obj.data.vertices))) if rebuild else
+               vertex_identity.read(obj, record) if "identity" in record else None)
         positions = ({index: list(vertex.co) for index, vertex in zip(ids, obj.data.vertices)}
-                     if ids is not None else None)
+                     if ids is not None and not rebuild else None)
         with tagged(obj, ids):
             result, _ = export(temporary)
         if "FINISHED" not in result:
@@ -148,10 +154,14 @@ def restore(path, scene, saved, export):
         source = json.loads(raw[20:20 + length],
                             parse_int=lambda value: -0.0 if value == "-0" else int(value))
         source_binary = bytearray(raw[28 + length:])
-        merged = streams.merge(source, source_binary, document, binary, record, topology, positions, ids)
+        merged = (skin_rebuild.merge(source, source_binary, document, binary, obj, record, topology)
+                  if rebuild else streams.merge(source, source_binary, document, binary,
+                                                 record, topology, positions, ids))
         if merged is None:
             return False
         streams.write(source, source_binary, merged)
+        if rebuild:
+            skin_rebuild.used_joints(source, obj)
         glb_file.write(path, source, source_binary)
         return True
     finally:

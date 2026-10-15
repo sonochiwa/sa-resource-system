@@ -45,6 +45,8 @@ def captured(mappings=None):
     records = []
 
     def capture(gltf, skin_idx, vert_joints, vert_weights, locs, vert_normals):
+        from . import skin_affine
+        affine = skin_affine.capture(gltf, skin_idx)
         count = len(locs[0])
         probes = [np.zeros((count, 3), dtype=np.float32) for _ in range(4)]
         for axis in range(3):
@@ -59,7 +61,7 @@ def captured(mappings=None):
                 return
             if np.isfinite(inverse).all():
                 records.append({"skin": skin_idx, "positions": locs[0].tolist(),
-                                "inverse": inverse.tolist(),
+                                "inverse": inverse.tolist(), "affine": affine,
                                 **imported_vertices(gltf, mappings, count)})
         finally:
             del locs[-4:]

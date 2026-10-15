@@ -246,7 +246,8 @@ class PositionTests(unittest.TestCase):
                 array[:] = array @ np.diag([2, 3, 4]) + [5, 6, 7]
 
         locs = [np.array([[1., 2., 3.]], dtype=np.float32)]
-        with patch.object(mesh, "skin_into_bind_pose", transform):
+        with patch.object(mesh, "skin_into_bind_pose", transform), \
+                patch(ADDON_MODULE + ".skin_affine.capture", return_value=None):
             with positions.captured() as records:
                 mesh.skin_into_bind_pose(None, 0, None, None, locs, None)
             self.assertIs(mesh.skin_into_bind_pose, transform)
@@ -259,7 +260,8 @@ class PositionTests(unittest.TestCase):
         from io_scene_gltf2.blender.imp import mesh
         original = mesh.skin_into_bind_pose
         locs = [np.zeros((1, 3), dtype=np.float32)]
-        with patch.object(mesh, "skin_into_bind_pose", side_effect=RuntimeError("own error")):
+        with patch.object(mesh, "skin_into_bind_pose", side_effect=RuntimeError("own error")), \
+                patch(ADDON_MODULE + ".skin_affine.capture", return_value=None):
             with self.assertRaisesRegex(RuntimeError, "own error"):
                 with positions.captured():
                     mesh.skin_into_bind_pose(None, 0, None, None, locs, None)
@@ -274,7 +276,8 @@ class PositionTests(unittest.TestCase):
                 array[:] = 0
 
         locs = [np.ones((1, 3), dtype=np.float32)]
-        with patch.object(mesh, "skin_into_bind_pose", collapse):
+        with patch.object(mesh, "skin_into_bind_pose", collapse), \
+                patch(ADDON_MODULE + ".skin_affine.capture", return_value=None):
             with positions.captured() as records:
                 mesh.skin_into_bind_pose(None, 0, None, None, locs, None)
         self.assertEqual(records, [])
