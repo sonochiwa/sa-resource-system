@@ -5,6 +5,7 @@
 - Preserved complete converter output files when replacement fails or a
   write is interrupted.
 - Kept imported linear vertex colours in float attributes in Blender.
+- Guarded colour edits against overlapping storage of other streams.
 - Preserved model bindings and unrelated streams during guarded day-colour
   edits.
 - Added vehicle root data comparison against original definitions.

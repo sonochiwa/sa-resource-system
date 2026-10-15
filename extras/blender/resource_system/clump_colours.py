@@ -18,6 +18,48 @@ def snapshot(obj):
                        for layer in layers]}
 
 
+def storage(document, accessor):
+    if "bufferView" not in accessor:
+        return None
+    view = document["bufferViews"][accessor["bufferView"]]
+    component = {5120: 1, 5121: 1, 5122: 2, 5123: 2, 5125: 4, 5126: 4}[accessor["componentType"]]
+    kind = accessor["type"]
+    if kind.startswith("MAT"):
+        side = int(kind[-1])
+        width = ((side * component + 3) // 4) * 4 * side
+    else:
+        width = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}[kind] * component
+    return (view.get("buffer", 0), view.get("byteOffset", 0) + accessor.get("byteOffset", 0),
+            view.get("byteStride", width), width, accessor["count"])
+
+
+def isolated(document, index):
+    target = storage(document, document["accessors"][index])
+    buffer, start, stride, width, count = target
+    if buffer != 0 or stride < width:
+        return False
+    for other_index, accessor in enumerate(document["accessors"]):
+        if other_index == index:
+            continue
+        if "sparse" in accessor:
+            return False
+        other = storage(document, accessor)
+        if other is None or other[0] != buffer or not other[4] or not count:
+            continue
+        _, origin, step, size, rows = other
+        if step < size:
+            return False
+        if start + (count - 1) * stride + width <= origin or origin + (rows - 1) * step + size <= start:
+            continue
+        for row in range(count):
+            first = start + row * stride
+            low = max(0, (first - origin - size) // step + 1)
+            high = min(rows - 1, (first + width - 1 - origin) // step)
+            if low <= high:
+                return False
+    return True
+
+
 def changes(obj, record, document):
     before = record.get("colours")
     if before is None:
@@ -56,6 +98,8 @@ def changes(obj, record, document):
             document["accessors"][record["accessor"]]["count"] or
             (accessor["componentType"], bool(accessor.get("normalized"))) not in
             ((5126, False), (5123, True))):
+        return None
+    if not isolated(document, index):
         return None
     points = ([loop.vertex_index for loop in obj.data.loops] if new["domain"] == "CORNER"
               else list(range(len(obj.data.vertices))) if new["domain"] == "POINT" else [])

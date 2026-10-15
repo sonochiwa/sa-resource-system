@@ -870,6 +870,8 @@ shared `COLOR_0` accessor with the same point count as `POSITION`. Float
 and normalized 16-bit RGB/RGBA streams are supported; RGB must stay opaque.
 All corners and copies of each source point must agree. Other colour
 layers, their names, domains and active/render choices must stay unchanged.
+The colour bytes must not overlap another accessor. Sparse companion
+accessors are outside this path; adjacent interleaved streams are allowed.
 The add-on checks an original-colour baseline, then writes only edited
 colour rows, preserving frames, bindings and unrelated streams. Values
 must be finite and between zero and one. Reimport older scenes to capture

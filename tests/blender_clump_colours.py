@@ -91,6 +91,43 @@ class ColourTests(unittest.TestCase):
         self.edit([1, 0, 0, 1])
         self.assertIsNone(colours.changes(self.obj, self.record, self.document))
 
+    def test_distinct_accessor_alias_cannot_change_other_stream_bytes(self):
+        self.document['accessors'].append(copy.deepcopy(self.document['accessors'][1]))
+        self.edit([1, 0, 0, 1])
+        self.assertIsNone(colours.changes(self.obj, self.record, self.document))
+
+    def test_adjacent_interleaved_stream_remains_editable(self):
+        self.document['bufferViews'][0]['byteStride'] = 32
+        other = copy.deepcopy(self.document['accessors'][1])
+        other.update(byteOffset=20, type='VEC3')
+        self.document['accessors'].append(other)
+        self.edit([1, 0, 0, 1])
+        self.assertEqual(colours.changes(self.obj, self.record, self.document)['values'],
+                         {2: [1, 0, 0, 1]})
+
+    def test_overlap_through_a_different_buffer_view_cannot_pass(self):
+        self.document['bufferViews'].append({'byteOffset': 8, 'byteStride': 24})
+        other = copy.deepcopy(self.document['accessors'][1])
+        other.update(bufferView=1, byteOffset=0)
+        self.document['accessors'].append(other)
+        self.edit([1, 0, 0, 1])
+        self.assertIsNone(colours.changes(self.obj, self.record, self.document))
+
+    def test_stride_overlap_decision_matches_independent_occupied_bytes(self):
+        for stride in (16, 20, 24, 32):
+            for step in (12, 16, 24):
+                for offset in range(0, 65, 4):
+                    for count in (1, 2, 3):
+                        document = {'bufferViews': [{'byteStride': stride}, {'byteStride': step}],
+                                    'accessors': [{'bufferView': 0, 'componentType': 5126,
+                                                   'type': 'VEC4', 'count': count},
+                                                  {'bufferView': 1, 'byteOffset': offset,
+                                                   'componentType': 5126, 'type': 'VEC3', 'count': 3}]}
+                        left = {i for row in range(count) for i in range(row*stride, row*stride+16)}
+                        right = {i for row in range(3) for i in range(offset+row*step, offset+row*step+12)}
+                        self.assertEqual(colours.isolated(document, 0), not bool(left & right),
+                                         (stride, step, offset, count))
+
     def test_rgb_stream_cannot_store_authored_alpha(self):
         self.document['accessors'][1]['type'] = 'VEC3'
         self.edit([.2, .3, .4, .5])
