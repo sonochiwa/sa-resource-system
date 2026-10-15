@@ -83,7 +83,7 @@ class ClumpSourceTests(unittest.TestCase):
             clump.restore(self.path, self.scene)
         self.assertEqual(self.path.read_bytes(), original)
 
-    def import_generated_model(self, draw_distance=None):
+    def import_generated_model(self, draw_distance=None, with_normals=False):
         original_scene = bpy.context.window.scene
         self.addCleanup(lambda: setattr(bpy.context.window, "scene", original_scene))
         bpy.context.window.scene = self.scene
@@ -102,6 +102,13 @@ class ClumpSourceTests(unittest.TestCase):
         if draw_distance is not None:
             document["nodes"][0]["extras"]["gtasa"]["drawDistance"] = draw_distance
         binary = struct.pack("<9f3H", 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 2)
+        if with_normals:
+            binary += b"\0\0" + struct.pack("<9f", *([0, 0, 1] * 3))
+            document["buffers"][0]["byteLength"] = len(binary)
+            document["bufferViews"].append({"buffer": 0, "byteOffset": 44, "byteLength": 36})
+            document["accessors"].append({"bufferView": 2, "componentType": 5126,
+                                          "count": 3, "type": "VEC3"})
+            document["meshes"][0]["primitives"][0]["attributes"]["NORMAL"] = 2
         glb.write(self.path, document, binary)
         raw = self.path.read_bytes()
         objects = set(bpy.data.objects)
@@ -228,6 +235,44 @@ class ClumpSourceTests(unittest.TestCase):
             metadata.restore(self.path, self.scene, saved, export)
         self.assertEqual(data.get(obj, ("drawDistance",)), 11)
         self.assertEqual(self.scene[clump.SOURCE], reference)
+
+    def test_normal_edits_retain_all_other_streams(self):
+        self.import_generated_model(with_normals=True)
+        obj = next(obj for obj in self.scene.objects if obj.type == "MESH")
+        obj.data.normals_split_custom_set_from_vertices([(0.2, 0.4, 0.8)] * 3)
+        obj.data.update()
+        expected = tuple(obj.data.corner_normals[0].vector)
+        dest = Path(self.temp.name) / "normal.glb"
+        self.assertEqual(bpy.ops.export_scene.gtasa_glb(filepath=str(dest), validate=False), {"FINISHED"})
+        source, original = glb.read(self.path)
+        document, binary = glb.read(dest)
+        self.assertEqual(document, source)
+        self.assertEqual(binary[:44], original[:44])
+        self.assertNotEqual(binary[44:], original[44:])
+        for actual, value in zip(struct.unpack_from("<3f", binary, 44),
+                                 (expected[0], expected[2], -expected[1])):
+            self.assertAlmostEqual(actual, value, places=6)
+
+    def test_normal_baseline_error_restores_custom_data(self):
+        raw = self.import_generated_model(with_normals=True)
+        positions = importlib.import_module(ADDON_MODULE + ".clump_positions")
+        obj = next(obj for obj in self.scene.objects if obj.type == "MESH")
+        reference = self.scene[clump.SOURCE]
+        saved = json.loads(bpy.data.texts[reference].as_string())
+        obj.data.normals_split_custom_set_from_vertices([(0.2, 0.4, 0.8)] * 3)
+        obj.data.vertices[0].co.x = 0.5
+        obj.data.update()
+        expected = positions.normal_state(obj)
+
+        def export(path):
+            raise RuntimeError("own normal failure")
+
+        with self.assertRaisesRegex(RuntimeError, "normal failure"):
+            positions.restore(self.path, self.scene, saved, export)
+        self.assertEqual(positions.normal_state(obj), expected)
+        self.assertEqual(obj.data.vertices[0].co.x, 0.5)
+        self.assertEqual(self.scene[clump.SOURCE], reference)
+        self.assertEqual(self.path.read_bytes(), raw)
 
     def test_combined_baseline_error_restores_both_edits(self):
         raw = self.import_generated_model(10)

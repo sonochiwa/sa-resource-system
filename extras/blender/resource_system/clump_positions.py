@@ -11,6 +11,7 @@ import tempfile
 import numpy as np
 
 from . import glb_file
+from . import clump_normals
 from . import ped_parts
 from . import shared_faces
 
@@ -187,7 +188,7 @@ def signature(path):
     return hashlib.sha256(json.dumps(document, sort_keys=True).encode() + binary).hexdigest()
 
 
-def baseline_matches(path, scene, record, saved, export):
+def baseline_matches(path, scene, record, saved, export, shading=None):
     if export is None:
         return False
     from . import clump_source
@@ -201,6 +202,8 @@ def baseline_matches(path, scene, record, saved, export):
             del scene[clump_source.SOURCE]
         for vertex, position in zip(obj.data.vertices, record["positions"]):
             vertex.co = position
+        if shading is not None:
+            clump_normals.set_custom(obj, record["normals"]["custom"])
         obj.data.update()
         result, _ = export(temporary)
         return ("FINISHED" in result and
@@ -208,6 +211,8 @@ def baseline_matches(path, scene, record, saved, export):
     finally:
         for vertex, position in zip(obj.data.vertices, current):
             vertex.co = position
+        if shading is not None:
+            clump_normals.set_custom(obj, shading["custom"])
         obj.data.update()
         if reference is not None:
             scene[clump_source.SOURCE] = reference
@@ -240,15 +245,10 @@ def restore(path, scene, saved, export=None):
     if (obj is None or obj.data.shape_keys or obj.constraints or
             any(mod.type != "ARMATURE" for mod in obj.modifiers) or
             len(obj.data.vertices) != len(record["positions"]) or
-            modifiers(obj) != record["modifiers"] or
-            normal_state(obj) != record["normals"]):
+            modifiers(obj) != record["modifiers"]):
         return False
     changes = position_deltas(obj, record)
     if changes is None:
-        return False
-    if ((record.get("complete_baseline") or
-            signature(path) != saved.get("position_signature")) and
-            not baseline_matches(path, scene, record, saved, export)):
         return False
     raw = base64.b64decode(saved["source"], validate=True)
     if hashlib.sha256(raw).hexdigest() != saved["source_hash"]:
@@ -257,6 +257,15 @@ def restore(path, scene, saved, export=None):
     document = json.loads(raw[20:20 + length],
                           parse_int=lambda value: -0.0 if value == "-0" else int(value))
     binary = bytearray(raw[28 + length:])
+    shading = normal_state(obj)
+    normals = clump_normals.changes(obj, record, document, shading)
+    if normals is None:
+        return False
+    shading = shading if shading != record["normals"] else None
+    if ((shading is not None or record.get("complete_baseline") or
+            signature(path) != saved.get("position_signature")) and
+            not baseline_matches(path, scene, record, saved, export, shading)):
+        return False
     accessor = document["accessors"][record["accessor"]]
     view = document["bufferViews"][accessor["bufferView"]]
     start = view.get("byteOffset", 0) + accessor.get("byteOffset", 0)
@@ -270,8 +279,10 @@ def restore(path, scene, saved, export=None):
         offset = start + index * stride
         source = struct.unpack_from("<3f", binary, offset)
         struct.pack_into("<3f", binary, offset, *(a + b for a, b in zip(source, change)))
-    rows = [struct.unpack_from("<3f", binary, start + i * stride) for i in range(accessor["count"])]
-    accessor["min"] = [min(row[i] for row in rows) for i in range(3)]
-    accessor["max"] = [max(row[i] for row in rows) for i in range(3)]
+    if any(np.any(delta) for delta in changes.values()):
+        rows = [struct.unpack_from("<3f", binary, start + i * stride) for i in range(accessor["count"])]
+        accessor["min"] = [min(row[i] for row in rows) for i in range(3)]
+        accessor["max"] = [max(row[i] for row in rows) for i in range(3)]
+    clump_normals.write(document, binary, normals)
     glb_file.write(path, document, bytes(binary))
     return True

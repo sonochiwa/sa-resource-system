@@ -18,6 +18,7 @@
 - Preserved source data during guarded rigid object and grass position edits.
 - Preserved rigid multi-material position edits with unchanged collision data.
 - Preserved source data when position and draw-distance edits are combined.
+- Preserved source frames and streams for compatible custom normal edits.
 - Added Blender resource creation in separate scenes: a new world object
   with box collision, or a template from your own converted GLB with a
   new model identity or the existing replacement identity.

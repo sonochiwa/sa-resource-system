@@ -1284,6 +1284,8 @@ skinned special characters without the stock skeleton included.
   may have several primitives sharing one position stream; skinned meshes
   require one primitive. Separate collision/effect meshes stay unchanged.
   An existing root `drawDistance` can be edited with those positions.
+  Compatible custom normal edits can retain the same source data when
+  every corner of each original vertex agrees on one direction.
   The modding guide lists the required unchanged data. Other edits use
   Blender's exported transforms.
 - The converter drops the lights a DFF clump carries, with a note: a light

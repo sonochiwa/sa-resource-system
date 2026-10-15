@@ -17,6 +17,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from blender_ped_parts import ADDON_MODULE
 positions = importlib.import_module(ADDON_MODULE + ".clump_positions")
+normals = importlib.import_module(ADDON_MODULE + ".clump_normals")
 modifier_state = positions.modifiers
 shading_state = positions.normal_state
 glb = importlib.import_module(ADDON_MODULE + ".glb_file")
@@ -59,9 +60,10 @@ class PositionTests(unittest.TestCase):
                       "positions": {"owner": "own", "accessor": 0,
                                     "positions": [[1, 2, 3], [4, 5, 6]],
                                     "inverse": [np.diag([2, 3, 4]).tolist()] * 2,
-                                    "normals": "own shading", "modifiers": "own rig"}}
+                                    "normals": {"custom": None, "smooth": [], "sharp": {}},
+                                    "modifiers": "own rig"}}
         self.shading = self.enterContext(patch.object(positions, "normal_state",
-                                                     return_value="own shading"))
+                                                     return_value=self.saved["positions"]["normals"]))
         self.rig = self.enterContext(patch.object(positions, "modifiers",
                                                  return_value="own rig"))
 
@@ -214,7 +216,7 @@ class PositionTests(unittest.TestCase):
         self.assertIn(b"-0.0", self.path.read_bytes())
 
     def test_changed_shading_disables_transfer(self):
-        self.shading.return_value = "edited shading"
+        self.shading.return_value = {"custom": None, "smooth": [True], "sharp": {}}
         self.assertFalse(positions.restore(self.path, self.scene, self.saved))
 
     def test_changed_modifier_disables_transfer(self):
@@ -339,6 +341,71 @@ class PositionTests(unittest.TestCase):
         self.assertEqual(self.path.read_bytes(), raw)
         self.assertEqual(list(self.obj.data.vertices[0].co), [1.5, 3, 5])
         self.assertEqual(self.scene[clump.SOURCE], "own cache")
+
+
+class NormalTests(unittest.TestCase):
+    def setUp(self):
+        self.previous = {"custom": [[1, 2], [3, 4]], "smooth": [True], "sharp": {}}
+        self.current = copy.deepcopy(self.previous)
+        self.current["custom"][0] = [7, 8]
+        self.record = {"normals": self.previous, "accessor": 0, "vertices": [0, 1],
+                       "positions": [[0, 0, 0], [0, 0, 0]],
+                       "inverse": [np.diag([2, 3, 4]).tolist()] * 2}
+        self.obj = Item(data=Item(loops=[Item(vertex_index=0), Item(vertex_index=1)],
+                                  corner_normals=[Item(vector=[1, 1, 0])] * 2))
+        self.document = {"nodes": [{"mesh": 0}], "meshes": [{"primitives": [
+            {"attributes": {"POSITION": 0, "NORMAL": 1}}]}],
+            "accessors": [{"count": 2}, {"count": 2, "componentType": 5126,
+                           "type": "VEC3", "bufferView": 0, "byteOffset": 4}],
+            "bufferViews": [{"byteOffset": 4, "byteStride": 16}]}
+
+    def test_normal_uses_inverse_skin_direction_and_axes(self):
+        edits = normals.changes(self.obj, self.record, self.document, self.current)
+        self.assertEqual(edits["accessor"], 1)
+        self.assertEqual(set(edits["values"]), {0})
+        np.testing.assert_allclose(edits["values"][0], [2/np.sqrt(13), 0, -3/np.sqrt(13)])
+
+    def test_interleaved_write_keeps_other_stream_bytes(self):
+        edits = normals.changes(self.obj, self.record, self.document, self.current)
+        binary = bytearray(range(40))
+        before = bytes(binary)
+        normals.write(self.document, binary, edits)
+        self.assertEqual(binary[:8], before[:8])
+        self.assertEqual(binary[20:], before[20:])
+        np.testing.assert_allclose(struct.unpack_from("<3f", binary, 8), edits["values"][0])
+
+    def test_normal_bounds_update_without_adding_missing_bounds(self):
+        self.document["accessors"][1]["min"] = [-9, -9, -9]
+        binary = bytearray(40)
+        struct.pack_into("<3f", binary, 24, 1, 2, 3)
+        normals.write(self.document, binary, {"accessor": 1, "values": {0: [-1, 4, 0]}})
+        self.assertEqual(self.document["accessors"][1]["min"], [-1, 2, 0])
+        self.assertNotIn("max", self.document["accessors"][1])
+
+    def test_conflicting_corner_edits_keep_generic_output(self):
+        self.obj.data.loops[1].vertex_index = 0
+        self.assertIsNone(normals.changes(self.obj, self.record, self.document, self.current))
+        self.current["custom"][1] = [9, 10]
+        self.obj.data.corner_normals[1] = Item(vector=[0, 0, 1])
+        self.assertIsNone(normals.changes(self.obj, self.record, self.document, self.current))
+
+    def test_agreeing_copies_write_one_source_normal(self):
+        self.record["vertices"] = [0, 0]
+        self.current["custom"][1] = [9, 10]
+        edits = normals.changes(self.obj, self.record, self.document, self.current)
+        self.assertEqual(set(edits["values"]), {0})
+
+    def test_smoothing_or_missing_source_normals_disables_transfer(self):
+        self.current["smooth"] = [False]
+        self.assertIsNone(normals.changes(self.obj, self.record, self.document, self.current))
+        self.current["smooth"] = [True]
+        del self.document["meshes"][0]["primitives"][0]["attributes"]["NORMAL"]
+        self.assertIsNone(normals.changes(self.obj, self.record, self.document, self.current))
+
+    def test_nonfinite_normal_is_rejected(self):
+        self.obj.data.corner_normals[0] = Item(vector=[float("nan"), 0, 0])
+        with self.assertRaisesRegex(ValueError, "non-finite"):
+            normals.changes(self.obj, self.record, self.document, self.current)
 
 
 if __name__ == "__main__":

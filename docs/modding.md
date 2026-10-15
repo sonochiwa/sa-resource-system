@@ -828,8 +828,8 @@ their own retention rules. Changed model exports keep Blender's output;
 compare them with `ResourceConverter verify` before publishing.
 
 An edit to an existing root `drawDistance` also retains the source geometry
-and frame data, including when combined with supported vertex position
-edits below. The add-on resets that field and the captured positions for
+and frame data, including when combined with supported position and normal
+edits below. The add-on resets that field and the captured mesh data for
 a temporary complete baseline check and restores the edited values
 afterward. Other exported changes disable this path. Reimport models saved
 before these records were introduced.
@@ -840,8 +840,9 @@ modifiers can have several primitives sharing one source position stream;
 separate collision and effect meshes must remain unchanged. For skinned
 peds and cutscene models, one primitive is supported and
 the add-on transfers position deltas through the imported skin correction.
-This requires unchanged topology, weights, rig, modifiers, shading,
-materials and resource data; shape keys and constraints disable it.
+This requires unchanged topology, weights, rig, modifiers, smoothing,
+sharp flags, materials and resource data; shape keys and constraints
+disable it.
 Imported vertices must retain their source identity. For repeated faces,
 the add-on records which imported copies belong to each source vertex.
 Copies must receive identical position deltas to retain source bindings;
@@ -849,10 +850,19 @@ conflicting copy edits use Blender's output and keep those edits.
 If moving vertices changes Blender's exported vertex merging, the add-on
 temporarily restores their imported positions and checks the complete
 baseline export. Any other exported change disables source retention.
-Original normals, or their absence, are retained. Edits needing new normals
-use the normal Blender export instead. Existing objects or repeated imports
-disable both forms of retention. Save and reopen preserves the position
-transfer data.
+Original normals, or their absence, are retained unless their custom data
+is edited. Normal edits can use the same guard when all primitives share
+one existing normal stream. Every corner and imported copy of a source
+vertex must agree exactly on the edited direction, or all must remain
+untouched. The add-on reverses the imported skin correction for normals
+and preserves every other source stream. Normal edits can be combined with
+supported position and draw-distance edits.
+
+Blender stores custom normals with limited precision: even directions set
+together can differ between corners. Conflicting directions, smoothing
+changes and adding previously absent normals use Blender's general export,
+which can split vertices. Check that result with `verify`. Existing objects
+or repeated imports disable retention. Save and reopen keeps the records.
 
 Other edits use Blender's output and need native comparison with
 `ResourceConverter verify --asset cutscenes`. These guards do not repair
