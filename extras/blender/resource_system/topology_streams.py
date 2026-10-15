@@ -6,6 +6,7 @@ import struct
 import numpy as np
 
 from . import shared_faces
+from . import geometry_storage
 
 TAG = "_RS_TOPOLOGY_VERTEX"
 
@@ -175,10 +176,13 @@ def merge(source, source_binary, document, binary, record, saved, positions=None
 def write(document, binary, result):
     attributes, triangles = result
     item = primitive(document)
+    indices = shared_faces._indices(document, binary, item,
+                                     document["accessors"][item["attributes"]["POSITION"]]["count"])
     for key, values in attributes.items():
         index = item["attributes"][key]
         if values != shared_faces._rows(document, binary, index):
-            index = shared_faces._add_accessor(document, binary, document["accessors"][index], values)
+            added = shared_faces._add_accessor(document, binary, document["accessors"][index], values)
+            index = geometry_storage.install(document, index, added)
             item["attributes"][key] = index
             accessor = document["accessors"][index]
             if "min" in accessor or "max" in accessor:
@@ -190,5 +194,8 @@ def write(document, binary, result):
                     if name in accessor:
                         accessor[name] = [bound(row[axis] for row in decoded)
                                           for axis in range(len(decoded[0]))]
-    item["indices"] = shared_faces._add_indices(document, binary, triangles, len(attributes["POSITION"]))
+    if [index for triangle in triangles for index in triangle] != indices:
+        added = shared_faces._add_indices(document, binary, triangles, len(attributes["POSITION"]))
+        item["indices"] = geometry_storage.install(document, item.get("indices"), added)
     document["buffers"][0]["byteLength"] = len(binary)
+    geometry_storage.compact(document, binary)

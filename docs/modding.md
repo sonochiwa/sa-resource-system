@@ -899,6 +899,13 @@ newly weighted joints.
 
 Rig edits and unsupported layouts use Blender's general export.
 
+Rebuilt geometry reuses private accessor slots and removes unused buffer
+payload when the source has one embedded buffer and only known texture
+extensions and Resource System metadata. Shared streams, inverse binds
+and embedded image bytes stay intact. Unknown extensions or custom extras
+keep their source payload conservatively, so repeated reimport/edit cycles
+can still grow those files. The add-on does not rewrite the imported file.
+
 Other edits use Blender's output and need native comparison with
 `ResourceConverter verify --asset cutscenes`. These guards do not repair
 mirrored or sheared rest poses for general rig or topology edits.

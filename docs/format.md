@@ -1299,6 +1299,9 @@ skinned special characters without the stock skeleton included.
   float position/normal/weight streams, 8- or 16-bit joints, no tangents
   and compatible other attribute layouts. Singular weighted corrections
   stop export; rig edits still use Blender's exported transforms.
+  Rebuilt geometry can reuse private accessor slots and repack unreferenced
+  buffer views without renumbering skin accessors. Unknown extensions or
+  opaque extras disable this compaction; referenced images and binds stay.
   These face edits can be combined with an existing root `drawDistance`.
   The modding guide lists the required unchanged data. Other edits use
   Blender's exported transforms.

@@ -18,7 +18,8 @@ SUITES = ("blender_ped_parts.py", "blender_clothing.py", "blender_export.py",
           "blender_extra_rules.py", "blender_uv_editor.py", "blender_mesh_indices.py",
           "blender_placements.py", "blender_geometry_preparation.py", "blender_vehicle_wheel.py",
           "blender_animation_source.py", "blender_clump_source.py",
-          "blender_clump_positions.py", "blender_topology.py", "blender_skin_rebuild.py")
+          "blender_clump_positions.py", "blender_topology.py", "blender_skin_rebuild.py",
+          "blender_geometry_storage.py")
 
 
 def checked_test_count(log, suite):

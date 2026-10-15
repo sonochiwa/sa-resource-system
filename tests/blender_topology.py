@@ -73,7 +73,7 @@ class TopologyTests(unittest.TestCase):
         original = bytes(self.binary)
         nodes, skins = copy.deepcopy(self.source["nodes"]), copy.deepcopy(self.source["skins"])
         streams.write(self.source, self.binary, (rows, triangles))
-        self.assertEqual(self.binary[:len(original)], original)
+        self.assertLessEqual(len(self.binary), len(original))
         self.assertEqual(self.source["nodes"], nodes)
         self.assertEqual(self.source["skins"], skins)
 
