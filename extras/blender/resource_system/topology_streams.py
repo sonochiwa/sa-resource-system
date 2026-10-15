@@ -83,8 +83,21 @@ def captured(document, binary, item, ids, count):
     return result
 
 
-def converted(key, value, vertex, record, source, original, current, baseline):
+def moved_position(vertex, record, source, positions):
+    delta = np.asarray(positions[vertex]) - record["positions"][vertex]
+    delta = np.asarray(record["inverse"][vertex]) @ delta
+    if not np.isfinite(delta).all():
+        raise ValueError("Topology position edit contains a non-finite value")
+    if not np.any(delta):
+        return source
+    position = np.asarray(struct.unpack("<3f", source)) + delta[[0, 2, 1]] * [1, 1, -1]
+    return struct.pack("<3f", *position)
+
+
+def converted(key, value, vertex, record, source, original, current, baseline, positions):
     origin = record["vertices"][vertex]
+    if key == "POSITION" and positions is not None:
+        return moved_position(vertex, record, source[origin], positions)
     if key in ("POSITION", "JOINTS_0", "WEIGHTS_0") or value.hex() in baseline[key][vertex]:
         return source[origin]
     if key == "NORMAL":
@@ -101,7 +114,7 @@ def converted(key, value, vertex, record, source, original, current, baseline):
     return value
 
 
-def merge(source, source_binary, document, binary, record, saved):
+def merge(source, source_binary, document, binary, record, saved, positions=None):
     original, item = primitive(source), primitive(document)
     if (original is None or item is None or
             not layout(source, original) or not layout(document, item)):
@@ -121,7 +134,7 @@ def merge(source, source_binary, document, binary, record, saved):
         for key in keys:
             value = converted(key, current[key][index], vertex, record, previous[key],
                               source["accessors"][original["attributes"][key]],
-                              document["accessors"][item["attributes"][key]], saved["rows"])
+                              document["accessors"][item["attributes"][key]], saved["rows"], positions)
             if value is None:
                 return None
             values.append(value)

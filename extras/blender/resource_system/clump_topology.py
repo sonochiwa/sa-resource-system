@@ -1,4 +1,4 @@
-"""Keep source skinning for face edits on unchanged imported vertices."""
+"""Keep source skinning for face and position edits on imported vertices."""
 
 import base64
 import copy
@@ -16,6 +16,7 @@ from . import clump_positions
 from . import glb_file
 from . import shared_faces
 from . import topology_streams as streams
+from . import vertex_identity
 
 
 def weights(obj):
@@ -45,14 +46,14 @@ def structure(document, binary):
 
 
 @contextmanager
-def tagged(obj):
+def tagged(obj, ids=None):
     if streams.TAG in obj.data.attributes:
         raise ValueError("Reserved topology export attribute already exists")
     original = obj.data
     mesh = original.copy()
     try:
         attribute = mesh.attributes.new(streams.TAG, "FLOAT", "POINT")
-        attribute.data.foreach_set("value", list(range(len(mesh.vertices))))
+        attribute.data.foreach_set("value", ids if ids is not None else range(len(mesh.vertices)))
         obj.data = mesh
         yield
     finally:
@@ -88,7 +89,7 @@ def note(scene, source, source_binary, record, path, export):
     rows = streams.captured(document, binary, item, ids, len(record["positions"]))
     reverse = streams.orientation(document, binary, item, ids, record, source, source_binary,
                                   streams.primitive(source))
-    if rows is None or reverse is None:
+    if rows is None or reverse is None or not vertex_identity.capture(obj, record):
         return None
     return {"structure": structure(document, binary), "weights": weights(obj),
             "rows": rows, "reverse": reverse}
@@ -98,9 +99,17 @@ def unchanged_vertices(scene, record, saved):
     obj = scene.objects.get(record["owner"])
     if (obj is None or obj.data.shape_keys or obj.constraints or
             clump_positions.modifiers(obj) != record["modifiers"] or
-            len(obj.data.vertices) != len(record["positions"]) or
-            weights(obj) != saved["weights"] or
-            not np.array_equal([list(vertex.co) for vertex in obj.data.vertices], record["positions"])):
+            len(obj.data.vertices) != len(record["positions"])):
+        return None
+    current = weights(obj)
+    if "identity" in record:
+        ids = vertex_identity.read(obj, record)
+        if ids is None:
+            return None
+        current["vertices"] = [value for _, value in sorted(zip(ids, current["vertices"]))]
+    elif not np.array_equal([list(vertex.co) for vertex in obj.data.vertices], record["positions"]):
+        return None
+    if current != saved["weights"]:
         return None
     return obj
 
@@ -119,7 +128,10 @@ def restore(path, scene, saved, export):
     try:
         if clump_source.SOURCE in scene:
             del scene[clump_source.SOURCE]
-        with tagged(obj):
+        ids = vertex_identity.read(obj, record) if "identity" in record else None
+        positions = ([list(vertex.co) for _, vertex in sorted(zip(ids, obj.data.vertices))]
+                     if ids is not None else None)
+        with tagged(obj, ids):
             result, _ = export(temporary)
         if "FINISHED" not in result:
             return False
@@ -133,7 +145,7 @@ def restore(path, scene, saved, export):
         source = json.loads(raw[20:20 + length],
                             parse_int=lambda value: -0.0 if value == "-0" else int(value))
         source_binary = bytearray(raw[28 + length:])
-        merged = streams.merge(source, source_binary, document, binary, record, topology)
+        merged = streams.merge(source, source_binary, document, binary, record, topology, positions)
         if merged is None:
             return False
         streams.write(source, source_binary, merged)

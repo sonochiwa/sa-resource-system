@@ -10,6 +10,7 @@ from pathlib import Path
 from types import SimpleNamespace as Item
 
 import bpy
+import bmesh
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -18,6 +19,8 @@ from blender_ped_parts import ADDON_MODULE
 streams = importlib.import_module(ADDON_MODULE + ".topology_streams")
 topology = importlib.import_module(ADDON_MODULE + ".clump_topology")
 shared = importlib.import_module(ADDON_MODULE + ".shared_faces")
+identity = importlib.import_module(ADDON_MODULE + ".vertex_identity")
+positions = importlib.import_module(ADDON_MODULE + ".clump_positions")
 
 
 class TopologyTests(unittest.TestCase):
@@ -91,6 +94,34 @@ class TopologyTests(unittest.TestCase):
     def test_identity_rejects_invalid_float_values(self):
         for value in (float("nan"), -1, 4, 0.5):
             self.assertIsNone(streams.identities([struct.pack("<f", value)], 4))
+
+    def test_moved_point_uses_its_original_inverse_skin(self):
+        self.record["inverse"][1] = np.diag([2, 3, 4]).tolist()
+        self.indices([[0, 2, 1]])
+        edited = [[0, 0, 0], [1, 2, 3], [0, 0, 0], [0, 0, 0]]
+        rows, triangles = streams.merge(self.source, self.binary, self.document, self.current,
+                                         self.record, self.saved, edited)
+        self.assertEqual(struct.unpack("<3f", rows["POSITION"][1]), (3, 12, -6))
+        self.assertEqual(triangles, [[0, 2, 1]])
+        original = streams.rows(self.source, self.binary, streams.primitive(self.source))
+        for key in original:
+            if key != "POSITION":
+                self.assertEqual(rows[key], original[key])
+
+    def test_moved_copies_split_source_point(self):
+        self.record["vertices"][3] = 0
+        edited = [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 1, 0]]
+        rows, triangles = streams.merge(self.source, self.binary, self.document, self.current,
+                                         self.record, self.saved, edited)
+        self.assertEqual(len(rows["POSITION"]), 5)
+        self.assertEqual(triangles, [[0, 1, 2], [0, 2, 4]])
+        self.assertEqual(struct.unpack("<3f", rows["POSITION"][4]), (0, 0, -1))
+        self.assertEqual(rows["WEIGHTS_0"][4], rows["WEIGHTS_0"][0])
+
+    def test_nonfinite_moved_point_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "non-finite"):
+            streams.merge(self.source, self.binary, self.document, self.current,
+                          self.record, self.saved, [[float("nan"), 0, 0]] * 4)
 
     def test_incompatible_stream_layout_disables_merging(self):
         index = streams.primitive(self.source)["attributes"]["NORMAL"]
@@ -168,6 +199,62 @@ class TopologyTests(unittest.TestCase):
         obj.data.vertices[0].groups[0].weight = 1
         obj.data.vertices[0].co = [1, 0, 0]
         self.assertIsNone(topology.unchanged_vertices(scene, record, saved))
+
+    def test_persistent_identity_follows_reordered_vertices_and_weights(self):
+        mesh = bpy.data.meshes.new("own reordered mesh")
+        mesh.from_pydata([(0, 0, 0), (1, 0, 0), (0, 1, 0)], [], [(0, 1, 2)])
+        obj = bpy.data.objects.new("own reordered owner", mesh)
+        group = obj.vertex_groups.new(name="own bone")
+        for index in range(3):
+            group.add([index], (index + 1) / 3, "REPLACE")
+        record = {"owner": obj.name, "positions": [list(v.co) for v in mesh.vertices],
+                  "modifiers": []}
+        saved = {"weights": topology.weights(obj)}
+        try:
+            self.assertTrue(identity.capture(obj, record))
+            self.assertTrue(identity.in_order(obj, record))
+            bm = bmesh.new()
+            try:
+                bm.from_mesh(mesh)
+                bm.verts.index_update()
+                bm.verts.sort(key=lambda vertex: -vertex.index)
+                bm.to_mesh(mesh)
+            finally:
+                bm.free()
+            self.assertEqual(identity.read(obj, record), [2, 1, 0])
+            mesh.vertices[0].co.x += 0.25
+            scene = Item(objects={obj.name: obj})
+            self.assertIs(topology.unchanged_vertices(scene, record, saved), obj)
+            self.assertFalse(positions.restore("unused.glb", scene, {"positions": record}))
+            with topology.tagged(obj, identity.read(obj, record)):
+                self.assertEqual([item.value for item in obj.data.attributes[streams.TAG].data],
+                                 [2, 1, 0])
+            group.add([0], 0.5, "REPLACE")
+            self.assertIsNone(topology.unchanged_vertices(scene, record, saved))
+        finally:
+            bpy.data.objects.remove(obj)
+            bpy.data.meshes.remove(mesh)
+
+    def test_missing_or_duplicated_identity_disables_both_paths(self):
+        mesh = bpy.data.meshes.new("own identity mesh")
+        mesh.from_pydata([(0, 0, 0), (1, 0, 0)], [], [])
+        obj = bpy.data.objects.new("own identity owner", mesh)
+        scene = Item(objects={obj.name: obj})
+        record = {"owner": obj.name, "positions": [list(v.co) for v in mesh.vertices],
+                  "modifiers": []}
+        saved = {"weights": topology.weights(obj)}
+        try:
+            self.assertTrue(identity.capture(obj, record))
+            self.assertFalse(identity.capture(obj, record))
+            mesh.attributes[identity.NAME].data[1].value = 0
+            self.assertIsNone(topology.unchanged_vertices(scene, record, saved))
+            self.assertFalse(positions.restore("unused.glb", scene, {"positions": record}))
+            mesh.attributes.remove(mesh.attributes[identity.NAME])
+            self.assertIsNone(topology.unchanged_vertices(scene, record, saved))
+            self.assertFalse(positions.restore("unused.glb", scene, {"positions": record}))
+        finally:
+            bpy.data.objects.remove(obj)
+            bpy.data.meshes.remove(mesh)
 
     def test_export_error_restores_scene_reference_and_mesh(self):
         mesh = bpy.data.meshes.new("own failing topology mesh")

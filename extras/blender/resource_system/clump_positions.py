@@ -14,6 +14,7 @@ from . import glb_file
 from . import clump_normals
 from . import ped_parts
 from . import shared_faces
+from . import vertex_identity
 
 
 def imported_vertices(gltf, mappings, count):
@@ -245,7 +246,8 @@ def restore(path, scene, saved, export=None):
     if (obj is None or obj.data.shape_keys or obj.constraints or
             any(mod.type != "ARMATURE" for mod in obj.modifiers) or
             len(obj.data.vertices) != len(record["positions"]) or
-            modifiers(obj) != record["modifiers"]):
+            modifiers(obj) != record["modifiers"] or
+            not vertex_identity.in_order(obj, record)):
         return False
     changes = position_deltas(obj, record)
     if changes is None:
