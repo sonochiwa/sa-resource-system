@@ -864,6 +864,20 @@ changes and adding previously absent normals use Blender's general export,
 which can split vertices. Check that result with `verify`. Existing objects
 or repeated imports disable retention. Save and reopen keeps the records.
 
+Face edits can also retain source frames and bindings on a single skinned
+mesh with one triangle-list primitive and existing float positions and
+normals. The imported triangles must match the source before editing.
+Keep vertex count, positions, weights, rig, modifiers, materials and
+resource data unchanged. Export maps the edited corners to the original
+vertices, keeps untouched source attribute values and splits vertices
+where different corner data requires it. The complete exported hierarchy,
+bindings and other data must still match the recorded import.
+
+Deleting or reversing faces using the existing vertices is supported by
+this guard. Changing positions, weights or the rig together with topology
+uses Blender's general export. Reimport older `.blend` scenes to create
+the face-edit record.
+
 Other edits use Blender's output and need native comparison with
 `ResourceConverter verify --asset cutscenes`. These guards do not repair
 mirrored or sheared rest poses for general rig or topology edits.

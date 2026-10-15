@@ -1,0 +1,146 @@
+"""Keep source skinning for face edits on unchanged imported vertices."""
+
+import base64
+import copy
+from contextlib import contextmanager
+import hashlib
+import json
+import os
+import struct
+import tempfile
+
+import bpy
+import numpy as np
+
+from . import clump_positions
+from . import glb_file
+from . import shared_faces
+from . import topology_streams as streams
+
+
+def weights(obj):
+    return {"groups": [group.name for group in obj.vertex_groups],
+            "vertices": [[[group.group, group.weight] for group in vertex.groups]
+                         for vertex in obj.data.vertices]}
+
+
+def structure(document, binary):
+    result = copy.deepcopy(document)
+    for skin in result.get("skins", []):
+        index = skin.get("inverseBindMatrices")
+        if index is not None:
+            values = shared_faces._rows(document, binary, index)
+            skin["inverseBindMatrices"] = [value.hex() for value in values] if values else None
+    for key in ("accessors", "bufferViews", "buffers"):
+        result.pop(key, None)
+    for mesh in result.get("meshes", []):
+        for item in mesh["primitives"]:
+            for key in ("attributes", "indices"):
+                item.pop(key, None)
+    for scene in result.get("scenes", []):
+        scene.get("extras", {}).pop("_rs_clump_source", None)
+        if not scene.get("extras"):
+            scene.pop("extras", None)
+    return hashlib.sha256(json.dumps(result, sort_keys=True).encode()).hexdigest()
+
+
+@contextmanager
+def tagged(obj):
+    if streams.TAG in obj.data.attributes:
+        raise ValueError("Reserved topology export attribute already exists")
+    original = obj.data
+    mesh = original.copy()
+    try:
+        attribute = mesh.attributes.new(streams.TAG, "FLOAT", "POINT")
+        attribute.data.foreach_set("value", list(range(len(mesh.vertices))))
+        obj.data = mesh
+        yield
+    finally:
+        obj.data = original
+        bpy.data.meshes.remove(mesh)
+
+
+def supported(document):
+    nodes = [node for node in document.get("nodes", []) if "mesh" in node]
+    item = streams.primitive(document)
+    return (len(nodes) == 1 and "skin" in nodes[0] and len(document.get("skins", [])) == 1
+            and not document.get("animations") and item is not None and streams.layout(document, item))
+
+
+def note(scene, source, source_binary, record, path, export):
+    if record is None or record.get("skin") is None or not supported(source):
+        return None
+    obj = scene.objects[record["owner"]]
+    if streams.TAG in obj.data.attributes:
+        return None
+    with tagged(obj):
+        result, _ = export(path)
+    if "FINISHED" not in result:
+        return None
+    document, binary = glb_file.read(path)
+    item = streams.primitive(document)
+    if item is None or streams.TAG not in item["attributes"] or not supported(document):
+        return None
+    ids = streams.identities(shared_faces._rows(document, binary, item["attributes"][streams.TAG]),
+                             len(record["positions"]))
+    if ids is None:
+        return None
+    rows = streams.captured(document, binary, item, ids, len(record["positions"]))
+    reverse = streams.orientation(document, binary, item, ids, record, source, source_binary,
+                                  streams.primitive(source))
+    if rows is None or reverse is None:
+        return None
+    return {"structure": structure(document, binary), "weights": weights(obj),
+            "rows": rows, "reverse": reverse}
+
+
+def unchanged_vertices(scene, record, saved):
+    obj = scene.objects.get(record["owner"])
+    if (obj is None or obj.data.shape_keys or obj.constraints or
+            clump_positions.modifiers(obj) != record["modifiers"] or
+            len(obj.data.vertices) != len(record["positions"]) or
+            weights(obj) != saved["weights"] or
+            not np.array_equal([list(vertex.co) for vertex in obj.data.vertices], record["positions"])):
+        return None
+    return obj
+
+
+def restore(path, scene, saved, export):
+    record, topology = saved.get("positions"), saved.get("topology")
+    if record is None or topology is None or export is None:
+        return False
+    obj = unchanged_vertices(scene, record, topology)
+    if obj is None:
+        return False
+    from . import clump_source
+    reference = scene.get(clump_source.SOURCE)
+    descriptor, temporary = tempfile.mkstemp(suffix=".glb", dir=os.path.dirname(str(path)))
+    os.close(descriptor)
+    try:
+        if clump_source.SOURCE in scene:
+            del scene[clump_source.SOURCE]
+        with tagged(obj):
+            result, _ = export(temporary)
+        if "FINISHED" not in result:
+            return False
+        document, binary = glb_file.read(temporary)
+        if not supported(document) or structure(document, binary) != topology["structure"]:
+            return False
+        raw = base64.b64decode(saved["source"], validate=True)
+        if hashlib.sha256(raw).hexdigest() != saved["source_hash"]:
+            raise ValueError("Stored model source is corrupt; reimport the original")
+        length = struct.unpack_from("<I", raw, 12)[0]
+        source = json.loads(raw[20:20 + length],
+                            parse_int=lambda value: -0.0 if value == "-0" else int(value))
+        source_binary = bytearray(raw[28 + length:])
+        merged = streams.merge(source, source_binary, document, binary, record, topology)
+        if merged is None:
+            return False
+        streams.write(source, source_binary, merged)
+        glb_file.write(path, source, source_binary)
+        return True
+    finally:
+        if reference is not None:
+            scene[clump_source.SOURCE] = reference
+        if os.path.exists(temporary):
+            os.remove(temporary)
