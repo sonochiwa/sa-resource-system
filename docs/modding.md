@@ -828,8 +828,8 @@ their own retention rules. Changed model exports keep Blender's output;
 compare them with `ResourceConverter verify` before publishing.
 
 An edit to an existing root `drawDistance` also retains the source geometry
-and frame data, including when combined with supported position and normal
-edits below. The add-on resets that field and the captured mesh data for
+and frame data, including when combined with supported position, normal
+and face edits below. The add-on resets that field and the captured mesh data for
 a temporary complete baseline check and restores the edited values
 afterward. Other exported changes disable this path. Reimport models saved
 before these records were introduced.
@@ -868,8 +868,8 @@ Face edits can also retain source frames and bindings on a single skinned
 mesh with one triangle-list primitive and existing float positions and
 normals. The imported triangles must match the source before editing.
 Keep vertex count, positions, weights, rig, modifiers, materials and
-resource data unchanged. Export maps the edited corners to the original
-vertices, keeps untouched source attribute values and splits vertices
+resource data unchanged, apart from an existing `drawDistance`. Export maps
+the edited corners to the original vertices, keeps untouched source attribute values and splits vertices
 where different corner data requires it. The complete exported hierarchy,
 bindings and other data must still match the recorded import.
 

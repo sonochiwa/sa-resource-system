@@ -7,6 +7,7 @@ import struct
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 import bpy
@@ -301,6 +302,60 @@ class ClumpSourceTests(unittest.TestCase):
         self.assertEqual(obj.data.vertices[0].co.x, 0.5)
         self.assertEqual(self.scene[clump.SOURCE], reference)
         self.assertEqual(self.path.read_bytes(), raw)
+
+    def test_distance_composes_with_guarded_topology_result(self):
+        self.import_generated_model(10)
+        data = importlib.import_module(ADDON_MODULE + ".gtasa_data")
+        metadata = importlib.import_module(ADDON_MODULE + ".model_metadata")
+        obj = next(obj for obj in self.scene.objects if obj.type == "MESH")
+        reference = self.scene[clump.SOURCE]
+        saved = json.loads(bpy.data.texts[reference].as_string())
+        data.put(obj, ("drawDistance",), 11)
+        document, binary = glb.read(self.path)
+        changed = bytearray(binary)
+        struct.pack_into("<H", changed, 36, 1)
+
+        def export(path):
+            glb.write(path, document, changed)
+            return {"FINISHED"}, ()
+
+        def topology(path, scene, record, callback):
+            self.assertEqual(data.get(obj, ("drawDistance",)), 10)
+            self.assertNotIn(clump.SOURCE, scene)
+            glb.write(path, document, changed)
+            return True
+
+        with patch.object(metadata.clump_positions, "restore", return_value=False):
+            with patch.object(metadata.clump_topology, "restore", side_effect=topology):
+                self.assertTrue(metadata.restore(self.path, self.scene, saved, export))
+        result, result_binary = glb.read(self.path)
+        self.assertEqual(result["nodes"][0]["extras"]["gtasa"]["drawDistance"], 11)
+        self.assertEqual(result_binary, changed)
+        self.assertEqual(data.get(obj, ("drawDistance",)), 11)
+        self.assertEqual(self.scene[clump.SOURCE], reference)
+
+    def test_topology_composition_error_restores_metadata(self):
+        raw = self.import_generated_model(10)
+        data = importlib.import_module(ADDON_MODULE + ".gtasa_data")
+        metadata = importlib.import_module(ADDON_MODULE + ".model_metadata")
+        obj = next(obj for obj in self.scene.objects if obj.type == "MESH")
+        reference = self.scene[clump.SOURCE]
+        saved = json.loads(bpy.data.texts[reference].as_string())
+        data.put(obj, ("drawDistance",), 11)
+        document, binary = glb.read(self.path)
+        document["nodes"][0]["name"] = "own changed baseline"
+
+        def export(path):
+            glb.write(path, document, binary)
+            return {"FINISHED"}, ()
+
+        with patch.object(metadata.clump_positions, "restore", return_value=False):
+            with patch.object(metadata.clump_topology, "restore", side_effect=RuntimeError("own topology failure")):
+                with self.assertRaisesRegex(RuntimeError, "topology failure"):
+                    metadata.restore(self.path, self.scene, saved, export)
+        self.assertEqual(self.path.read_bytes(), raw)
+        self.assertEqual(data.get(obj, ("drawDistance",)), 11)
+        self.assertEqual(self.scene[clump.SOURCE], reference)
 
 
 if __name__ == "__main__":

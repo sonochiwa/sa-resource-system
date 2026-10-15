@@ -8,6 +8,7 @@ import tempfile
 
 from . import glb_file
 from . import clump_positions
+from . import clump_topology
 from . import gtasa_data
 from . import ped_parts
 
@@ -44,7 +45,8 @@ def retained_data(path, scene, obj, record, saved, export):
                 raise ValueError("Stored model source is corrupt; reimport the original")
             with open(temporary, "wb") as file:
                 file.write(raw)
-        elif not clump_positions.restore(temporary, scene, saved, export):
+        elif not (clump_positions.restore(temporary, scene, saved, export) or
+                  clump_topology.restore(temporary, scene, saved, export)):
             return None
         return glb_file.read(temporary)
     finally:

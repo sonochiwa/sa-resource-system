@@ -1289,6 +1289,7 @@ skinned special characters without the stock skeleton included.
   Guarded face edits on one skinned triangle primitive can also retain
   source bindings when the original vertices, positions and weights stay
   unchanged; corner differences may split vertices.
+  These face edits can be combined with an existing root `drawDistance`.
   The modding guide lists the required unchanged data. Other edits use
   Blender's exported transforms.
 - The converter drops the lights a DFF clump carries, with a note: a light

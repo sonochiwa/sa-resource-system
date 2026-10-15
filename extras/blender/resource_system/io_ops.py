@@ -128,7 +128,7 @@ class GTASA_OT_import_glb(bpy.types.Operator, ImportHelper):
                     document["images"] = []
                     glb_file.write(prepared, document, binary)
                     path = prepared
-            if schema.category_of_path(self.filepath) in ("cutscene/models", "peds"):
+            if schema.category_of_path(self.filepath) in ("cutscene/models", "peds", "objects"):
                 with clump_positions.captured(vertex_mappings) as skin_records:
                     result = bpy.ops.import_scene.gltf(filepath=path, **options)
             else:
