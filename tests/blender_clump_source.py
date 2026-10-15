@@ -157,6 +157,41 @@ class ClumpSourceTests(unittest.TestCase):
         self.assertNotEqual(dest.read_bytes(), raw)
         self.assertEqual(data.get(obj, ("drawDistance",)), 11)
 
+    def test_combined_position_and_distance_retain_source_streams(self):
+        self.import_generated_model(10)
+        data = importlib.import_module(ADDON_MODULE + ".gtasa_data")
+        obj = next(obj for obj in self.scene.objects if obj.type == "MESH")
+        data.put(obj, ("drawDistance",), 11)
+        obj.data.vertices[0].co.x = 0.5
+        dest = Path(self.temp.name) / "retained-both.glb"
+        self.assertEqual(bpy.ops.export_scene.gtasa_glb(filepath=str(dest), validate=False), {"FINISHED"})
+        source, original = glb.read(self.path)
+        document, binary = glb.read(dest)
+        source["nodes"][0]["extras"]["gtasa"]["drawDistance"] = 11
+        for item in (source, document):
+            item["accessors"][0].pop("min", None)
+            item["accessors"][0].pop("max", None)
+        self.assertEqual(document, source)
+        self.assertEqual(binary[12:], original[12:])
+        self.assertEqual(struct.unpack_from("<3f", binary), (0.5, 0, 0))
+        self.assertEqual(obj.data.vertices[0].co.x, 0.5)
+        self.assertEqual(data.get(obj, ("drawDistance",)), 11)
+
+    def test_combined_edits_keep_other_root_fields(self):
+        self.import_generated_model(10)
+        data = importlib.import_module(ADDON_MODULE + ".gtasa_data")
+        obj = next(obj for obj in self.scene.objects if obj.type == "MESH")
+        data.put(obj, ("drawDistance",), 11)
+        data.put(obj, ("flags",), ["drawLast"])
+        obj.data.vertices[0].co.x = 0.5
+        dest = Path(self.temp.name) / "other-fields.glb"
+        self.assertEqual(bpy.ops.export_scene.gtasa_glb(filepath=str(dest), validate=False), {"FINISHED"})
+        document, _ = glb.read(dest)
+        root = document["nodes"][0]["extras"]["gtasa"]
+        self.assertEqual(root["drawDistance"], 11)
+        self.assertEqual(root["flags"], ["drawLast"])
+        self.assertEqual(data.get(obj, ("flags",)), ["drawLast"])
+
     def test_geometry_plus_draw_distance_keeps_both_edits(self):
         self.import_generated_model(10)
         data = importlib.import_module(ADDON_MODULE + ".gtasa_data")
@@ -193,6 +228,34 @@ class ClumpSourceTests(unittest.TestCase):
             metadata.restore(self.path, self.scene, saved, export)
         self.assertEqual(data.get(obj, ("drawDistance",)), 11)
         self.assertEqual(self.scene[clump.SOURCE], reference)
+
+    def test_combined_baseline_error_restores_both_edits(self):
+        raw = self.import_generated_model(10)
+        data = importlib.import_module(ADDON_MODULE + ".gtasa_data")
+        metadata = importlib.import_module(ADDON_MODULE + ".model_metadata")
+        obj = next(obj for obj in self.scene.objects if obj.type == "MESH")
+        reference = self.scene[clump.SOURCE]
+        saved = json.loads(bpy.data.texts[reference].as_string())
+        data.put(obj, ("drawDistance",), 11)
+        obj.data.vertices[0].co.x = 0.5
+        document, binary = glb.read(self.path)
+        binary = bytearray(binary)
+        struct.pack_into("<f", binary, 0, 0.5)
+        calls = []
+
+        def export(path):
+            calls.append(path)
+            if len(calls) == 2:
+                raise RuntimeError("own combined failure")
+            glb.write(path, document, binary)
+            return {"FINISHED"}, ()
+
+        with self.assertRaisesRegex(RuntimeError, "combined failure"):
+            metadata.restore(self.path, self.scene, saved, export)
+        self.assertEqual(data.get(obj, ("drawDistance",)), 11)
+        self.assertEqual(obj.data.vertices[0].co.x, 0.5)
+        self.assertEqual(self.scene[clump.SOURCE], reference)
+        self.assertEqual(self.path.read_bytes(), raw)
 
 
 if __name__ == "__main__":

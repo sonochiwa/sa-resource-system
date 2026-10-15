@@ -1,4 +1,4 @@
-"""Retain source model streams for isolated draw-distance edits."""
+"""Retain source model streams for checked draw-distance and position edits."""
 
 import base64
 import copy
@@ -7,6 +7,7 @@ import os
 import tempfile
 
 from . import glb_file
+from . import clump_positions
 from . import gtasa_data
 from . import ped_parts
 
@@ -24,7 +25,7 @@ def note(scene, document):
     return {"owner": roots[0].name, "node": nodes[0][0], "data": data}
 
 
-def baseline_matches(path, scene, obj, record, saved, export):
+def retained_data(path, scene, obj, record, saved, export):
     from . import clump_source
     current = gtasa_data.read(obj)
     reference = scene.get(clump_source.SOURCE)
@@ -35,7 +36,17 @@ def baseline_matches(path, scene, obj, record, saved, export):
             del scene[clump_source.SOURCE]
         gtasa_data.write(obj, record["data"])
         result, _ = export(temporary)
-        return "FINISHED" in result and clump_source.signature(temporary) == saved["signature"]
+        if "FINISHED" not in result:
+            return None
+        if clump_source.signature(temporary) == saved["signature"]:
+            raw = base64.b64decode(saved["source"], validate=True)
+            if hashlib.sha256(raw).hexdigest() != saved["source_hash"]:
+                raise ValueError("Stored model source is corrupt; reimport the original")
+            with open(temporary, "wb") as file:
+                file.write(raw)
+        elif not clump_positions.restore(temporary, scene, saved, export):
+            return None
+        return glb_file.read(temporary)
     finally:
         gtasa_data.write(obj, current)
         if reference is not None:
@@ -56,19 +67,10 @@ def restore(path, scene, saved, export):
     compared["drawDistance"] = record["data"]["drawDistance"]
     if compared != record["data"] or current == record["data"]:
         return False
-    if not baseline_matches(path, scene, obj, record, saved, export):
+    retained = retained_data(path, scene, obj, record, saved, export)
+    if retained is None:
         return False
-    raw = base64.b64decode(saved["source"], validate=True)
-    if hashlib.sha256(raw).hexdigest() != saved["source_hash"]:
-        raise ValueError("Stored model source is corrupt; reimport the original")
-    descriptor, temporary = tempfile.mkstemp(suffix=".glb", dir=os.path.dirname(str(path)))
-    os.close(descriptor)
-    try:
-        with open(temporary, "wb") as file:
-            file.write(raw)
-        document, binary = glb_file.read(temporary)
-    finally:
-        os.remove(temporary)
+    document, binary = retained
     document["nodes"][record["node"]]["extras"]["gtasa"]["drawDistance"] = current["drawDistance"]
     glb_file.write(path, document, binary)
     return True

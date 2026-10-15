@@ -1283,8 +1283,9 @@ skinned special characters without the stock skeleton included.
   one render mesh can also retain source frames and bindings. Rigid meshes
   may have several primitives sharing one position stream; skinned meshes
   require one primitive. Separate collision/effect meshes stay unchanged.
-  The modding guide lists the
-  required unchanged data. Other edits use Blender's exported transforms.
+  An existing root `drawDistance` can be edited with those positions.
+  The modding guide lists the required unchanged data. Other edits use
+  Blender's exported transforms.
 - The converter drops the lights a DFF clump carries, with a note: a light
   acts only in a world, and the game never adds a model clump to one
   (`RpWorldAddClump`, 0x751300, and `RpClumpForAllLights`, 0x749C00, have no

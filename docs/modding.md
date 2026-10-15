@@ -827,11 +827,12 @@ and plain model GLBs such as grass. Clothing and animation libraries use
 their own retention rules. Changed model exports keep Blender's output;
 compare them with `ResourceConverter verify` before publishing.
 
-An isolated edit to an existing root `drawDistance` also retains the source
-geometry and frame data. The add-on resets that field for a temporary
-complete baseline check and restores the edited value afterward. Any other
-exported change disables this path; combined geometry/data edits use
-Blender's output. Reimport models saved before this record was introduced.
+An edit to an existing root `drawDistance` also retains the source geometry
+and frame data, including when combined with supported vertex position
+edits below. The add-on resets that field and the captured positions for
+a temporary complete baseline check and restores the edited values
+afterward. Other exported changes disable this path. Reimport models saved
+before these records were introduced.
 
 For a model with one render mesh, moving vertices can also retain the
 original frames, bindings and other data. Rigid objects and grass without
