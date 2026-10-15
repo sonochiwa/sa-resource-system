@@ -15,7 +15,11 @@ def repair(mesh, normals):
     wanted = wanted / lengths[:, None]
     actual = np.asarray([list(value.vector) for value in mesh.corner_normals])
     lengths = np.linalg.norm(actual, axis=1)
-    damaged = ~np.isfinite(actual).all(axis=1) | (np.abs(lengths - 1) > .01)
+    visible = np.ones(len(mesh.loops), dtype=bool)
+    for face in mesh.polygons:
+        if face.area == 0:
+            visible[list(face.loop_indices)] = False
+    damaged = visible & (~np.isfinite(actual).all(axis=1) | (np.abs(lengths - 1) > .01))
     if not np.any(damaged):
         return 0
     vertices = {loop.vertex_index for loop, bad in zip(mesh.loops, damaged) if bad}
@@ -25,8 +29,8 @@ def repair(mesh, normals):
     mesh.normals_split_custom_set([wanted[loop.vertex_index].tolist() for loop in mesh.loops])
     actual = np.asarray([list(value.vector) for value in mesh.corner_normals])
     expected = wanted[[loop.vertex_index for loop in mesh.loops]]
-    affected = [loop.vertex_index in vertices for loop in mesh.loops]
-    if (not np.isfinite(actual).all() or
+    affected = visible & [loop.vertex_index in vertices for loop in mesh.loops]
+    if (not np.isfinite(actual[visible]).all() or
             np.max(np.abs(actual[affected] - expected[affected])) > .0007):
         raise ValueError("Blender could not retain imported custom normals after splitting smooth fans")
     return len(vertices)

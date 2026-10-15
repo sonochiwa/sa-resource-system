@@ -16,6 +16,7 @@ fans = importlib.import_module(ADDON_MODULE + ".normal_fans")
 class NormalFanTests(unittest.TestCase):
     def mesh(self, broken=True):
         mesh = Item(vertices=[0, 1, 2], loops=[Item(vertex_index=i) for i in range(3)],
+                    polygons=[Item(area=1, loop_indices=range(3))],
                     edges=[Item(vertices=indices, use_edge_sharp=False) for indices in ((0, 1), (1, 2), (2, 0))],
                     corner_normals=[Item(vector=[0, 0, 0] if broken and i == 0 else [0, 0, 1])
                                     for i in range(3)])
@@ -46,6 +47,25 @@ class NormalFanTests(unittest.TestCase):
         mesh.normals_split_custom_set = lambda values: None
         with self.assertRaisesRegex(ValueError, "custom normals"):
             fans.repair(mesh, [[0, 0, 1]] * 3)
+
+    def test_zero_area_face_does_not_require_a_representable_normal(self):
+        mesh = self.mesh()
+        mesh.polygons[0].area = 0
+        mesh.normals_split_custom_set = lambda values: self.fail("Degenerate face was repaired")
+        self.assertEqual(fans.repair(mesh, [[1, 0, 0]] * 3), 0)
+        self.assertFalse(any(edge.use_edge_sharp for edge in mesh.edges))
+
+    def test_degenerate_corner_does_not_hide_damage_on_a_real_face(self):
+        mesh = self.mesh()
+        mesh.loops += [Item(vertex_index=i) for i in range(3)]
+        mesh.polygons = [Item(area=0, loop_indices=range(3)), Item(area=1, loop_indices=range(3, 6))]
+        mesh.corner_normals += [Item(vector=[0, 0, 0])] + [Item(vector=[0, 0, 1])] * 2
+        def set_normals(values):
+            mesh.corner_normals = [Item(vector=value) for value in values]
+            mesh.corner_normals[0].vector = [float("nan"), 0, 0]
+        mesh.normals_split_custom_set = set_normals
+        self.assertEqual(fans.repair(mesh, [[0, 0, 1]] * 3), 1)
+        self.assertEqual(mesh.corner_normals[3].vector, [0, 0, 1])
 
     def test_import_failure_restores_both_hooks(self):
         from io_scene_gltf2.blender.imp import mesh

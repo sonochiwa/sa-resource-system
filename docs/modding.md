@@ -933,6 +933,9 @@ the affected vertices and reapplies the imported normal directions. It
 keeps positions and faces unchanged and requires the repaired directions
 to agree within `0.0007` per component. Valid fans keep their smoothing.
 An unrecoverable damaged fan reports an import error.
+Zero-area faces are excluded: Blender cannot represent every custom normal
+on such a face. Import keeps the face and its retained source data instead
+of rejecting the model or changing its geometry.
 
 Rebuilt geometry reuses private accessor slots and removes unused buffer
 payload when the source has one embedded buffer and only known texture

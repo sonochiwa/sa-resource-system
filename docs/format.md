@@ -1317,6 +1317,8 @@ skinned special characters without the stock skeleton included.
   Supported model imports repair Blender's nonunit custom-normal fans by
   separating their incident sharp edges and restoring imported directions
   within `0.0007` per component, without changing positions or faces.
+  Zero-area faces have no geometric normal space in Blender and are
+  excluded from this repair; their original source data remains retained.
   Rebuilt geometry can reuse private accessor slots and repack unreferenced
   buffer views without renumbering skin accessors. Unknown extensions or
   opaque extras disable this compaction; referenced images and binds stay.
