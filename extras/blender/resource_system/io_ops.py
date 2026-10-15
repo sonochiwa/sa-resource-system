@@ -14,6 +14,7 @@ from . import animation_source
 from . import clump_source
 from . import clump_positions
 from . import normal_fans
+from . import import_colours
 from . import clothing_view
 from . import clothing_source
 from . import game_view
@@ -130,11 +131,12 @@ class GTASA_OT_import_glb(bpy.types.Operator, ImportHelper):
                     glb_file.write(prepared, document, binary)
                     path = prepared
             if schema.category_of_path(self.filepath) in ("cutscene/models", "peds", "objects"):
-                with clump_positions.captured(vertex_mappings) as skin_records, normal_fans.captured():
+                with clump_positions.captured(vertex_mappings) as skin_records, normal_fans.captured(), import_colours.captured():
                     result = bpy.ops.import_scene.gltf(filepath=path, **options)
             else:
                 skin_records = []
-                result = bpy.ops.import_scene.gltf(filepath=path, **options)
+                with import_colours.captured():
+                    result = bpy.ops.import_scene.gltf(filepath=path, **options)
             if "FINISHED" in result and not skin_records:
                 skin_records = clump_positions.rigid_record(context.scene, path, vertex_mappings)
             dropped = _dropped_faces(path, meshes_before) if "FINISHED" in result else []

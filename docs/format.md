@@ -446,8 +446,9 @@ keeps its vanilla name (`door_lf_ok` is node `door_lf` with `state: ok`,
 glTF colours are linear. The game stores sRGB bytes, so the loader converts
 `baseColorFactor`, `COLOR_0`, `_NIGHT_COLOR` and light colours back to sRGB
 bytes; alpha is never converted. The conversion is exact for every byte when
-colours are stored as float or normalized 16-bit values, which Blender keeps
-bit-identical. 8-bit vertex colours lose up to 13 sRGB steps near black and
+colours are stored as float or normalized 16-bit values. The add-on imports
+day colours directly into float attributes, bypassing Blender's byte colour
+storage. 8-bit vertex colours lose up to 13 sRGB steps near black and
 are rejected; in Blender use "Color" (float) attributes, not "Byte Color".
 The conversion is the exact sRGB curve, also where the PBR shaders (5.9)
 take texture, vertex and light colours into linear light and encode their

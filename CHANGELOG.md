@@ -2,6 +2,7 @@
 
 ## 0.6.0
 
+- Kept imported linear vertex colours in float attributes in Blender.
 - Added vehicle root data comparison against original definitions.
 - Preserved unchanged imported animation streams through Blender save and
   export, with guards against replacing edited animation data.

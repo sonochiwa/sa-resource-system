@@ -1161,8 +1161,9 @@ The plugin writes no log; `validate` is the place to look.
   fell back to the base one: run validate.
 - **White or missing textures.** A `uri` does not resolve; validate lists
   it. Relative paths count from the glb's folder.
-- **Colours are slightly off.** A colour attribute is Byte Color; convert it
-  to Color (float).
+- **Colours are slightly off.** Import with the add-on to keep source day
+  colours in Color (float) attributes. Converting an already imported Byte
+  Color layer cannot recover discarded precision; reimport the source.
 - **Faces missing after re-import.** Faces that share their vertices with
   another face, imported with the plain glTF importer; import with the
   add-on.
