@@ -605,11 +605,15 @@ The loader rejects values the engine cannot run, and validate reports them:
 
 - glTF allows one non-zero weight per joint and vertex, so a vertex that
   lists one bone twice in a DFF is stored with the sum of the two weights,
-  which the engine skins with in the same way (converter note).
+  which gives the same linear skinning contributions (converter note).
+  The game subsequently normalises weights when registering the clump.
+  Merging slots before this floating-point calculation can change the low
+  bits of the resulting weights; runtime weight hashes need not be exact
+  even when the stored per-bone sums are exact.
 - Each skinned vertex needs four finite, non-negative weights with at least
   one positive weight. Missing weight entries, all-zero weights, negative
   weights and non-finite values reject the skin. Positive stored weights
-  are preserved without renormalising their sum.
+  are preserved without renormalising their sum in the loader's stream.
 - `JOINTS_0` indices must fit in the engine's unsigned byte and name joints
   within the skin, including influences with zero weight. Larger 16-bit
   indices are rejected before conversion to bytes; they are never wrapped.

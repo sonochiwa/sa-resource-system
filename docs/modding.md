@@ -574,6 +574,11 @@ where surfaces overlap. Inspect the transferred weights and poses, correct
 them with Blender's weight tools where needed, then check and validate the
 export. A completed transfer is not a guarantee of artist-approved motion.
 
+Converted DFF vertices that list one bone in several slots combine those
+slots into one influence. The game normalizes the weights again when it
+registers a skinned clump, so this combination can produce small rounding
+differences in runtime weights even when the stored per-bone sums match.
+
 ## CJ clothing
 
 To start with your own garment, select one mesh with an Armature modifier
