@@ -17,6 +17,8 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from blender_ped_parts import ADDON_MODULE
 positions = importlib.import_module(ADDON_MODULE + ".clump_positions")
+modifier_state = positions.modifiers
+shading_state = positions.normal_state
 glb = importlib.import_module(ADDON_MODULE + ".glb_file")
 clump = importlib.import_module(ADDON_MODULE + ".clump_source")
 
@@ -79,6 +81,37 @@ class PositionTests(unittest.TestCase):
             retained = positions.note(self.scene, self.document, [record])
         self.assertEqual(retained["owner"], "own")
         self.assertEqual(retained["accessor"], 0)
+
+    def test_rigid_record_converts_axes_and_keeps_identity(self):
+        document = copy.deepcopy(self.document)
+        del document["nodes"][0]["skin"]
+        glb.write(self.path, document, self.binary)
+        self.obj.modifiers = []
+        with patch.object(positions.ped_parts, "parts", return_value=[self.obj]):
+            records = positions.rigid_record(self.scene, self.path,
+                                             {0: {"accessor": 7, "vertices": [0, 1]}})
+        self.assertEqual(records[0]["positions"], [[1, -3, 2], [4, -6, 5]])
+        self.assertEqual(records[0]["source_accessor"], 7)
+        self.assertIsNone(records[0]["skin"])
+        np.testing.assert_array_equal(records[0]["inverse"], [np.eye(3)] * 2)
+
+    def test_rigid_record_rejects_skin_and_modifiers(self):
+        with patch.object(positions.ped_parts, "parts", return_value=[self.obj]):
+            self.assertEqual(positions.rigid_record(self.scene, self.path, {}), [])
+            document = copy.deepcopy(self.document)
+            del document["nodes"][0]["skin"]
+            glb.write(self.path, document, self.binary)
+            self.assertEqual(positions.rigid_record(self.scene, self.path, {}), [])
+
+    def test_unmodified_rigid_object_has_empty_modifier_state(self):
+        self.obj.modifiers = []
+        self.assertEqual(modifier_state(self.obj), [])
+
+    def test_missing_normals_still_record_smoothing(self):
+        self.obj.data.attributes = {}
+        self.obj.data.polygons = [Item(use_smooth=True), Item(use_smooth=False)]
+        self.assertEqual(shading_state(self.obj),
+                         {"custom": None, "smooth": [True, False], "sharp": {}})
 
     def test_note_rejects_vertex_count_changed_by_import(self):
         document = copy.deepcopy(self.document)

@@ -12,6 +12,7 @@ import numpy as np
 
 from . import glb_file
 from . import ped_parts
+from . import shared_faces
 
 
 def imported_vertices(gltf, mappings, count):
@@ -70,20 +71,46 @@ def captured(mappings=None):
 
 def normal_state(obj):
     attribute = obj.data.attributes.get("custom_normal")
-    if attribute is None:
-        return None
-    return {"custom": [list(item.value) for item in attribute.data],
+    return {"custom": [list(item.value) for item in attribute.data] if attribute else None,
             "smooth": [face.use_smooth for face in obj.data.polygons],
             "sharp": {name: [item.value for item in obj.data.attributes[name].data]
                       for name in ("sharp_face", "sharp_edge") if name in obj.data.attributes}}
 
 
 def modifiers(obj):
+    if not obj.modifiers:
+        return []
     if len(obj.modifiers) != 1 or obj.modifiers[0].type != "ARMATURE":
         return None
     mod = obj.modifiers[0]
     return [mod.object.name if mod.object else None, mod.use_vertex_groups,
             mod.use_bone_envelopes, mod.use_deform_preserve_volume, mod.show_viewport, mod.show_render]
+
+
+def rigid_record(scene, path, mappings):
+    owners = ped_parts.parts(scene)
+    document, binary = glb_file.read(path)
+    nodes = [node for node in document.get("nodes", []) if "mesh" in node]
+    if len(owners) != 1 or len(nodes) != 1 or "skin" in nodes[0] or owners[0].modifiers:
+        return []
+    primitives = document["meshes"][nodes[0]["mesh"]]["primitives"]
+    if len(primitives) != 1 or primitives[0].get("mode", 4) != 4:
+        return []
+    index = primitives[0]["attributes"]["POSITION"]
+    accessor = document["accessors"][index]
+    if accessor["componentType"] != 5126 or accessor["type"] != "VEC3":
+        return []
+    rows = shared_faces._rows(document, binary, index)
+    indices = shared_faces._indices(document, binary, primitives[0], accessor["count"])
+    if rows is None or indices is None or index not in mappings:
+        return []
+    used = sorted(set(indices))
+    positions = [struct.unpack("<3f", rows[i]) for i in used]
+    converted = [[x, -z, y] for x, y, z in positions]
+    return [{"skin": None, "positions": converted,
+             "inverse": [np.eye(3).tolist() for _ in used],
+             "source_accessor": mappings[index]["accessor"],
+             "vertices": [mappings[index]["vertices"][i] for i in used]}]
 
 
 def note(scene, document, records):

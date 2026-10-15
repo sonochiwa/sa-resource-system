@@ -1279,8 +1279,8 @@ skinned special characters without the stock skeleton included.
   frame without tag) and their order, which must visit the joint tree depth
   first.
 - The Blender add-on retains the complete source for an unchanged imported
-  model scene, including other model categories. Guarded ped and cutscene
-  position edits on a single skinned primitive can
+  model scene, including other model categories. Guarded position edits on
+  a single mesh node and primitive, rigid or skinned, can
   also retain source frames and bindings; the modding guide lists the
   required unchanged data. Other edits use Blender's exported transforms.
 - The converter drops the lights a DFF clump carries, with a note: a light

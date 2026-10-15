@@ -134,6 +134,8 @@ class GTASA_OT_import_glb(bpy.types.Operator, ImportHelper):
             else:
                 skin_records = []
                 result = bpy.ops.import_scene.gltf(filepath=path, **options)
+            if "FINISHED" in result and not skin_records:
+                skin_records = clump_positions.rigid_record(context.scene, path, vertex_mappings)
             dropped = _dropped_faces(path, meshes_before) if "FINISHED" in result else []
         finally:
             shutil.rmtree(folder, ignore_errors=True)
