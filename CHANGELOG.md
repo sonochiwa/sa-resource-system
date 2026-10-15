@@ -30,6 +30,7 @@
 - Kept zero-area source faces importable when Blender cannot decode their normals.
 - Avoided long imports caused by writing retained source as one large text line.
 - Retained source bindings for position edits across shared skinned materials.
+- Retained source bindings for consistent UV edits on skinned models.
 - Kept unchanged source normals stable across repeated rest edits.
 - Preserved combined face and draw-distance edits on imported skinned objects.
 - Added Blender resource creation in separate scenes: a new world object

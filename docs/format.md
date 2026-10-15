@@ -1286,6 +1286,10 @@ skinned special characters without the stock skeleton included.
   An existing root `drawDistance` can be edited with those positions.
   Compatible custom normal edits can retain the same source data when
   every corner of each original vertex agrees on one direction.
+  A single UV layer can also be edited on skinned meshes when all material
+  primitives share one float `TEXCOORD_0` stream and every corner/copy of
+  each source vertex agrees on its UV. Source frames and other streams
+  stay unchanged. Adding UV seams or layers is outside this path.
   Guarded face edits on one skinned triangle primitive can also retain
   source bindings when the original vertex identities and weights stay
   unchanged; positions can move and corner differences may split vertices.
