@@ -101,7 +101,33 @@ class PositionTests(unittest.TestCase):
             document = copy.deepcopy(self.document)
             del document["nodes"][0]["skin"]
             glb.write(self.path, document, self.binary)
-            self.assertEqual(positions.rigid_record(self.scene, self.path, {}), [])
+            self.assertEqual(positions.rigid_record(self.scene, self.path,
+                             {0: {"accessor": 0, "vertices": [0, 1]}}), [])
+
+    def test_rigid_materials_keep_copies_in_primitive_order(self):
+        document = copy.deepcopy(self.document)
+        del document["nodes"][0]["skin"]
+        document["meshes"][0]["primitives"] *= 2
+        document["nodes"].append({"mesh": 1, "extras": {"gtasa": {"collision": {}}}})
+        glb.write(self.path, document, self.binary)
+        self.obj.modifiers = []
+        with patch.object(positions.ped_parts, "parts", return_value=[self.obj]):
+            records = positions.rigid_record(self.scene, self.path,
+                                             {0: {"accessor": 7, "vertices": [0, 1]}})
+        self.assertEqual(records[0]["vertices"], [0, 1, 0, 1])
+        self.assertEqual(records[0]["positions"], [[1, -3, 2], [4, -6, 5]] * 2)
+
+    def test_rigid_materials_reject_different_source_streams(self):
+        document = copy.deepcopy(self.document)
+        del document["nodes"][0]["skin"]
+        document["accessors"].append(copy.deepcopy(document["accessors"][0]))
+        document["meshes"][0]["primitives"].append({"attributes": {"POSITION": 2}})
+        glb.write(self.path, document, self.binary)
+        self.obj.modifiers = []
+        with patch.object(positions.ped_parts, "parts", return_value=[self.obj]):
+            self.assertEqual(positions.rigid_record(self.scene, self.path,
+                {0: {"accessor": 0, "vertices": [0, 1]},
+                 2: {"accessor": 2, "vertices": [0, 1]}}), [])
 
     def test_unmodified_rigid_object_has_empty_modifier_state(self):
         self.obj.modifiers = []
@@ -286,6 +312,20 @@ class PositionTests(unittest.TestCase):
         self.assertFalse(positions.restore(self.path, self.scene, self.saved, export))
         self.assertEqual(list(self.obj.data.vertices[0].co), [1.5, 3, 5])
         self.assertEqual(self.scene[clump.SOURCE], "own cache")
+
+    def test_required_baseline_rejects_masked_geometry_change(self):
+        self.saved["positions"]["complete_baseline"] = True
+        binary = bytearray(self.binary)
+        struct.pack_into("<f", binary, 0, 9)
+
+        def export(path):
+            glb.write(path, self.document, binary)
+            return {"FINISHED"}, ()
+
+        self.assertEqual(positions.signature(self.path), self.saved["position_signature"])
+        raw = self.path.read_bytes()
+        self.assertFalse(positions.restore(self.path, self.scene, self.saved, export))
+        self.assertEqual(self.path.read_bytes(), raw)
 
     def test_baseline_error_restores_vertices_and_reference(self):
         self.baseline_case()

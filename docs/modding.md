@@ -833,9 +833,11 @@ complete baseline check and restores the edited value afterward. Any other
 exported change disables this path; combined geometry/data edits use
 Blender's output. Reimport models saved before this record was introduced.
 
-For a model with one mesh node and primitive, moving vertices can also
-retain the original frames, bindings and other data. This includes rigid
-objects and grass without modifiers. For skinned peds and cutscene models,
+For a model with one render mesh, moving vertices can also retain the
+original frames, bindings and other data. Rigid objects and grass without
+modifiers can have several primitives sharing one source position stream;
+separate collision and effect meshes must remain unchanged. For skinned
+peds and cutscene models, one primitive is supported and
 the add-on transfers position deltas through the imported skin correction.
 This requires unchanged topology, weights, rig, modifiers, shading,
 materials and resource data; shape keys and constraints disable it.
@@ -847,8 +849,9 @@ If moving vertices changes Blender's exported vertex merging, the add-on
 temporarily restores their imported positions and checks the complete
 baseline export. Any other exported change disables source retention.
 Original normals, or their absence, are retained. Edits needing new normals
-use the normal Blender export instead. Existing objects or repeated imports disable both
-forms of retention. Save and reopen preserves the position transfer data.
+use the normal Blender export instead. Existing objects or repeated imports
+disable both forms of retention. Save and reopen preserves the position
+transfer data.
 
 Other edits use Blender's output and need native comparison with
 `ResourceConverter verify --asset cutscenes`. These guards do not repair

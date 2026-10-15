@@ -87,42 +87,60 @@ def modifiers(obj):
             mod.use_bone_envelopes, mod.use_deform_preserve_volume, mod.show_viewport, mod.show_render]
 
 
-def rigid_record(scene, path, mappings):
-    owners = ped_parts.parts(scene)
-    document, binary = glb_file.read(path)
-    nodes = [node for node in document.get("nodes", []) if "mesh" in node]
-    if len(owners) != 1 or len(nodes) != 1 or "skin" in nodes[0] or owners[0].modifiers:
-        return []
-    primitives = document["meshes"][nodes[0]["mesh"]]["primitives"]
-    if len(primitives) != 1 or primitives[0].get("mode", 4) != 4:
-        return []
-    index = primitives[0]["attributes"]["POSITION"]
+def model_nodes(document):
+    return [node for node in document.get("nodes", []) if "mesh" in node
+            and not any(key in node.get("extras", {}).get("gtasa", {})
+                        for key in ("collision", "corona", "effect"))]
+
+
+def rigid_primitive(document, binary, primitive, mappings):
+    if primitive.get("mode", 4) != 4:
+        return None
+    index = primitive["attributes"]["POSITION"]
     accessor = document["accessors"][index]
     if accessor["componentType"] != 5126 or accessor["type"] != "VEC3":
-        return []
+        return None
     rows = shared_faces._rows(document, binary, index)
-    indices = shared_faces._indices(document, binary, primitives[0], accessor["count"])
+    indices = shared_faces._indices(document, binary, primitive, accessor["count"])
     if rows is None or indices is None or index not in mappings:
-        return []
+        return None
     used = sorted(set(indices))
     positions = [struct.unpack("<3f", rows[i]) for i in used]
     converted = [[x, -z, y] for x, y, z in positions]
-    return [{"skin": None, "positions": converted,
-             "inverse": [np.eye(3).tolist() for _ in used],
-             "source_accessor": mappings[index]["accessor"],
-             "vertices": [mappings[index]["vertices"][i] for i in used]}]
+    return {"positions": converted, "source_accessor": mappings[index]["accessor"],
+            "vertices": [mappings[index]["vertices"][i] for i in used]}
+
+
+def rigid_record(scene, path, mappings):
+    owners = ped_parts.parts(scene)
+    document, binary = glb_file.read(path)
+    nodes = model_nodes(document)
+    if len(owners) != 1 or len(nodes) != 1 or "skin" in nodes[0] or owners[0].modifiers:
+        return []
+    primitives = document["meshes"][nodes[0]["mesh"]]["primitives"]
+    records = [rigid_primitive(document, binary, primitive, mappings) for primitive in primitives]
+    if not records or any(record is None for record in records):
+        return []
+    if len({record["source_accessor"] for record in records}) != 1:
+        return []
+    positions = [position for record in records for position in record["positions"]]
+    return [{"skin": None, "positions": positions, "complete_baseline": True,
+             "inverse": [np.eye(3).tolist() for _ in positions],
+             "source_accessor": records[0]["source_accessor"],
+             "vertices": [index for record in records for index in record["vertices"]]}]
 
 
 def note(scene, document, records):
     owners = ped_parts.parts(scene)
-    nodes = [node for node in document.get("nodes", []) if "mesh" in node]
+    nodes = model_nodes(document)
     if len(owners) != 1 or len(nodes) != 1 or len(records) != 1:
         return None
     obj, node, record = owners[0], nodes[0], records[0]
     if normal_state(obj) is None:
         return None
     primitives = document["meshes"][node["mesh"]]["primitives"]
-    if len(primitives) != 1 or node.get("skin") != record["skin"]:
+    if (not primitives or node.get("skin") != record["skin"] or
+            len({primitive["attributes"]["POSITION"] for primitive in primitives}) != 1):
         return None
     accessor = document["accessors"][primitives[0]["attributes"]["POSITION"]]
     vertices = record.get("vertices", list(range(accessor["count"])))
@@ -135,6 +153,8 @@ def note(scene, document, records):
     if any(np.max(np.abs(np.asarray(v.co) - p)) > 1e-6
            for v, p in zip(obj.data.vertices, record["positions"])):
         return None
+    if sum("mesh" in node for node in document.get("nodes", [])) != 1:
+        record["complete_baseline"] = True
     record.update({"owner": obj.name, "accessor": primitives[0]["attributes"]["POSITION"],
                    "vertices": vertices,
                    "normals": normal_state(obj), "modifiers": modifiers(obj)})
@@ -226,7 +246,8 @@ def restore(path, scene, saved, export=None):
     changes = position_deltas(obj, record)
     if changes is None:
         return False
-    if (signature(path) != saved.get("position_signature") and
+    if ((record.get("complete_baseline") or
+            signature(path) != saved.get("position_signature")) and
             not baseline_matches(path, scene, record, saved, export)):
         return False
     raw = base64.b64decode(saved["source"], validate=True)

@@ -1280,8 +1280,10 @@ skinned special characters without the stock skeleton included.
   first.
 - The Blender add-on retains the complete source for an unchanged imported
   model scene, including other model categories. Guarded position edits on
-  a single mesh node and primitive, rigid or skinned, can
-  also retain source frames and bindings; the modding guide lists the
+  one render mesh can also retain source frames and bindings. Rigid meshes
+  may have several primitives sharing one position stream; skinned meshes
+  require one primitive. Separate collision/effect meshes stay unchanged.
+  The modding guide lists the
   required unchanged data. Other edits use Blender's exported transforms.
 - The converter drops the lights a DFF clump carries, with a note: a light
   acts only in a world, and the game never adds a model clump to one
