@@ -1,6 +1,5 @@
 """Transfer position edits back through the imported skin correction."""
 
-import base64
 import contextlib
 import hashlib
 import json
@@ -254,7 +253,8 @@ def restore(path, scene, saved, export=None):
     changes = position_deltas(obj, record)
     if changes is None:
         return False
-    raw = base64.b64decode(saved["source"], validate=True)
+    from . import clump_source
+    raw = clump_source.source_bytes(saved)
     if hashlib.sha256(raw).hexdigest() != saved["source_hash"]:
         raise ValueError("Stored model source is corrupt; reimport the original")
     length = struct.unpack_from("<I", raw, 12)[0]

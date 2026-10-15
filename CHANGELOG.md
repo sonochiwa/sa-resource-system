@@ -28,6 +28,7 @@
 - Preserved affine source frames and original weights during supported rest edits.
 - Repaired damaged Blender smooth fans that decode nonunit imported normals.
 - Kept zero-area source faces importable when Blender cannot decode their normals.
+- Avoided long imports caused by writing retained source as one large text line.
 - Kept unchanged source normals stable across repeated rest edits.
 - Preserved combined face and draw-distance edits on imported skinned objects.
 - Added Blender resource creation in separate scenes: a new world object

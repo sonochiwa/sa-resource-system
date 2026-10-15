@@ -850,6 +850,9 @@ conflicting copy edits use Blender's output and keep those edits.
 If moving vertices changes Blender's exported vertex merging, the add-on
 temporarily restores their imported positions and checks the complete
 baseline export. Any other exported change disables source retention.
+The retained source inside the `.blend` uses bounded text lines to keep
+large models responsive during import. Earlier single-string records
+remain readable; the original GLB and exported format are unchanged.
 Original normals, or their absence, are retained unless their custom data
 is edited. Normal edits can use the same guard when all primitives share
 one existing normal stream. Every corner and imported copy of a source

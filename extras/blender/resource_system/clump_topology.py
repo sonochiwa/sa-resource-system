@@ -1,6 +1,5 @@
 """Keep source skeletons while rebuilding supported edited geometry."""
 
-import base64
 import copy
 from contextlib import contextmanager
 import hashlib
@@ -165,7 +164,7 @@ def restore(path, scene, saved, export, rig=None):
         document, binary = glb_file.read(temporary)
         if not supported(document) or not structure_matches(temporary, document, binary, topology, export, rig):
             return False
-        raw = base64.b64decode(saved["source"], validate=True)
+        raw = clump_source.source_bytes(saved)
         if hashlib.sha256(raw).hexdigest() != saved["source_hash"]:
             raise ValueError("Stored model source is corrupt; reimport the original")
         length = struct.unpack_from("<I", raw, 12)[0]

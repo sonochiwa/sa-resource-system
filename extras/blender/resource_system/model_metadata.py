@@ -1,6 +1,5 @@
 """Retain source model streams for checked draw-distance and position edits."""
 
-import base64
 import copy
 import hashlib
 import os
@@ -40,7 +39,7 @@ def retained_data(path, scene, obj, record, saved, export):
         if "FINISHED" not in result:
             return None
         if clump_source.signature(temporary) == saved["signature"]:
-            raw = base64.b64decode(saved["source"], validate=True)
+            raw = clump_source.source_bytes(saved)
             if hashlib.sha256(raw).hexdigest() != saved["source_hash"]:
                 raise ValueError("Stored model source is corrupt; reimport the original")
             with open(temporary, "wb") as file:

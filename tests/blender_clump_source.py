@@ -19,6 +19,23 @@ glb = importlib.import_module(ADDON_MODULE + ".glb_file")
 
 
 class ClumpSourceTests(unittest.TestCase):
+    def test_large_source_record_uses_bounded_lines_without_mutating_input(self):
+        import base64
+        raw = bytes(range(256)) * 8192
+        saved = {"source": base64.b64encode(raw).decode(), "positions": [[0, 1, 2]] * 100}
+        text = clump.source_text(saved)
+        self.assertLessEqual(max(map(len, text.splitlines())), 4110)
+        self.assertIsInstance(saved["source"], str)
+        self.assertEqual(clump.source_bytes(json.loads(text)), raw)
+
+    def test_old_source_string_remains_readable(self):
+        self.assertEqual(clump.source_bytes({"source": "b3du"}), b"own")
+
+    def test_corrupt_source_chunks_are_rejected(self):
+        import binascii
+        with self.assertRaises(binascii.Error):
+            clump.source_bytes({"source": ["b3du", "!"]})
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
