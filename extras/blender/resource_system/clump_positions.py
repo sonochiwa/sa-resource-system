@@ -12,6 +12,7 @@ import numpy as np
 from . import glb_file
 from . import clump_normals
 from . import clump_uv
+from . import clump_colours
 from . import ped_parts
 from . import shared_faces
 from . import vertex_identity
@@ -163,7 +164,8 @@ def note(scene, document, records):
         record["complete_baseline"] = True
     record.update({"owner": obj.name, "accessor": primitives[0]["attributes"]["POSITION"],
                    "vertices": vertices,
-                   "normals": normal_state(obj), "modifiers": modifiers(obj), "uv": clump_uv.snapshot(obj)})
+                   "normals": normal_state(obj), "modifiers": modifiers(obj), "uv": clump_uv.snapshot(obj),
+                   "colours": clump_colours.snapshot(obj)})
     return record
 
 
@@ -193,7 +195,7 @@ def signature(path):
     return hashlib.sha256(json.dumps(document, sort_keys=True).encode() + binary).hexdigest()
 
 
-def baseline_matches(path, scene, record, saved, export, shading=None, uv=None):
+def baseline_matches(path, scene, record, saved, export, shading=None, uv=None, colours=None):
     if export is None:
         return False
     from . import clump_source
@@ -210,7 +212,7 @@ def baseline_matches(path, scene, record, saved, export, shading=None, uv=None):
         if shading is not None:
             clump_normals.set_custom(obj, record["normals"]["custom"])
         obj.data.update()
-        with clump_uv.baseline(obj, record, uv):
+        with clump_uv.baseline(obj, record, uv), clump_colours.baseline(obj, record, colours):
             result, _ = export(temporary)
         return ("FINISHED" in result and
                 clump_source.signature(temporary) == saved["signature"])
@@ -268,12 +270,13 @@ def restore(path, scene, saved, export=None):
     shading = normal_state(obj)
     normals = clump_normals.changes(obj, record, document, shading)
     uv = clump_uv.changes(obj, record, document)
-    if normals is None or uv is None:
+    colours = clump_colours.changes(obj, record, document)
+    if normals is None or uv is None or colours is None:
         return False
     shading = shading if shading != record["normals"] else None
     if ((shading is not None or record.get("complete_baseline") or
             signature(path) != saved.get("position_signature")) and
-            not baseline_matches(path, scene, record, saved, export, shading, uv)):
+            not baseline_matches(path, scene, record, saved, export, shading, uv, colours)):
         return False
     accessor = document["accessors"][record["accessor"]]
     view = document["bufferViews"][accessor["bufferView"]]
@@ -294,5 +297,6 @@ def restore(path, scene, saved, export=None):
         accessor["max"] = [max(row[i] for row in rows) for i in range(3)]
     clump_normals.write(document, binary, normals)
     clump_uv.write(document, binary, uv)
+    clump_colours.write(document, binary, colours)
     glb_file.write(path, document, bytes(binary))
     return True

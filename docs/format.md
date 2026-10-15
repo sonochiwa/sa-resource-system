@@ -450,6 +450,12 @@ colours are stored as float or normalized 16-bit values. The add-on imports
 day colours directly into float attributes, bypassing Blender's byte colour
 storage. 8-bit vertex colours lose up to 13 sRGB steps near black and
 are rejected; in Blender use "Color" (float) attributes, not "Byte Color".
+For imported models with retained vertex identities, the add-on can write
+agreeing day-colour edits into a shared float or normalized 16-bit
+`COLOR_0` stream without rebuilding other streams. RGB keeps opaque alpha;
+RGBA also stores authored alpha. A baseline export guards the remaining
+scene data. Colour seams, new streams and night-colour edits use ordinary
+Blender export; compare those results with `ResourceConverter verify`.
 The conversion is the exact sRGB curve, also where the PBR shaders (5.9)
 take texture, vertex and light colours into linear light and encode their
 result, and where mip levels of colour textures are averaged (13.2).

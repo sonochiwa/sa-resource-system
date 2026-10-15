@@ -858,6 +858,15 @@ UV. The add-on checks an original-UV baseline and writes the edited UVs
 into the source stream, preserving frames, bindings and other attributes.
 Additional layers or new corner seams are outside this retention path.
 Reimport older scenes to capture the UV baseline.
+Guarded day-colour edits use the imported `Color` float attribute and one
+shared `COLOR_0` accessor with the same point count as `POSITION`. Float
+and normalized 16-bit RGB/RGBA streams are supported; RGB must stay opaque.
+All corners and copies of each source point must agree. Other colour
+layers, their names, domains and active/render choices must stay unchanged.
+The add-on checks an original-colour baseline, then writes only edited
+colour rows, preserving frames, bindings and unrelated streams. Values
+must be finite and between zero and one. Reimport older scenes to capture
+this baseline; added streams and colour seams use ordinary Blender export.
 The retained source inside the `.blend` uses bounded text lines to keep
 large models responsive during import. Earlier single-string records
 remain readable; the original GLB and exported format are unchanged.
