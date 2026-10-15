@@ -118,6 +118,12 @@ Keep unconverted files such as `data/fonts.dat` and `models/effects.fxp`.
   objects by model ID, so a new object that a mod's IPL places requests its
   ID with `legacyId` (14).
 
+Saved games can require new vehicle assets that were enabled when saved.
+`ids.json` reserves their numbers; it does not provide missing models.
+Removing a required vehicle can make a saved car generator crash the game
+on load. Restore the required mods and their ID table before loading that
+save. `validate` checks installed assets, not references inside save files.
+
 ## 3. Asset types
 
 An asset is one glb: `<category>/<name>.glb`. Its category folder gives its

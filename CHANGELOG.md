@@ -2,6 +2,7 @@
 
 ## 0.6.0
 
+- Documented saved-vehicle dependencies when removing mods.
 - Preserved complete converter output files when replacement fails or a
   write is interrupted.
 - Kept imported linear vertex colours in float attributes in Blender.
