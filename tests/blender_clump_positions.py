@@ -29,6 +29,29 @@ class Scene(dict):
 
 
 class PositionTests(unittest.TestCase):
+    def test_material_primitives_share_one_source_vertex_mapping(self):
+        from io_scene_gltf2.io.imp.gltf2_io_binary import BinaryData
+        mesh = Item(primitives=[Item(attributes={"POSITION": 7}, indices=0),
+                                Item(attributes={"POSITION": 7}, indices=1)])
+        gltf = Item(data=Item(meshes=[mesh]))
+        mappings = {7: {"accessor": 3, "vertices": [8, 7, 6, 5]}}
+        with patch.object(BinaryData, "decode_accessor", side_effect=[np.array([2, 0]), np.array([3, 2, 1])]):
+            self.assertEqual(positions.imported_vertices(gltf, mappings, 4),
+                             {"source_accessor": 3, "vertices": [8, 7, 6, 5]})
+
+    def test_different_material_position_streams_do_not_guess_identities(self):
+        mesh = Item(primitives=[Item(attributes={"POSITION": 7}, indices=None),
+                                Item(attributes={"POSITION": 8}, indices=None)])
+        gltf = Item(data=Item(meshes=[mesh]))
+        mappings = {7: {"accessor": 3, "vertices": [0, 1, 2]}}
+        self.assertEqual(positions.imported_vertices(gltf, mappings, 3), {"vertices": []})
+
+    def test_two_matching_meshes_do_not_guess_an_owner(self):
+        mesh = Item(primitives=[Item(attributes={"POSITION": 7}, indices=None)])
+        gltf = Item(data=Item(meshes=[mesh, mesh]))
+        mappings = {7: {"accessor": 3, "vertices": [0, 1, 2]}}
+        self.assertEqual(positions.imported_vertices(gltf, mappings, 3), {"vertices": []})
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)

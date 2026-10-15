@@ -838,8 +838,9 @@ For a model with one render mesh, moving vertices can also retain the
 original frames, bindings and other data. Rigid objects and grass without
 modifiers can have several primitives sharing one source position stream;
 separate collision and effect meshes must remain unchanged. For skinned
-peds and cutscene models, one primitive is supported and
-the add-on transfers position deltas through the imported skin correction.
+peds and cutscene models, several material primitives can share one source
+position stream; the add-on transfers position deltas through the imported
+skin correction and retains each primitive's material and triangle order.
 This requires unchanged topology, weights, rig, modifiers, smoothing,
 sharp flags, materials and resource data; shape keys and constraints
 disable it.

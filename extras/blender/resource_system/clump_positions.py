@@ -22,15 +22,17 @@ def imported_vertices(gltf, mappings, count):
     from io_scene_gltf2.io.imp.gltf2_io_binary import BinaryData
     candidates = []
     for mesh in gltf.data.meshes:
-        if len(mesh.primitives) != 1:
+        indices = {primitive.attributes.get("POSITION") for primitive in mesh.primitives}
+        if len(indices) != 1:
             continue
-        primitive = mesh.primitives[0]
-        index = primitive.attributes.get("POSITION")
+        index = next(iter(indices))
         mapping = mappings.get(index)
         if mapping is None:
             continue
-        used = (np.unique(BinaryData.decode_accessor(gltf, primitive.indices).reshape(-1))
-                if primitive.indices is not None else np.arange(len(mapping["vertices"])))
+        rows = [BinaryData.decode_accessor(gltf, primitive.indices).reshape(-1)
+                if primitive.indices is not None else np.arange(len(mapping["vertices"]))
+                for primitive in mesh.primitives]
+        used = np.unique(np.concatenate(rows))
         if len(used) == count:
             candidates.append({"source_accessor": mapping["accessor"],
                                "vertices": [mapping["vertices"][int(i)] for i in used]})

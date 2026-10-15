@@ -1281,8 +1281,8 @@ skinned special characters without the stock skeleton included.
 - The Blender add-on retains the complete source for an unchanged imported
   model scene, including other model categories. Guarded position edits on
   one render mesh can also retain source frames and bindings. Rigid meshes
-  may have several primitives sharing one position stream; skinned meshes
-  require one primitive. Separate collision/effect meshes stay unchanged.
+  and skinned meshes may have several material primitives sharing one
+  position stream. Separate collision/effect meshes stay unchanged.
   An existing root `drawDistance` can be edited with those positions.
   Compatible custom normal edits can retain the same source data when
   every corner of each original vertex agrees on one direction.
