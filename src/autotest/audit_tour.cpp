@@ -1,5 +1,6 @@
 #include "autotest/audit_tour.h"
 
+#include "autotest/audit_car.h"
 #include "autotest/clothes_test.h"
 #include "autotest/content_scene.h"
 #include "autotest/file_audit.h"
@@ -81,7 +82,6 @@ using GameFunction = void(__cdecl*)();
 using VehicleCheatFunction = uint8_t*(__cdecl*)(int32_t);
 using PlayerPedFunction = uint8_t*(__cdecl*)(int32_t);
 using TeleportFunction = void(__thiscall*)(void*, Vector, bool);
-using PedInCarFunction = void(__cdecl*)(void*, void*, int32_t, bool);
 using LoadSceneFunction = void(__cdecl*)(const Vector*);
 using GroundFunction = float(__cdecl*)(Vector, bool*, void**);
 using FadeFunction = void(__thiscall*)(void*, float, uint16_t);
@@ -192,17 +192,6 @@ void Save() {
     g_routeOk = result == 0 && g_routeOk;
 }
 
-bool KeepPlayerDriving() {
-    if (!g_car) {
-        return false;
-    }
-    if (Field<void*>(g_car, game::kVehicleDriver) != Player()) {
-        Function<PedInCarFunction>(game::kSetPedInCarDirect)(Player(), g_car, 0, true);
-    }
-    Field<uint8_t>(g_car, game::kEntityStatusByte) &= game::kEntityStatusKeep;
-    return true;
-}
-
 bool ValidTourPosition(const Vector& position, bool driving) {
     const Place& place = kPlaces[g_place];
     const float x = position.x - place.x;
@@ -225,14 +214,21 @@ bool Visit(DWORD duration, bool driving) {
             Finish();
             return false;
         }
+        if (driving && !RepairAuditCar(g_car)) {
+            g_routeOk = false;
+            Finish();
+            return false;
+        }
         MoveTo(entity, position);
         core::Log("audit tour: %s at %s", driving ? "driving" : "walking", place.name);
         g_placeStarted = true;
         g_stepStart = now;
         return false;
     }
-    if (driving) {
-        KeepPlayerDriving();
+    if (driving && !KeepAuditCarDriving(g_car, Player())) {
+        g_routeOk = false;
+        Finish();
+        return false;
     }
     if (now - g_lastReport >= kReportMs) {
         g_lastReport = now;
@@ -271,7 +267,11 @@ void StartDriving() {
         return;
     }
     Field<uint8_t>(g_car, game::kVehicleCreatedBy) = game::kMissionVehicle;
-    KeepPlayerDriving();
+    if (!KeepAuditCarDriving(g_car, Player())) {
+        g_routeOk = false;
+        Finish();
+        return;
+    }
     StartStep(Step::kDrive, "driving");
 }
 
@@ -456,7 +456,8 @@ bool CreateAuditTourHooks() {
     g_mode = mode == L"load" ? Mode::kLoad : Mode::kTour;
     for (const core::PatternSite* site :
          {&game::kVehicleCheat, &game::kFindPlayerPed, &game::kSetPedInCarDirect,
-          &game::kLoadScene, &game::kLoadSceneCollision, &game::kFindGround3D, &game::kCameraFade,
+          &game::kAuditFixCar, &game::kLoadScene, &game::kLoadSceneCollision,
+          &game::kFindGround3D, &game::kCameraFade,
           &game::kCameraBehindPlayer, &game::kCheckSlotDataValid, &game::kSaveSlot,
           &game::kDoSettingsBeforeStartingAGame}) {
         if (!core::VerifyPattern(*site)) {

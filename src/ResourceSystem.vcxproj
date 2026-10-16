@@ -132,6 +132,7 @@
     <ClCompile Include="anim\ped_package.cpp" />
     <ClCompile Include="autotest\anim_dump.cpp" />
     <ClCompile Include="autotest\anim_test.cpp" />
+    <ClCompile Include="autotest\audit_car.cpp" />
     <ClCompile Include="autotest\audit_tour.cpp" />
     <ClCompile Include="autotest\autotest.cpp" />
     <ClCompile Include="autotest\clothes_test.cpp" />
@@ -409,6 +410,7 @@
     <ClInclude Include="anim\ped_package.h" />
     <ClInclude Include="autotest\anim_dump.h" />
     <ClInclude Include="autotest\anim_test.h" />
+    <ClInclude Include="autotest\audit_car.h" />
     <ClInclude Include="autotest\audit_tour.h" />
     <ClInclude Include="autotest\autotest.h" />
     <ClInclude Include="autotest\clothes_test.h" />

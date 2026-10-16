@@ -13,6 +13,12 @@ constexpr uintptr_t kAuditGameCodeStart = 0x401000;
 constexpr uintptr_t kAuditGameCodeEnd = 0x1577000;
 // CTimer::ms_fTimeStep, 1 at the original 50 Hz physics rate.
 constexpr uintptr_t kAuditTimeStep = 0xB7CB5C;
+// CVehicle::m_fHealth and the native packed CEntity status.
+constexpr size_t kAuditCarHealth = 0x4C0;
+constexpr uint8_t kAuditStatusShift = 3;
+constexpr uint8_t kAuditWreckedStatus = 5;
+inline constexpr core::PatternSite kAuditFixCar = {
+    "CAutomobile::Fix", 0x6A3440, "6A FF 64 A1 00 00 00 00 68 08 7F 84 00"};
 
 inline constexpr core::PatternSite kLoadSceneCollision = {
     "CStreaming::LoadSceneCollision", 0x40ED80, "56 8B 74 24 08 6A 01 83 EC 0C"};
