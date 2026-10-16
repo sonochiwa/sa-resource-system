@@ -19,8 +19,7 @@ int32_t g_slot = -1;
 bool g_requested = false;
 bool g_ready = false;
 
-using CheckSlotFunction = bool(__cdecl*)(int32_t);
-using MenuFunction = void(__thiscall*)(void*);
+using MenuScreenFunction = void(__thiscall*)(void*, int8_t);
 
 }
 
@@ -35,7 +34,7 @@ bool PrepareSaveStart() {
         return false;
     }
     for (const core::PatternSite* site :
-         {&game::kCheckSlotDataValid, &game::kDoSettingsBeforeStartingAGame}) {
+         {&game::kCheckSlotDataValid, &game::kSwitchMenuScreen}) {
         if (!core::VerifyPattern(*site)) {
             return false;
         }
@@ -45,25 +44,28 @@ bool PrepareSaveStart() {
 }
 
 bool DriveSaveStart(void (__cdecl* updatePads)()) {
-    if (g_slot < 0 || g_requested || game::GameState() != game::kGameStateFrontendIdle) {
+    if (g_slot < 0 || game::GameState() != game::kGameStateFrontendIdle) {
         return false;
     }
     // The frontend must run once before its load flags can be set.
     updatePads();
+    if (g_requested) {
+        if (*reinterpret_cast<int8_t*>(game::kMenuCurrentScreen) == game::kMenuLoadError) {
+            core::Log("autotest: seed slot %d is invalid; test aborted", g_slot + 1);
+            game::RequestQuit();
+        }
+        return true;
+    }
     if (!game::LoadMenuReady()) {
         return true;
     }
     g_requested = true;
-    if (!reinterpret_cast<CheckSlotFunction>(game::kCheckSlotDataValid.address)(g_slot)) {
-        core::Log("autotest: seed slot %d is invalid; test aborted", g_slot + 1);
-        game::RequestQuit();
-        return true;
-    }
-    reinterpret_cast<MenuFunction>(game::kDoSettingsBeforeStartingAGame.address)(
-        reinterpret_cast<void*>(game::kFrontEndMenuManager));
-    *reinterpret_cast<bool*>(game::kMenuDontDrawFrontEnd) = true;
-    *reinterpret_cast<bool*>(game::kMenuLoadingData) = true;
-    core::Log("autotest: loading seed slot %d", g_slot + 1);
+    *reinterpret_cast<uint8_t*>(game::kMenuSelectedSave) = static_cast<uint8_t>(g_slot);
+    // Let ProcessFileActions apply the native main-menu loading rules;
+    // checking a slot here would delete RW objects during pad processing.
+    reinterpret_cast<MenuScreenFunction>(game::kSwitchMenuScreen.address)(
+        reinterpret_cast<void*>(game::kFrontEndMenuManager), game::kMenuLoadFirstSave);
+    core::Log("autotest: loading seed slot %d through frontend", g_slot + 1);
     return true;
 }
 

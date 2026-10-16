@@ -57,6 +57,16 @@ inline constexpr core::PatternSite kDoSettingsBeforeStartingAGame = {
 constexpr uintptr_t kFrontEndMenuManager = 0xBA6748;
 constexpr uintptr_t kMenuDontDrawFrontEnd = 0xBA677A;
 constexpr uintptr_t kMenuLoadingData = 0xBA67A8;
+// CMenuManager::SwitchToNewScreen(int8 screen): push esi; mov esi,ecx;
+// mov al,[esi+15Dh] (the current screen).
+inline constexpr core::PatternSite kSwitchMenuScreen = {
+    "CMenuManager::SwitchToNewScreen", 0x573680, "56 8B F1 8A 86 5D 01 00 00"};
+// CMenuManager::m_nCurrentScreen and m_SelectedSlot; SCREEN_LOAD_FIRST_SAVE
+// lets ProcessFileActions validate and load the slot in the frontend phase.
+constexpr uintptr_t kMenuCurrentScreen = 0xBA68A5;
+constexpr uintptr_t kMenuSelectedSave = 0xBA68A7;
+constexpr int8_t kMenuLoadFirstSave = 13;
+constexpr int8_t kMenuLoadError = 20;
 
 // CTheCarGenerators::CarGeneratorArray[500] of 0x20 bytes: int16 model at 0,
 // uint16 generate count (0xFFFF = always) at 0x1A, bool used at 0x1D.
