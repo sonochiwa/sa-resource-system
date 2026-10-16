@@ -11,6 +11,7 @@ namespace autotest {
 
 struct ScenePoint {
     float x, y;
+    float z = 0.0f;
 };
 
 struct ProfileScene {
@@ -32,7 +33,12 @@ struct ProfileScene {
     // the camera.
     float lookAhead;
     float lookDown;
+    // Paths along roads: the height of the route picks the road among the
+    // surfaces stacked at a point; its collision sets the camera height.
+    bool sourceHeight = false;
 };
+
+bool SetProfileDriveRoute(const std::wstring& path, std::string& error);
 
 // The scene of a name, or nullptr.
 const ProfileScene* FindProfileScene(const std::string& name);

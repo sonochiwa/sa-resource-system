@@ -76,6 +76,15 @@ constexpr size_t kProfilePedHealth = 0x540;
 inline constexpr core::PatternSite kProfileVerticalLine = {
     "CWorld::ProcessVerticalLine", 0x5674E0, "83 EC 2C 90 90 90 90 E9 ?? ?? ?? ??"};
 
+// CIplStore::RemoveIplAndIgnore(int32 slot), which the script command
+// REMOVE_IPL calls after FindIplSlot (0x46B70F, 0x46B715); a Hoodlum jump.
+inline constexpr core::PatternSite kRemoveIplAndIgnore = {"CIplStore::RemoveIplAndIgnore",
+                                                          0x405890, "E9 ?? ?? ?? ??"};
+// The IPL groups of the story's road barriers: barriers1 closes the roads out
+// of Los Santos, barriers2 those of San Fierro and Red County, until the main
+// script removes them.
+inline constexpr const char* kRoadBarrierIpls[] = {"barriers1", "barriers2"};
+
 struct ProfileColPoint {
     float position[3];
     float pointPadding;

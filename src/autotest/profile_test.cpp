@@ -2,8 +2,8 @@
 
 #include "autotest/profile_ground.h"
 #include "autotest/profile_scenes.h"
-#include "autotest/screenshot.h"
 #include "autotest/save_start.h"
+#include "autotest/screenshot.h"
 #include "core/hook.h"
 #include "core/log.h"
 #include "core/module.h"
@@ -11,6 +11,7 @@
 #include "game/audit_addresses.h"
 #include "game/debug_addresses.h"
 #include "game/frontend.h"
+#include "game/loader_addresses.h"
 #include "game/profile_addresses.h"
 #include "game/render_test_addresses.h"
 #include "game/test_addresses.h"
@@ -24,6 +25,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -34,6 +36,7 @@ constexpr wchar_t kVariable[] = L"RESOURCESYSTEM_PROFILE_TEST";
 constexpr wchar_t kScenesVariable[] = L"RESOURCESYSTEM_PROFILE_SCENES";
 constexpr wchar_t kLabelVariable[] = L"RESOURCESYSTEM_PROFILE_LABEL";
 constexpr wchar_t kCaptureVariable[] = L"RESOURCESYSTEM_PROFILE_CAPTURES";
+constexpr wchar_t kRoadVariable[] = L"RESOURCESYSTEM_PROFILE_ROAD_ROUTE";
 constexpr double kCaptureSeconds = 3.0;
 constexpr int32_t kGameStatePlaying = 9;
 // A scene is recorded once the streaming has had nothing requested for
@@ -72,6 +75,8 @@ using WeatherFunction = void(__cdecl*)(int16_t);
 using FadeFunction = void(__thiscall*)(void*, float, uint16_t);
 using FixedModeFunction = void(__thiscall*)(void*, const Vector&, const Vector&);
 using TakeControlFunction = void(__thiscall*)(void*, const Vector&, int32_t, int32_t);
+using FindIplFunction = int32_t(__cdecl*)(const char*);
+using RemoveIplFunction = void(__cdecl*)(int32_t);
 
 GameFunction g_updatePads = nullptr;
 GameFunction g_scriptsProcess = nullptr;
@@ -123,8 +128,13 @@ const ProfileScene& Scene() {
     return *g_scenes[g_sceneIndex];
 }
 
-float GroundZ(float x, float y) {
-    return SampleProfileGround(x, y, Scene().altitude);
+float GroundZ(float x, float y,
+              float referenceHeight = std::numeric_limits<float>::quiet_NaN()) {
+    return SampleProfileGround(x, y, Scene().altitude, referenceHeight);
+}
+
+float ReferenceHeight(const ScenePoint& point) {
+    return Scene().sourceHeight ? point.z : std::numeric_limits<float>::quiet_NaN();
 }
 
 void HoldConditions() {
@@ -160,7 +170,7 @@ void PointCamera(const Vector& source, const Vector& target) {
 void HoldFixedView(bool settling) {
     const ProfileScene& scene = Scene();
     const ScenePoint at = scene.points[0];
-    const float ground = std::max(GroundZ(at.x, at.y), kSeaLevel);
+    const float ground = std::max(GroundZ(at.x, at.y, ReferenceHeight(at)), kSeaLevel);
     if (settling && std::fabs(ground - g_viewGround) > kGroundChange) {
         g_viewGround = ground;
     }
@@ -179,7 +189,7 @@ void HoldFixedView(bool settling) {
 void MoveAlongPath(float distance, double frameSeconds) {
     const ProfileScene& scene = Scene();
     const ScenePoint at = PathPoint(scene, distance);
-    const float ground = std::max(GroundZ(at.x, at.y), kSeaLevel);
+    const float ground = std::max(GroundZ(at.x, at.y, ReferenceHeight(at)), kSeaLevel);
     if (scene.altitude) {
         g_cameraZ = scene.height;
     } else {
@@ -190,7 +200,9 @@ void MoveAlongPath(float distance, double frameSeconds) {
     }
     const ScenePoint ahead = PathPoint(scene, distance + scene.lookAhead);
     TeleportPlayer({at.x, at.y, ground + kPlayerAboveGround});
-    PointCamera({at.x, at.y, g_cameraZ}, {ahead.x, ahead.y, g_cameraZ - scene.lookDown});
+    const float targetZ = scene.sourceHeight
+        ? ground + ahead.z - at.z + scene.height - scene.lookDown : g_cameraZ - scene.lookDown;
+    PointCamera({at.x, at.y, g_cameraZ}, {ahead.x, ahead.y, targetZ});
 }
 
 void HoldPose(float distance, double frameSeconds, bool settling) {
@@ -201,16 +213,35 @@ void HoldPose(float distance, double frameSeconds, bool settling) {
     }
 }
 
+// A road route crosses the barriers the story keeps until the state opens;
+// they go as the main script's REMOVE_IPL removes them, so the camera follows
+// the roads a car takes from then on.
+void OpenRoads() {
+    for (const char* name : game::kRoadBarrierIpls) {
+        const int32_t slot = Call<FindIplFunction>(game::kFindIplSlot)(name);
+        if (slot >= 0) {
+            Call<RemoveIplFunction>(game::kRemoveIplAndIgnore)(slot);
+        }
+        core::Log("profile: road barriers %s, IPL slot %d, removed %u", name, slot,
+                  slot >= 0 ? 1u : 0u);
+    }
+}
+
 // Loads the world around the scene's start and puts the player there.
 void PlaceScene() {
     const ProfileScene& scene = Scene();
     const ScenePoint start = scene.points[0];
     ResetProfileGround();
-    Vector position = {start.x, start.y, kLoadHeight};
+    if (scene.sourceHeight) {
+        OpenRoads();
+    }
+    Vector position = {start.x, start.y,
+                       scene.sourceHeight ? start.z + kPlayerAboveGround : kLoadHeight};
     TeleportPlayer(position);
     Call<LoadSceneFunction>(game::kLoadSceneCollision)(position);
     Call<LoadSceneFunction>(game::kLoadScene)(position);
-    const float ground = std::max(GroundZ(start.x, start.y), kSeaLevel);
+    const float ground =
+        std::max(GroundZ(start.x, start.y, ReferenceHeight(start)), kSeaLevel);
     position.z = ground + kPlayerAboveGround;
     TeleportPlayer(position);
     g_viewGround = ground;
@@ -397,12 +428,23 @@ bool ReadScenes() {
     while (start <= names.size()) {
         const size_t end = std::min(names.find(',', start), names.size());
         const std::string name = names.substr(start, end - start);
+        if (name == "drive") {
+            std::string error;
+            if (!SetProfileDriveRoute(ReadVariable(kRoadVariable), error)) {
+                core::Log("profile: drive route: %s", error.c_str());
+                return false;
+            }
+        }
         const ProfileScene* scene = FindProfileScene(name);
         if (!scene) {
             core::Log("profile: unknown scene \"%s\"", name.c_str());
             return false;
         }
         g_scenes.push_back(scene);
+        if (scene->sourceHeight) {
+            core::Log("profile: road route %u points, %.1f m, ground nearest the link height",
+                      static_cast<unsigned>(scene->pointCount), PathLength(*scene));
+        }
         start = end + 1;
     }
     return !g_scenes.empty();
@@ -415,7 +457,7 @@ bool VerifySites() {
         &game::kProfileVerticalLine,
         &game::kSetGameClock,    &game::kForceWeatherNow,
         &game::kCameraFade,      &game::kSkipCutscene,      &game::kSetCamPositionForFixedMode,
-        &game::kTakeControlNoEntity,
+        &game::kTakeControlNoEntity, &game::kFindIplSlot,     &game::kRemoveIplAndIgnore,
     };
     bool ok = game::VerifyAutotestSites();
     for (const core::PatternSite* site : sites) {
