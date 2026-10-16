@@ -19,6 +19,12 @@ constexpr uint32_t kLinearKeyFrames = 0x1C0;
 constexpr size_t kNameSize = 32;
 constexpr size_t kChannelMapSize = 8;
 constexpr size_t kKeyValues = 6;
+// The reader turns every key's previous index into a pointer, and the node
+// count is the number of keys before the first that points at key 0
+// (RtAnimAnimationGetNumNodes, 0x7CD4F0). An opening key has no predecessor:
+// pointing at key 0 would leave no nodes, and the interpolator's search for
+// the next key (0x7CD9EF) would never end. Vanilla files hold leftovers there.
+constexpr int32_t kNoPreviousKey = -1;
 
 template <typename T>
 void Append(std::vector<uint8_t>& out, const T& value) {
@@ -62,7 +68,7 @@ std::vector<uint8_t> UvAnimationStream(const core::JsonValue& animation) {
             const bool present = uv && v < uv->Items().size();
             Append(out, static_cast<float>(present ? uv->Items()[v].AsNumber(0.0) : 0.0));
         }
-        Append(out, static_cast<int32_t>(i >= nodes ? i - nodes : 0));
+        Append(out, i >= nodes ? static_cast<int32_t>(i - nodes) : kNoPreviousKey);
     }
     return out;
 }

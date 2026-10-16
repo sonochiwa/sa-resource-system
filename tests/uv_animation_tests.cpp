@@ -64,6 +64,17 @@ void TestKeyBytesAndChannelLinks() {
           "opening zero-time keys set the predecessor stride");
     Check(Read<float>(stream, 88 + 3 * 32) == 1.0f,
           "equal-time UV keys retain their serialized order");
+    // RtAnimAnimationGetNumNodes (0x7CD4F0): keys before the first that
+    // follows key 0.
+    int32_t nodes = 0;
+    while (nodes < 4 && Read<int32_t>(stream, 88 + nodes * 32 + 28) != 0) {
+        ++nodes;
+    }
+    Check(nodes == 2, "engine node count equals the opening zero-time keys");
+    const auto single = Stream(R"({"name":"one","keys":[{"time":0,"uv":[0,1,1,0,0,0]},)"
+                              R"({"time":1,"uv":[0,1,1,0,0,1]}]})");
+    Check(Read<int32_t>(single, 88 + 28) == -1 && Read<int32_t>(single, 88 + 32 + 28) == 0,
+          "an opening key never names key 0 as its predecessor");
     Check(Stream(R"({"name":"placeholder"})").empty(),
           "name-only UV entry has no key stream");
 }

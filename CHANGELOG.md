@@ -2,6 +2,8 @@
 
 ## 0.6.0
 
+- Fixed the game freezing when an object with an animated material, such as
+  the Los Santos traffic lights, comes into view.
 - Fixed aircraft weapon checks corrupting registers used by the game.
 - Added an original world-object mod example and its Blender source script.
 - Documented saved-vehicle dependencies when removing mods.
