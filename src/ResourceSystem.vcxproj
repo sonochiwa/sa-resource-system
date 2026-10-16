@@ -156,6 +156,7 @@
     <ClCompile Include="autotest\profile_scenes.cpp" />
     <ClCompile Include="autotest\profile_test.cpp" />
     <ClCompile Include="autotest\reload_pass.cpp" />
+    <ClCompile Include="autotest\save_start.cpp" />
     <ClCompile Include="autotest\render_test.cpp" />
     <ClCompile Include="autotest\screenshot.cpp" />
     <ClCompile Include="autotest\siren_test.cpp" />
@@ -364,6 +365,7 @@
     <ClInclude Include="autotest\profile_scenes.h" />
     <ClInclude Include="autotest\profile_test.h" />
     <ClInclude Include="autotest\reload_pass.h" />
+    <ClInclude Include="autotest\save_start.h" />
     <ClInclude Include="autotest\render_test.h" />
     <ClInclude Include="autotest\screenshot.h" />
     <ClInclude Include="autotest\siren_test.h" />

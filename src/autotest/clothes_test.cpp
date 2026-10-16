@@ -45,6 +45,9 @@ struct Outfit {
 constexpr Item kDefault[] = {{0, "player_torso", "torso"}, {1, "player_face", "head"},
                              {2, "player_legs", "legs"}, {3, "foot", "feet"}};
 
+const Outfit kCutsceneOutfit = {
+    "cutscene", {kDefault[0], kDefault[1], kDefault[2], {3, "player_feet", "feet"}}, 0.0f, 0.0f};
+
 const Outfit kOutfits[] = {
     {"default", {kDefault[0], kDefault[1], kDefault[2], kDefault[3]}, 0.0f, 0.0f},
     {"gang",
@@ -199,6 +202,30 @@ bool RunClothesTest() {
         rebuild(player, false);
         DumpPlayer(outfit, player);
     }
+    return true;
+}
+
+bool PrepareCutscenePlayer() {
+    for (const core::PatternSite* site : kSites) {
+        if (!core::VerifyPattern(*site)) {
+            core::Log("autotest: cutscene clothing setup not run");
+            return false;
+        }
+    }
+    const auto findPlayer = reinterpret_cast<FindPlayerPedFunction>(game::kFindPlayerPed.address);
+    void* player = findPlayer(-1);
+    void* data = player ? Field<void*>(player, game::kPedPlayerData) : nullptr;
+    void* desc = data ? Field<void*>(data, game::kPlayerDataClothes) : nullptr;
+    if (!desc) {
+        core::Log("autotest: no player for cutscene clothing setup");
+        return false;
+    }
+    Dress(desc, kCutsceneOutfit);
+    const auto setStat = reinterpret_cast<SetStatValueFunction>(game::kSetStatValue.address);
+    setStat(game::kStatFat, kCutsceneOutfit.fat);
+    setStat(game::kStatMuscle, kCutsceneOutfit.muscle);
+    reinterpret_cast<RebuildPlayerFunction>(game::kRebuildPlayer.address)(player, false);
+    core::Log("autotest: cutscene player uses initial body parts and neutral stats");
     return true;
 }
 

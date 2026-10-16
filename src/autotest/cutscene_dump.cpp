@@ -163,6 +163,7 @@ void DumpNamedModel(const char* label, int32_t modelId) {
     const bool built = cutscene::LoadedByName(modelId) || ped::LoadedFromAsset(modelId);
     DumpPedModel(modelId, built ? "glb" : "dff");
     Emit(PipelineLines(modelId));
+    core::Log("autotest: named model end");
 }
 
 }  // namespace autotest

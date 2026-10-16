@@ -2,6 +2,7 @@
 
 #include "anim/load_hook.h"
 #include "autotest/anim_dump.h"
+#include "autotest/clothes_test.h"
 #include "autotest/cutscene_dump.h"
 #include "autotest/dump_text.h"
 #include "autotest/watchdog.h"
@@ -12,6 +13,7 @@
 #include "core/pattern_hook.h"
 #include "game/addresses.h"
 #include "game/cutscene_addresses.h"
+#include "game/frontend.h"
 #include "game/game_api.h"
 #include "game/test_addresses.h"
 
@@ -226,6 +228,10 @@ bool RunCutsceneTestFrame() {
     case Phase::kStart:
         StopWatchdog();
         g_holdScripts = true;
+        if (!PrepareCutscenePlayer()) {
+            game::RequestQuit();
+            return false;
+        }
         TestNamedModels();
         g_phase = NextCutscene() ? Phase::kGap : Phase::kDone;
         g_gap = 1;

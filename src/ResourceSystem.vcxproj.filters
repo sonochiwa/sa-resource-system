@@ -184,6 +184,9 @@
     <ClCompile Include="autotest\reload_pass.cpp">
       <Filter>autotest</Filter>
     </ClCompile>
+    <ClCompile Include="autotest\save_start.cpp">
+      <Filter>autotest</Filter>
+    </ClCompile>
     <ClCompile Include="autotest\render_test.cpp">
       <Filter>autotest</Filter>
     </ClCompile>
@@ -712,6 +715,9 @@
       <Filter>autotest</Filter>
     </ClInclude>
     <ClInclude Include="autotest\reload_pass.h">
+      <Filter>autotest</Filter>
+    </ClInclude>
+    <ClInclude Include="autotest\save_start.h">
       <Filter>autotest</Filter>
     </ClInclude>
     <ClInclude Include="autotest\render_test.h">

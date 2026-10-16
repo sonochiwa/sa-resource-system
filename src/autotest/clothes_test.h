@@ -12,4 +12,7 @@ constexpr wchar_t kClothesTest[] = L"clothes";
 // Runs in the first game frame. False when a game site does not match.
 bool RunClothesTest();
 
+// Sets initial bare-body parts and neutral stats for cutscene comparisons.
+bool PrepareCutscenePlayer();
+
 }  // namespace autotest

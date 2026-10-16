@@ -6,6 +6,7 @@
 #include "autotest/model_test.h"
 #include "autotest/perf_test.h"
 #include "autotest/reload_pass.h"
+#include "autotest/save_start.h"
 #include "autotest/texture_set_dump.h"
 #include "autotest/upgrade_test.h"
 #include "autotest/watchdog.h"
@@ -239,6 +240,9 @@ void __cdecl UpdatePadsHook() {
         core::Log("autotest: CPad::UpdatePads in game state %d", state);
         lastState = state;
     }
+    if (DriveSaveStart(g_updatePads)) {
+        return;
+    }
     game::SkipToNewGame();
     g_updatePads();
     if (g_listSource == kAnimations) {
@@ -247,6 +251,10 @@ void __cdecl UpdatePadsHook() {
 }
 
 void __cdecl GameProcessHook() {
+    if (!SaveStartReady()) {
+        g_gameProcess();
+        return;
+    }
     if (!g_done && g_cutsceneTest) {
         if (RunCutsceneTestFrame()) {
             g_done = true;
@@ -278,7 +286,7 @@ bool CreateAutotestHooks() {
         return false;
     }
     core::Log("autotest: %ls=%s", kVariable, core::Narrow(g_listSource).c_str());
-    if (!game::VerifyAutotestSites()) {
+    if (!game::VerifyAutotestSites() || !PrepareSaveStart()) {
         core::Log("autotest: unexpected code, not started");
         return false;
     }
