@@ -2,92 +2,25 @@
 
 ## 0.6.0
 
-- Fixed the game freezing when an object with an animated material, such as
-  the Los Santos traffic lights, comes into view.
-- Fixed aircraft weapon checks corrupting registers used by the game.
-- Added an original world-object mod example and its Blender source script.
-- Documented saved-vehicle dependencies when removing mods.
-- Preserved complete converter output files when replacement fails or a
-  write is interrupted.
-- Kept imported linear vertex colours in float attributes in Blender.
-- Guarded colour edits against overlapping storage of other streams.
-- Preserved model bindings and unrelated streams during guarded day-colour
-  edits.
-- Added vehicle root data comparison against original definitions.
-- Preserved unchanged imported animation streams through Blender save and
-  export, with guards against replacing edited animation data.
-- Preserved untouched clips when another clip in the library is edited.
-- Preserved untouched transform channels within edited animation clips.
-- Preserved original timing and untouched keys within value-edited channels.
-- Preserved unchanged cutscene models with a complete exported-scene guard.
-- Preserved imported cutscene bindings for guarded vertex position edits.
-- Checked cutscene position edits that change exported vertex merging.
-- Preserved unchanged imported models across all model categories.
-- Preserved original ped bindings and frame order during guarded position edits.
-- Preserved agreeing position edits across imported repeated-face copies.
-- Preserved model geometry and frames during isolated draw-distance edits.
-- Preserved source data during guarded rigid object and grass position edits.
-- Preserved rigid multi-material position edits with unchanged collision data.
-- Preserved source data when position and draw-distance edits are combined.
-- Preserved source frames and streams for compatible custom normal edits.
-- Fixed skinned model frames and mesh attachment during guarded face edits.
-- Fixed source bindings when moving and reordering vertices with face edits.
-- Fixed source bindings and vertex streams when deleting imported vertices.
-- Fixed source skeleton retention for new vertices and changed skin weights.
-- Fixed unused geometry payload accumulating across supported Blender edits.
-- Rejected rest edits that would lose imported affine joint transforms.
-- Preserved affine source frames and original weights during supported rest edits.
-- Repaired damaged Blender smooth fans that decode nonunit imported normals.
-- Kept zero-area source faces importable when Blender cannot decode their normals.
-- Avoided long imports caused by writing retained source as one large text line.
-- Retained source bindings for position edits across shared skinned materials.
-- Retained source bindings for consistent UV edits on skinned models.
-- Kept unchanged source normals stable across repeated rest edits.
-- Preserved combined face and draw-distance edits on imported skinned objects.
-- Added Blender resource creation in separate scenes: a new world object
-  with box collision, or a template from your own converted GLB with a
-  new model identity or the existing replacement identity.
-- Added CJ clothing preparation from a skinned mesh with matching body
-  shapes, vertex IDs and fixed triangles, plus direct shape editing buttons.
-- Added checked surface skin-weight transfer in Blender with distance and
-  discarded-weight limits, shared-mesh preservation and batch rollback.
-- Added vehicle component creation in Blender using the converter's class
-  tables for part pivots, dummies, extras and tuning mounts.
-- Added vehicle mesh attachment with bind-space baking and damaged-variant
-  preparation with independent geometry and checks for existing variants.
-- Added weapon and tuning-part scene preparation from selected meshes,
-  including packed HUD icons, upgrade fitment, wheel sets and garage data.
-- Added a typed Blender wheel-set editor with optional menu positions,
-  duplicate checks, list controls and protection against stale dialogs.
-- Added typed Blender dictionary texture settings with optional raster
-  hints, stored numeric modes and explicit packed-image ownership.
-- Added a typed Blender vehicle extra-rule editor preserving A/B positions
-  and ordered extra indices, with list controls and stale-dialog checks.
-- Added typed Blender UV animation and key editors with placeholder support,
-  paged key lists, stable slot assignments and unchanged-field precision.
-- Added Blender mesh material-order and skin-joint editors derived from
-  actual exports, with permutation and positive-weight checks.
-- Added separate Blender world-object placement scenes and text IPL export
-  with interior, LOD links, source identity and transform checks.
-- Added grass model verification against the player's original geometry,
-  native layout and textures; missing plant selections report errors.
-- Added conversion of non-default vehicle wheel IDs into registered wheel
-  upgrade paths, retaining bike steer angles and diagnosing other targets.
-- Added a Blender vehicle wheel-model editor with checked wheel GLB
-  selection, logical references and distinct null/absent values.
-- Fixed general Blender GLB exports and scene checks including objects,
-  materials or unrelated images from other scenes; declared dictionary
-  textures and material variants are retained.
-- Fixed copied Blender dictionary images allowing an ambiguous binding to
-  choose arbitrary pixels; export preserves its destination until resolved.
-- Fixed UV animations losing their original linear interpolation type on
-  conversion and playback; parameter interpolation remains the default.
-- Fixed Blender import/export losing signed zero in JSON UV values, and
-  converter verification treating an unset UV duration as zero.
-- Fixed UV slot conflicts missed after an empty name, and added checks for
-  names exceeding the native byte limit or containing NUL characters.
-- Fixed custom normals during ped accessory and clothing preparation with
-  nonuniform or mirrored transforms, retaining winding and UV corners.
+- Added Blender creation tools for objects, clothing, vehicle components,
+  weapons and tuning parts, with checked skin-weight transfer.
+- Added Blender editors for wheel sets, extra rules, dictionary textures,
+  UV animation keys, material order and skin joints.
+- Added world-object placement scenes and IPL export in Blender, plus an
+  original object example and its source script.
+- Added original grass and vehicle-data verification, and conversion of
+  custom vehicle wheel references with checks for unsupported targets.
+- Fixed freezes when animated materials, such as waterfalls, come into view,
+  and preserved their original interpolation during conversion.
+- Fixed aircraft weapon checks corrupting the game's state.
+- Fixed Blender round trips losing untouched model and animation data,
+  including bindings, normals, colours, timing and unedited keys.
+- Fixed Blender exports including unrelated scene data or choosing ambiguous
+  texture pixels, and accessory normals under mirrored or uneven scaling.
+- Fixed converter output replacement losing complete files on write failure
+  or interruption; documented saved-vehicle dependencies when removing mods.
+- Improved Blender import speed for models with retained source data and
+  checks for edits that cannot preserve imported skeleton transforms.
 
 ## 0.5.0
 
