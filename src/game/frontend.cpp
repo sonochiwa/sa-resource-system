@@ -48,13 +48,21 @@ bool VerifyAutotestSites() {
 bool LoadMenuReady() {
     static DWORD readySince = 0;
     static HRESULT previous = E_UNEXPECTED;
+    static int previousFocus = -1;
+    DWORD owner = 0;
+    GetWindowThreadProcessId(GetForegroundWindow(), &owner);
+    const int focused = owner == GetCurrentProcessId() ? 1 : 0;
+    if (focused != previousFocus) {
+        core::Log("autotest: menu foreground %u", static_cast<unsigned>(focused));
+        previousFocus = focused;
+    }
     auto* device = static_cast<IDirect3DDevice9*>(Direct3DDevice());
     const HRESULT status = device ? device->TestCooperativeLevel() : D3DERR_DEVICELOST;
     if (status != previous) {
         core::Log("autotest: menu device status 0x%08X", static_cast<unsigned>(status));
         previous = status;
     }
-    if (!Global<uint8_t>(kMenuActive) || status != D3D_OK) {
+    if (!focused || !Global<uint8_t>(kMenuActive) || status != D3D_OK) {
         readySince = 0;
         return false;
     }
