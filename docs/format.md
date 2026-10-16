@@ -1131,6 +1131,14 @@ specifics and cheats stay tied to the vanilla model IDs.
   `textures`, 13.3). The hand-signal skin texture is found by the ped's
   name, as in vanilla.
 
+CJ uses a shared player texture dictionary. `peds/player.glb` supplies its
+initial images; the native clothing builder replaces the dictionary's
+textures when it rebuilds CJ from clothing parts and current body stats.
+Models sharing that dictionary then see the rebuilt textures, including
+`feet`, `head`, `legs` and `torso`, rather than the initial `head8bit` and
+`torso8bit` images. Keep the initial images for the model's first load;
+edit CJ's visible body through the clothing assets in 8.2.
+
 The stock bones, in the order the game keeps them:
 
 | Order | boneId | Engine name | Parent boneId |

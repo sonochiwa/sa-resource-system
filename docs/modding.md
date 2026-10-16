@@ -581,6 +581,12 @@ differences in runtime weights even when the stored per-bone sums match.
 
 ## CJ clothing
 
+CJ's body is rebuilt by the game's clothing system. Edit the clothing
+part meshes and their images under `clothes/`; changing only the initial
+images in `peds/player.glb` does not change the rebuilt body. Its texture
+dictionary is shared with the player and can be replaced during a clothes
+or body-stat change. Keep the initial model images when exporting it.
+
 To start with your own garment, select one mesh with an Armature modifier
 and valid weights on a skeleton with GTA bone IDs, then use **Prepare CJ
 Clothing Shapes** in the Asset panel. It copies the skeleton and geometry
