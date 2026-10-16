@@ -1,10 +1,13 @@
 #include "game/frontend.h"
 
+#include "core/log.h"
 #include "core/patch.h"
 #include "game/addresses.h"
 #include "game/debug_addresses.h"
+#include "game/render_api.h"
 
 #include <windows.h>
+#include <d3d9.h>
 
 #include <cstdint>
 
@@ -14,6 +17,7 @@ namespace {
 // Movies are skipped once they have played this long, as a player would;
 // skipping on their first frame hung the game at start-up in some runs.
 constexpr DWORD kMovieSkipDelayMs = 1000;
+constexpr DWORD kMenuSettleMs = 500;
 
 template <typename T>
 T& Global(uintptr_t address) {
@@ -41,6 +45,26 @@ bool VerifyAutotestSites() {
     return allMatch;
 }
 
+bool LoadMenuReady() {
+    static DWORD readySince = 0;
+    static HRESULT previous = E_UNEXPECTED;
+    auto* device = static_cast<IDirect3DDevice9*>(Direct3DDevice());
+    const HRESULT status = device ? device->TestCooperativeLevel() : D3DERR_DEVICELOST;
+    if (status != previous) {
+        core::Log("autotest: menu device status 0x%08X", static_cast<unsigned>(status));
+        previous = status;
+    }
+    if (!Global<uint8_t>(kMenuActive) || status != D3D_OK) {
+        readySince = 0;
+        return false;
+    }
+    const DWORD now = GetTickCount();
+    if (!readySince) {
+        readySince = now;
+    }
+    return now - readySince >= kMenuSettleMs;
+}
+
 void SkipToNewGame() {
     int32_t& state = Global<int32_t>(kGameState);
     // The transitions WinMain makes when a key is pressed during a movie.
@@ -48,7 +72,7 @@ void SkipToNewGame() {
         if (MoviePlayedLongEnough(state)) {
             state = state == kGameStatePlayingLogo ? kGameStateTitle : kGameStateFrontendLoading;
         }
-    } else if (state == kGameStateFrontendIdle) {
+    } else if (state == kGameStateFrontendIdle && LoadMenuReady()) {
         // FrontendIdle opens the menu right after this call when the flag is
         // set; with the menu closed, WinMain goes on to start a new game.
         Global<uint8_t>(kMenuActivateNextFrame) = 0;

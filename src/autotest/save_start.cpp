@@ -50,7 +50,7 @@ bool DriveSaveStart(void (__cdecl* updatePads)()) {
     }
     // The frontend must run once before its load flags can be set.
     updatePads();
-    if (!*reinterpret_cast<const bool*>(game::kMenuActive)) {
+    if (!game::LoadMenuReady()) {
         return true;
     }
     g_requested = true;

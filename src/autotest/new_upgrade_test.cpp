@@ -99,7 +99,7 @@ void RunSave() {
                   wheels);
         return;
     }
-    Field<uint32_t>(vehicle, game::kVehicleCreatedBy) = game::kMissionVehicle;
+    Field<uint8_t>(vehicle, game::kVehicleCreatedBy) = game::kMissionVehicle;
     AsPlayerVehicle(vehicle, [spoiler, wheels] {
         CheckShops(spoiler, wheels);
         for (const int32_t part : {spoiler, wheels}) {

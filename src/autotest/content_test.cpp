@@ -246,7 +246,7 @@ void __cdecl UpdatePadsHook() {
         // Let the frontend process at least once and initialise its state.
         // Loading before the menu opens bypasses that initialisation.
         g_updatePads();
-        if (At<bool>(game::kMenuActive)) {
+        if (game::LoadMenuReady()) {
             RequestLoad();
         }
         return;

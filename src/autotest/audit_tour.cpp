@@ -1,7 +1,9 @@
 #include "autotest/audit_tour.h"
 
 #include "autotest/clothes_test.h"
+#include "autotest/content_scene.h"
 #include "autotest/file_audit.h"
+#include "autotest/save_start.h"
 #include "core/hook.h"
 #include "core/log.h"
 #include "core/pattern_hook.h"
@@ -16,6 +18,7 @@
 
 #include <windows.h>
 
+#include <cmath>
 #include <cstdint>
 #include <iterator>
 #include <string>
@@ -40,7 +43,7 @@ constexpr Place kPlaces[] = {
     {"grove street", 2495.0f, -1670.0f}, {"downtown los santos", 1480.0f, -1740.0f},
     {"santa maria beach", 410.0f, -1800.0f}, {"los santos airport", 1700.0f, -2450.0f},
     {"angel pine", -2150.0f, -2400.0f},     {"doherty", -2030.0f, 150.0f},
-    {"san fierro downtown", -1880.0f, 820.0f}, {"fort carson", -150.0f, 1100.0f},
+    {"san fierro downtown", -1899.125f, 818.375f}, {"fort carson", -150.0f, 1100.0f},
     {"the strip", 2040.0f, 1500.0f},        {"palomino creek", 2300.0f, 60.0f},
 };
 // The load session takes the first places only.
@@ -80,7 +83,7 @@ using PlayerPedFunction = uint8_t*(__cdecl*)(int32_t);
 using TeleportFunction = void(__thiscall*)(void*, Vector, bool);
 using PedInCarFunction = void(__cdecl*)(void*, void*, int32_t, bool);
 using LoadSceneFunction = void(__cdecl*)(const Vector*);
-using GroundFunction = float(__cdecl*)(float, float);
+using GroundFunction = float(__cdecl*)(Vector, bool*, void**);
 using FadeFunction = void(__thiscall*)(void*, float, uint16_t);
 using CameraFunction = void(__thiscall*)(void*);
 using SlotFunction = bool(__cdecl*)(int32_t);
@@ -102,6 +105,9 @@ uint8_t* g_car = nullptr;
 // The cutscene being loaded or played, and whether it plays.
 size_t g_cutscene = 0;
 bool g_cutscenePlaying = false;
+bool g_routeOk = true;
+
+void Finish();
 
 template <typename T>
 T& At(uintptr_t address) {
@@ -129,7 +135,7 @@ uint8_t* Player() {
 void Teleport(void* entity, const Vector& position) {
     const auto* vtable = Field<const uintptr_t*>(entity, 0);
     reinterpret_cast<TeleportFunction>(vtable[game::kEntityTeleportSlot])(entity, position,
-                                                                          false);
+                                                                          true);
 }
 
 void SetArea(uint8_t area) {
@@ -154,11 +160,21 @@ void MoveTo(void* entity, const Vector& position) {
 }
 
 // The ground is known only once the scene's collision has loaded.
-Vector Ground(const Place& place, float above) {
+bool Ground(const Place& place, float above, Vector& position) {
     const Vector around = {place.x, place.y, 0.0f};
+    Function<LoadSceneFunction>(game::kLoadSceneCollision)(&around);
     Function<LoadSceneFunction>(game::kLoadScene)(&around);
-    const float z = Function<GroundFunction>(game::kFindGroundZ)(place.x, place.y);
-    return {place.x, place.y, z + above};
+    bool found = false;
+    const float z = Function<GroundFunction>(game::kFindGround3D)(
+        {place.x, place.y, 1000.0f}, &found, nullptr);
+    if (!found) {
+        core::Log("audit tour: no ground at %s", place.name);
+        g_routeOk = false;
+        return false;
+    }
+    core::Log("audit tour: ground at %s %.3f", place.name, z);
+    position = {place.x, place.y, z + above};
+    return true;
 }
 
 void StartStep(Step step, const char* phase) {
@@ -173,6 +189,7 @@ void Save() {
     const uint32_t result = reinterpret_cast<SaveSlotFunction>(game::kSaveSlot.address)(
         reinterpret_cast<void*>(game::kPcSaveHelper), kSaveSlot);
     core::Log("audit tour: save to slot %d %s", kSaveSlot + 1, result == 0 ? "done" : "FAILED");
+    g_routeOk = result == 0 && g_routeOk;
 }
 
 bool KeepPlayerDriving() {
@@ -186,6 +203,16 @@ bool KeepPlayerDriving() {
     return true;
 }
 
+bool ValidTourPosition(const Vector& position, bool driving) {
+    const Place& place = kPlaces[g_place];
+    const float x = position.x - place.x;
+    const float y = position.y - place.y;
+    const float radius = driving ? 1000.0f : 150.0f;
+    return std::isfinite(position.x) && std::isfinite(position.y) &&
+           std::isfinite(position.z) && x * x + y * y <= radius * radius &&
+           position.z >= -20.0f && position.z <= 500.0f;
+}
+
 // Visits the places one after another, each for duration; returns true when
 // the last one is done.
 bool Visit(DWORD duration, bool driving) {
@@ -193,7 +220,12 @@ bool Visit(DWORD duration, bool driving) {
     if (!g_placeStarted) {
         const Place& place = kPlaces[g_place];
         void* entity = driving ? static_cast<void*>(g_car) : static_cast<void*>(Player());
-        MoveTo(entity, Ground(place, driving ? kCarAboveGround : kAboveGround));
+        Vector position = {};
+        if (!Ground(place, driving ? kCarAboveGround : kAboveGround, position)) {
+            Finish();
+            return false;
+        }
+        MoveTo(entity, position);
         core::Log("audit tour: %s at %s", driving ? "driving" : "walking", place.name);
         g_placeStarted = true;
         g_stepStart = now;
@@ -209,6 +241,18 @@ bool Visit(DWORD duration, bool driving) {
                             game::kPlaceableMatrix) +
             game::kMatrixPosition);
         core::Log("audit tour:   at %.0f %.0f %.0f", position->x, position->y, position->z);
+        if (driving) {
+            const Vector& speed = Field<Vector>(g_car, game::kPhysicalMoveSpeed);
+            core::Log("audit tour:   car %u speed %.5g %.5g %.5g timestep %.5g",
+                      Field<uint16_t>(g_car, game::kEntityModelIndex), speed.x, speed.y,
+                      speed.z, At<float>(game::kAuditTimeStep));
+        }
+        if (!ValidTourPosition(*position, driving)) {
+            core::Log("audit tour: position outside the route bounds");
+            g_routeOk = false;
+            Finish();
+            return false;
+        }
     }
     if (now - g_stepStart < duration) {
         return false;
@@ -222,10 +266,11 @@ void StartDriving() {
     g_car = Function<VehicleCheatFunction>(game::kVehicleCheat)(kCarModel);
     if (!g_car) {
         core::Log("audit tour: no car could be spawned; the drive is skipped");
+        g_routeOk = false;
         StartStep(Step::kDone, "finish");
         return;
     }
-    Field<uint32_t>(g_car, game::kVehicleCreatedBy) = game::kMissionVehicle;
+    Field<uint8_t>(g_car, game::kVehicleCreatedBy) = game::kMissionVehicle;
     KeepPlayerDriving();
     StartStep(Step::kDrive, "driving");
 }
@@ -236,7 +281,9 @@ void VisitClothesShop() {
     MoveTo(Player(), kClothesShop);
     core::Log("audit tour: in the clothes shop (interior %u)",
               static_cast<unsigned>(kClothesShopArea));
-    core::Log("audit tour: outfits %s", RunClothesTest() ? "done" : "FAILED");
+    const bool dressed = RunClothesTest();
+    core::Log("audit tour: outfits %s", dressed ? "done" : "FAILED");
+    g_routeOk = dressed && g_routeOk;
 }
 
 void StartCutscene(DWORD now) {
@@ -263,6 +310,7 @@ bool PlayCutscenes(DWORD now) {
             return false;
         }
         core::Log("audit tour: cutscene %s NOT LOADED", kCutscenes[g_cutscene]);
+        g_routeOk = false;
     } else if (now - g_stepStart < kCutsceneMs) {
         return false;
     }
@@ -278,6 +326,7 @@ void Finish() {
     g_step = Step::kDone;
     SetAuditPhase("finish");
     FinishFileAudit();
+    core::Log("audit tour: route %s", g_routeOk ? "PASS" : "FAIL");
     core::Log("autotest: finished");
     game::RequestQuit();
 }
@@ -286,8 +335,11 @@ void Advance() {
     const DWORD now = GetTickCount();
     switch (g_step) {
     case Step::kStart:
+        if (!ContentSceneReady()) {
+            return;
+        }
         core::Log("audit tour: in game, mode %s", g_mode == Mode::kTour ? "tour" : "load");
-        StartStep(Step::kSettle, g_mode == Mode::kTour ? "new game" : "load");
+        StartStep(Step::kSettle, g_mode == Mode::kTour ? "tour start" : "load");
         ShowPlayer();
         break;
     case Step::kSettle:
@@ -314,7 +366,12 @@ void Advance() {
         break;
     case Step::kCutscenes:
         if (PlayCutscenes(now)) {
-            MoveTo(Player(), Ground(kPlaces[0], kAboveGround));
+            Vector position = {};
+            if (!Ground(kPlaces[0], kAboveGround, position)) {
+                Finish();
+                break;
+            }
+            MoveTo(Player(), position);
             StartDriving();
         }
         break;
@@ -345,7 +402,8 @@ void DrivePad() {
 void RequestLoad() {
     g_loadRequested = true;
     if (!reinterpret_cast<SlotFunction>(game::kCheckSlotDataValid.address)(kSaveSlot)) {
-        core::Log("audit tour: slot %d holds no valid save; starting a new game", kSaveSlot + 1);
+        core::Log("audit tour: slot %d holds no valid save; load aborted", kSaveSlot + 1);
+        game::RequestQuit();
         return;
     }
     reinterpret_cast<MenuFunction>(game::kDoSettingsBeforeStartingAGame.address)(
@@ -356,8 +414,15 @@ void RequestLoad() {
 }
 
 void __cdecl UpdatePadsHook() {
+    if (g_mode == Mode::kTour && DriveSaveStart(g_updatePads)) {
+        return;
+    }
     if (g_mode == Mode::kLoad && !g_loadRequested && game::GameState() == kGameStateFrontendIdle) {
-        RequestLoad();
+        g_updatePads();
+        if (game::LoadMenuReady()) {
+            RequestLoad();
+        }
+        return;
     }
     game::SkipToNewGame();
     g_updatePads();
@@ -391,7 +456,7 @@ bool CreateAuditTourHooks() {
     g_mode = mode == L"load" ? Mode::kLoad : Mode::kTour;
     for (const core::PatternSite* site :
          {&game::kVehicleCheat, &game::kFindPlayerPed, &game::kSetPedInCarDirect,
-          &game::kLoadScene, &game::kFindGroundZ, &game::kCameraFade,
+          &game::kLoadScene, &game::kLoadSceneCollision, &game::kFindGround3D, &game::kCameraFade,
           &game::kCameraBehindPlayer, &game::kCheckSlotDataValid, &game::kSaveSlot,
           &game::kDoSettingsBeforeStartingAGame}) {
         if (!core::VerifyPattern(*site)) {
@@ -406,7 +471,7 @@ bool CreateAuditTourHooks() {
             return false;
         }
     }
-    if (!game::VerifyAutotestSites() ||
+    if (!PrepareSaveStart() || !PrepareContentScene() || !game::VerifyAutotestSites() ||
         !core::CreateHook(game::kUpdatePads, reinterpret_cast<void*>(&UpdatePadsHook),
                           reinterpret_cast<void**>(&g_updatePads), true)) {
         return false;

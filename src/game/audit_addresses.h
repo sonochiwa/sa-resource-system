@@ -9,6 +9,16 @@
 // game/addresses.h).
 namespace game {
 
+constexpr uintptr_t kAuditGameCodeStart = 0x401000;
+constexpr uintptr_t kAuditGameCodeEnd = 0x1577000;
+// CTimer::ms_fTimeStep, 1 at the original 50 Hz physics rate.
+constexpr uintptr_t kAuditTimeStep = 0xB7CB5C;
+
+inline constexpr core::PatternSite kLoadSceneCollision = {
+    "CStreaming::LoadSceneCollision", 0x40ED80, "56 8B 74 24 08 6A 01 83 EC 0C"};
+inline constexpr core::PatternSite kFindGround3D = {
+    "CWorld::FindGroundZFor3DCoord", 0x5696C0, "83 EC 38 8B 44 24 3C 8B 4C 24 40"};
+
 // fopen(const char* path, const char* mode) of the statically linked C
 // runtime; CFileMgr::OpenFile jumps here and RenderWare's file streams call
 // it: push 40h (_SH_DENYNO); push mode; push path; call _fsopen.

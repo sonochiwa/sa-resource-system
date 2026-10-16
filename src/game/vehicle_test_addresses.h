@@ -70,7 +70,7 @@ constexpr int32_t kScreenFadedOut = 2;
 // CVehicle::m_nCreatedBy; 2 (MISSION_VEHICLE) keeps the game from removing
 // the vehicle.
 constexpr size_t kVehicleCreatedBy = 0x4A4;
-constexpr uint32_t kMissionVehicle = 2;
+constexpr uint8_t kMissionVehicle = 2;
 
 // CTimer::m_snTimeInMilliseconds (game time).
 constexpr uintptr_t kGameTime = 0xB7CB84;

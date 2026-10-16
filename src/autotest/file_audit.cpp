@@ -26,9 +26,6 @@ namespace {
 constexpr wchar_t kVariable[] = L"RESOURCESYSTEM_FILE_AUDIT";
 // Legacy opens logged per file as they happen; later ones are only counted.
 constexpr uint32_t kLoggedOpensPerFile = 3;
-// gta_sa.exe code: .text up to the Hoodlum sections' end.
-constexpr uintptr_t kGameCodeStart = 0x401000;
-constexpr uintptr_t kGameCodeEnd = 0x1577000;
 // Stack words searched for the game code that led to an open.
 constexpr size_t kStackWords = 128;
 constexpr DWORD kPathCapacity = 1024;
@@ -86,12 +83,12 @@ std::string DescribeAddress(uintptr_t address) {
 // the game found on the stack above it.
 std::string DescribeCaller(uintptr_t caller, const uintptr_t* stack) {
     std::string text = DescribeAddress(caller);
-    if (caller >= kGameCodeStart && caller < kGameCodeEnd) {
+    if (caller >= game::kAuditGameCodeStart && caller < game::kAuditGameCodeEnd) {
         return text;
     }
     for (size_t i = 0; i < kStackWords && core::IsReadable(reinterpret_cast<uintptr_t>(stack + i),
                                                           sizeof(uintptr_t)); ++i) {
-        if (stack[i] >= kGameCodeStart && stack[i] < kGameCodeEnd) {
+        if (stack[i] >= game::kAuditGameCodeStart && stack[i] < game::kAuditGameCodeEnd) {
             char game[32] = {};
             std::snprintf(game, sizeof(game), ", game 0x%08X", static_cast<unsigned>(stack[i]));
             return text + game;
