@@ -27,6 +27,9 @@ jobs:
       - name: Run tests
         run: build\ResourceSystemTests.exe
 
+      - name: Validate original object example
+        run: build\ResourceConverter.exe validate extras\examples\box
+
       - name: Package release
         id: package
         shell: pwsh

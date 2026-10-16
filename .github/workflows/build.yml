@@ -28,6 +28,9 @@ jobs:
       - name: Run tests
         run: build\ResourceSystemTests.exe
 
+      - name: Validate original object example
+        run: build\ResourceConverter.exe validate extras\examples\box
+
       - name: Test converter plant selection
         run: python tests/converter_plants.py
 

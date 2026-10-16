@@ -106,6 +106,9 @@ with the right options and edits their game data. It checks ped parts and CJ
 clothing before export and previews clothing body shapes and textures;
 installation and use are described in the modding guide.
 
+An original world-object example is in
+[extras/examples](extras/examples/README.md).
+
 ## Release Integrity
 
 Releases are built by GitHub Actions from the tagged commit and carry a

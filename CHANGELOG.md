@@ -2,6 +2,7 @@
 
 ## 0.6.0
 
+- Added an original world-object mod example and its Blender source script.
 - Documented saved-vehicle dependencies when removing mods.
 - Preserved complete converter output files when replacement fails or a
   write is interrupted.
