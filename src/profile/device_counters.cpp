@@ -15,6 +15,7 @@ namespace {
 
 using DrawPrimitiveFunction = HRESULT(__stdcall*)(IDirect3DDevice9*, D3DPRIMITIVETYPE, UINT,
                                                   UINT);
+using ResetFunction = HRESULT(__stdcall*)(IDirect3DDevice9*, D3DPRESENT_PARAMETERS*);
 using DrawIndexedPrimitiveFunction = HRESULT(__stdcall*)(IDirect3DDevice9*, D3DPRIMITIVETYPE,
                                                          INT, UINT, UINT, UINT, UINT);
 using DrawPrimitiveUpFunction = HRESULT(__stdcall*)(IDirect3DDevice9*, D3DPRIMITIVETYPE, UINT,
@@ -27,10 +28,39 @@ constexpr uint32_t kMegabyte = 1024 * 1024;
 
 bool g_attempted = false;
 bool g_installed = false;
+ResetFunction g_reset = nullptr;
 DrawPrimitiveFunction g_drawPrimitive = nullptr;
 DrawIndexedPrimitiveFunction g_drawIndexedPrimitive = nullptr;
 DrawPrimitiveUpFunction g_drawPrimitiveUp = nullptr;
 DrawIndexedPrimitiveUpFunction g_drawIndexedPrimitiveUp = nullptr;
+
+HRESULT __stdcall ResetHook(IDirect3DDevice9* device, D3DPRESENT_PARAMETERS* parameters) {
+    const void* caller = _ReturnAddress();
+    D3DDEVICE_CREATION_PARAMETERS creation = {};
+    const HRESULT creationResult = device->GetCreationParameters(&creation);
+    DWORD windowThread = 0;
+    if (SUCCEEDED(creationResult)) {
+        windowThread = GetWindowThreadProcessId(creation.hFocusWindow, nullptr);
+    }
+    core::Log("profile: reset caller %p thread %lu window thread %lu before 0x%08X",
+              caller, GetCurrentThreadId(), windowThread,
+              static_cast<unsigned>(device->TestCooperativeLevel()));
+    if (parameters) {
+        core::Log("profile: reset request %ux%u format %u count %u multisample %u/%lu "
+                  "swap %u window %p windowed %d depth %d/%u flags 0x%08lX refresh %u "
+                  "interval 0x%08X", parameters->BackBufferWidth, parameters->BackBufferHeight,
+                  static_cast<unsigned>(parameters->BackBufferFormat), parameters->BackBufferCount,
+                  static_cast<unsigned>(parameters->MultiSampleType), parameters->MultiSampleQuality,
+                  static_cast<unsigned>(parameters->SwapEffect), parameters->hDeviceWindow,
+                  parameters->Windowed, parameters->EnableAutoDepthStencil,
+                  static_cast<unsigned>(parameters->AutoDepthStencilFormat), parameters->Flags,
+                  parameters->FullScreen_RefreshRateInHz, parameters->PresentationInterval);
+    }
+    const HRESULT result = g_reset(device, parameters);
+    core::Log("profile: reset result 0x%08X after 0x%08X", static_cast<unsigned>(result),
+              static_cast<unsigned>(device->TestCooperativeLevel()));
+    return result;
+}
 
 // The time inside a draw call is counted in TSC cycles, cheaper to read than
 // QueryPerformanceCounter, and converted with the rate the recording
@@ -107,6 +137,20 @@ void* PatchSlot(void** vtable, size_t slot, void* hook) {
 }
 
 }  // namespace
+
+bool InstallResetObserver() {
+    auto* device = static_cast<IDirect3DDevice9*>(game::Direct3DDevice());
+    if (g_reset || !device) {
+        return g_reset != nullptr;
+    }
+    void** vtable = *reinterpret_cast<void***>(device);
+    g_reset = reinterpret_cast<ResetFunction>(
+        PatchSlot(vtable, game::kDeviceReset, reinterpret_cast<void*>(&ResetHook)));
+    if (g_reset) {
+        core::Log("profile: reset observer installed, previous %p", g_reset);
+    }
+    return g_reset != nullptr;
+}
 
 bool InstallDeviceCounters() {
     auto* device = static_cast<IDirect3DDevice9*>(game::Direct3DDevice());

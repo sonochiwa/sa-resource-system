@@ -11,6 +11,10 @@ namespace profile {
 // when there is no device yet or a slot cannot be written.
 bool InstallDeviceCounters();
 
+// Observes Reset before saved-game startup, preserving its arguments and
+// result. Does not reset the device or retain any Direct3D resources.
+bool InstallResetObserver();
+
 // IDirect3DDevice9::GetAvailableTextureMem in megabytes, 0 without a device.
 uint32_t AvailableTextureMemoryMb();
 

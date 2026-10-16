@@ -95,5 +95,7 @@ constexpr size_t kDeviceDrawPrimitive = 81;
 constexpr size_t kDeviceDrawIndexedPrimitive = 82;
 constexpr size_t kDeviceDrawPrimitiveUp = 83;
 constexpr size_t kDeviceDrawIndexedPrimitiveUp = 84;
+// IDirect3DDevice9::Reset(D3DPRESENT_PARAMETERS*).
+constexpr size_t kDeviceReset = 16;
 
 }  // namespace game

@@ -370,6 +370,7 @@ void RunStep() {
 }
 
 void __cdecl UpdatePadsHook() {
+    profile::InstallResetObserver();
     if (DriveSaveStart(g_updatePads)) {
         return;
     }
