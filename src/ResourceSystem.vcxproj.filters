@@ -178,6 +178,9 @@
     <ClCompile Include="autotest\perf_test.cpp">
       <Filter>autotest</Filter>
     </ClCompile>
+    <ClCompile Include="autotest\profile_ground.cpp">
+      <Filter>autotest</Filter>
+    </ClCompile>
     <ClCompile Include="autotest\profile_scenes.cpp">
       <Filter>autotest</Filter>
     </ClCompile>
@@ -709,6 +712,9 @@
       <Filter>autotest</Filter>
     </ClInclude>
     <ClInclude Include="autotest\perf_test.h">
+      <Filter>autotest</Filter>
+    </ClInclude>
+    <ClInclude Include="autotest\profile_ground.h">
       <Filter>autotest</Filter>
     </ClInclude>
     <ClInclude Include="autotest\profile_scenes.h">

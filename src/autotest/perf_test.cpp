@@ -8,6 +8,7 @@
 #include "core/pattern_hook.h"
 #include "game/addresses.h"
 #include "game/anim_addresses.h"
+#include "game/audit_addresses.h"
 #include "game/game_api.h"
 #include "game/loader_addresses.h"
 #include "game/render_test_addresses.h"
@@ -17,6 +18,7 @@
 
 #include <windows.h>
 
+#include <cmath>
 #include <cstdint>
 #include <iterator>
 
@@ -41,7 +43,7 @@ using ForceWeatherFunction = void(__cdecl*)(int16_t);
 using FadeFunction = void(__thiscall*)(void*, float, uint16_t);
 using CameraFunction = void(__thiscall*)(void*);
 using LoadSceneFunction = void(__cdecl*)(const Vector&);
-using GroundFunction = float(__cdecl*)(float, float);
+using GroundFunction = float(__cdecl*)(Vector, bool*, void**);
 using TeleportFunction = void(__thiscall*)(void*, Vector, bool);
 
 // Vehicles 400-611 and the peds with a DFF (see autotest.cpp).
@@ -135,23 +137,38 @@ void Teleport(void* entity, const Vector& position) {
         entity, position, false);
 }
 
-float GroundZ(float x, float y) {
-    return Function<GroundFunction>(game::kFindGroundZ)(x, y) + kAboveGround;
+bool GroundZ(float x, float y, float& height) {
+    bool found = false;
+    const float ground = Function<GroundFunction>(game::kFindGround3D)(
+        {x, y, 1000.0f}, &found, nullptr);
+    if (!found || !std::isfinite(ground)) {
+        core::Log("perf: no ground at %.3f %.3f; measurement aborted", x, y);
+        return false;
+    }
+    core::Log("perf: ground %.3f %.3f %.3f", x, y, ground);
+    height = ground + kAboveGround;
+    return true;
 }
 
-// Moves the player, loads the world around him and puts him on the ground
-// facing north with the camera behind him.
-void MovePlayer(const Place& place) {
+// Load collision before querying the ground, then face north with the camera
+// behind the player. A missing surface invalidates the measurement.
+bool MovePlayer(const Place& place) {
     auto* player = Function<FindPlayerPedFunction>(game::kFindPlayerPed)(-1);
-    Vector position = {place.x, place.y, 50.0f};
-    Teleport(player, position);
+    if (!player) {
+        return false;
+    }
+    Vector position = {place.x, place.y, 0.0f};
+    Function<LoadSceneFunction>(game::kLoadSceneCollision)(position);
     Function<LoadSceneFunction>(game::kLoadScene)(position);
-    position.z = GroundZ(place.x, place.y);
+    if (!GroundZ(place.x, place.y, position.z)) {
+        return false;
+    }
     Teleport(player, position);
     const auto base = reinterpret_cast<uintptr_t>(player);
     At<float>(base + game::kPedCurrentRotation) = 0.0f;
     At<float>(base + game::kPedAimingRotation) = 0.0f;
     Function<CameraFunction>(game::kCameraBehindPlayer)(reinterpret_cast<void*>(game::kTheCamera));
+    return true;
 }
 
 void LoadEveryModel() {
@@ -206,7 +223,7 @@ void LoadTest() {
     LogLoadSummary("load test");
 }
 
-void SpawnVehicles() {
+bool SpawnVehicles() {
     const auto spawn = Function<VehicleCheatFunction>(game::kVehicleCheat);
     int spawned = 0;
     for (size_t i = 0; i < std::size(kSceneVehicles); ++i) {
@@ -218,15 +235,20 @@ void SpawnVehicles() {
                                     0.5f * (kVehicleColumns - 1)) * kVehicleSpacingX;
         const float y = kScene.y + kFirstVehicleRow +
                         static_cast<float>(i / kVehicleColumns) * kVehicleSpacingY;
-        Teleport(vehicle, {x, y, GroundZ(x, y)});
+        float z = 0.0f;
+        if (!GroundZ(x, y, z)) {
+            return false;
+        }
+        Teleport(vehicle, {x, y, z});
         At<uint8_t>(reinterpret_cast<uintptr_t>(vehicle) + game::kVehicleCreatedBy) =
             static_cast<uint8_t>(game::kMissionVehicle);
         ++spawned;
     }
     core::Log("perf: scene: %d vehicles", spawned);
+    return spawned == static_cast<int>(std::size(kSceneVehicles));
 }
 
-void SpawnPeds() {
+bool SpawnPeds() {
     const auto addPed = Function<AddPedFunction>(game::kAddPed);
     int spawned = 0;
     for (size_t i = 0; i < std::size(kScenePeds); ++i) {
@@ -236,10 +258,15 @@ void SpawnPeds() {
         const float x = kScene.x + (static_cast<float>(i % kPedColumns) -
                                     0.5f * (kPedColumns - 1)) * kPedSpacing;
         const float y = kScene.y + kFirstPedRow + static_cast<float>(i / kPedColumns) * kPedSpacing;
-        spawned += addPed(game::kPedTypeCivilianMale, id, {x, y, GroundZ(x, y)}, false) ? 1 : 0;
+        float z = 0.0f;
+        if (!GroundZ(x, y, z)) {
+            return false;
+        }
+        spawned += addPed(game::kPedTypeCivilianMale, id, {x, y, z}, false) ? 1 : 0;
         game::SetModelIsDeletable(id);
     }
     core::Log("perf: scene: %d peds", spawned);
+    return spawned == static_cast<int>(std::size(kScenePeds));
 }
 
 void FirstFrame() {
@@ -250,9 +277,12 @@ void FirstFrame() {
     Function<FadeFunction>(game::kCameraFade)(reinterpret_cast<void*>(game::kTheCamera), 0.1f,
                                                game::kFadeToGame);
     LoadTest();
-    MovePlayer(kScene);
-    SpawnVehicles();
-    SpawnPeds();
+    if (!MovePlayer(kScene) || !SpawnVehicles() || !SpawnPeds()) {
+        core::Log("perf: setup FAILED");
+        g_phase = Phase::kDone;
+        return;
+    }
+    core::Log("perf: setup PASS");
     StartPhase(Phase::kSceneSettle);
 }
 
@@ -261,8 +291,13 @@ void FirstFrame() {
 void StartTourStop() {
     const Place& place = kTour[g_tourStop];
     SetLoadRecording(true);
-    MovePlayer(place);
+    const bool placed = MovePlayer(place);
     SetLoadRecording(false);
+    if (!placed) {
+        core::Log("perf: tour FAILED");
+        g_phase = Phase::kDone;
+        return;
+    }
     core::Log("perf: tour stop %s", place.name);
     StartPhase(Phase::kTourSettle);
 }
@@ -321,7 +356,8 @@ bool StartPerfTest() {
     const core::PatternSite* called[] = {
         &game::kFindPlayerPed, &game::kVehicleCheat,    &game::kAddPed,
         &game::kSetGameClock,  &game::kForceWeatherNow, &game::kCameraFade,
-        &game::kCameraBehindPlayer, &game::kLoadScene,  &game::kFindGroundZ,
+        &game::kCameraBehindPlayer, &game::kLoadScene, &game::kLoadSceneCollision,
+        &game::kFindGround3D,
         &game::kFindTxdSlot,
     };
     for (const core::PatternSite* site : called) {

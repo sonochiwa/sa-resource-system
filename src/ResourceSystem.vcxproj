@@ -154,6 +154,7 @@
     <ClCompile Include="autotest\ped_dump.cpp" />
     <ClCompile Include="autotest\perf_stats.cpp" />
     <ClCompile Include="autotest\perf_test.cpp" />
+    <ClCompile Include="autotest\profile_ground.cpp" />
     <ClCompile Include="autotest\profile_scenes.cpp" />
     <ClCompile Include="autotest\profile_test.cpp" />
     <ClCompile Include="autotest\reload_pass.cpp" />
@@ -363,6 +364,7 @@
     <ClInclude Include="autotest\ped_dump.h" />
     <ClInclude Include="autotest\perf_stats.h" />
     <ClInclude Include="autotest\perf_test.h" />
+    <ClInclude Include="autotest\profile_ground.h" />
     <ClInclude Include="autotest\profile_scenes.h" />
     <ClInclude Include="autotest\profile_test.h" />
     <ClInclude Include="autotest\reload_pass.h" />

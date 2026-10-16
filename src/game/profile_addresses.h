@@ -69,6 +69,22 @@ inline constexpr core::PatternSite kAllocateResEntry = {
 // CStreaming::ms_memoryUsed and ms_numModelsRequested.
 constexpr uintptr_t kStreamingMemoryUsed = 0x8E4CB4;
 constexpr uintptr_t kNumModelsRequested = 0x8E4CB8;
+// CPhysical damage proofs and CPed::m_fHealth, for the camera test's player.
+constexpr size_t kProfileProofByte = 0x42;
+constexpr uint8_t kProfileDamageProofs = 0xFC;
+constexpr size_t kProfilePedHealth = 0x540;
+inline constexpr core::PatternSite kProfileVerticalLine = {
+    "CWorld::ProcessVerticalLine", 0x5674E0, "83 EC 2C 90 90 90 90 E9 ?? ?? ?? ??"};
+
+struct ProfileColPoint {
+    float position[3];
+    float pointPadding;
+    float normal[3];
+    float normalPadding;
+    uint8_t surfaces[8];
+    float depth;
+};
+static_assert(sizeof(ProfileColPoint) == 0x2C);
 // CRenderer::ms_nNoOfVisibleLods and ms_nNoOfVisibleEntities.
 constexpr uintptr_t kVisibleLods = 0xB76840;
 constexpr uintptr_t kVisibleEntities = 0xB76844;

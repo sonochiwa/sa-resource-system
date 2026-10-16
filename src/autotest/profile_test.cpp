@@ -1,11 +1,14 @@
 #include "autotest/profile_test.h"
 
+#include "autotest/profile_ground.h"
 #include "autotest/profile_scenes.h"
 #include "autotest/screenshot.h"
+#include "autotest/save_start.h"
 #include "core/hook.h"
 #include "core/log.h"
 #include "core/module.h"
 #include "core/pattern_hook.h"
+#include "game/audit_addresses.h"
 #include "game/debug_addresses.h"
 #include "game/frontend.h"
 #include "game/profile_addresses.h"
@@ -64,7 +67,6 @@ using GameFunction = void(__cdecl*)();
 using FindPlayerPedFunction = uint8_t*(__cdecl*)(int32_t);
 using TeleportFunction = void(__thiscall*)(uint8_t*, Vector, bool);
 using LoadSceneFunction = void(__cdecl*)(const Vector&);
-using GroundFunction = float(__cdecl*)(float, float);
 using SetClockFunction = void(__cdecl*)(uint8_t, uint8_t, uint8_t);
 using WeatherFunction = void(__cdecl*)(int16_t);
 using FadeFunction = void(__thiscall*)(void*, float, uint16_t);
@@ -122,7 +124,7 @@ const ProfileScene& Scene() {
 }
 
 float GroundZ(float x, float y) {
-    return Call<GroundFunction>(game::kFindGroundZ)(x, y);
+    return SampleProfileGround(x, y, Scene().altitude);
 }
 
 void HoldConditions() {
@@ -161,8 +163,8 @@ void HoldFixedView(bool settling) {
     const float ground = std::max(GroundZ(at.x, at.y), kSeaLevel);
     if (settling && std::fabs(ground - g_viewGround) > kGroundChange) {
         g_viewGround = ground;
-        TeleportPlayer({at.x, at.y, ground + kPlayerAboveGround});
     }
+    TeleportPlayer({at.x, at.y, g_viewGround + kPlayerAboveGround});
     const Vector source = {at.x, at.y, g_viewGround + scene.height};
     const float heading = scene.heading * kDegrees;
     const float pitch = scene.pitch * kDegrees;
@@ -203,8 +205,10 @@ void HoldPose(float distance, double frameSeconds, bool settling) {
 void PlaceScene() {
     const ProfileScene& scene = Scene();
     const ScenePoint start = scene.points[0];
+    ResetProfileGround();
     Vector position = {start.x, start.y, kLoadHeight};
     TeleportPlayer(position);
+    Call<LoadSceneFunction>(game::kLoadSceneCollision)(position);
     Call<LoadSceneFunction>(game::kLoadScene)(position);
     const float ground = std::max(GroundZ(start.x, start.y), kSeaLevel);
     position.z = ground + kPlayerAboveGround;
@@ -249,6 +253,10 @@ void LogTimerCost() {
 
 void StartTest() {
     QueryPerformanceFrequency(&g_frequency);
+    auto* player = Call<FindPlayerPedFunction>(game::kFindPlayerPed)(-1);
+    if (player) {
+        player[game::kProfileProofByte] |= game::kProfileDamageProofs;
+    }
     Call<FadeFunction>(game::kCameraFade)(reinterpret_cast<void*>(game::kTheCamera),
                                            game::kFadeSeconds, game::kFadeToScene);
     core::Log("profile: frame limiter was %u", At<uint8_t>(game::kMenuFrameLimiter));
@@ -264,6 +272,7 @@ void Finish() {
 
 void SaveScene() {
     const ProfileScene& scene = Scene();
+    LogProfileGround(scene.name, scene.altitude);
     for (const CaptureEvent& event : g_captureEvents) {
         core::Log("profile: capture at %.3f ms took %.3f ms, saved %u", event.atMs,
                   event.costMs, event.saved ? 1u : 0u);
@@ -286,7 +295,8 @@ void CaptureFrame(double elapsed) {
         return;
     }
     const int64_t start = profile::Ticks();
-    const std::wstring scene(Scene().name, Scene().name + std::char_traits<char>::length(Scene().name));
+    const std::wstring scene(Scene().name,
+                             Scene().name + std::char_traits<char>::length(Scene().name));
     const std::wstring path = g_directory + L"\\" + g_label + L"-" + scene + L"-" +
                               std::to_wstring(g_capture++) + L".png";
     const bool saved = SaveBackBuffer(path);
@@ -344,12 +354,28 @@ void RunStep() {
     default:
         break;
     }
+    const auto* player = Call<FindPlayerPedFunction>(game::kFindPlayerPed)(-1);
+    const bool dead = !player ||
+        *reinterpret_cast<const float*>(player + game::kProfilePedHealth) <= 0.0f;
+    const auto& ground = ProfileGround();
+    if (ground.invalid || dead) {
+        profile::StopRecording();
+        core::SetMutedThread(0);
+        LogProfileGround(Scene().name, Scene().altitude);
+        core::Log("profile: rejected %s: dead %u, ground missing %u at %.3f %.3f",
+                  Scene().name, dead ? 1u : 0u, ground.invalid ? 1u : 0u,
+                  ground.missingX, ground.missingY);
+        Finish();
+    }
 }
 
 void __cdecl UpdatePadsHook() {
+    if (DriveSaveStart(g_updatePads)) {
+        return;
+    }
     game::SkipToNewGame();
     g_updatePads();
-    if (g_step != Step::kDone && game::GameState() == kGameStatePlaying) {
+    if (g_step != Step::kDone && game::GameState() == kGameStatePlaying && SaveStartReady()) {
         RunStep();
     }
 }
@@ -384,7 +410,9 @@ bool ReadScenes() {
 bool VerifySites() {
     const core::PatternSite* sites[] = {
         &game::kFindPlayerPed,   &game::kPedTeleport,       &game::kLoadScene,
-        &game::kFindGroundZ,     &game::kSetGameClock,      &game::kForceWeatherNow,
+        &game::kFindGround3D,    &game::kLoadSceneCollision, &game::kGetWaterLevelNoWaves,
+        &game::kProfileVerticalLine,
+        &game::kSetGameClock,    &game::kForceWeatherNow,
         &game::kCameraFade,      &game::kSkipCutscene,      &game::kSetCamPositionForFixedMode,
         &game::kTakeControlNoEntity,
     };
@@ -409,7 +437,8 @@ bool CreateProfileTestHooks() {
               core::Narrow(g_label).c_str());
     core::Log("profile: the 14 ms frame wait of Idle is %s",
               At<uint8_t>(game::kIdleFrameWait) == game::kShortJump ? "jumped over" : "in place");
-    if (!ReadScenes() || !VerifySites() || !profile::CreateStageHooks()) {
+    if (!ReadScenes() || !VerifySites() || !PrepareSaveStart() ||
+        !profile::CreateStageHooks()) {
         core::Log("profile: the profile test cannot start");
         return false;
     }
