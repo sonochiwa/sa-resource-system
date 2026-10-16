@@ -109,7 +109,7 @@ void WriteHeader(FILE* file) {
     }
     std::fprintf(file, ",slowest_id,slowest_ms,reads,instances,resentries,resentry_kb,atomics,"
                        "draws,primitives,draw_ms,entities,lods,streaming_kb,texture_free_mb,"
-                       "private_mb,x,y,z\n");
+                       "private_mb,x,y,z,draw_errors,begin_errors,present_errors\n");
 }
 
 void WriteRow(FILE* file, size_t index, const FrameRecord& record, double msPerCycle) {
@@ -123,13 +123,15 @@ void WriteRow(FILE* file, size_t index, const FrameRecord& record, double msPerC
         std::fprintf(file, ",%.4f,%u", Milliseconds(counters.loadTicks[kind]),
                      counters.loads[kind]);
     }
-    std::fprintf(file, ",%d,%.4f,%u,%u,%u,%u,%u,%u,%u,%.4f,%u,%u,%u,%u,%u,%.1f,%.1f,%.1f\n",
+    std::fprintf(file, ",%d,%.4f,%u,%u,%u,%u,%u,%u,%u,%.4f,%u,%u,%u,%u,%u,%.1f,%.1f,%.1f,"
+                       "%u,%u,%u\n",
                  counters.slowestLoadId, Milliseconds(counters.slowestLoadTicks), counters.reads,
                  counters.instances, counters.resEntries, counters.resEntryBytes / kKilobyte,
                  counters.atomics, counters.draws, counters.primitives,
                  static_cast<double>(counters.drawCycles) * msPerCycle, counters.visibleEntities,
                  counters.visibleLods, record.streamingKb, record.textureMb, record.privateMb,
-                 record.x, record.y, record.z);
+                 record.x, record.y, record.z, counters.drawErrors, counters.beginErrors,
+                 counters.presentErrors);
 }
 
 void LogSummary(const char* name, double msPerCycle) {
@@ -232,6 +234,17 @@ bool SaveRecording(const std::wstring& path, const char* name) {
     LogSummary(name, msPerCycle);
     core::Log("profile: %s: %u log lines of the main thread dropped while recording", name,
               core::TakeMutedLineCount());
+    bool valid = true;
+    for (size_t i = 0; i < g_frames.size(); ++i) {
+        const FrameCounters& frame = g_frames[i].counters;
+        if (frame.drawErrors || frame.beginErrors || frame.presentErrors) {
+            core::Log("profile: %s: results rejected: frame %u render errors %u/%u/%u",
+                      name, static_cast<unsigned>(i), frame.drawErrors, frame.beginErrors,
+                      frame.presentErrors);
+            valid = false;
+            break;
+        }
+    }
     FILE* file = _wfopen(path.c_str(), L"wb");
     if (!file) {
         core::Log("profile: cannot write %s", core::Narrow(path).c_str());
@@ -243,7 +256,7 @@ bool SaveRecording(const std::wstring& path, const char* name) {
     }
     const bool written = std::fclose(file) == 0;
     g_frames.clear();
-    return written;
+    return written && valid;
 }
 
 }  // namespace profile

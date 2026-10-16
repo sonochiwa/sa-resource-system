@@ -312,7 +312,7 @@ void SaveScene() {
     const std::wstring path = g_directory + L"\\" + g_label + L"-" +
                               std::wstring(name.begin(), name.end()) + L".csv";
     if (!profile::SaveRecording(path, scene.name)) {
-        core::Log("profile: scene %s: no results written", scene.name);
+        core::Log("profile: scene %s: results rejected or could not be written", scene.name);
     }
     if (++g_sceneIndex == g_scenes.size()) {
         Finish();

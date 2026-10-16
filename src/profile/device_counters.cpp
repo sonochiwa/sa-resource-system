@@ -69,10 +69,13 @@ HRESULT __stdcall ResetHook(IDirect3DDevice9* device, D3DPRESENT_PARAMETERS* par
 // The time inside a draw call is counted in TSC cycles, cheaper to read than
 // QueryPerformanceCounter, and converted with the rate the recording
 // measured.
-void Count(uint64_t start, UINT primitives) {
+void Count(uint64_t start, UINT primitives, HRESULT result) {
     g_frame.drawCycles += __rdtsc() - start;
     ++g_frame.draws;
     g_frame.primitives += primitives;
+    if (FAILED(result)) {
+        ++g_frame.drawErrors;
+    }
 }
 
 HRESULT __stdcall DrawPrimitiveHook(IDirect3DDevice9* device, D3DPRIMITIVETYPE type,
@@ -82,7 +85,7 @@ HRESULT __stdcall DrawPrimitiveHook(IDirect3DDevice9* device, D3DPRIMITIVETYPE t
     }
     const uint64_t cycles = __rdtsc();
     const HRESULT result = g_drawPrimitive(device, type, start, count);
-    Count(cycles, count);
+    Count(cycles, count, result);
     return result;
 }
 
@@ -96,7 +99,7 @@ HRESULT __stdcall DrawIndexedPrimitiveHook(IDirect3DDevice9* device, D3DPRIMITIV
     const uint64_t cycles = __rdtsc();
     const HRESULT result =
         g_drawIndexedPrimitive(device, type, baseVertex, minIndex, vertices, startIndex, count);
-    Count(cycles, count);
+    Count(cycles, count, result);
     return result;
 }
 
@@ -107,7 +110,7 @@ HRESULT __stdcall DrawPrimitiveUpHook(IDirect3DDevice9* device, D3DPRIMITIVETYPE
     }
     const uint64_t cycles = __rdtsc();
     const HRESULT result = g_drawPrimitiveUp(device, type, count, data, stride);
-    Count(cycles, count);
+    Count(cycles, count, result);
     return result;
 }
 
@@ -122,7 +125,7 @@ HRESULT __stdcall DrawIndexedPrimitiveUpHook(IDirect3DDevice9* device, D3DPRIMIT
     const uint64_t cycles = __rdtsc();
     const HRESULT result = g_drawIndexedPrimitiveUp(device, type, minIndex, vertices, count,
                                                     indices, format, data, stride);
-    Count(cycles, count);
+    Count(cycles, count, result);
     return result;
 }
 

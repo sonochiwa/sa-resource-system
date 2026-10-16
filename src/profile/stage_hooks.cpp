@@ -99,6 +99,9 @@ bool __cdecl StartOfFrameHook(int16_t topRed, int16_t topGreen, int16_t topBlue,
     const bool started =
         g_startOfFrame(topRed, topGreen, topBlue, bottomRed, bottomGreen, bottomBlue, alpha);
     g_frame.stageTicks[kBeginFrameStage] += Ticks() - start;
+    if (!started) {
+        ++g_frame.beginErrors;
+    }
     return started;
 }
 
@@ -121,6 +124,9 @@ void* __cdecl ShowRasterHook(void* camera) {
     const int64_t start = Ticks();
     void* result = g_showRaster(camera);
     g_frame.stageTicks[kPresentStage] += Ticks() - start;
+    if (!result) {
+        ++g_frame.presentErrors;
+    }
     return result;
 }
 

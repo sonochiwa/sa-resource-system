@@ -52,6 +52,9 @@ struct FrameCounters {
     uint32_t resEntryBytes;
     uint32_t atomics;
     uint32_t draws;
+    uint32_t drawErrors;
+    uint32_t beginErrors;
+    uint32_t presentErrors;
     uint32_t primitives;
     uint64_t drawCycles;
     uint32_t visibleEntities;
@@ -84,8 +87,8 @@ bool RecordingStopped();
 void SetPosition(float x, float y, float z);
 
 // Logs frame count, rate and mean stage times of the stored frames under the
-// name, writes them as CSV and forgets them; false when the file cannot be
-// written.
+// name, writes them as CSV and forgets them. Rendering errors reject the
+// results but keep the diagnostic CSV; false also for an unwritable output.
 bool SaveRecording(const std::wstring& path, const char* name);
 
 }  // namespace profile
