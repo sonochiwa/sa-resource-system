@@ -45,8 +45,8 @@ struct Outfit {
 constexpr Item kDefault[] = {{0, "player_torso", "torso"}, {1, "player_face", "head"},
                              {2, "player_legs", "legs"}, {3, "foot", "feet"}};
 
-const Outfit kCutsceneOutfit = {
-    "cutscene", {kDefault[0], kDefault[1], kDefault[2], {3, "player_feet", "feet"}}, 0.0f, 50.0f};
+// The native initial body has no clothing overlays; the builder supplies skin.
+const Outfit kCutsceneOutfit = {"cutscene", {}, 0.0f, 50.0f};
 
 const Outfit kOutfits[] = {
     {"default", {kDefault[0], kDefault[1], kDefault[2], kDefault[3]}, 0.0f, 0.0f},
