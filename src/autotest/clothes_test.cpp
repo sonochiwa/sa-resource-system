@@ -46,7 +46,7 @@ constexpr Item kDefault[] = {{0, "player_torso", "torso"}, {1, "player_face", "h
                              {2, "player_legs", "legs"}, {3, "foot", "feet"}};
 
 const Outfit kCutsceneOutfit = {
-    "cutscene", {kDefault[0], kDefault[1], kDefault[2], {3, "player_feet", "feet"}}, 0.0f, 0.0f};
+    "cutscene", {kDefault[0], kDefault[1], kDefault[2], {3, "player_feet", "feet"}}, 0.0f, 50.0f};
 
 const Outfit kOutfits[] = {
     {"default", {kDefault[0], kDefault[1], kDefault[2], kDefault[3]}, 0.0f, 0.0f},
@@ -225,7 +225,8 @@ bool PrepareCutscenePlayer() {
     setStat(game::kStatFat, kCutsceneOutfit.fat);
     setStat(game::kStatMuscle, kCutsceneOutfit.muscle);
     reinterpret_cast<RebuildPlayerFunction>(game::kRebuildPlayer.address)(player, false);
-    core::Log("autotest: cutscene player uses initial body parts and neutral stats");
+    core::Log("autotest: cutscene player uses initial body parts, fat %.1f muscle %.1f",
+              kCutsceneOutfit.fat, kCutsceneOutfit.muscle);
     return true;
 }
 
