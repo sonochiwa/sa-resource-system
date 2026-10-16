@@ -39,6 +39,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--blender", required=True, help="Blender executable")
     parser.add_argument("--out", required=True, help="fresh test output directory")
+    parser.add_argument("--upgrade-from", help="previous extension ZIP to upgrade in isolation")
     options = parser.parse_args()
     out = Path(options.out).resolve()
     out.mkdir(parents=True, exist_ok=True)
@@ -56,6 +57,7 @@ def main():
     temporary = out / "temp"
     temporary.mkdir(parents=True, exist_ok=True)
     env["TEMP"] = env["TMP"] = str(temporary.resolve())
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
     for key, folder in (("BLENDER_USER_CONFIG", "config"), ("BLENDER_USER_SCRIPTS", "scripts"),
                         ("BLENDER_USER_EXTENSIONS", "extensions")):
         directory = out / folder
@@ -92,14 +94,31 @@ def main():
     repository = out / "repository"
     run("repo-add", ["--command", "extension", "repo-add", "rs_test",
                      "--directory", str(repository)])
+    previous = Path(options.upgrade_from).resolve() if options.upgrade_from else archive
     run("install", ["--command", "extension", "install-file", "--repo", "rs_test",
-                    "--enable", str(archive)])
+                    "--enable", str(previous)])
     installed = repository / "resource_system"
+    env["RS_TEST_ADDON_MODULE"] = "bl_ext.rs_test.resource_system"
+    env["RS_TEST_ADDON_DIRECTORY"] = str(installed)
+    env["RS_TEST_UPGRADE_DIRECTORY"] = str(out / "upgrade")
+    env["RS_TEST_UPGRADE_VERSION"] = version
+    upgrade_script = str(ROOT / "tests" / "blender_upgrade.py")
+    env["RS_TEST_UPGRADE_PHASE"] = "seed"
+    run("upgrade-seed", ["--python-exit-code", "1", "--python", upgrade_script])
+    run("upgrade-install", ["--command", "extension", "install-file", "--repo", "rs_test",
+                            "--enable", str(archive)])
+    env["RS_TEST_UPGRADE_PHASE"] = "check"
+    run("upgrade-check", ["--python-exit-code", "1", "--python", upgrade_script])
+    upgrade = json.loads((out / "upgrade" / "proof.json").read_text(encoding="utf-8"))
+    upgrade["previous_archive_sha256"] = hashlib.sha256(previous.read_bytes()).hexdigest()
+    del env["RS_TEST_UPGRADE_PHASE"]
+    installed_entries = {path.name for path in installed.iterdir() if path.is_file()
+                         and (path.suffix in (".py", ".json", ".toml") or path.name == "LICENSE")}
+    if installed_entries != expected:
+        raise RuntimeError("Upgraded installation has missing or stale source files")
     for name in expected:
         if (installed / name).read_bytes() != (source / name).read_bytes():
             raise RuntimeError("Installed file mismatch: " + name)
-    env["RS_TEST_ADDON_MODULE"] = "bl_ext.rs_test.resource_system"
-    env["RS_TEST_ADDON_DIRECTORY"] = str(installed)
     suites = SUITES
     counts = {}
     for name in suites:
@@ -109,7 +128,8 @@ def main():
              "sha256": hashlib.sha256(archive.read_bytes()).hexdigest(),
              "entries": entries, "installed_module": env["RS_TEST_ADDON_MODULE"],
              "installed_directory": str(installed), "suites": list(suites),
-             "test_counts": counts, "tests_run": sum(counts.values()), "all_passed": True}
+             "test_counts": counts, "tests_run": sum(counts.values()),
+             "upgrade": upgrade, "all_passed": True}
     (out / "proof.json").write_text(json.dumps(proof, indent=2), encoding="utf-8")
 
 

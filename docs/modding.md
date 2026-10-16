@@ -706,6 +706,12 @@ release ZIP and GitHub's repository source ZIP are not extension packages.
 In **Edit > Preferences > Add-ons**, enable **GTA SA Resource System** if
 it was not enabled during installation.
 
+To update an extension installation, use **Install from Disk** with the
+new Resource System Blender ZIP in the same extension repository, then
+restart Blender. The converter and game-directory preferences stay with
+that installation. Existing `.blend` projects can be reopened and exported
+with the updated add-on. Save your edits before replacing the extension.
+
 In the add-on's preferences set **ResourceConverter.exe** and the **Game
 directory** (the folder with `content`). Every export is then validated,
 and **Show as in game** takes the paint palette from the game's
