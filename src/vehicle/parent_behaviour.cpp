@@ -72,6 +72,23 @@ Result __fastcall VehicleMethod(void* vehicle, void* edx, Args... args) {
     return reinterpret_cast<Function>(g_originals[Index])(vehicle, edx, args...);
 }
 
+int32_t __fastcall PlaneNumGunsForParent(void* vehicle, void* edx) {
+    return VehicleMethod<kNumGuns, int32_t>(vehicle, edx);
+}
+
+// FirePlaneGuns calls GetPlaneGunsRateOfFire without reloading ecx after
+// GetPlaneNumGuns, whose original body changes only eax and the flags.
+__declspec(naked) int32_t __fastcall PlaneNumGunsHook(void*, void*) {
+    __asm {
+        push ecx
+        push edx
+        call PlaneNumGunsForParent
+        pop edx
+        pop ecx
+        ret
+    }
+}
+
 // A __cdecl function whose first argument is the vehicle.
 template <size_t Index, typename Result, typename... Args>
 Result __cdecl VehicleFunction(void* vehicle, Args... args) {
@@ -119,7 +136,7 @@ const Hook kHooks[] = {
     {game::kIsLawEnforcementVehicle, reinterpret_cast<void*>(&VehicleMethod<kLaw, bool>)},
     {game::kUsesSiren, reinterpret_cast<void*>(&VehicleMethod<kSiren, bool>)},
     {game::kGetPlaneGunsAutoAimAngle, reinterpret_cast<void*>(&VehicleMethod<kAutoAim, float>)},
-    {game::kGetPlaneNumGuns, reinterpret_cast<void*>(&VehicleMethod<kNumGuns, int32_t>)},
+    {game::kGetPlaneNumGuns, reinterpret_cast<void*>(&PlaneNumGunsHook)},
     {game::kGetPlaneGunsRateOfFire,
      reinterpret_cast<void*>(&VehicleMethod<kGunsRate, uint32_t>)},
     {game::kFirePlaneGuns, reinterpret_cast<void*>(&VehicleMethod<kFireGuns, void>)},

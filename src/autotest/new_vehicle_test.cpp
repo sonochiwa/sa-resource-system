@@ -13,6 +13,8 @@
 #include "registry/content_scan.h"
 #include "vehicle/parent_behaviour.h"
 
+#include <windows.h>
+
 #include <algorithm>
 #include <cmath>
 #include <iterator>
@@ -24,6 +26,7 @@ namespace {
 constexpr const char* kPoliceCars[] = {"vehicles/copcarla", "vehicles/testcop"};
 constexpr const char* kBoatClone = "vehicles/testboat";
 constexpr const char* kPlaneClone = "vehicles/testplane";
+constexpr const char* kPlaneParent = "vehicles/rustler";
 
 // Frames of the police part; the boat part starts after the content test
 // saved.
@@ -71,6 +74,7 @@ bool g_sirenTest = false;
 bool g_policeChecked = false;
 uint8_t* g_boat = nullptr;
 uint8_t* g_plane = nullptr;
+const char* g_planePath = kPlaneClone;
 Vector g_water = {};
 uint32_t g_start = 0;
 uint32_t g_lastLog = 0;
@@ -228,8 +232,28 @@ bool KeepPlayerAtControls(uint8_t* vehicle) {
     return !driving;
 }
 
+void CheckPlaneGunRegisters(void* vehicle) {
+    const uintptr_t getter = game::kGetPlaneNumGuns.address;
+    constexpr uint32_t kSentinel = 0x13579BDF;
+    uintptr_t returnedEcx = 0;
+    uint32_t returnedEdx = 0;
+    int32_t guns = 0;
+    __asm {
+        mov ecx, vehicle
+        mov edx, kSentinel
+        call getter
+        mov returnedEcx, ecx
+        mov returnedEdx, edx
+        mov guns, eax
+    }
+    const bool preserved = returnedEcx == reinterpret_cast<uintptr_t>(vehicle) &&
+                           returnedEdx == kSentinel;
+    core::Log("new vehicle test: %s: plane gun getter %d, ecx/edx %s", g_planePath, guns,
+              preserved ? "preserved" : "CHANGED");
+}
+
 void StartPlane() {
-    g_plane = Spawn(kPlaneClone);
+    g_plane = Spawn(g_planePath);
     if (!g_plane) {
         g_phase = Phase::kDone;
         return;
@@ -241,9 +265,10 @@ void StartPlane() {
     Field<Vector>(g_plane, game::kPhysicalMoveSpeed) = {forward.x * kPlaneSpeed,
                                                         forward.y * kPlaneSpeed,
                                                         forward.z * kPlaneSpeed};
-    LogHandling(kPlaneClone, g_plane);
+    LogHandling(g_planePath, g_plane);
+    CheckPlaneGunRegisters(g_plane);
     Field<uint8_t>(g_plane, game::kVehicleEngineByte) |= game::kVehicleEngineBit;
-    core::Log("new vehicle test: %s: the player %s its driver", kPlaneClone,
+    core::Log("new vehicle test: %s: the player %s its driver", g_planePath,
               Field<void*>(g_plane, game::kVehicleDriver) == Player() ? "is" : "is NOT");
     g_startHeight = g_lowest = Position(g_plane).z;
     g_throttle = 1.0f;
@@ -321,11 +346,11 @@ void RunPlane() {
     if (Now() - g_start >= kLogMilliseconds) {
         g_throttle = std::min(g_throttle, Field<float>(g_plane, game::kPlaneThrottle));
     }
-    if (Measure(kPlaneClone, g_plane)) {
+    if (Measure(g_planePath, g_plane)) {
         const bool airborne = g_lowest > g_startHeight - kAllowedDrop;
         core::Log("new vehicle test: %s %s (lowest %.1f, started at %.1f), throttle input at "
                   "least %.2f %s, the player put back at the controls %d times",
-                  kPlaneClone, airborne ? "stays airborne" : "DOES NOT STAY AIRBORNE", g_lowest,
+                  g_planePath, airborne ? "stays airborne" : "DOES NOT STAY AIRBORNE", g_lowest,
                   g_startHeight, g_throttle,
                   g_throttle >= kFullThrottle ? "(held)" : "(NOT HELD)", g_rewarps);
         g_phase = Phase::kDone;
@@ -335,6 +360,15 @@ void RunPlane() {
 }  // namespace
 
 bool PrepareNewVehicleTest() {
+    wchar_t parent[2] = {};
+    const DWORD length = GetEnvironmentVariableW(L"RESOURCESYSTEM_CONTENT_PLANE_PARENT", parent,
+                                                   static_cast<DWORD>(std::size(parent)));
+    if (length != 0 && (length != 1 || parent[0] != L'1')) {
+        core::Log("new vehicle test: invalid plane parent control; not started");
+        return false;
+    }
+    g_planePath = length == 1 ? kPlaneParent : kPlaneClone;
+    core::Log("new vehicle test: plane probe %s", g_planePath);
     for (const core::PatternSite* site :
          {&game::kSetPedInCarDirect, &game::kGetWaterLevelNoWaves, &game::kLoadScene,
           &game::kFindPlayerPed, &game::kIsLawEnforcementVehicle, &game::kUsesSiren}) {
