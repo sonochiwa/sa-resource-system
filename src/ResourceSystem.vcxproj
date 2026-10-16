@@ -238,6 +238,7 @@
     <ClCompile Include="ped\ped_loader.cpp" />
     <ClCompile Include="ped\ped_skeleton.cpp" />
     <ClCompile Include="ped\skin_stream.cpp" />
+    <ClCompile Include="profile\default_pool.cpp" />
     <ClCompile Include="profile\device_counters.cpp" />
     <ClCompile Include="profile\frame_recorder.cpp" />
     <ClCompile Include="profile\stage_hooks.cpp" />
@@ -494,6 +495,7 @@
     <ClInclude Include="model\rigid_frames.h" />
     <ClInclude Include="model\tangents.h" />
     <ClInclude Include="model\transform.h" />
+    <ClInclude Include="profile\default_pool.h" />
     <ClInclude Include="profile\device_counters.h" />
     <ClInclude Include="profile\frame_recorder.h" />
     <ClInclude Include="profile\stage_hooks.h" />

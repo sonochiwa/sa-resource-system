@@ -12,7 +12,8 @@ namespace profile {
 bool InstallDeviceCounters();
 
 // Observes Reset before saved-game startup, preserving its arguments and
-// result. Does not reset the device or retain any Direct3D resources.
+// result, and logs what would make it fail (default_pool.h). Does not reset
+// the device or retain any Direct3D resources.
 bool InstallResetObserver();
 
 // IDirect3DDevice9::GetAvailableTextureMem in megabytes, 0 without a device.

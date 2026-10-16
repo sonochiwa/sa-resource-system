@@ -3,6 +3,7 @@
 #include "core/log.h"
 #include "game/profile_addresses.h"
 #include "game/render_api.h"
+#include "profile/default_pool.h"
 #include "profile/frame_recorder.h"
 
 #include <windows.h>
@@ -56,9 +57,12 @@ HRESULT __stdcall ResetHook(IDirect3DDevice9* device, D3DPRESENT_PARAMETERS* par
                   static_cast<unsigned>(parameters->AutoDepthStencilFormat), parameters->Flags,
                   parameters->FullScreen_RefreshRateInHz, parameters->PresentationInterval);
     }
+    const unsigned before = LogDefaultPool(device, "before reset");
     const HRESULT result = g_reset(device, parameters);
     core::Log("profile: reset result 0x%08X after 0x%08X", static_cast<unsigned>(result),
               static_cast<unsigned>(device->TestCooperativeLevel()));
+    LogDefaultPool(device, "after reset");
+    LogDefaultPoolSurvivors(before);
     return result;
 }
 
@@ -148,6 +152,7 @@ bool InstallResetObserver() {
         PatchSlot(vtable, game::kDeviceReset, reinterpret_cast<void*>(&ResetHook)));
     if (g_reset) {
         core::Log("profile: reset observer installed, previous %p", g_reset);
+        InstallDefaultPoolTracker(device);
     }
     return g_reset != nullptr;
 }

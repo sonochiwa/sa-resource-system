@@ -415,6 +415,9 @@
     <ClCompile Include="ped\skin_stream.cpp">
       <Filter>ped</Filter>
     </ClCompile>
+    <ClCompile Include="profile\default_pool.cpp">
+      <Filter>profile</Filter>
+    </ClCompile>
     <ClCompile Include="profile\device_counters.cpp">
       <Filter>profile</Filter>
     </ClCompile>
@@ -1096,6 +1099,9 @@
     </ClInclude>
     <ClInclude Include="model\transform.h">
       <Filter>model</Filter>
+    </ClInclude>
+    <ClInclude Include="profile\default_pool.h">
+      <Filter>profile</Filter>
     </ClInclude>
     <ClInclude Include="profile\device_counters.h">
       <Filter>profile</Filter>
