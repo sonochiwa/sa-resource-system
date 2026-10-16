@@ -1,0 +1,102 @@
+"""Every complex schema field must reach an actual sidebar editor."""
+
+import importlib
+import sys
+import unittest
+from contextlib import ExitStack
+from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
+
+import bpy
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from blender_ped_parts import ADDON_MODULE
+
+schema, panels, data = [importlib.import_module(ADDON_MODULE + "." + name)
+                        for name in ("schema", "panels", "gtasa_data")]
+EDITORS = ("vehicle_wheel", "mesh_indices", "uv_panels", "extra_rules",
+           "texture_settings", "wheel_sets")
+
+
+def complex_fields():
+    fields = {}
+
+    def visit(owner, node, path=()):
+        node = schema.resolve(node)
+        for key, child in schema.properties(node).items():
+            child_path = path + (key,)
+            kind = schema.kind(child)
+            if kind == "unsupported":
+                fields[(owner, child_path)] = child
+            elif kind == "object":
+                visit(owner, child, child_path)
+        for branch in ("allOf", "oneOf", "anyOf"):
+            for child in node.get(branch, ()):
+                visit(owner, child, path)
+        for branch in ("then", "else"):
+            if branch in node:
+                visit(owner, node[branch], path)
+
+    for name in schema.ASSET_TYPES:
+        visit("asset_" + name, schema.asset_definition(name))
+    for owner, name in (("node", "nodeKeys"), ("mesh", "mesh"), ("material", "material")):
+        visit(owner, schema.definition(name))
+    return fields
+
+
+class RecordingLayout:
+    def __init__(self):
+        self.labels = []
+
+    def label(self, **values):
+        self.labels.append(values.get("text", ""))
+
+
+class EditorCoverageTests(unittest.TestCase):
+    def setUp(self):
+        self.block = bpy.data.objects.new("schema editor audit", None)
+        self.addCleanup(bpy.data.objects.remove, self.block, do_unlink=True)
+
+    def dispatch(self, owner, path, child, present):
+        values = {}
+        if present:
+            parent = values
+            for key in path[:-1]:
+                parent[key] = {}
+                parent = parent[key]
+            parent[path[-1]] = schema.default_value(child)
+        data.write(self.block, values)
+        layout = RecordingLayout()
+        group = SimpleNamespace(gtasa_schema={"type": "object", "properties": {path[-1]: child}})
+        with ExitStack() as stack:
+            handlers = [stack.enter_context(mock.patch.object(
+                importlib.import_module(ADDON_MODULE + "." + module), "draw"))
+                for module in EDITORS]
+            panels.draw_group(layout, group, owner, self.block, path[:-1])
+        return layout, handlers
+
+    def test_all_complex_fields_have_editors_when_present_or_absent(self):
+        fields = complex_fields()
+        self.assertGreaterEqual(len(fields), 16, "Schema traversal lost existing complex fields")
+        for (owner, path), child in fields.items():
+            for present in (False, True):
+                with self.subTest(owner=owner, path=path, present=present):
+                    layout, handlers = self.dispatch(owner, path, child, present)
+                    called = [handler for handler in handlers if handler.called]
+                    self.assertEqual(len(called), 1, "No unique complex-field editor")
+                    self.assertEqual(called[0].call_count, 1)
+                    self.assertIn(self.block, called[0].call_args.args)
+                    self.assertEqual(layout.labels, [], "Field fell back to a placeholder")
+
+    def test_new_unhandled_collection_exposes_the_coverage_gap(self):
+        child = {"type": "array", "items": {"type": "object", "properties": {
+            "name": {"type": "string"}}}}
+        self.assertEqual(schema.kind(child), "unsupported")
+        layout, handlers = self.dispatch("mesh", ("futureRows",), child, True)
+        self.assertFalse(any(handler.called for handler in handlers))
+        self.assertTrue(any("custom property" in text for text in layout.labels))
+
+
+if __name__ == "__main__":
+    unittest.main(argv=[sys.argv[0]])
