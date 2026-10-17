@@ -32,6 +32,7 @@ class ClothingTests(unittest.TestCase):
         self.parts = []
         for shape in ("normal", "fat", "ripped"):
             obj = make_part(self.scene, self.rig, shape)
+            obj.data.uv_layers.new(name="UVMap")
             gtasa_data.write(obj, {"bodyShape": shape})
             attr = obj.data.attributes.new("_VERTEX_ID", "FLOAT", "POINT")
             for index, value in enumerate(attr.data):
@@ -75,6 +76,14 @@ class ClothingTests(unittest.TestCase):
     def test_missing_shape(self):
         gtasa_data.write(self.parts[1], {})
         self.reject("bodyShape fat")
+
+    def test_missing_uv_stops_export_and_preserves_destination(self):
+        self.parts[1].data.uv_layers.remove(self.parts[1].data.uv_layers[0])
+        self.reject("clothing needs a UV map")
+
+    def test_disabled_normals_stop_export_and_preserve_destination(self):
+        gtasa_data.write(self.parts[1].data, {"normals": False})
+        self.reject("clothing normals must be enabled")
 
     def test_foreign_scene_material_does_not_block_export(self):
         other = bpy.data.scenes.new("unfinished foreign clothing")
@@ -358,7 +367,7 @@ class ClothingTests(unittest.TestCase):
 
     def test_preview_blends_uvs(self):
         for obj, coordinate in zip(self.parts, (0, 1, .5)):
-            uv = obj.data.uv_layers.new(name="UVMap")
+            uv = obj.data.uv_layers.active or obj.data.uv_layers.new(name="UVMap")
             for item in uv.data:
                 item.uv = (coordinate, coordinate)
         wm = bpy.context.window_manager

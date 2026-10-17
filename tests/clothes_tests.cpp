@@ -6,6 +6,7 @@
 
 #include <cstdint>
 #include <cstring>
+#include <initializer_list>
 #include <string>
 #include <vector>
 
@@ -22,7 +23,9 @@ constexpr size_t kWeights = 176;
 constexpr size_t kIndices = 240;
 constexpr size_t kInverseBinds = 252;
 constexpr size_t kOtherIndices = 380;
-constexpr size_t kBufferSize = 392;
+constexpr size_t kNormals = 392;
+constexpr size_t kUvs = 440;
+constexpr size_t kBufferSize = 472;
 // The glb vertex order: vanilla vertex 2, 0, 1, then a copy of 2.
 constexpr float kVertexIdValues[] = {2.0f, 0.0f, 1.0f, 2.0f};
 
@@ -71,13 +74,20 @@ std::vector<uint8_t> Buffer() {
             Put(buffer, kInverseBinds + matrix * 64 + i * 20, 1.0f);
         }
     }
+    for (size_t k = 0; k < 4; ++k) {
+        Put(buffer, kNormals + k * 12 + 4, 1.0f);
+        Put(buffer, kUvs + k * 8, kVertexIdValues[k] * 0.5f);
+    }
     return buffer;
 }
 
-std::string Mesh(int position, int indices) {
+std::string Mesh(int position, int indices, int streams) {
+    const std::string normal = (streams & 1) ? R"(,"NORMAL":9)" : "";
+    const std::string uv = (streams & 2) ? R"(,"TEXCOORD_0":10)" : "";
+    const std::string extras = (streams & 4) ? R"(,"extras":{"gtasa":{"normals":false}})" : "";
     return R"({"primitives":[{"attributes":{"POSITION":)" + std::to_string(position) +
-           R"(,"JOINTS_0":4,"WEIGHTS_0":5,"_VERTEX_ID":3},"indices":)" +
-           std::to_string(indices) + "}]}";
+           normal + uv + R"(,"JOINTS_0":4,"WEIGHTS_0":5,"_VERTEX_ID":3},"indices":)" +
+           std::to_string(indices) + "}]" + extras + "}";
 }
 
 std::string ShapeNode(const char* shape, int mesh) {
@@ -89,7 +99,7 @@ std::string ShapeNode(const char* shape, int mesh) {
 
 // The skin lists Pelvis before its parent Root, so the loader must reorder.
 std::string ClothesItemGlb(const char* rippedShape, int fatIndices,
-                           const std::string& pelvisTransform) {
+                           const std::string& pelvisTransform, int streams) {
     const std::string json =
         R"({"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0]}],"nodes":[)"
         R"({"name":"item","children":[1,3,4,5],)"
@@ -97,11 +107,11 @@ std::string ClothesItemGlb(const char* rippedShape, int fatIndices,
         R"({"name":"Root","children":[2],"extras":{"gtasa":{"boneId":0}}},)"
         R"({"name":"Pelvis",)" + pelvisTransform + R"("extras":{"gtasa":{"boneId":1}}},)" +
         ShapeNode("normal", 0) + "," + ShapeNode("fat", 1) + "," + ShapeNode(rippedShape, 2) +
-        R"(],"skins":[{"joints":[2,1],"inverseBindMatrices":7}],"meshes":[)" + Mesh(0, 6) + "," +
-        Mesh(1, fatIndices) + "," + Mesh(2, 6) +
-        R"(],"buffers":[{"byteLength":392,"uri":"data:application/octet-stream;base64,)" +
+        R"(],"skins":[{"joints":[2,1],"inverseBindMatrices":7}],"meshes":[)" +
+        Mesh(0, 6, streams) + "," + Mesh(1, fatIndices, streams) + "," + Mesh(2, 6, streams) +
+        R"(],"buffers":[{"byteLength":472,"uri":"data:application/octet-stream;base64,)" +
         Base64(Buffer()) +
-        R"("}],"bufferViews":[{"buffer":0,"byteLength":392}],"accessors":[)"
+        R"("}],"bufferViews":[{"buffer":0,"byteLength":472}],"accessors":[)"
         R"({"bufferView":0,"byteOffset":0,"componentType":5126,"count":4,"type":"VEC3"},)"
         R"({"bufferView":0,"byteOffset":48,"componentType":5126,"count":4,"type":"VEC3"},)"
         R"({"bufferView":0,"byteOffset":96,"componentType":5126,"count":4,"type":"VEC3"},)"
@@ -110,7 +120,9 @@ std::string ClothesItemGlb(const char* rippedShape, int fatIndices,
         R"({"bufferView":0,"byteOffset":176,"componentType":5126,"count":4,"type":"VEC4"},)"
         R"({"bufferView":0,"byteOffset":240,"componentType":5123,"count":6,"type":"SCALAR"},)"
         R"({"bufferView":0,"byteOffset":252,"componentType":5126,"count":2,"type":"MAT4"},)"
-        R"({"bufferView":0,"byteOffset":380,"componentType":5123,"count":6,"type":"SCALAR"}]})";
+        R"({"bufferView":0,"byteOffset":380,"componentType":5123,"count":6,"type":"SCALAR"},)"
+        R"({"bufferView":0,"byteOffset":392,"componentType":5126,"count":4,"type":"VEC3"},)"
+        R"({"bufferView":0,"byteOffset":440,"componentType":5126,"count":4,"type":"VEC2"}]})";
     return MakeGlb(json);
 }
 
@@ -181,6 +193,14 @@ void TestPlan() {
 void RunClothesTests() {
     TestKeys();
     TestPlan();
+    const std::wstring directory = TemporaryDirectory(L"clothes-streams");
+    for (int streams : {1, 2, 7}) {
+        clothes::ClothesPlan plan;
+        std::string error;
+        Check(!Plan(directory, ClothesItemGlb("ripped", 6, "", streams), plan, error) &&
+                  error.find("body blending") != std::string::npos,
+              "clothes reject absent UVs/normals or disabled normals: " + error);
+    }
 }
 
 }  // namespace tests

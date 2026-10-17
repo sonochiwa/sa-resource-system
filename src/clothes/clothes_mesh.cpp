@@ -60,6 +60,10 @@ public:
         const model::MeshExtras& extras = document.Mesh(&source);
         mesh.normalsWanted = extras.normals;
         mesh.lit = extras.lit;
+        if (!mesh.normalsWanted) {
+            error = "clothing normals must be enabled for native body blending";
+            return false;
+        }
         std::map<std::vector<const cgltf_accessor*>, uint32_t> shared;
         for (cgltf_size p = 0; p < source.primitives_count; ++p) {
             const cgltf_primitive& primitive = source.primitives[p];
@@ -68,6 +72,11 @@ public:
                 !inputs.joints || !inputs.weights) {
                 error = "primitive " + std::to_string(p) +
                         " is no triangle list with POSITION, JOINTS_0 and WEIGHTS_0";
+                return false;
+            }
+            if (!inputs.normal || !inputs.uv0) {
+                error = "primitive " + std::to_string(p) +
+                        " needs NORMAL and TEXCOORD_0 for native clothing body blending";
                 return false;
             }
             const std::vector<const cgltf_accessor*> key = {

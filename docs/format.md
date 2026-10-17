@@ -1186,6 +1186,9 @@ body per vertex, so an item is three meshes with the same vertices.
 - Exactly three skinned meshes with `bodyShape` `normal`, `fat` and `ripped`.
   They must have the same vertex count, the same materials per primitive and
   the same triangles; the game uses the triangles of `normal` only.
+- Every primitive needs `NORMAL` and `TEXCOORD_0`, with mesh `normals`
+  enabled. The native body blender reads both streams even for untextured
+  materials. Missing streams or disabled normals are validation errors.
 - `_VERTEX_ID` (float, one value per vertex: the vanilla vertex index) on
   all three meshes lets the loader restore the vertex order Blender changes,
   and join vertices an editor split. Blender exports it when "Export

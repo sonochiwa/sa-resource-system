@@ -155,6 +155,7 @@ class WeightTransferTests(unittest.TestCase):
         self.assertEqual(self.weights(self.target), original)
 
     def test_transferred_garment_can_prepare_clothing_shapes(self):
+        self.target.data.uv_layers.new(name="UVMap")
         transfer.transfer(bpy.context, [self.target], self.source)
         clothing_create.prepare(bpy.context, self.target, "own_clothing")
         path = self.path.parent.parent / "clothes/models/own_clothing.glb"

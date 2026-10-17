@@ -597,6 +597,11 @@ the tool does not invent fat or muscle geometry or register a shop item.
 Export under an existing item's name to replace it; a new item also needs
 the game's clothing and shopping data to reference that name.
 
+Unwrap the mesh before preparing the three shapes, or add a UV map to each
+shape before export. Clothing requires a first UV map and enabled mesh
+normals even when its materials have no textures: the game's body blender
+reads both. Scene checks and the converter reject missing streams.
+
 Quads and polygons are triangulated before duplication so later shape
 edits cannot pick different diagonals. UVs, weights and custom normals
 are kept through triangulation. Nonuniform and mirrored transforms bake

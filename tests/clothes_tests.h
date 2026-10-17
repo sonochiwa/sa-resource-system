@@ -14,6 +14,6 @@ void RunClothesTests();
 // and 8 another one. pelvisTransform is JSON members, each with a trailing
 // comma, put into the second joint's node (a "scale" for example).
 std::string ClothesItemGlb(const char* rippedShape, int fatIndices,
-                           const std::string& pelvisTransform = std::string());
+                           const std::string& pelvisTransform = std::string(), int streams = 3);
 
 }  // namespace tests

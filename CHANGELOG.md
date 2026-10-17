@@ -13,6 +13,8 @@
 - Fixed freezes when animated materials, such as waterfalls, come into view,
   and preserved their original interpolation during conversion.
 - Fixed aircraft weapon checks corrupting the game's state.
+- Fixed clothing without UVs or enabled normals passing validation before
+  crashing the game's body blender; Blender checks now reject these edits.
 - Fixed Blender round trips losing untouched model and animation data,
   including bindings, normals, colours, timing and unedited keys.
 - Fixed Blender exports including unrelated scene data or choosing ambiguous

@@ -190,6 +190,7 @@ class TemplateTests(unittest.TestCase):
     def clothing_source(self):
         rig = make_rig(self.scene)
         source = make_part(self.scene, rig, "own garment")
+        source.data.uv_layers.new(name="UVMap")
         return source, rig
 
     def test_prepare_own_clothing_exports_three_shapes_and_validates(self):
@@ -279,7 +280,7 @@ class TemplateTests(unittest.TestCase):
         source.data.clear_geometry()
         source.data.from_pydata([(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0)], [], [(0, 1, 2, 3)])
         source.vertex_groups.new(name="bone_0").add([0, 1, 2, 3], 1, "REPLACE")
-        uv = source.data.uv_layers.new(name="UVMap")
+        uv = source.data.uv_layers.active or source.data.uv_layers.new(name="UVMap")
         for item, coordinate in zip(uv.data, ((0, 0), (1, 0), (1, 1), (0, 1))):
             item.uv = coordinate
         source.data.normals_split_custom_set([Vector((i * .1, 0, 1)).normalized() for i in range(4)])

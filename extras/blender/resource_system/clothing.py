@@ -73,6 +73,12 @@ def check(scene):
     topology = []
     for obj in meshes:
         findings.target = obj
+        if not obj.data.uv_layers:
+            findings.append(("ERROR", obj.name,
+                             "clothing needs a UV map for native body blending; unwrap the mesh"))
+        if gtasa_data.get(obj.data, ("normals",)) is False:
+            findings.append(("ERROR", obj.name,
+                             "clothing normals must be enabled for native body blending"))
         bound = ped_parts.armature(obj)
         if bound is None or bound.type != "ARMATURE" or bound.name not in scene.objects:
             findings.append(("ERROR", obj.name,
