@@ -132,6 +132,7 @@
     <ClCompile Include="anim\ped_package.cpp" />
     <ClCompile Include="autotest\anim_dump.cpp" />
     <ClCompile Include="autotest\anim_test.cpp" />
+    <ClCompile Include="autotest\pose_test.cpp" />
     <ClCompile Include="autotest\audit_car.cpp" />
     <ClCompile Include="autotest\audit_tour.cpp" />
     <ClCompile Include="autotest\autotest.cpp" />
@@ -413,6 +414,7 @@
     <ClInclude Include="anim\ped_package.h" />
     <ClInclude Include="autotest\anim_dump.h" />
     <ClInclude Include="autotest\anim_test.h" />
+    <ClInclude Include="autotest\pose_test.h" />
     <ClInclude Include="autotest\audit_car.h" />
     <ClInclude Include="autotest\audit_tour.h" />
     <ClInclude Include="autotest\autotest.h" />
@@ -475,6 +477,7 @@
     <ClInclude Include="game\rw_types.h" />
     <ClInclude Include="game\texture_types.h" />
     <ClInclude Include="game\test_addresses.h" />
+    <ClInclude Include="game\pose_addresses.h" />
     <ClInclude Include="game\ui_addresses.h" />
     <ClInclude Include="game\vehicle_test_addresses.h" />
     <ClInclude Include="limits\handling_table.h" />

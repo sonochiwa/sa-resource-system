@@ -5,6 +5,7 @@
 #include "autotest/cutscene_test.h"
 #include "autotest/model_test.h"
 #include "autotest/perf_test.h"
+#include "autotest/pose_test.h"
 #include "autotest/reload_pass.h"
 #include "autotest/save_start.h"
 #include "autotest/texture_set_dump.h"
@@ -38,6 +39,7 @@ constexpr wchar_t kAllVehicles[] = L"all-vehicles";
 constexpr wchar_t kAllPeds[] = L"all-peds";
 // The animation test of anim_test.h instead of a model list.
 constexpr wchar_t kAnimations[] = L"anims";
+constexpr wchar_t kPoses[] = L"poses";
 // The performance test of perf_test.h.
 constexpr wchar_t kPerf[] = L"perf";
 // "all-vehicles" and "all-peds" take every model ID of that kind, those the
@@ -247,6 +249,8 @@ void __cdecl UpdatePadsHook() {
     g_updatePads();
     if (g_listSource == kAnimations) {
         DriveAnimationTestPad();
+    } else if (g_listSource == kPoses) {
+        DrivePoseTestPad();
     }
 }
 
@@ -261,14 +265,16 @@ void __cdecl GameProcessHook() {
             core::Log("autotest: finished");
             game::RequestQuit();
         }
-    } else if (!g_done && g_listSource != kAnimations && g_listSource != kPerf) {
+    } else if (!g_done && g_listSource != kAnimations && g_listSource != kPerf &&
+               g_listSource != kPoses) {
         RunAll();
     } else if (g_reloading) {
         if (RunReloadPassFrame()) {
             g_reloading = false;
             Finish();
         }
-    } else if (!g_done && (g_listSource == kPerf ? RunPerfTestFrame() : RunAnimationTestFrame())) {
+    } else if (!g_done && (g_listSource == kPerf ? RunPerfTestFrame() :
+                          g_listSource == kPoses ? RunPoseTestFrame() : RunAnimationTestFrame())) {
         g_done = true;
         core::Log("autotest: finished");
         game::RequestQuit();
@@ -296,6 +302,10 @@ bool CreateAutotestHooks() {
     core::Log("autotest: game state %d when the hooks were created", game::GameState());
     if (g_listSource == kAnimations) {
         StartAnimationTest();
+    }
+    if (g_listSource == kPoses && !StartPoseTest()) {
+        core::Log("autotest: the pose test cannot start");
+        return false;
     }
     if (g_listSource != kPerf) {
         streaming::DisableBackgroundBuild();
