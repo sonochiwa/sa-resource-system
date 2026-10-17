@@ -163,6 +163,9 @@
     <ClCompile Include="autotest\new_object_test.cpp">
       <Filter>autotest</Filter>
     </ClCompile>
+    <ClCompile Include="autotest\object_fx_test.cpp">
+      <Filter>autotest</Filter>
+    </ClCompile>
     <ClCompile Include="autotest\new_upgrade_test.cpp">
       <Filter>autotest</Filter>
     </ClCompile>
@@ -899,6 +902,9 @@
     <ClInclude Include="autotest\new_object_test.h">
       <Filter>autotest</Filter>
     </ClInclude>
+    <ClInclude Include="autotest\object_fx_test.h">
+      <Filter>autotest</Filter>
+    </ClInclude>
     <ClInclude Include="autotest\new_upgrade_test.h">
       <Filter>autotest</Filter>
     </ClInclude>
@@ -1059,6 +1065,9 @@
       <Filter>game</Filter>
     </ClInclude>
     <ClInclude Include="game\vehicle_damage_addresses.h">
+      <Filter>game</Filter>
+    </ClInclude>
+    <ClInclude Include="game\object_fx_test_addresses.h">
       <Filter>game</Filter>
     </ClInclude>
     <ClInclude Include="game\vehicle_test_addresses.h">

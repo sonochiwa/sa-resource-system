@@ -1,5 +1,6 @@
 #include "autotest/new_object_test.h"
 
+#include "autotest/object_fx_test.h"
 #include "core/log.h"
 #include "core/pattern_hook.h"
 #include "game/game_api.h"
@@ -37,7 +38,7 @@ using PlayerPedFunction = uint8_t*(__cdecl*)(int32_t);
 using PlayerCoorsFunction = Vector*(__cdecl*)(Vector*, int32_t);
 using TeleportFunction = void(__thiscall*)(void*, Vector, bool);
 
-enum class Step { kStart, kMeasure, kFall, kDone };
+enum class Step { kStart, kMeasure, kFall, kObserve, kDone };
 
 Step g_step = Step::kStart;
 uint32_t g_since = 0;
@@ -118,7 +119,7 @@ bool PrepareNewObjectTest() {
             return false;
         }
     }
-    return true;
+    return PrepareObjectFxTest();
 }
 
 bool RunNewObjectTest(bool save) {
@@ -127,8 +128,8 @@ bool RunNewObjectTest(bool save) {
         LogCollisionModel();
         if (save) {
             Measure();
-            g_step = Step::kDone;
-            return true;
+            g_step = BeginObjectFxTest() ? Step::kObserve : Step::kDone;
+            return g_step == Step::kDone;
         }
         reinterpret_cast<PlayerCoorsFunction>(game::kFindPlayerCoors.address)(&g_start, -1);
         g_since = Now();
@@ -149,8 +150,14 @@ bool RunNewObjectTest(bool save) {
         }
         CheckLanding();
         Teleport(g_start);
-        g_step = Step::kDone;
-        return true;
+        g_step = BeginObjectFxTest() ? Step::kObserve : Step::kDone;
+        return g_step == Step::kDone;
+    case Step::kObserve:
+        if (RunObjectFxTest()) {
+            g_step = Step::kDone;
+            return true;
+        }
+        return false;
     case Step::kDone:
         return true;
     }
