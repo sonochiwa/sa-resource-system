@@ -166,6 +166,9 @@
     <ClCompile Include="autotest\new_upgrade_test.cpp">
       <Filter>autotest</Filter>
     </ClCompile>
+    <ClCompile Include="autotest\vehicle_damage_test.cpp">
+      <Filter>autotest</Filter>
+    </ClCompile>
     <ClCompile Include="autotest\new_vehicle_test.cpp">
       <Filter>autotest</Filter>
     </ClCompile>
@@ -899,6 +902,9 @@
     <ClInclude Include="autotest\new_upgrade_test.h">
       <Filter>autotest</Filter>
     </ClInclude>
+    <ClInclude Include="autotest\vehicle_damage_test.h">
+      <Filter>autotest</Filter>
+    </ClInclude>
     <ClInclude Include="autotest\texture_set_dump.h">
       <Filter>autotest</Filter>
     </ClInclude>
@@ -1050,6 +1056,9 @@
       <Filter>game</Filter>
     </ClInclude>
     <ClInclude Include="game\pose_addresses.h">
+      <Filter>game</Filter>
+    </ClInclude>
+    <ClInclude Include="game\vehicle_damage_addresses.h">
       <Filter>game</Filter>
     </ClInclude>
     <ClInclude Include="game\vehicle_test_addresses.h">

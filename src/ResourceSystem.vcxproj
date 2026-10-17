@@ -150,6 +150,7 @@
     <ClCompile Include="autotest\model_test.cpp" />
     <ClCompile Include="autotest\new_object_test.cpp" />
     <ClCompile Include="autotest\new_upgrade_test.cpp" />
+    <ClCompile Include="autotest\vehicle_damage_test.cpp" />
     <ClCompile Include="autotest\new_vehicle_test.cpp" />
     <ClCompile Include="autotest\object_dump.cpp" />
     <ClCompile Include="autotest\ped_dump.cpp" />
@@ -428,6 +429,8 @@
     <ClInclude Include="autotest\legacy_files.h" />
     <ClInclude Include="autotest\new_object_test.h" />
     <ClInclude Include="autotest\new_upgrade_test.h" />
+    <ClInclude Include="autotest\vehicle_damage_test.h" />
+    <ClInclude Include="game\vehicle_damage_addresses.h" />
     <ClInclude Include="autotest\txd_dump.h" />
     <ClInclude Include="autotest\upgrade_test.h" />
     <ClInclude Include="autotest\texture_set_dump.h" />

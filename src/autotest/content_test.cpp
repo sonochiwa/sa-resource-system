@@ -165,9 +165,18 @@ void Step() {
         g_modTestsDone = RunModTests();
         return;
     }
+    if (g_mode == Mode::kSave && g_frame == kModTestFrame && !g_modTestsDone) {
+        g_modTestsDone = RunModTests();
+        if (!g_modTestsDone) {
+            return;
+        }
+    }
     ++g_frame;
     if (g_mode == Mode::kSave && g_frame == kModTestFrame) {
-        RunModTests();
+        g_modTestsDone = RunModTests();
+        if (!g_modTestsDone) {
+            return;
+        }
     }
     if (g_frame == 1) {
         core::Log("content test: in game, mode %s", g_mode == Mode::kSave ? "save" : "load");

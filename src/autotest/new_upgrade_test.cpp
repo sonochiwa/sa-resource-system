@@ -1,11 +1,13 @@
 #include "autotest/new_upgrade_test.h"
 
 #include "autotest/upgrade_test.h"
+#include "autotest/vehicle_damage_test.h"
 #include "core/log.h"
 #include "core/pattern_hook.h"
 #include "game/test_addresses.h"
 #include "game/upgrade_addresses.h"
 #include "game/upgrade_test_addresses.h"
+#include "game/vehicle_damage_addresses.h"
 #include "game/vehicle_test_addresses.h"
 
 #include <algorithm>
@@ -33,7 +35,7 @@ using BuyFunction = void(__cdecl*)(uint32_t, int32_t);
 using StoreCarFunction = void(__thiscall*)(void*, void*);
 using RestoreCarFunction = uint8_t*(__thiscall*)(void*);
 
-enum class Step { kStart, kRestore, kDone };
+enum class Step { kStart, kRestore, kDamage, kDone };
 
 Step g_step = Step::kStart;
 uint32_t g_since = 0;
@@ -87,7 +89,7 @@ void CheckShops(int32_t spoiler, int32_t wheels) {
 }
 
 // Save pass: the shops, the purchase and the garage slot, in one frame.
-void RunSave() {
+uint8_t* RunSave() {
     const int32_t elegy = ModelIdOf(kVehicle);
     const int32_t spoiler = ModelIdOf(kSpoiler);
     const int32_t wheels = ModelIdOf(kWheels);
@@ -97,7 +99,7 @@ void RunSave() {
     if (!vehicle || spoiler < 0 || wheels < 0) {
         core::Log("new upgrade test: FAILED: elegy %d, spoiler %d, wheels %d", elegy, spoiler,
                   wheels);
-        return;
+        return nullptr;
     }
     Field<uint8_t>(vehicle, game::kVehicleCreatedBy) = game::kMissionVehicle;
     AsPlayerVehicle(vehicle, [spoiler, wheels] {
@@ -118,18 +120,20 @@ void RunSave() {
               static_cast<unsigned>(kSafeHouse), static_cast<unsigned>(kSlot),
               Field<uint16_t>(StoredCar(), game::kStoredCarModel),
               Verdict(Contains(stored, spoiler)), Verdict(Contains(stored, wheels)));
+    return vehicle;
 }
 
 }  // namespace
 
 bool PrepareNewUpgradeTest() {
-    for (const core::PatternSite* site : {&game::kStoreCar, &game::kRestoreCar}) {
+    for (const core::PatternSite* site : {&game::kStoreCar, &game::kRestoreCar,
+                                         &game::kDamageWorldAdd}) {
         if (!core::VerifyPattern(*site)) {
             core::Log("new upgrade test: unexpected code, not started");
             return false;
         }
     }
-    return PrepareUpgradeCalls();
+    return PrepareUpgradeCalls() && PrepareVehicleDamageTest();
 }
 
 bool RunNewUpgradeTest(bool save) {
@@ -138,9 +142,8 @@ bool RunNewUpgradeTest(bool save) {
     switch (g_step) {
     case Step::kStart:
         if (save) {
-            RunSave();
-            g_step = Step::kDone;
-            return true;
+            g_step = BeginVehicleDamageTest(RunSave()) ? Step::kDamage : Step::kDone;
+            return g_step == Step::kDone;
         }
         core::Log("new upgrade test: stored car model %u lists the spoiler: %s, the wheels: %s",
                   Field<uint16_t>(StoredCar(), game::kStoredCarModel),
@@ -152,16 +155,31 @@ bool RunNewUpgradeTest(bool save) {
     case Step::kRestore:
         if (uint8_t* vehicle =
                 reinterpret_cast<RestoreCarFunction>(game::kRestoreCar.address)(StoredCar())) {
+            // RestoreCar constructs the vehicle; its caller must give the
+            // world ownership before RenderWare's material pools shut down.
+            const bool registered = Field<void*>(vehicle, game::kDamageMovingList) != nullptr;
+            Field<uint8_t>(vehicle, game::kVehicleCreatedBy) = game::kMissionVehicle;
+            if (!registered) {
+                reinterpret_cast<void(__cdecl*)(void*)>(game::kDamageWorldAdd.address)(vehicle);
+            }
+            core::Log("new upgrade test: restored car world ownership before %d after %d",
+                      registered, Field<void*>(vehicle, game::kDamageMovingList) != nullptr);
             const std::vector<int32_t> fitted = FittedUpgrades(vehicle);
             core::Log("new upgrade test: restored from the garage with the spoiler: %s, the "
                       "wheels: %s",
                       Verdict(Contains(fitted, spoiler)), Verdict(Contains(fitted, wheels)));
-            g_step = Step::kDone;
+            g_step = BeginVehicleDamageTest(vehicle) ? Step::kDamage : Step::kDone;
         } else if (Now() - g_since > kRestoreMilliseconds) {
             core::Log("new upgrade test: the stored car was NOT RESTORED");
             g_step = Step::kDone;
         }
         return g_step == Step::kDone;
+    case Step::kDamage:
+        if (RunVehicleDamageTest()) {
+            g_step = Step::kDone;
+            return true;
+        }
+        return false;
     case Step::kDone:
         return true;
     }
