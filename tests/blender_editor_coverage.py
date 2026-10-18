@@ -142,6 +142,25 @@ class EditorCoverageTests(unittest.TestCase):
         self.assertEqual(data.get(self.block, ("collision",)),
                          dict(shape="box", size=[2, 3, 4], **siblings))
 
+    def test_wheel_set_editor_follows_negated_slot_condition(self):
+        definition = schema.asset_definition("upgrade")
+        group = SimpleNamespace(gtasa_schema=definition)
+        for slot, expected in (("wheel", True), ("spoiler", False)):
+            with self.subTest(slot=slot):
+                data.write(self.block, {"slot": slot})
+                with ExitStack() as stack:
+                    handlers = {name: stack.enter_context(mock.patch.object(
+                        importlib.import_module(ADDON_MODULE + "." + name), "draw"))
+                        for name in EDITORS}
+                    panels.draw_group(RecordingLayout(), group, "asset_upgrade", self.block, ())
+                self.assertEqual(handlers["wheel_sets"].called, expected)
+        values = {"slot": "wheel", "wheelSets": [{"set": 1}], "drawDistance": 100.}
+        schema.apply_rules(definition, values, "slot")
+        self.assertEqual(values["wheelSets"], [{"set": 1}])
+        values["slot"] = "spoiler"
+        schema.apply_rules(definition, values, "slot")
+        self.assertNotIn("wheelSets", values)
+
 
 if __name__ == "__main__":
     unittest.main(argv=[sys.argv[0]])

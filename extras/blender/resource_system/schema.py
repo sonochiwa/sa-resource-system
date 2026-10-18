@@ -280,13 +280,20 @@ def default_value(node):
     return ""
 
 
+def _value_matches(rule, value):
+    rule = resolve(rule)
+    if "not" in rule and _value_matches(rule["not"], value):
+        return False
+    allowed = enum_values(rule)
+    return allowed is None or value in allowed
+
+
 def _condition_matches(condition, values):
     for key in condition.get("required", []):
         if key not in values:
             return False
     for key, rule in condition.get("properties", {}).items():
-        allowed = enum_values(rule)
-        if allowed is not None and key in values and values[key] not in allowed:
+        if key in values and not _value_matches(rule, values[key]):
             return False
     return True
 
