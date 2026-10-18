@@ -90,6 +90,11 @@ def read(datablock):
 
 def write(datablock, data):
     datablock[KEY] = data
+    if not bpy.app.background:
+        for window in bpy.context.window_manager.windows:
+            for area in window.screen.areas:
+                if area.type == "VIEW_3D":
+                    area.tag_redraw()
 
 
 def get(datablock, path, fallback=None):

@@ -19,6 +19,7 @@
   including bindings, normals, colours, timing and unedited keys.
 - Fixed Blender exports including unrelated scene data or choosing ambiguous
   texture pixels, and accessory normals under mirrored or uneven scaling.
+- Fixed Blender sidebar lists staying stale after editing resource data.
 - Fixed converter output replacement losing complete files on write failure
   or interruption; documented saved-vehicle dependencies when removing mods.
 - Improved Blender import speed for models with retained source data and
