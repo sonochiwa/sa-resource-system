@@ -2,7 +2,9 @@
 
 #include "clothes/clothes_keys.h"
 #include "clothes/clothes_plan.h"
+#include "clothes/clothes_texture_sizes.h"
 #include "test_support.h"
+#include "texture_tests.h"
 
 #include <cstdint>
 #include <cstring>
@@ -93,6 +95,31 @@ std::string Mesh(int position, int indices, int streams) {
 std::string ShapeNode(const char* shape, int mesh) {
     return R"({"mesh":)" + std::to_string(mesh) + R"(,"skin":0,"extras":{"gtasa":{"bodyShape":")" +
            shape + R"("}}})";
+}
+
+clothes::TextureFile TextureHeader(const char* name, uint32_t width, uint32_t height) {
+    const std::string png = TestPng(width, height);
+    return {name, std::vector<uint8_t>(png.begin(), png.end())};
+}
+
+void TestBodyTextureSizes() {
+    std::vector<clothes::TextureFile> files = {
+        TextureHeader("torso", 8, 16), TextureHeader("TORSO_FAT", 8, 16),
+        TextureHeader("torso_ripped", 8, 16), TextureHeader("legs", 4, 8),
+        TextureHeader("legs_fat", 4, 8), TextureHeader("unused", 2, 2)};
+    std::string error;
+    Check(clothes::CheckTextureSizes(files, error),
+          "body variants match; independent families and unused images may differ");
+    files[1] = TextureHeader("torso_fat", 16, 16);
+    Check(!clothes::CheckTextureSizes(files, error) &&
+              error.find("matching dimensions") != std::string::npos,
+          "body variants reject a different width");
+    files[1] = TextureHeader("torso_fat", 8, 8);
+    Check(!clothes::CheckTextureSizes(files, error), "body variants reject a different height");
+    files[1].png.clear();
+    Check(!clothes::CheckTextureSizes(files, error) &&
+              error.find("dimensions cannot be read") != std::string::npos,
+          "clothing dictionary rejects an unreadable image header");
 }
 
 }  // namespace
@@ -193,6 +220,7 @@ void TestPlan() {
 void RunClothesTests() {
     TestKeys();
     TestPlan();
+    TestBodyTextureSizes();
     const std::wstring directory = TemporaryDirectory(L"clothes-streams");
     for (int streams : {1, 2, 7}) {
         clothes::ClothesPlan plan;

@@ -746,6 +746,9 @@
     <ClCompile Include="..\clothes\clothes_mesh.cpp">
       <Filter>clothes</Filter>
     </ClCompile>
+    <ClCompile Include="..\clothes\clothes_texture_sizes.cpp">
+      <Filter>clothes</Filter>
+    </ClCompile>
     <ClCompile Include="..\clothes\clothes_skeleton.cpp">
       <Filter>clothes</Filter>
     </ClCompile>
@@ -1603,6 +1606,12 @@
     </ClInclude>
     <ClInclude Include="..\object\object_effects.h">
       <Filter>object</Filter>
+    </ClInclude>
+    <ClInclude Include="..\clothes\clothes_texture_sizes.h">
+      <Filter>clothes</Filter>
+    </ClInclude>
+    <ClInclude Include="..\clothes\clothes_texture.h">
+      <Filter>clothes</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

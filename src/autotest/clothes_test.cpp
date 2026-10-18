@@ -13,6 +13,7 @@
 
 #include <cstddef>
 #include <cstring>
+#include <float.h>
 #include <initializer_list>
 
 namespace autotest {
@@ -283,6 +284,10 @@ bool RunClothesTest() {
         ApplyOutfit(outfit, desc, player);
     }
     if (core::EnvironmentFlag(L"RESOURCESYSTEM_CLOTHES_COMPOSITION_TEST")) {
+        unsigned int control = 0;
+        if (_controlfp_s(&control, 0, 0) == 0) {
+            core::Log("clothes composition: floating-point control 0x%08X", control);
+        }
         for (const Outfit& outfit : kCompositionOutfits) {
             ApplyOutfit(outfit, desc, player);
         }

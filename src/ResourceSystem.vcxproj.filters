@@ -247,6 +247,9 @@
     <ClCompile Include="clothes\clothes_mesh.cpp">
       <Filter>clothes</Filter>
     </ClCompile>
+    <ClCompile Include="clothes\clothes_texture_sizes.cpp">
+      <Filter>clothes</Filter>
+    </ClCompile>
     <ClCompile Include="clothes\clothes_skeleton.cpp">
       <Filter>clothes</Filter>
     </ClCompile>
@@ -1381,6 +1384,9 @@
     </ClInclude>
     <ClInclude Include="native\store_files.h">
       <Filter>native</Filter>
+    </ClInclude>
+    <ClInclude Include="clothes\clothes_texture_sizes.h">
+      <Filter>clothes</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

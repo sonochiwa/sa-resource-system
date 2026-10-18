@@ -650,6 +650,12 @@ Run `ResourceConverter validate` on the result: the exporter may change
 vertex and primitive order, which only the exported GLB can verify.
 Clothing materials are untextured in game; put textures under
 `clothes/textures/<dictionary>/` as described in format section 8.2.
+Keep `torso`, `torso_fat` and `torso_ripped` at matching dimensions, and
+likewise the `legs` variants. A partial mod must also match the base PNGs
+it leaves in place. Tattoo and clothing overlays must match their target
+body canvas; the game does not resize layers. Validate checks the body
+variant families, but cannot infer a custom overlay's target from external
+clothes.dat or shopping.dat references.
 Blender can change imported custom normals slightly during a round trip;
 check the shading of the exported item.
 

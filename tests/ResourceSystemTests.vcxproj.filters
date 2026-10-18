@@ -244,6 +244,9 @@
     <ClCompile Include="..\src\clothes\clothes_mesh.cpp">
       <Filter>src\clothes</Filter>
     </ClCompile>
+    <ClCompile Include="..\src\clothes\clothes_texture_sizes.cpp">
+      <Filter>src\clothes</Filter>
+    </ClCompile>
     <ClCompile Include="..\src\clothes\clothes_skeleton.cpp">
       <Filter>src\clothes</Filter>
     </ClCompile>
@@ -577,6 +580,12 @@
     <ClInclude Include="validate_support.h" />
     <ClInclude Include="validate_tests.h" />
     <ClInclude Include="vfs_tests.h" />
+    <ClInclude Include="..\src\clothes\clothes_texture_sizes.h">
+      <Filter>src\clothes</Filter>
+    </ClInclude>
+    <ClInclude Include="..\src\clothes\clothes_texture.h">
+      <Filter>src\clothes</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="ResourceSystemTests.rc" />

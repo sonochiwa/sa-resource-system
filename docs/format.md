@@ -1207,6 +1207,12 @@ body per vertex, so an item is three meshes with the same vertices.
   name order, as the vanilla dictionaries are stored, and leaves out names
   over 31 characters (13.1; validate warns). Clothes textures are always
   uncompressed with point filtering. Folders merge file by file across mods.
+- The three `torso` variants must have matching image dimensions, as must
+  the three `legs` variants. The loader and validate reject mismatches;
+  independent families or unused texture names may differ. Match each
+  tattoo or clothing overlay to its target body's canvas too: native layer
+  composition does not resize images. Validate cannot infer that target
+  from arbitrary external clothes.dat or shopping.dat references.
 - The optional `clothes` object of the data (`parts`, `textures`,
   `cutsceneModel`) records what clothes.dat and shopping.dat say about the
   item; the game reads those files, not this object.

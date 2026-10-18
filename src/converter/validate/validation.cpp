@@ -1,5 +1,6 @@
 #include "converter/validate/validation.h"
 
+#include "clothes/clothes_texture_sizes.h"
 #include "converter/convert/clothes_catalog.h"
 #include "converter/validate/asset_checks.h"
 #include "converter/validate/cutscene_checks.h"
@@ -15,6 +16,7 @@
 #include "vfs/index_cache.h"
 #include "vfs/logical_path.h"
 
+#include <cstring>
 #include <map>
 #include <mutex>
 
@@ -153,22 +155,53 @@ void CheckTextureSetDictionaries(const ValidationInput& input, const vfs::FileIn
 void CheckClothesTextures(const ValidationInput& input, const vfs::FileIndex& index,
                           Report& report) {
     constexpr size_t kExtension = 4;
+    if (!input.assetPath.empty()) {
+        return;
+    }
+    std::map<std::string, std::vector<const vfs::FileEntry*>> folders;
     for (const vfs::FileEntry* file : index.LooseFilesUnder(convert::kClothesTexturesDir)) {
         const std::string name(vfs::LastSegment(file->path));
-        if (!input.assetPath.empty() || !input.IsTarget(file->layer) ||
-            name.size() <= kExtension ||
+        if (name.size() <= kExtension ||
             !vfs::EqualsIgnoreCase(name.substr(name.size() - kExtension), ".png")) {
             continue;
         }
-        report.SetAsset(std::string(vfs::ParentPath(file->path)));
-        if (name.size() - kExtension > game::kMaxTextureName) {
-            report.Warning(name, "texture name longer than 31 characters; the loader leaves it "
-                                 "out",
-                           "rename the file");
+        const std::string folder(vfs::ParentPath(file->path));
+        const size_t folderStart = std::strlen(convert::kClothesTexturesDir) + 1;
+        if (folder.size() <= folderStart || folder.find('/', folderStart) != std::string::npos) {
+            continue;
         }
-        std::vector<uint8_t> bytes;
-        if (core::ReadWholeFile(file->physical, bytes)) {
-            NotePngDepth(report, name, bytes);
+        if (name.size() - kExtension > game::kMaxTextureName) {
+            if (input.IsTarget(file->layer)) {
+                report.SetAsset(folder);
+                report.Warning(name, "texture name longer than 31 characters; the loader "
+                                     "leaves it out", "rename the file");
+            }
+            continue;
+        }
+        folders[folder].push_back(file);
+    }
+    for (const auto& [folder, entries] : folders) {
+        bool target = false;
+        for (const vfs::FileEntry* file : entries) {
+            target = target || input.IsTarget(file->layer);
+        }
+        if (!target) {
+            continue;
+        }
+        report.SetAsset(folder);
+        std::vector<clothes::TextureFile> files;
+        for (const vfs::FileEntry* file : entries) {
+            const std::string name(vfs::LastSegment(file->path));
+            files.push_back({name.substr(0, name.size() - kExtension), {}});
+            if (!core::ReadWholeFile(file->physical, files.back().png)) {
+                report.Error(files.back().name, "the clothing texture cannot be read");
+            } else if (input.IsTarget(file->layer)) {
+                NotePngDepth(report, files.back().name, files.back().png);
+            }
+        }
+        std::string error;
+        if (!clothes::CheckTextureSizes(files, error)) {
+            report.Error("texture dictionary", error, "use matching body variant canvases");
         }
     }
 }

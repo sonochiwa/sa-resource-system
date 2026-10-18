@@ -177,6 +177,7 @@
     <ClCompile Include="clothes\clothes_keys.cpp" />
     <ClCompile Include="clothes\clothes_loader.cpp" />
     <ClCompile Include="clothes\clothes_mesh.cpp" />
+    <ClCompile Include="clothes\clothes_texture_sizes.cpp" />
     <ClCompile Include="clothes\clothes_skeleton.cpp" />
     <ClCompile Include="clothes\clothes_texture.cpp" />
     <ClCompile Include="collision\col_entry.cpp" />
@@ -589,6 +590,7 @@
     <ClInclude Include="native\native_file.h" />
     <ClInclude Include="native\cache_claim.h" />
     <ClInclude Include="native\store_files.h" />
+    <ClInclude Include="clothes\clothes_texture_sizes.h" />
   </ItemGroup>
   <ItemGroup>
     <FxCompile Include="render\shaders\pbr.ps.hlsl">

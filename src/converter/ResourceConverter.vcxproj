@@ -600,6 +600,9 @@
     <ClCompile Include="..\clothes\clothes_mesh.cpp">
       <ObjectFileName>$(IntDir)clothes_%(Filename).obj</ObjectFileName>
     </ClCompile>
+    <ClCompile Include="..\clothes\clothes_texture_sizes.cpp">
+      <ObjectFileName>$(IntDir)clothes_%(Filename).obj</ObjectFileName>
+    </ClCompile>
     <ClCompile Include="..\clothes\clothes_skeleton.cpp">
       <ObjectFileName>$(IntDir)clothes_%(Filename).obj</ObjectFileName>
     </ClCompile>
@@ -984,6 +987,8 @@
     <ClInclude Include="..\cutscene\clump_plan.h" />
     <ClInclude Include="..\object\object_tree.h" />
     <ClInclude Include="..\object\object_effects.h" />
+    <ClInclude Include="..\clothes\clothes_texture_sizes.h" />
+    <ClInclude Include="..\clothes\clothes_texture.h" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="ResourceConverter.rc" />

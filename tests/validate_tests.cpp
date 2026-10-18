@@ -217,6 +217,8 @@ void TestClothing() {
     WriteAsset(good, "clothes/models/testhat",
                R"({"clothes":{"parts":["hat"]}})",
                ClothesItemGlb("ripped", 6));
+    WriteFile(good + L"\\clothes\\textures\\player_torso\\torso.png", TestPng(8, 16));
+    WriteFile(good + L"\\clothes\\textures\\player_torso\\torso_fat.png", TestPng(8, 16));
     ValidationResult valid;
     RunValidate(good, valid);
     Check(valid.assets == 1 && valid.report.Count(Severity::kError) == 0,
@@ -227,12 +229,16 @@ void TestClothing() {
     WriteAsset(bad, "clothes/models/testcap",
                R"({"clothes":{"parts":["tail"]}})",
                ClothesItemGlb("ripped", 6));
+    WriteFile(bad + L"\\clothes\\textures\\player_torso\\torso.png", TestPng(8, 16));
+    WriteFile(bad + L"\\clothes\\textures\\player_torso\\torso_fat.png", TestPng(16, 16));
     ValidationResult invalid;
     RunValidate(bad, invalid);
     Check(invalid.Has(Severity::kError, "the loader rejects the item"),
           "clothing shapes with other triangles" + invalid.Dump());
     Check(invalid.Has(Severity::kError, "\"tail\" is not an allowed value"),
           "an unknown clothes part" + invalid.Dump());
+    Check(invalid.Has(Severity::kError, "body texture variants must have matching dimensions"),
+          "validate shares the loader's body canvas guard" + invalid.Dump());
 }
 
 // format.md 5.2 and 11: scale a frame cannot keep is reported where it goes,

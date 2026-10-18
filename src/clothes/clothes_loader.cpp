@@ -116,8 +116,8 @@ bool Prepare(const ClothesEntry& entry, bool model, Offer& offer, std::string& e
             return false;
         }
     }
-    offer.txd = BuildTextureTxd(textures);
-    if (offer.txd.empty()) {
+    offer.txd = BuildTextureTxd(textures, error);
+    if (offer.txd.empty() && error.empty()) {
         error = "an image cannot be decoded";
     }
     return !offer.txd.empty();
