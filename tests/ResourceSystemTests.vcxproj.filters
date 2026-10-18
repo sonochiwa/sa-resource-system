@@ -498,6 +498,12 @@
     <ClCompile Include="..\src\object\object_effects.cpp">
       <Filter>src\object</Filter>
     </ClCompile>
+    <ClCompile Include="..\src\converter\convert\colour_space.cpp">
+      <Filter>src\converter\convert</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\texture\texture_settings.cpp">
+      <Filter>src\texture</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\src\autotest\legacy_files.h">

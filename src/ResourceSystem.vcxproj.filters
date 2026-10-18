@@ -703,6 +703,9 @@
     <ClCompile Include="native\store_files.cpp">
       <Filter>native</Filter>
     </ClCompile>
+    <ClCompile Include="autotest\content_scene.cpp">
+      <Filter>autotest</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="autotest\cutscene_dump.h">
@@ -1387,6 +1390,9 @@
     </ClInclude>
     <ClInclude Include="clothes\clothes_texture_sizes.h">
       <Filter>clothes</Filter>
+    </ClInclude>
+    <ClInclude Include="autotest\content_scene.h">
+      <Filter>autotest</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

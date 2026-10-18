@@ -869,6 +869,9 @@
     <ClCompile Include="..\object\object_effects.cpp">
       <Filter>object</Filter>
     </ClCompile>
+    <ClCompile Include="..\texture\texture_settings.cpp">
+      <Filter>texture</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="ascii_text.h" />
@@ -1612,6 +1615,9 @@
     </ClInclude>
     <ClInclude Include="..\clothes\clothes_texture.h">
       <Filter>clothes</Filter>
+    </ClInclude>
+    <ClInclude Include="..\texture\texture_settings.h">
+      <Filter>texture</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
