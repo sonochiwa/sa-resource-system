@@ -5,7 +5,7 @@
 #include <cstddef>
 
 // Debug pose test only, GTA San Andreas 1.0 US. The script is an isolated
-// CRunningScript; ProcessOneCommand executes one bounded integer command.
+// CRunningScript; ProcessOneCommand executes one bounded command.
 namespace game {
 
 inline constexpr core::PatternSite kPoseScriptInit = {

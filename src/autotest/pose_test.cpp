@@ -1,6 +1,7 @@
 #include "autotest/pose_test.h"
 
 #include "autotest/clothes_test.h"
+#include "autotest/edited_clip_test.h"
 #include "autotest/screenshot.h"
 #include "autotest/watchdog.h"
 #include "clothes/clothes_keys.h"
@@ -275,7 +276,7 @@ bool ReadOptions() {
 }  // namespace
 
 bool StartPoseTest() {
-    if (!ReadOptions()) {
+    if (!ReadOptions() || !PrepareEditedClipTest()) {
         core::Log("poses: invalid options; not started");
         return false;
     }
@@ -334,6 +335,10 @@ bool RunPoseTestFrame() {
         return true;
     }
     AimCamera();
+    if (!RunEditedClipTest()) {
+        g_start = GetTickCount();
+        return false;
+    }
     const DWORD elapsed = GetTickCount() - g_start;
     DWORD offset = 0;
     int phase = 0;
