@@ -303,6 +303,19 @@ def _forbidden(branch):
     return keys
 
 
+def forbidden_keys(node, values):
+    """Keys excluded by the currently selected conditional schema branches."""
+    keys = set()
+    for rule in resolve(node).get("allOf", []):
+        condition = rule.get("if")
+        if not condition:
+            continue
+        branch = rule.get("then") if _condition_matches(condition, values) else rule.get("else")
+        if branch:
+            keys.update(_forbidden(branch))
+    return keys
+
+
 def apply_rules(node, values, changed):
     """Makes `values` (a dict) follow the if/then/else rules of the schema
     node that depend on the key just changed: adds keys a branch requires,

@@ -11,6 +11,7 @@ from . import gtasa_data
 from . import ped_parts
 from . import proxies
 from . import schema
+from . import scene_category
 from . import scene_report
 from . import wheel_sets
 from . import texture_settings
@@ -103,8 +104,10 @@ def draw_group(layout, group, owner, datablock, path, skip=()):
     """One row per schema property of the group; nested objects as boxes
     that exist only when their key is set."""
     definition = group.gtasa_schema
+    values = gtasa_data.get(datablock, path, {}) or {}
+    hidden = set(skip) | schema.forbidden_keys(definition, values)
     for key, child in schema.properties(definition).items():
-        if key in skip:
+        if key in hidden:
             continue
         child_path = path + (key,)
         present = gtasa_data.has(datablock, child_path)
@@ -424,14 +427,14 @@ classes = (GTASA_OT_add_key, GTASA_OT_clear_key, GTASA_OT_set_object_type, GTASA
 
 def register():
     # The category folder the scene's glb goes in, which gives the asset its
-    # type; import and export set it from the file's path. It lives on the
-    # window manager: the glTF exporter writes every property a scene holds
-    # into the glb's extras.
+    # type; import and export set it from the file's path. The window-manager
+    # control reads scene storage so saving and switching scenes keep it.
     bpy.types.WindowManager.gtasa_category = bpy.props.EnumProperty(
         name="Folder", description="The category folder of the glb, which decides its asset "
         "type (format.md 3)",
         items=[("NONE", "none", "Not an asset: a glb outside the category folders")] +
-              [(folder, folder, "") for folder, _ in schema.CATEGORIES])
+              [(folder, folder, "") for folder, _ in schema.CATEGORIES],
+        get=scene_category.get, set=scene_category.set)
     for cls in classes:
         bpy.utils.register_class(cls)
 

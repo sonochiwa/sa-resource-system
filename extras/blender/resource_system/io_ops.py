@@ -24,6 +24,7 @@ from . import image_scope
 from . import dictionary_images
 from . import ped_parts
 from . import schema
+from . import scene_category
 from . import scene_report
 from . import skin_weights
 from . import settings
@@ -244,6 +245,7 @@ def _write_export(context, path, category, options):
             result = bpy.ops.export_scene.gltf(filepath=staged, **options)
         if "FINISHED" not in result:
             return result, ((), 0, ())
+        scene_category.clean_export(staged)
         noted = {i.name: dict(i.items())
                  for i in bpy.data.images}
         noted.update(dictionary_images.resolve(staged, context.scene))

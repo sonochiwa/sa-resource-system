@@ -832,6 +832,8 @@ Press **N** in the 3D viewport and open the **GTA SA** tab:
   keys: a vehicle's handling, colours (`12 1, 64 1`), class and flags, an
   object's draw distance and flags, a library's `preload`, and so on. In
   `objects`, **Change** turns the data into another kind of world object.
+  The folder is saved per Blender scene and restored when reopening the
+  `.blend`; this editor setting is excluded from the exported GLB.
   Wheel upgrades have **Wheel sets** controls for adding, editing, removing
   and reordering memberships. Choose set 0-3 and optionally a menu position
   0-14; without it the wheel follows explicitly positioned entries. Moving

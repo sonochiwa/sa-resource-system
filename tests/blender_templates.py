@@ -20,6 +20,7 @@ templates, gtasa_data, glb_file, checker = (
     for name in ("templates", "gtasa_data", "glb_file", "checker"))
 clothing_create = importlib.import_module(ADDON_MODULE + ".clothing_create")
 clothing = importlib.import_module(ADDON_MODULE + ".clothing")
+scene_category = importlib.import_module(ADDON_MODULE + ".scene_category")
 
 
 class TemplateTests(unittest.TestCase):
@@ -50,6 +51,9 @@ class TemplateTests(unittest.TestCase):
                              checker.check_scene(bpy.context.scene)))
         path = self.path("objects", "own_box")
         doc = self.export(path)
+        self.assertTrue(all(scene_category.KEY not in scene.get("extras", {})
+                            for scene in doc.get("scenes", [])))
+        self.assertEqual(bpy.context.scene[scene_category.KEY], "objects")
         roots = [n for n in doc["nodes"] if n.get("extras", {}).get("gtasa", {}).get("role") == "root"]
         self.assertEqual(len(roots), 1)
         self.assertEqual(roots[0]["name"], "own_box")
@@ -60,6 +64,41 @@ class TemplateTests(unittest.TestCase):
         result = subprocess.run([str(ROOT / "build" / "ResourceConverter.exe"),
                                  "validate", str(path)], capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_category_follows_scene_and_survives_blend_storage(self):
+        wm = bpy.context.window_manager
+        templates.create(bpy.context, "own_box")
+        resource = bpy.context.scene
+        self.assertEqual(wm.gtasa_category, "objects")
+        bpy.context.window.scene = self.scene
+        wm.gtasa_category = "vehicles"
+        bpy.context.window.scene = resource
+        self.assertEqual(wm.gtasa_category, "objects")
+        path = Path(self.folder.name) / "category.blend"
+        bpy.data.libraries.write(str(path), {resource, self.scene})
+        with bpy.data.libraries.load(str(path)) as (_source, target):
+            target.scenes = [resource.name, self.scene.name]
+        loaded = target.scenes
+        try:
+            for scene, expected in zip(loaded, ("objects", "vehicles")):
+                bpy.context.window.scene = scene
+                self.assertEqual(wm.gtasa_category, expected)
+        finally:
+            bpy.context.window.scene = resource
+            for scene in loaded:
+                bpy.data.scenes.remove(scene)
+
+    def test_failed_export_keeps_category_and_previous_file(self):
+        templates.create(bpy.context, "own_box")
+        path = self.path("objects", "own_box")
+        path.write_bytes(b"previous file")
+        io_ops = importlib.import_module(ADDON_MODULE + ".io_ops")
+        with mock.patch.object(io_ops.scene_category, "clean_export",
+                               side_effect=ValueError("postprocess failure")):
+            with self.assertRaises(RuntimeError):
+                self.export(path)
+        self.assertEqual(path.read_bytes(), b"previous file")
+        self.assertEqual(bpy.context.window_manager.gtasa_category, "objects")
 
     def make_ped_reference(self):
         scene = bpy.data.scenes.new("generated reference")

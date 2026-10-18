@@ -48,6 +48,19 @@ def complex_fields():
 class RecordingLayout:
     def __init__(self):
         self.labels = []
+        self.fields = []
+
+    def row(self, **_values):
+        return self
+
+    def column(self):
+        return self
+
+    def prop(self, _group, key, **_values):
+        self.fields.append(key)
+
+    def operator(self, *_args, **_values):
+        return SimpleNamespace()
 
     def label(self, **values):
         self.labels.append(values.get("text", ""))
@@ -96,6 +109,38 @@ class EditorCoverageTests(unittest.TestCase):
         layout, handlers = self.dispatch("mesh", ("futureRows",), child, True)
         self.assertFalse(any(handler.called for handler in handlers))
         self.assertTrue(any("custom property" in text for text in layout.labels))
+
+    def test_collision_fields_follow_shape_without_changing_data(self):
+        definition = schema.definition("collision")
+        group = SimpleNamespace(gtasa_schema=definition)
+        for shape, shown, hidden in (("box", "size", ("radius", "role", "faceOrder")),
+                                     ("sphere", "radius", ("size", "role", "faceOrder")),
+                                     ("mesh", "role", ("size", "radius"))):
+            with self.subTest(shape=shape):
+                values = {"shape": shape, "surface": "CAR", "piece": 7, "light": 19}
+                data.write(self.block, {"collision": values})
+                layout = RecordingLayout()
+                panels.draw_group(layout, group, "object", self.block, ("collision",))
+                self.assertIn(shown, layout.fields)
+                self.assertTrue(all(key not in layout.fields for key in hidden))
+                self.assertEqual(data.read(self.block), {"collision": values})
+
+    def test_shape_edit_preserves_surface_piece_and_light(self):
+        old_active = bpy.context.view_layer.objects.active
+        self.addCleanup(setattr, bpy.context.view_layer.objects, "active", old_active)
+        bpy.context.scene.collection.objects.link(self.block)
+        bpy.context.view_layer.objects.active = self.block
+        siblings = {"surface": "CAR", "piece": 7, "light": 19}
+        data.write(self.block, {"collision": dict(shape="box", size=[1, 2, 3], **siblings)})
+        group = bpy.context.window_manager.gtasa_object.collision
+        group.shape = "sphere"
+        group.radius = 1.25
+        self.assertEqual(data.get(self.block, ("collision",)),
+                         dict(shape="sphere", radius=1.25, **siblings))
+        group.shape = "box"
+        group.size = (2, 3, 4)
+        self.assertEqual(data.get(self.block, ("collision",)),
+                         dict(shape="box", size=[2, 3, 4], **siblings))
 
 
 if __name__ == "__main__":
