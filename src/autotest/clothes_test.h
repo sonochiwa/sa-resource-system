@@ -12,6 +12,9 @@ constexpr wchar_t kClothesTest[] = L"clothes";
 // Runs in the first game frame. False when a game site does not match.
 bool RunClothesTest();
 
+// Optional pose diagnostic: records native blend ratios and output texture hashes.
+bool StartClothesCompositionTrace();
+
 // Sets native initial body defaults and muscle50 for cutscene comparisons.
 bool PrepareCutscenePlayer();
 

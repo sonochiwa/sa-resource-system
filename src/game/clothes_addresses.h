@@ -52,6 +52,14 @@ inline constexpr core::PatternSite kRebuildPlayer = {"CClothes::RebuildPlayer", 
 // CStats::SetStatValue(uint16 stat, float value): fld [esp+8]; push esi
 inline constexpr core::PatternSite kSetStatValue = {"CStats::SetStatValue", 0x55A070,
                                                     "D9 44 24 08 56 66 8B 74 24 08"};
+// CClothesBuilder::ConstructTextures(dictionary, textureKeys, normal, fat, muscle).
+inline constexpr core::PatternSite kConstructClothesTextures = {
+    "CClothesBuilder::ConstructTextures", 0x5A6040,
+    "83 EC 10 53 55 8B 6C 24 20 8B 45 10|E9 ?? ?? ?? ??"};
+// CClothesBuilder::BlendTextures(dst, fat, muscle, normalRatio, fatRatio, muscleRatio, colours).
+inline constexpr core::PatternSite kBlendClothesTextures = {
+    "CClothesBuilder::BlendTextures", 0x5A59C0,
+    "83 EC 14 8B 4C 24 20 8B 54 24 18|E9 ?? ?? ?? ??"};
 // CPed::m_pPlayerData, CPlayerPedData::m_pPedClothesDesc, and in
 // CPedClothesDesc the uint32 model keys[10], texture keys[18] and the fat and
 // muscle stats.

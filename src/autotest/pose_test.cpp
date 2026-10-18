@@ -138,7 +138,7 @@ bool DressPlayer() {
         return false;
     }
     At<uint32_t>(desc + game::kClothesModelKeys) = clothes::UppercaseKey(g_garment);
-    At<uint32_t>(desc + game::kClothesTextureKeys) = clothes::UppercaseKey("player_torso");
+    // Keep the initial skin; player_torso as clothing overlays its first texture.
     const auto setStat = Function<void(__cdecl*)(uint16_t, float)>(game::kSetStatValue);
     setStat(game::kStatFat, g_body == "fat" ? 1000.0f : 0.0f);
     setStat(game::kStatMuscle, g_body == "muscle" ? 1000.0f : 0.0f);
@@ -290,9 +290,16 @@ bool StartPoseTest() {
             return false;
         }
     }
-    return core::CreatePatternHook(game::kScriptsProcess,
-                                    reinterpret_cast<void*>(&ScriptsProcess),
-                                    reinterpret_cast<void**>(&g_scripts));
+    if (!core::CreatePatternHook(game::kScriptsProcess,
+                                 reinterpret_cast<void*>(&ScriptsProcess),
+                                 reinterpret_cast<void**>(&g_scripts))) {
+        return false;
+    }
+    if (!StartClothesCompositionTrace()) {
+        core::RemovePatternHook(game::kScriptsProcess);
+        return false;
+    }
+    return true;
 }
 
 bool RunPoseTestFrame() {

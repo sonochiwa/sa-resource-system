@@ -4,6 +4,7 @@
 #include "autotest/txd_dump.h"
 #include "clothes/clothes_keys.h"
 #include "core/log.h"
+#include "core/module.h"
 #include "core/pattern_hook.h"
 #include "game/clothes_addresses.h"
 #include "game/game_api.h"
@@ -20,6 +21,53 @@ namespace {
 using FindPlayerPedFunction = void*(__cdecl*)(int32_t);
 using RebuildPlayerFunction = void(__cdecl*)(void*, bool);
 using SetStatValueFunction = void(__cdecl*)(uint16_t, float);
+using ConstructTexturesFunction =
+    void(__cdecl*)(game::RwTexDictionary*, uint32_t*, float, float, float);
+ConstructTexturesFunction g_constructTextures = nullptr;
+unsigned g_compositionCalls = 0;
+using BlendTexturesFunction = void(__cdecl*)(game::RwTexture*, game::RwTexture*,
+                                           game::RwTexture*, float, float, float, int32_t);
+BlendTexturesFunction g_blendTextures = nullptr;
+
+void TraceTexel(const char* label, game::RwTexture* texture) {
+    game::RwRaster* raster = texture ? texture->raster : nullptr;
+    const uint8_t* pixels = raster && raster->depth == 32
+                                ? game::LockRasterForRead(raster, 0) : nullptr;
+    if (!pixels) {
+        core::Log("clothes blend: %s unavailable", label);
+        return;
+    }
+    core::Log("clothes blend: %s %s %dx%d depth %d first %02X%02X%02X%02X", label,
+              texture->name, raster->width, raster->height, raster->depth,
+              pixels[0], pixels[1], pixels[2], pixels[3]);
+    game::UnlockRaster(raster);
+}
+
+void BlendTextures(game::RwTexture* dst, game::RwTexture* fat, game::RwTexture* muscle,
+                   float normalRatio, float fatRatio, float muscleRatio, int32_t colours) {
+    const bool trace = g_compositionCalls < 8;
+    if (trace) {
+        core::Log("clothes blend: ratios %.6f %.6f %.6f", normalRatio, fatRatio, muscleRatio);
+        TraceTexel("normal", dst);
+        TraceTexel("fat", fat);
+        TraceTexel("muscle", muscle);
+    }
+    g_blendTextures(dst, fat, muscle, normalRatio, fatRatio, muscleRatio, colours);
+    if (trace) {
+        TraceTexel("result", dst);
+    }
+}
+
+void ConstructTextures(game::RwTexDictionary* dictionary, uint32_t* keys,
+                       float normal, float fat, float muscle) {
+    g_constructTextures(dictionary, keys, normal, fat, muscle);
+    if (g_compositionCalls++ < 8) {
+        core::Log("clothes composition: normal %.6f fat %.6f muscle %.6f torso %08X",
+                  normal, fat, muscle, keys[0]);
+        Emit(TextureLines(dictionary));
+        core::Log("clothes composition: end");
+    }
+}
 
 constexpr uint32_t kFnvOffset = 2166136261u;
 constexpr uint32_t kFnvPrime = 16777619u;
@@ -177,6 +225,24 @@ void DumpPlayer(const Outfit& outfit, void* player) {
 }
 
 }  // namespace
+
+bool StartClothesCompositionTrace() {
+    if (!core::EnvironmentFlag(L"RESOURCESYSTEM_CLOTHES_COMPOSITION_TRACE")) {
+        return true;
+    }
+    if (!core::CreatePatternHook(game::kConstructClothesTextures,
+                                 reinterpret_cast<void*>(&ConstructTextures),
+                                 reinterpret_cast<void**>(&g_constructTextures))) {
+        return false;
+    }
+    if (!core::CreatePatternHook(game::kBlendClothesTextures,
+                                 reinterpret_cast<void*>(&BlendTextures),
+                                 reinterpret_cast<void**>(&g_blendTextures))) {
+        core::RemovePatternHook(game::kConstructClothesTextures);
+        return false;
+    }
+    return true;
+}
 
 bool RunClothesTest() {
     for (const core::PatternSite* site : kSites) {
