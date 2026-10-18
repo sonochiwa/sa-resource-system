@@ -130,6 +130,17 @@ const Outfit kOutfits[] = {
     {"default half fat", {kDefault[0], kDefault[1], kDefault[2], kDefault[3]}, 600.0f, 250.0f},
 };
 
+const Outfit kCompositionOutfits[] = {
+    {"skin normal", {}, 0.0f, 0.0f},
+    {"skin fat", {}, 1000.0f, 0.0f},
+    {"skin muscle", {}, 0.0f, 1000.0f},
+    {"skin mixed", {}, 600.0f, 250.0f},
+    {"tattoo mixed", {{4, "4weed", nullptr}}, 600.0f, 250.0f},
+    {"overlay mixed", {{0, "hoodyagreen", "hoodyA"}}, 600.0f, 250.0f},
+    {"tattoo overlay mixed",
+     {{0, "hoodyagreen", "hoodyA"}, {4, "4weed", nullptr}}, 600.0f, 250.0f},
+};
+
 constexpr const core::PatternSite* kSites[] = {&game::kFindPlayerPed, &game::kRebuildPlayer,
                                                &game::kSetStatValue};
 
@@ -224,6 +235,15 @@ void DumpPlayer(const Outfit& outfit, void* player) {
     core::Log("--- clothes dump end ---");
 }
 
+void ApplyOutfit(const Outfit& outfit, void* desc, void* player) {
+    Dress(desc, outfit);
+    const auto setStat = reinterpret_cast<SetStatValueFunction>(game::kSetStatValue.address);
+    setStat(game::kStatFat, outfit.fat);
+    setStat(game::kStatMuscle, outfit.muscle);
+    reinterpret_cast<RebuildPlayerFunction>(game::kRebuildPlayer.address)(player, false);
+    DumpPlayer(outfit, player);
+}
+
 }  // namespace
 
 bool StartClothesCompositionTrace() {
@@ -252,8 +272,6 @@ bool RunClothesTest() {
         }
     }
     const auto findPlayer = reinterpret_cast<FindPlayerPedFunction>(game::kFindPlayerPed.address);
-    const auto rebuild = reinterpret_cast<RebuildPlayerFunction>(game::kRebuildPlayer.address);
-    const auto setStat = reinterpret_cast<SetStatValueFunction>(game::kSetStatValue.address);
     void* player = findPlayer(-1);
     void* data = player ? Field<void*>(player, game::kPedPlayerData) : nullptr;
     void* desc = data ? Field<void*>(data, game::kPlayerDataClothes) : nullptr;
@@ -262,11 +280,12 @@ bool RunClothesTest() {
         return false;
     }
     for (const Outfit& outfit : kOutfits) {
-        Dress(desc, outfit);
-        setStat(game::kStatFat, outfit.fat);
-        setStat(game::kStatMuscle, outfit.muscle);
-        rebuild(player, false);
-        DumpPlayer(outfit, player);
+        ApplyOutfit(outfit, desc, player);
+    }
+    if (core::EnvironmentFlag(L"RESOURCESYSTEM_CLOTHES_COMPOSITION_TEST")) {
+        for (const Outfit& outfit : kCompositionOutfits) {
+            ApplyOutfit(outfit, desc, player);
+        }
     }
     return true;
 }
