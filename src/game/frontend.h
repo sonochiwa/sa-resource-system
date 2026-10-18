@@ -18,7 +18,8 @@ void SkipToNewGame();
 // gGameState, for the log.
 int32_t GameState();
 
-// Ends the main loop after the current frame; the game shuts down normally.
+// Debug tests can request WM_CLOSE on their own device window; otherwise
+// the main loop ends after the current frame.
 void RequestQuit();
 
 }  // namespace game

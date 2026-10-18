@@ -403,6 +403,19 @@ whole converted category. Missing selections are errors. Edited geometry
 will intentionally differ; inspect the differences and validate the mod,
 then check how the game places and shades its grass.
 
+Grass GLBs are plain files (format section 9.2). Leave the Blender Asset
+category unset. The generic no-category/root-data warning means that
+validate does not check an asset type or its root data; check grass
+geometry with verify and inspect it in game.
+
+To change grass colours, copy the complete `textures/grass/` texture set
+into the mod, including `asset.json` and every image. Preserve the images'
+alpha and update or remove each changed PNG's DDS sidecar. If an edited
+model GLB also names a removed DDS, update that image or DDS link before
+validating. The game supplies grass materials from this shared dictionary
+and scatters the models over its existing ground surfaces. The model GLB
+controls the shape of a plant; it does not define new planting locations.
+
 ## Edit mesh index lists
 
 The **Mesh** panel edits `materialSlots` and `usedJoints`. Use **Derive From
@@ -454,8 +467,8 @@ names is explicit data on the material (`gtasa` custom property):
 
 | Key | Meaning |
 | --- | --- |
-| `paint` | Paint slot `primary` .. `quaternary`; the colour comes from `colors` |
-| `light` | Lamp lens `headlightLeft`, `headlightRight`, `tailLightLeft`, `tailLightRight` |
+| `paint` | `primary` .. `quaternary` slot; colour from `colors` |
+| `light` | `headlightLeft headlightRight tailLightLeft tailLightRight` |
 | `plate`, `plateBack` | Number plate text and background |
 | `remap` | Paintjob placeholder; each glTF material variant is one paintjob |
 | `dirt` | Dirt texture (visible with SilentPatch's dirt fix) |
@@ -700,8 +713,9 @@ manifest and license; it contains no game files.
 To build an installable extension ZIP from this checkout, run Blender's
 package command (use the path to `blender.exe` if it is not on PATH):
 
-```text
-blender --background --command extension build --source-dir extras/blender/resource_system --output-dir build
+```powershell
+blender --background --command extension build `
+  --source-dir extras/blender/resource_system --output-dir build
 ```
 
 In **Edit > Preferences > Get Extensions**, open the menu and choose
@@ -862,8 +876,8 @@ compare them with `ResourceConverter verify` before publishing.
 
 An edit to an existing root `drawDistance` also retains the source geometry
 and frame data, including when combined with supported position, normal
-and face edits below. The add-on resets that field and the captured mesh data for
-a temporary complete baseline check and restores the edited values
+and face edits below. The add-on resets that field and the captured mesh
+data for a temporary complete baseline check and restores the edited values
 afterward. Other exported changes disable this path. Reimport models saved
 before these records were introduced.
 

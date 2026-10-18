@@ -1,6 +1,7 @@
 #include "game/frontend.h"
 
 #include "core/log.h"
+#include "core/module.h"
 #include "core/patch.h"
 #include "game/addresses.h"
 #include "game/debug_addresses.h"
@@ -93,6 +94,30 @@ int32_t GameState() {
 }
 
 void RequestQuit() {
+    if constexpr (core::kDebugBuild) {
+        if (core::EnvironmentFlag(L"RESOURCESYSTEM_AUTOTEST_WINDOW_CLOSE")) {
+            auto* device = static_cast<IDirect3DDevice9*>(Direct3DDevice());
+            D3DDEVICE_CREATION_PARAMETERS creation = {};
+            const HRESULT status = device ? device->GetCreationParameters(&creation)
+                                          : D3DERR_INVALIDCALL;
+            DWORD error = ERROR_SUCCESS;
+            if (SUCCEEDED(status)) {
+                DWORD owner = 0;
+                if (!GetWindowThreadProcessId(creation.hFocusWindow, &owner)) {
+                    error = GetLastError();
+                } else if (owner != GetCurrentProcessId()) {
+                    error = ERROR_INVALID_OWNER;
+                } else if (PostMessageW(creation.hFocusWindow, WM_CLOSE, 0, 0)) {
+                    core::Log("autotest: WM_CLOSE requested");
+                    return;
+                } else {
+                    error = GetLastError();
+                }
+            }
+            core::Log("autotest: WM_CLOSE unavailable (device 0x%08X, error %lu); "
+                      "requesting main-loop exit", static_cast<unsigned>(status), error);
+        }
+    }
     Global<int32_t>(kRsGlobalQuit) = 1;
 }
 
