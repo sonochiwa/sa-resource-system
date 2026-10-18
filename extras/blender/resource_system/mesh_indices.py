@@ -103,6 +103,7 @@ class GTASA_OT_mesh_indices(bpy.types.Operator):
         mesh = context.object.data
         self.target = mesh.name
         self.expected = json.dumps(gtasa_data.get(mesh, (self.field,)), sort_keys=True)
+        self.reference = ""
         if self.action == "ADD" and self.field == "usedJoints":
             try:
                 plan = mesh_export_plan.snapshot(context, mesh)
@@ -137,7 +138,7 @@ class GTASA_OT_mesh_indices(bpy.types.Operator):
                 raise ValueError("Mesh indices changed while editing; reopen the dialog")
             needs_plan = self.action in ("DERIVE", "CHECK") or (self.field == "usedJoints" and self.action in ("ADD", "REMOVE"))
             plan = mesh_export_plan.snapshot(context, mesh) if needs_plan else None
-            if self.reference and self.reference != json.dumps(plan["joint_names"]):
+            if plan is not None and self.reference and self.reference != json.dumps(plan["joint_names"]):
                 raise ValueError("The exported skin joint list changed while editing; reopen the dialog")
             change(mesh, self.field, self.action, self.index, self.value, plan)
         except Exception as error:

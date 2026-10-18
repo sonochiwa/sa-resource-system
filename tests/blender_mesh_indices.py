@@ -5,6 +5,7 @@ import json
 import sys
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 import bpy
@@ -95,6 +96,23 @@ class MeshIndexTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "changed while editing"):
             bpy.ops.gtasa.mesh_indices(field="materialSlots", action="SWAP", index=0, value=1, expected="[]")
         self.assertEqual(data.read(self.mesh), original)
+
+    def test_reorder_after_add_does_not_read_a_missing_export_plan(self):
+        data.write(self.mesh, {"usedJoints": [0, 31], "lit": False})
+        reference = json.dumps(["bone_%d" % index for index in range(32)])
+        with mock.patch.object(plan, "snapshot", side_effect=AssertionError("Unexpected export")):
+            self.assertEqual(bpy.ops.gtasa.mesh_indices(field="usedJoints", action="UP",
+                index=1, reference=reference), {"FINISHED"})
+        self.assertEqual(data.read(self.mesh), {"usedJoints": [31, 0], "lit": False})
+
+    def test_new_invocation_drops_previous_add_dialog_reference(self):
+        execute = mock.Mock(return_value={"FINISHED"})
+        operator = SimpleNamespace(action="CHECK", field="materialSlots",
+                                   reference="previous mesh skin names", execute=execute)
+        self.assertEqual(editor.GTASA_OT_mesh_indices.invoke(operator, bpy.context, None),
+                         {"FINISHED"})
+        self.assertEqual(operator.reference, "")
+        execute.assert_called_once_with(bpy.context)
 
     def test_empty_lists_match_loader_defaults(self):
         description = {"primitive_count": 2, "joint_count": 3, "used": [0, 2]}

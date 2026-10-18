@@ -24,6 +24,7 @@
 - Fixed Blender sidebar lists staying stale after editing resource data.
 - Fixed Blender asset folders resetting after reopening a saved scene, and
   collision editors showing fields excluded by the selected shape.
+- Fixed reordering Blender mesh joint lists after adding an unused joint.
 - Fixed converter output replacement losing complete files on write failure
   or interruption; documented saved-vehicle dependencies when removing mods.
 - Improved Blender import speed for models with retained source data and
