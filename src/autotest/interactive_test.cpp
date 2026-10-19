@@ -1,6 +1,7 @@
 #include "autotest/interactive_test.h"
 
 #include "autotest/audit_state.h"
+#include "autotest/physical_drive_test.h"
 #include "autotest/save_start.h"
 #include "core/hook.h"
 #include "core/log.h"
@@ -98,6 +99,7 @@ bool Start() {
     g_started = GetTickCount();
     core::Log("interactive test: READY model %d; native controls; no automatic purchase, "
               "damage, repair, velocity or save writes", asset->Id());
+    BeginPhysicalDriveTest(g_car);
     return true;
 }
 
@@ -136,6 +138,9 @@ void __cdecl UpdatePads() {
         game::SkipToNewGame();
     }
     g_pads();
+    if (g_started && !g_done) {
+        DrivePhysicalTestPad();
+    }
 }
 
 void __cdecl GameProcess() {
@@ -152,6 +157,7 @@ void __cdecl GameProcess() {
         return;
     }
     Sample();
+    RunPhysicalDriveTest(g_car);
 }
 
 }  // namespace
@@ -176,7 +182,8 @@ bool CreateInteractiveTestHooks() {
             return false;
         }
     }
-    if (!PrepareSaveStart() || !PrepareAuditState() || !game::VerifyAutotestSites() ||
+    if (!PreparePhysicalDriveTest() || !PrepareSaveStart() || !PrepareAuditState() ||
+        !game::VerifyAutotestSites() ||
         !core::CreateHook(game::kUpdatePads, reinterpret_cast<void*>(&UpdatePads),
                           reinterpret_cast<void**>(&g_pads), true)) {
         return false;
