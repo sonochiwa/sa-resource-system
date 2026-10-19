@@ -1129,6 +1129,11 @@ turn it off while they run, so an export with the view on writes the same
 file as with it off. Blender's own glTF export does not: turn the view off
 before using it.
 
+Saving a `.blend` temporarily removes the view's wheel copies and paint,
+then restores the preview in the editor, including after a failed save.
+The saved file opens with the original geometry, colours and visibility.
+Loading another file or disabling the add-on also clears the preview.
+
 ## Reuse reference textures
 
 For unchanged image textures, select the meshes and use **Reuse Reference

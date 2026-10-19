@@ -12,6 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SUITES = ("blender_ped_parts.py", "blender_clothing.py", "blender_export.py",
+          "blender_game_view.py",
           "blender_templates.py", "blender_weight_transfer.py",
           "blender_vehicle_authoring.py", "blender_vehicle_members.py",
           "blender_asset_prepare.py", "blender_wheel_sets.py", "blender_texture_settings.py",

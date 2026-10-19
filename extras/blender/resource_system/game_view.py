@@ -487,6 +487,7 @@ def _show(self, value):
 
 
 def register():
+    from . import game_view_storage
     # The toggle stores nothing: it is on for the scene the state names.
     bpy.types.WindowManager.gtasa_game_view = bpy.props.BoolProperty(
         name="Show as in game", get=_shown, set=_show,
@@ -495,8 +496,11 @@ def register():
                     "wheel and tint paint. Never exported")
     bpy.types.WindowManager.gtasa_game_view_state = bpy.props.StringProperty(
         options={"HIDDEN"})
+    game_view_storage.register()
 
 
 def unregister():
+    from . import game_view_storage
+    game_view_storage.unregister()
     del bpy.types.WindowManager.gtasa_game_view_state
     del bpy.types.WindowManager.gtasa_game_view

@@ -1888,6 +1888,9 @@ installed as described in the [modding guide](modding.md#install-the-blender-add
   is set in the add-on preferences, validates the file.
 - Every model export includes only the active scene. Other scenes in the
   blend are kept for editing and are not additional exported resources.
+- The game-view preview's wheel copies, paint and visibility changes are
+  excluded from saved `.blend` files and Resource System GLB exports.
+  Saving restores the preview afterward; loading or disabling clears it.
 
 Options the add-on sets, for reference: export GLB with custom properties,
 attributes (for `_NIGHT_COLOR` and `_VERTEX_ID`), the active colour attribute
