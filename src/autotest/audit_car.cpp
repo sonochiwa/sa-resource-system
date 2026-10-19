@@ -47,4 +47,9 @@ bool RepairAuditCar(uint8_t* car) {
     return true;
 }
 
+bool AuditCarNeedsThrottle(uint8_t* car) {
+    const auto& speed = Field<float[3]>(car, game::kPhysicalMoveSpeed);
+    return speed[0] * speed[0] + speed[1] * speed[1] < 0.0225f;
+}
+
 }  // namespace autotest

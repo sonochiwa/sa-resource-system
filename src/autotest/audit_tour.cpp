@@ -1,6 +1,7 @@
 #include "autotest/audit_tour.h"
 
 #include "autotest/audit_car.h"
+#include "autotest/audit_state.h"
 #include "autotest/clothes_test.h"
 #include "autotest/content_scene.h"
 #include "autotest/file_audit.h"
@@ -19,7 +20,6 @@
 
 #include <windows.h>
 
-#include <cmath>
 #include <cstdint>
 #include <iterator>
 #include <string>
@@ -192,16 +192,6 @@ void Save() {
     g_routeOk = result == 0 && g_routeOk;
 }
 
-bool ValidTourPosition(const Vector& position, bool driving) {
-    const Place& place = kPlaces[g_place];
-    const float x = position.x - place.x;
-    const float y = position.y - place.y;
-    const float radius = driving ? 1000.0f : 150.0f;
-    return std::isfinite(position.x) && std::isfinite(position.y) &&
-           std::isfinite(position.z) && x * x + y * y <= radius * radius &&
-           position.z >= -20.0f && position.z <= 500.0f;
-}
-
 // Visits the places one after another, each for duration; returns true when
 // the last one is done.
 bool Visit(DWORD duration, bool driving) {
@@ -223,6 +213,7 @@ bool Visit(DWORD duration, bool driving) {
         core::Log("audit tour: %s at %s", driving ? "driving" : "walking", place.name);
         g_placeStarted = true;
         g_stepStart = now;
+        g_lastReport = now - kReportMs;
         return false;
     }
     if (driving && !KeepAuditCarDriving(g_car, Player())) {
@@ -237,13 +228,15 @@ bool Visit(DWORD duration, bool driving) {
                             game::kPlaceableMatrix) +
             game::kMatrixPosition);
         core::Log("audit tour:   at %.0f %.0f %.0f", position->x, position->y, position->z);
+        LogAuditPlayer();
         if (driving) {
             const Vector& speed = Field<Vector>(g_car, game::kPhysicalMoveSpeed);
             core::Log("audit tour:   car %u speed %.5g %.5g %.5g timestep %.5g",
                       Field<uint16_t>(g_car, game::kEntityModelIndex), speed.x, speed.y,
                       speed.z, At<float>(game::kAuditTimeStep));
         }
-        if (!ValidTourPosition(*position, driving)) {
+        const Place& place = kPlaces[g_place];
+        if (!AuditPositionValid(position->x, position->y, position->z, place.x, place.y, driving)) {
             core::Log("audit tour: position outside the route bounds");
             g_routeOk = false;
             Finish();
@@ -332,10 +325,20 @@ void Finish() {
 }
 
 void Advance() {
+    if (g_step != Step::kStart && !AuditPlayerValid()) {
+        g_routeOk = false;
+        Finish();
+        return;
+    }
     const DWORD now = GetTickCount();
     switch (g_step) {
     case Step::kStart:
         if (!ContentSceneReady()) {
+            return;
+        }
+        if (!BeginAuditState()) {
+            g_routeOk = false;
+            Finish();
             return;
         }
         core::Log("audit tour: in game, mode %s", g_mode == Mode::kTour ? "tour" : "load");
@@ -395,7 +398,7 @@ void DrivePad() {
         At<int16_t>(pad + game::kPadButtonCross) = kButtonDown;
     } else if (g_step == Step::kDrive && g_placeStarted) {
         At<int16_t>(pad + game::kPadLeftStickX) = turn;
-        At<int16_t>(pad + game::kPadButtonCross) = kButtonDown;
+        At<int16_t>(pad + game::kPadButtonCross) = AuditCarNeedsThrottle(g_car) ? kButtonDown : 0;
     }
 }
 
@@ -472,7 +475,8 @@ bool CreateAuditTourHooks() {
             return false;
         }
     }
-    if (!PrepareSaveStart() || !PrepareContentScene() || !game::VerifyAutotestSites() ||
+    if (!PrepareSaveStart() || !PrepareContentScene() || !PrepareAuditState() ||
+        !game::VerifyAutotestSites() ||
         !core::CreateHook(game::kUpdatePads, reinterpret_cast<void*>(&UpdatePadsHook),
                           reinterpret_cast<void**>(&g_updatePads), true)) {
         return false;

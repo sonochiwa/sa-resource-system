@@ -20,6 +20,20 @@ constexpr uint8_t kAuditWreckedStatus = 5;
 inline constexpr core::PatternSite kAuditFixCar = {
     "CAutomobile::Fix", 0x6A3440, "6A FF 64 A1 00 00 00 00 68 08 7F 84 00"};
 
+inline constexpr core::PatternSite kAuditFindPlayerWanted = {
+    "FindPlayerWanted", 0x56E230, "8B 44 24 04 85 C0 7D 07"};
+inline constexpr core::PatternSite kAuditSetMaximumWanted = {
+    "CWanted::SetMaximumWantedLevel", 0x561E70, "8B 44 24 04 83 F8 06"};
+inline constexpr core::PatternSite kAuditSetWanted = {
+    "CWanted::SetWantedLevel", 0x562470, "A0 71 91 96 00 84 C0"};
+// CPed::m_ePedState and m_fHealth; CWanted::m_nWantedLevel.
+constexpr size_t kAuditPedState = 0x530;
+constexpr size_t kAuditPedHealth = 0x540;
+constexpr size_t kAuditWantedLevel = 0x2C;
+constexpr int32_t kAuditPedDie = 54;
+constexpr int32_t kAuditPedDieByStealth = 56;
+constexpr int32_t kAuditPedArrested = 63;
+
 inline constexpr core::PatternSite kLoadSceneCollision = {
     "CStreaming::LoadSceneCollision", 0x40ED80, "56 8B 74 24 08 6A 01 83 EC 0C"};
 inline constexpr core::PatternSite kFindGround3D = {

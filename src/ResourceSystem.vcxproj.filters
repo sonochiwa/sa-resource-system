@@ -124,6 +124,9 @@
     <ClCompile Include="autotest\audit_car.cpp">
       <Filter>autotest</Filter>
     </ClCompile>
+    <ClCompile Include="autotest\audit_state.cpp">
+      <Filter>autotest</Filter>
+    </ClCompile>
     <ClCompile Include="autotest\audit_tour.cpp">
       <Filter>autotest</Filter>
     </ClCompile>
@@ -882,6 +885,9 @@
       <Filter>autotest</Filter>
     </ClInclude>
     <ClInclude Include="autotest\audit_car.h">
+      <Filter>autotest</Filter>
+    </ClInclude>
+    <ClInclude Include="autotest\audit_state.h">
       <Filter>autotest</Filter>
     </ClInclude>
     <ClInclude Include="autotest\audit_tour.h">

@@ -11,4 +11,7 @@ bool KeepAuditCarDriving(uint8_t* car, uint8_t* player);
 // measure accumulated damage across unrelated teleports.
 bool RepairAuditCar(uint8_t* car);
 
+// Coast above a low cruising speed; pad input still drives the native physics.
+bool AuditCarNeedsThrottle(uint8_t* car);
+
 }  // namespace autotest
