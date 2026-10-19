@@ -101,7 +101,7 @@ class ClumpSourceTests(unittest.TestCase):
             clump.restore(self.path, self.scene)
         self.assertEqual(self.path.read_bytes(), original)
 
-    def import_generated_model(self, draw_distance=None, with_normals=False):
+    def import_generated_model(self, draw_distance=None, with_normals=False, root_data=None):
         original_scene = bpy.context.window.scene
         self.addCleanup(lambda: setattr(bpy.context.window, "scene", original_scene))
         bpy.context.window.scene = self.scene
@@ -119,6 +119,8 @@ class ClumpSourceTests(unittest.TestCase):
             "scenes": [{"nodes": [0]}], "scene": 0}
         if draw_distance is not None:
             document["nodes"][0]["extras"]["gtasa"]["drawDistance"] = draw_distance
+        if root_data:
+            document["nodes"][0]["extras"]["gtasa"].update(root_data)
         binary = struct.pack("<9f3H", 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 2)
         if with_normals:
             binary += b"\0\0" + struct.pack("<9f", *([0, 0, 1] * 3))
@@ -181,6 +183,112 @@ class ClumpSourceTests(unittest.TestCase):
         self.assertEqual(binary, original)
         self.assertNotEqual(dest.read_bytes(), raw)
         self.assertEqual(data.get(obj, ("drawDistance",)), 11)
+
+    def wheel_model_fixture(self):
+        self.import_generated_model(root_data={"vehicleType": "automobile", "wheels": {
+            "model": None, "scaleFront": .7, "scaleRear": .8, "upgradeClass": 1}})
+        data = importlib.import_module(ADDON_MODULE + ".gtasa_data")
+        root = next(obj for obj in self.scene.objects if obj.type == "MESH")
+        return data, root
+
+    def test_wheel_reference_and_absent_preserve_original_streams_after_save(self):
+        data, root = self.wheel_model_fixture()
+        baseline, binary = glb.read(self.path)
+        dest = Path(self.temp.name) / "wheel_reference.glb"
+        for model in ("vehicles/upgrades/own_wheel", None, "ABSENT"):
+            with self.subTest(model=model):
+                if model == "ABSENT":
+                    data.remove(root, ("wheels", "model"))
+                else:
+                    data.put(root, ("wheels", "model"), model)
+                saved = str(Path(self.temp.name) / "wheel.blend")
+                bpy.ops.wm.save_as_mainfile(filepath=saved)
+                expected = json.loads(json.dumps(baseline))
+                wheels = expected["nodes"][0]["extras"]["gtasa"]["wheels"]
+                if model == "ABSENT":
+                    del wheels["model"]
+                else:
+                    wheels["model"] = model
+                self.assertEqual(bpy.ops.export_scene.gtasa_glb(
+                    filepath=str(dest), validate=False), {"FINISHED"})
+                actual, actual_binary = glb.read(dest)
+                self.assertEqual(actual, expected)
+                self.assertEqual(actual_binary, binary)
+
+    def test_wheel_reference_with_vertex_edit_keeps_both_edits(self):
+        data, root = self.wheel_model_fixture()
+        data.put(root, ("wheels", "model"), "vehicles/upgrades/own_wheel")
+        root.data.vertices[0].co.x = .5
+        dest = Path(self.temp.name) / "wheel_position.glb"
+        self.assertEqual(bpy.ops.export_scene.gtasa_glb(
+            filepath=str(dest), validate=False), {"FINISHED"})
+        baseline, binary = glb.read(self.path)
+        actual, actual_binary = glb.read(dest)
+        baseline["nodes"][0]["extras"]["gtasa"]["wheels"]["model"] = "vehicles/upgrades/own_wheel"
+        for doc in (baseline, actual):
+            doc["accessors"][0].pop("min", None)
+            doc["accessors"][0].pop("max", None)
+        self.assertEqual(actual, baseline)
+        self.assertEqual(actual_binary[12:], binary[12:])
+        self.assertEqual(struct.unpack_from("<3f", actual_binary), (.5, 0, 0))
+        self.assertEqual(root.data.vertices[0].co.x, .5)
+        self.assertEqual(data.get(root, ("wheels", "model")), "vehicles/upgrades/own_wheel")
+
+    def test_wheel_sibling_edit_is_not_replaced_by_metadata_retention(self):
+        data, root = self.wheel_model_fixture()
+        data.put(root, ("wheels", "model"), "vehicles/upgrades/own_wheel")
+        data.put(root, ("wheels", "scaleFront"), .9)
+        dest = Path(self.temp.name) / "wheel_siblings.glb"
+        self.assertEqual(bpy.ops.export_scene.gtasa_glb(
+            filepath=str(dest), validate=False), {"FINISHED"})
+        actual, _ = glb.read(dest)
+        wheels = actual["nodes"][0]["extras"]["gtasa"]["wheels"]
+        self.assertEqual(wheels["model"], "vehicles/upgrades/own_wheel")
+        self.assertEqual(wheels["scaleFront"], .9)
+
+    def test_wheel_baseline_failure_restores_root_and_destination(self):
+        data, root = self.wheel_model_fixture()
+        reference = self.scene[clump.SOURCE]
+        saved = json.loads(bpy.data.texts[reference].as_string())
+        data.remove(root, ("wheels", "model"))
+        expected = data.read(root)
+        raw = self.path.read_bytes()
+        metadata = importlib.import_module(ADDON_MODULE + ".model_metadata")
+        with self.assertRaisesRegex(RuntimeError, "own wheel failure"):
+            metadata.restore(self.path, self.scene, saved,
+                             lambda path: (_ for _ in ()).throw(RuntimeError("own wheel failure")))
+        self.assertEqual(data.read(root), expected)
+        self.assertEqual(self.scene[clump.SOURCE], reference)
+        self.assertEqual(self.path.read_bytes(), raw)
+
+    def test_old_distance_record_without_paths_remains_supported(self):
+        self.import_generated_model(10)
+        data = importlib.import_module(ADDON_MODULE + ".gtasa_data")
+        root = next(obj for obj in self.scene.objects if obj.type == "MESH")
+        text = bpy.data.texts[self.scene[clump.SOURCE]]
+        saved = json.loads(text.as_string())
+        saved["metadata"].pop("paths", None)
+        text.from_string(clump.source_text(saved))
+        data.put(root, ("drawDistance",), 11)
+        dest = Path(self.temp.name) / "old_distance.glb"
+        self.assertEqual(bpy.ops.export_scene.gtasa_glb(
+            filepath=str(dest), validate=False), {"FINISHED"})
+        expected, binary = glb.read(self.path)
+        expected["nodes"][0]["extras"]["gtasa"]["drawDistance"] = 11
+        self.assertEqual(glb.read(dest), (expected, binary))
+
+    def test_initially_absent_wheel_model_can_become_explicit_null(self):
+        self.import_generated_model(root_data={"vehicleType": "automobile",
+                                              "wheels": {"scaleFront": .7}})
+        data = importlib.import_module(ADDON_MODULE + ".gtasa_data")
+        root = next(obj for obj in self.scene.objects if obj.type == "MESH")
+        data.put(root, ("wheels", "model"), None)
+        dest = Path(self.temp.name) / "new_null.glb"
+        self.assertEqual(bpy.ops.export_scene.gtasa_glb(
+            filepath=str(dest), validate=False), {"FINISHED"})
+        expected, binary = glb.read(self.path)
+        expected["nodes"][0]["extras"]["gtasa"]["wheels"]["model"] = None
+        self.assertEqual(glb.read(dest), (expected, binary))
 
     def test_combined_position_and_distance_retain_source_streams(self):
         self.import_generated_model(10)

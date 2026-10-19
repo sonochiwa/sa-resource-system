@@ -1,4 +1,4 @@
-"""Retain source model streams for checked draw-distance and position edits."""
+"""Retain source streams for checked draw-distance and wheel-reference edits."""
 
 import copy
 import hashlib
@@ -20,9 +20,30 @@ def note(scene, document):
     if len(roots) != 1 or len(nodes) != 1:
         return None
     data = gtasa_data.read(roots[0])
-    if "drawDistance" not in data or "drawDistance" not in nodes[0][1]["extras"]["gtasa"]:
+    original = nodes[0][1]["extras"]["gtasa"]
+    paths = []
+    if "drawDistance" in data and "drawDistance" in original:
+        paths.append(["drawDistance"])
+    if ("vehicleType" in data and "vehicleType" in original
+            and isinstance(data.get("wheels"), dict)
+            and isinstance(original.get("wheels"), dict)):
+        paths.append(["wheels", "model"])
+    if not paths:
         return None
-    return {"owner": roots[0].name, "node": nodes[0][0], "data": data}
+    return {"owner": roots[0].name, "node": nodes[0][0], "data": data, "paths": paths}
+
+
+def replace_path(target, source, path):
+    for key in path[:-1]:
+        target, source = target.get(key), source.get(key)
+        if not isinstance(target, dict) or not isinstance(source, dict):
+            return False
+    key = path[-1]
+    if key in source:
+        target[key] = copy.deepcopy(source[key])
+    else:
+        target.pop(key, None)
+    return True
 
 
 def retained_data(path, scene, obj, record, saved, export):
@@ -62,16 +83,23 @@ def restore(path, scene, saved, export):
         return False
     obj = scene.objects.get(record["owner"])
     current = gtasa_data.read(obj)
-    if current is None or "drawDistance" not in current:
+    if current is None:
+        return False
+    paths = record.get("paths", [["drawDistance"]])
+    if ["drawDistance"] in paths and "drawDistance" not in current:
         return False
     compared = copy.deepcopy(current)
-    compared["drawDistance"] = record["data"]["drawDistance"]
+    if not all(replace_path(compared, record["data"], field) for field in paths):
+        return False
     if compared != record["data"] or current == record["data"]:
         return False
     retained = retained_data(path, scene, obj, record, saved, export)
     if retained is None:
         return False
     document, binary = retained
-    document["nodes"][record["node"]]["extras"]["gtasa"]["drawDistance"] = current["drawDistance"]
+    target = document["nodes"][record["node"]]["extras"]["gtasa"]
+    for field in paths:
+        if not replace_path(target, current, field):
+            return False
     glb_file.write(path, document, binary)
     return True

@@ -18,7 +18,8 @@
 - Fixed mismatched CJ body texture sizes passing validation and reaching
   native blending.
 - Fixed Blender round trips losing untouched model and animation data,
-  including bindings, normals, colours, timing and unedited keys.
+  including bindings, normals, colours, timing and unedited keys, and
+  retained vehicle geometry when changing a wheel-model reference.
 - Fixed Blender exports including unrelated scene data or choosing ambiguous
   texture pixels, and accessory normals under mirrored or uneven scaling.
 - Fixed Blender sidebar lists staying stale after editing resource data.

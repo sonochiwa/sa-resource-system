@@ -882,9 +882,12 @@ and plain model GLBs such as grass. Clothing and animation libraries use
 their own retention rules. Changed model exports keep Blender's output;
 compare them with `ResourceConverter verify` before publishing.
 
-An edit to an existing root `drawDistance` also retains the source geometry
-and frame data, including when combined with supported position, normal
-and face edits below. The add-on resets that field and the captured mesh
+An edit to an existing root `drawDistance` or a vehicle's `wheels.model`
+also retains the source geometry and frame data, including when combined
+with supported position, normal and face edits below. The vehicle must
+already have a `wheels` object; its other settings must remain unchanged.
+Wheel references, explicit `null` and removing only the model field keep
+their distinct values. The add-on resets those fields and the captured mesh
 data for a temporary complete baseline check and restores the edited values
 afterward. Other exported changes disable this path. Reimport models saved
 before these records were introduced.

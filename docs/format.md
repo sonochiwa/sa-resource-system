@@ -1993,6 +1993,9 @@ The Blender wheel-model editor exposes the optional `wheels.model` path or
 then stores its logical path without a file extension. Removing the field
 preserves sibling wheel settings; absent and explicit null remain distinct
 stored values. The exported resource still needs dependency validation.
+For a freshly imported vehicle with a `wheels` object, changing only its
+model field retains the source frames and geometry. Other wheel settings
+must remain unchanged; old saved scenes need a fresh import for this guard.
 
 Vehicle verification also compares root data with the converter's
 representation of the original IDE, carcols.dat, carmods.dat and
