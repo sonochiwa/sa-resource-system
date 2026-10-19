@@ -142,6 +142,7 @@
     <ClCompile Include="autotest\audit_car.cpp" />
     <ClCompile Include="autotest\audit_state.cpp" />
     <ClCompile Include="autotest\interactive_test.cpp" />
+    <ClCompile Include="autotest\interactive_vehicle.cpp" />
     <ClCompile Include="autotest\physical_drive_test.cpp" />
     <ClCompile Include="autotest\audit_tour.cpp" />
     <ClCompile Include="autotest\autotest.cpp" />
@@ -431,6 +432,7 @@
     <ClInclude Include="autotest\audit_car.h" />
     <ClInclude Include="autotest\audit_state.h" />
     <ClInclude Include="autotest\interactive_test.h" />
+    <ClInclude Include="autotest\interactive_vehicle.h" />
     <ClInclude Include="autotest\physical_drive_test.h" />
     <ClInclude Include="autotest\audit_tour.h" />
     <ClInclude Include="autotest\autotest.h" />

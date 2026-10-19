@@ -24,8 +24,9 @@ float g_health = 0.0f;
 float g_distance = 0.0f;
 float g_speed = 0.0f;
 float g_throttle = 0.0f;
+void* g_driver = nullptr;
 constexpr uint32_t kSettleMs = 3000;
-constexpr uint32_t kDriveMs = 20000;
+uint32_t g_driveMs = 20000;
 constexpr uint32_t kCoastMs = 3000;
 constexpr DWORD kWallLimitMs = 90000;
 
@@ -49,7 +50,7 @@ void Finish(bool measured) {
 
 bool Measure(uint8_t* car) {
     const auto* matrix = Field<const uint8_t*>(car, game::kPlaceableMatrix);
-    if (!matrix) {
+    if (!matrix || Field<void*>(car, game::kVehicleDriver) != g_driver) {
         return false;
     }
     const auto* position = reinterpret_cast<const float*>(matrix + game::kMatrixPosition);
@@ -85,6 +86,25 @@ bool PreparePhysicalDriveTest() {
         core::Log("physical drive test: invalid flag; interactive scene not started");
         return false;
     }
+    wchar_t seconds[4] = {};
+    const DWORD length = GetEnvironmentVariableW(L"RESOURCESYSTEM_PHYSICAL_DRIVE_SECONDS",
+                                                 seconds, 4);
+    if (length != 0) {
+        uint32_t count = 0;
+        if (length > 2) {
+            return false;
+        }
+        for (DWORD i = 0; i < length; ++i) {
+            if (seconds[i] < L'0' || seconds[i] > L'9') {
+                return false;
+            }
+            count = count * 10 + seconds[i] - L'0';
+        }
+        if (count < 1 || count > 20) {
+            return false;
+        }
+        g_driveMs = count * 1000;
+    }
     g_phase = Phase::kSettle;
     return true;
 }
@@ -96,8 +116,9 @@ void BeginPhysicalDriveTest(uint8_t* car) {
     g_start = Now();
     g_wallStart = GetTickCount();
     g_health = Field<float>(car, game::kAuditCarHealth);
-    core::Log("physical drive test: settle; initial health %.4f; native held throttle only",
-              g_health);
+    g_driver = Field<void*>(car, game::kVehicleDriver);
+    core::Log("physical drive test: settle; initial health %.4f; native held throttle %u ms",
+              g_health, g_driveMs);
 }
 
 void DrivePhysicalTestPad() {
@@ -137,7 +158,7 @@ void RunPhysicalDriveTest(uint8_t* car) {
                   g_origin[0], g_origin[1], g_origin[2]);
     } else if (!Measure(car)) {
         Finish(false);
-    } else if (g_phase == Phase::kDrive && elapsed >= kDriveMs) {
+    } else if (g_phase == Phase::kDrive && elapsed >= g_driveMs) {
         g_start = Now();
         g_phase = Phase::kCoast;
         core::Log("physical drive test: throttle released; minimum health %.4f", g_health);

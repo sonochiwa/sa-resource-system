@@ -130,6 +130,9 @@
     <ClCompile Include="autotest\interactive_test.cpp">
       <Filter>autotest</Filter>
     </ClCompile>
+    <ClCompile Include="autotest\interactive_vehicle.cpp">
+      <Filter>autotest</Filter>
+    </ClCompile>
     <ClCompile Include="autotest\physical_drive_test.cpp">
       <Filter>autotest</Filter>
     </ClCompile>
@@ -897,6 +900,9 @@
       <Filter>autotest</Filter>
     </ClInclude>
     <ClInclude Include="autotest\interactive_test.h">
+      <Filter>autotest</Filter>
+    </ClInclude>
+    <ClInclude Include="autotest\interactive_vehicle.h">
       <Filter>autotest</Filter>
     </ClInclude>
     <ClInclude Include="autotest\physical_drive_test.h">

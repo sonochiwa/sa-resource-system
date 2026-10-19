@@ -1,6 +1,7 @@
 #include "autotest/interactive_test.h"
 
 #include "autotest/audit_state.h"
+#include "autotest/interactive_vehicle.h"
 #include "autotest/physical_drive_test.h"
 #include "autotest/save_start.h"
 #include "core/hook.h"
@@ -14,7 +15,6 @@
 #include "game/test_addresses.h"
 #include "game/vehicle_damage_addresses.h"
 #include "game/vehicle_test_addresses.h"
-#include "registry/content_scan.h"
 
 #include <windows.h>
 
@@ -77,13 +77,10 @@ void Reject(const char* reason) {
 }
 
 bool Start() {
-    const registry::Content* content = registry::ActiveContent();
-    const registry::Asset* asset = content ? content->assets.FindByPath("vehicles/elegy") : nullptr;
-    if (!asset || !BeginAuditState()) {
+    if (!BeginAuditState()) {
         return false;
     }
-    g_model = asset->Id();
-    g_car = reinterpret_cast<uint8_t*(__cdecl*)(int32_t)>(game::kVehicleCheat.address)(g_model);
+    g_car = SpawnInteractiveVehicle(g_model);
     uint8_t* player = Player();
     if (!CarExists() || !player) {
         return false;
@@ -98,7 +95,7 @@ bool Start() {
     Field<uint8_t>(g_car, game::kVehicleEngineByte) |= game::kVehicleEngineBit;
     g_started = GetTickCount();
     core::Log("interactive test: READY model %d; native controls; no automatic purchase, "
-              "damage, repair, velocity or save writes", asset->Id());
+              "damage, repair, velocity or save writes", g_model);
     BeginPhysicalDriveTest(g_car);
     return true;
 }
@@ -117,8 +114,7 @@ void Sample() {
         return;
     }
     const auto* position = reinterpret_cast<const float*>(matrix + game::kMatrixPosition);
-    const auto bonnet = reinterpret_cast<int32_t(__thiscall*)(void*, int32_t)>(
-        game::kDamageGetDoor.address)(g_car + game::kDamageManager, game::kDamageBonnet);
+    const int32_t bonnet = InteractiveBonnetStatus(g_car);
     core::Log("interactive test: sample model %d position %.4f %.4f %.4f health %.4f "
               "speed %.4f %.4f %.4f gas %.4f bonnet %d player-driver %u",
               Field<int16_t>(g_car, game::kEntityModelIndex), position[0], position[1], position[2],
@@ -182,7 +178,8 @@ bool CreateInteractiveTestHooks() {
             return false;
         }
     }
-    if (!PreparePhysicalDriveTest() || !PrepareSaveStart() || !PrepareAuditState() ||
+    if (!PrepareInteractiveVehicle() || !PreparePhysicalDriveTest() || !PrepareSaveStart() ||
+        !PrepareAuditState() ||
         !game::VerifyAutotestSites() ||
         !core::CreateHook(game::kUpdatePads, reinterpret_cast<void*>(&UpdatePads),
                           reinterpret_cast<void**>(&g_pads), true)) {
