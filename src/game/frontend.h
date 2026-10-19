@@ -11,8 +11,8 @@ bool VerifyAutotestSites();
 // Lets the menu finish changing the display mode before starting or loading.
 bool LoadMenuReady();
 
-// Called on every CPad::UpdatePads: jumps over the logo and intro movies and
-// keeps the main menu from opening, so the frontend starts a new game.
+// Called on every CPad::UpdatePads: skips the logo and intro movies and
+// starts a new game through the native frontend after the menu settles.
 void SkipToNewGame();
 
 // gGameState, for the log.

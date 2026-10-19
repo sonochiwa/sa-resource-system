@@ -66,6 +66,7 @@ inline constexpr core::PatternSite kSwitchMenuScreen = {
 constexpr uintptr_t kMenuCurrentScreen = 0xBA68A5;
 constexpr uintptr_t kMenuSelectedSave = 0xBA68A7;
 constexpr int8_t kMenuLoadFirstSave = 13;
+constexpr int8_t kMenuNewGameAsk = 6;
 constexpr int8_t kMenuLoadError = 20;
 
 // CTheCarGenerators::CarGeneratorArray[500] of 0x20 bytes: int16 model at 0,

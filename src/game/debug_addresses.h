@@ -43,8 +43,7 @@ enum AutotestSite : size_t {
     kSkinGetVertexBoneIndices, kSkinGetVertexBoneWeights, kAutotestSiteCount,
 };
 static_assert(kAutotestSiteCount == sizeof(kAutotestSites) / sizeof(kAutotestSites[0]));
-// FrontEndMenuManager.m_bActivateMenuNextFrame and m_bMenuActive.
-constexpr uintptr_t kMenuActivateNextFrame = 0xBA677B;
+// FrontEndMenuManager.m_bMenuActive.
 constexpr uintptr_t kMenuActive = 0xBA67A4;
 // RsGlobal.quit: the main loop ends and the game shuts down.
 constexpr uintptr_t kRsGlobalQuit = 0xC17050;

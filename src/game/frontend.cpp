@@ -3,9 +3,11 @@
 #include "core/log.h"
 #include "core/module.h"
 #include "core/patch.h"
+#include "core/pattern_hook.h"
 #include "game/addresses.h"
 #include "game/debug_addresses.h"
 #include "game/render_api.h"
+#include "game/test_addresses.h"
 
 #include <windows.h>
 #include <d3d9.h>
@@ -19,6 +21,7 @@ namespace {
 // skipping on their first frame hung the game at start-up in some runs.
 constexpr DWORD kMovieSkipDelayMs = 1000;
 constexpr DWORD kMenuSettleMs = 500;
+bool g_newGameRequested = false;
 
 template <typename T>
 T& Global(uintptr_t address) {
@@ -43,7 +46,7 @@ bool VerifyAutotestSites() {
     for (const core::CodeSite& site : kAutotestSites) {
         allMatch = core::VerifySite(site) && allMatch;
     }
-    return allMatch;
+    return core::VerifyPattern(kSwitchMenuScreen) && allMatch;
 }
 
 bool LoadMenuReady() {
@@ -81,11 +84,14 @@ void SkipToNewGame() {
         if (MoviePlayedLongEnough(state)) {
             state = state == kGameStatePlayingLogo ? kGameStateTitle : kGameStateFrontendLoading;
         }
-    } else if (state == kGameStateFrontendIdle && LoadMenuReady()) {
-        // FrontendIdle opens the menu right after this call when the flag is
-        // set; with the menu closed, WinMain goes on to start a new game.
-        Global<uint8_t>(kMenuActivateNextFrame) = 0;
-        Global<uint8_t>(kMenuActive) = 0;
+    } else if (state == kGameStateFrontendIdle && !g_newGameRequested && LoadMenuReady()) {
+        // The native menu applies the new-game loading and timer state. Just
+        // hiding it leaves its user-pause flag set after initialisation.
+        using MenuScreenFunction = void(__thiscall*)(void*, int8_t);
+        g_newGameRequested = true;
+        reinterpret_cast<MenuScreenFunction>(kSwitchMenuScreen.address)(
+            reinterpret_cast<void*>(kFrontEndMenuManager), kMenuNewGameAsk);
+        core::Log("autotest: starting new game through frontend");
     }
 }
 
