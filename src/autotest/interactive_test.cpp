@@ -1,6 +1,7 @@
 #include "autotest/interactive_test.h"
 
 #include "autotest/audit_state.h"
+#include "autotest/crash_capture.h"
 #include "autotest/interactive_vehicle.h"
 #include "autotest/physical_drive_test.h"
 #include "autotest/physical_flight_test.h"
@@ -181,7 +182,7 @@ bool CreateInteractiveTestHooks() {
             return false;
         }
     }
-    if (!PrepareInteractiveVehicle() || !PreparePhysicalDriveTest() ||
+    if (!PrepareCrashCapture() || !PrepareInteractiveVehicle() || !PreparePhysicalDriveTest() ||
         !PreparePhysicalFlightTest() || !PrepareSaveStart() ||
         !PrepareAuditState() ||
         !game::VerifyAutotestSites() ||

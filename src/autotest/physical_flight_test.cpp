@@ -163,6 +163,7 @@ bool PreparePhysicalFlightTest() {
     const DWORD closeSize = GetEnvironmentVariableW(
         L"RESOURCESYSTEM_PHYSICAL_FLIGHT_UI_CLOSE", flag, 4);
     if (closeSize != 0 && (closeSize != 1 || flag[0] != L'1')) {
+        core::Log("physical flight test: UI close flag must be 1 or absent");
         return false;
     }
     g_uiClose = closeSize != 0;

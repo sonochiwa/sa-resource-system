@@ -145,6 +145,7 @@
     <ClCompile Include="autotest\interactive_vehicle.cpp" />
     <ClCompile Include="autotest\physical_drive_test.cpp" />
     <ClCompile Include="autotest\aircraft_stage.cpp" />
+    <ClCompile Include="autotest\crash_capture.cpp" />
     <ClCompile Include="autotest\physical_flight_test.cpp" />
     <ClCompile Include="autotest\audit_tour.cpp" />
     <ClCompile Include="autotest\autotest.cpp" />
@@ -437,6 +438,7 @@
     <ClInclude Include="autotest\interactive_vehicle.h" />
     <ClInclude Include="autotest\physical_drive_test.h" />
     <ClInclude Include="autotest\aircraft_stage.h" />
+    <ClInclude Include="autotest\crash_capture.h" />
     <ClInclude Include="autotest\physical_flight_test.h" />
     <ClInclude Include="autotest\audit_tour.h" />
     <ClInclude Include="autotest\autotest.h" />
