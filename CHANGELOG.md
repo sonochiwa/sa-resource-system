@@ -2,6 +2,8 @@
 
 ## 0.6.0
 
+- Fixed cyclic vehicle parents overflowing the stack, and reported parent
+  chains that cannot supply inherited behaviour or engine sounds.
 - Added Blender creation tools for objects, clothing, vehicle components,
   weapons and tuning parts, with checked skin-weight transfer.
 - Added Blender editors for wheel sets, extra rules, dictionary textures,

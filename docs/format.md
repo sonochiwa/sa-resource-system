@@ -1104,6 +1104,12 @@ silent), and destroying it counts as destroying that vehicle (kill
 frenzies, script counters). RC vehicles, trains, Hydra and Vortex
 specifics and cheats stay tied to the vanilla model IDs.
 
+A missing `basedOn` target is ignored with a warning. If a cyclic chain
+or a non-vehicle parent prevents reaching a vanilla vehicle, validation
+warns that special behaviour and engine sounds are not inherited. A known
+`handling.legacyName` can still supply the handling line; without one, an
+unresolvable chain rejects the vehicle with a handling diagnostic.
+
 SilentPatch's rotor exceptions are matched by model ID or name and are not
 inherited through `basedOn`. Its default Maverick and Skimmer exceptions
 disable blurred parts whose original textures are unsuitable. A newly

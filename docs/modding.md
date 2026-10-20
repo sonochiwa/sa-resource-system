@@ -231,6 +231,12 @@ Blender component dialog; use the matching converter version.
    Restore both the required mods and the ID table before using such a
    save; keeping the table alone does not replace the missing vehicle.
 
+Validate with `--game` to check the complete `basedOn` chain. Missing
+targets warn and are ignored. A cycle or a non-vehicle parent cannot supply
+inherited behaviour or engine sounds; validate warns even when a known
+`handling.legacyName` lets the model load. Without a handling line the
+vehicle is rejected with a diagnostic.
+
 When copying Maverick or Skimmer, review the moving rotor or propeller
 parts. SilentPatch disables their original blurred parts through its
 default per-model exceptions. A new model's ID and name do not inherit that

@@ -1,6 +1,7 @@
 #include "handling_tests.h"
 
 #include "registry/asset_registry.h"
+#include "registry/handling_plan.h"
 #include "registry/vehicle_ide_line.h"
 #include "test_support.h"
 
@@ -189,6 +190,62 @@ void TestVehicleColumns() {
           "a comma, an empty or an over-long game name is rejected");
 }
 
+void TestCyclicHandling() {
+    std::vector<registry::Asset> assets(20002);
+    for (int i = 0; i < 2; ++i) {
+        registry::Asset& asset = assets[20000 + i];
+        asset.type = registry::AssetType::kVehicle;
+        asset.newId = true;
+        asset.ids = {11682 + i};
+        asset.parentId = 11683 - i;
+        asset.vehicleType = "automobile";
+        asset.path = "vehicles/cycle" + std::to_string(i);
+        asset.ideTail = "automobile INFERNUS CAR";
+    }
+    std::vector<std::string> notes;
+    registry::PlanHandling(assets, notes);
+    Check(assets[20000].ids.empty() && assets[20001].ids.empty() &&
+              HasNote(notes, "its basedOn vehicle names no handling.cfg line"),
+          "cyclic handling rejects both vehicles in a large registry without stack growth");
+}
+
+void TestParentDiagnostics() {
+    const std::wstring game = TemporaryDirectory(L"vehicle_parents");
+    WriteBaseVehicles(game + L"\\content");
+    const std::wstring mod = game + L"\\mods\\parents";
+    const std::string line = R"("legacyName":"INFERNUS")";
+    WriteVehicle(mod, "missing", VehicleData("automobile", -1, "vehicles/absent", line));
+    WriteVehicle(mod, "cyclea", VehicleData("automobile", -1, "vehicles/cycleb", line));
+    WriteVehicle(mod, "cycleb", VehicleData("automobile", -1, "vehicles/cyclea", line));
+    WriteVehicle(mod, "inherit_a", VehicleData("automobile", -1, "vehicles/inherit_b", ""));
+    WriteVehicle(mod, "inherit_b", VehicleData("automobile", -1, "vehicles/inherit_a", ""));
+    WriteFile(game + L"\\content\\objects\\notcar.glb",
+              AssetGlb(R"({"drawDistance":40,"legacyId":1337})"));
+    WriteVehicle(mod, "wrongtype", VehicleData("automobile", -1, "objects/notcar", line));
+    registry::AssetRegistry assets;
+    std::vector<std::string> notes;
+    BuildRegistry(game, assets, notes);
+    const registry::Asset* missing = assets.FindByPath("vehicles/missing");
+    Check(missing && !missing->ids.empty() && missing->parentId == -1 &&
+              HasNote(notes, "basedOn vehicles/absent is not a known asset; ignored"),
+          "a missing parent warns while an explicit known handling line remains usable");
+    for (const char* name : {"cyclea", "cycleb", "wrongtype"}) {
+        const std::string path = std::string("vehicles/") + name;
+        const registry::Asset* asset = assets.FindByPath(path);
+        Check(asset && !asset->ids.empty() && assets.VanillaVehicleParent(*asset) == -1 &&
+                  HasNote(notes, path + " (parents): basedOn chain reaches no vanilla vehicle"),
+              "an invalid behaviour chain keeps valid handling and warns: " + path);
+    }
+    for (const char* name : {"inherit_a", "inherit_b"}) {
+        const std::string path = std::string("vehicles/") + name;
+        const registry::Asset* asset = assets.FindByPath(path);
+        Check((!asset || asset->ids.empty()) &&
+                  HasNote(notes, path + " (parents): its basedOn vehicle names no "
+                                       "handling.cfg line"),
+              "a cycle cannot provide a handling line: " + path);
+    }
+}
+
 }  // namespace
 
 void RunHandlingTests() {
@@ -196,6 +253,8 @@ void RunHandlingTests() {
     TestHandlingPlan();
     TestOwnRecordLimit();
     TestVehicleColumns();
+    TestCyclicHandling();
+    TestParentDiagnostics();
 }
 
 }  // namespace tests

@@ -4,6 +4,7 @@
 #include "limits/handling_values.h"
 
 #include <map>
+#include <set>
 
 namespace registry {
 namespace {
@@ -183,19 +184,26 @@ private:
     // The line a new vehicle builds on: its legacyName, else the line of
     // its basedOn vehicle, followed through new vehicles; empty for none or
     // an unknown one (a rejected vanilla parent keeps the line it named).
-    std::string BaseLine(const Asset& asset, size_t depth) const {
-        if (!asset.handlingName.empty()) {
-            return KnownLine(asset.handlingName);
+    std::string BaseLine(const Asset& asset) const {
+        const Asset* current = &asset;
+        std::set<int32_t> visited;
+        while (visited.insert(current->Id()).second) {
+            if (!current->handlingName.empty()) {
+                return KnownLine(current->handlingName);
+            }
+            const auto parent = byId_.find(current->parentId);
+            if (parent == byId_.end()) {
+                return {};
+            }
+            current = &assets_[parent->second];
+            if (current->type != AssetType::kVehicle) {
+                return {};
+            }
+            if (!current->newId) {
+                return KnownLine(current->handlingName);
+            }
         }
-        const auto parent = byId_.find(asset.parentId);
-        if (parent == byId_.end() || depth == assets_.size()) {
-            return {};
-        }
-        const Asset& next = assets_[parent->second];
-        if (next.type != AssetType::kVehicle) {
-            return {};
-        }
-        return next.newId ? BaseLine(next, depth + 1) : KnownLine(next.handlingName);
+        return {};
     }
 
     void PlanNew() {
@@ -203,7 +211,7 @@ private:
             if (!IsVehicle(asset, true)) {
                 continue;
             }
-            const std::string line = BaseLine(asset, 0);
+            const std::string line = BaseLine(asset);
             if (line.empty()) {
                 Reject(asset, !asset.handlingName.empty()
                                   ? "handling.legacyName " + asset.handlingName +

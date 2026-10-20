@@ -74,6 +74,14 @@ void AssetRegistry::Build(vfs::FileIndex& index, vfs::IndexCache& cache, IdTable
     Finish(candidates, notes);
     PlanHandling(assets_, notes);
     Index();
+    for (const Asset& asset : assets_) {
+        if (asset.type == AssetType::kVehicle && asset.newId && !asset.ids.empty() &&
+            !asset.basedOn.empty() && asset.parentId >= 0 && VanillaVehicleParent(asset) < 0) {
+            notes.push_back("warning: " + Describe(asset) +
+                            ": basedOn chain reaches no vanilla vehicle; special behaviour "
+                            "and engine sounds are not inherited");
+        }
+    }
     BuildUpgradeTables(
         assets_, [this](std::string_view path) { return FindByPath(path); }, upgrades_, notes);
 }
