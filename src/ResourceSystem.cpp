@@ -103,6 +103,7 @@
 #include "autotest/audit_tour.h"
 #include "autotest/autotest.h"
 #include "autotest/content_test.h"
+#include "autotest/crash_capture.h"
 #include "autotest/file_audit.h"
 #include "autotest/interactive_test.h"
 #include "autotest/profile_test.h"
@@ -242,6 +243,9 @@ bool InstallHooks(bool vanilla) {
         return false;
     }
     if constexpr (core::kDebugBuild) {
+        // Explicit diagnostic capture covers every test entry point and
+        // content initialization; failure is already logged, not recovered.
+        autotest::PrepareCrashCapture();
         // Live at once, so the audit sees as much of the start-up as it can.
         if (autotest::CreateFileAuditHooks()) {
             core::ApplyQueuedHooks();
