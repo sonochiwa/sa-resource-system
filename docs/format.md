@@ -1104,6 +1104,13 @@ silent), and destroying it counts as destroying that vehicle (kill
 frenzies, script counters). RC vehicles, trains, Hydra and Vortex
 specifics and cheats stay tied to the vanilla model IDs.
 
+SilentPatch's rotor exceptions are matched by model ID or name and are not
+inherited through `basedOn`. Its default Maverick and Skimmer exceptions
+disable blurred parts whose original textures are unsuitable. A newly
+named copy retains those parts and textures without the original model's
+exception. Supply suitable moving parts and textures, or omit the optional
+moving parts to keep static rotors or propellers.
+
 ## 8. Peds and clothes
 
 ### 8.1 Peds

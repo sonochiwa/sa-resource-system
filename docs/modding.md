@@ -231,6 +231,12 @@ Blender component dialog; use the matching converter version.
    Restore both the required mods and the ID table before using such a
    save; keeping the table alone does not replace the missing vehicle.
 
+When copying Maverick or Skimmer, review the moving rotor or propeller
+parts. SilentPatch disables their original blurred parts through its
+default per-model exceptions. A new model's ID and name do not inherit that
+exception through `basedOn`. Give the new model suitable moving parts and
+textures, or omit those optional moving parts to keep static ones.
+
 Vehicle glb rules the validator checks:
 
 - one node with role `root`;
