@@ -85,5 +85,8 @@ inline constexpr core::PatternSite kGetWaterLevelNoWaves = {
 // CStreaming::LoadScene(const CVector*).
 inline constexpr core::PatternSite kLoadScene = {"CStreaming::LoadScene", 0x40EB70,
                                                  "83 EC 1C 55 8B 6C 24 24"};
+// CPlaceable::SetHeading(float), __thiscall; preserves the position.
+inline constexpr core::PatternSite kSetHeading = {
+    "CPlaceable::SetHeading", 0x43E0C0, "8B C1 8B 48 14 85 C9 74 05"};
 
 }  // namespace game

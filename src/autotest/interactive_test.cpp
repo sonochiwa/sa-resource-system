@@ -3,6 +3,7 @@
 #include "autotest/audit_state.h"
 #include "autotest/interactive_vehicle.h"
 #include "autotest/physical_drive_test.h"
+#include "autotest/physical_flight_test.h"
 #include "autotest/save_start.h"
 #include "core/hook.h"
 #include "core/log.h"
@@ -97,7 +98,7 @@ bool Start() {
     core::Log("interactive test: READY model %d; native controls; no automatic purchase, "
               "damage, repair, velocity or save writes", g_model);
     BeginPhysicalDriveTest(g_car);
-    return true;
+    return BeginPhysicalFlightTest(g_car);
 }
 
 void Sample() {
@@ -136,6 +137,7 @@ void __cdecl UpdatePads() {
     g_pads();
     if (g_started && !g_done) {
         DrivePhysicalTestPad();
+        DrivePhysicalFlightPad();
     }
 }
 
@@ -154,6 +156,7 @@ void __cdecl GameProcess() {
     }
     Sample();
     RunPhysicalDriveTest(g_car);
+    RunPhysicalFlightTest(g_car);
 }
 
 }  // namespace
@@ -178,7 +181,8 @@ bool CreateInteractiveTestHooks() {
             return false;
         }
     }
-    if (!PrepareInteractiveVehicle() || !PreparePhysicalDriveTest() || !PrepareSaveStart() ||
+    if (!PrepareInteractiveVehicle() || !PreparePhysicalDriveTest() ||
+        !PreparePhysicalFlightTest() || !PrepareSaveStart() ||
         !PrepareAuditState() ||
         !game::VerifyAutotestSites() ||
         !core::CreateHook(game::kUpdatePads, reinterpret_cast<void*>(&UpdatePads),

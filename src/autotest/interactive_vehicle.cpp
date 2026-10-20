@@ -1,5 +1,6 @@
 #include "autotest/interactive_vehicle.h"
 
+#include "autotest/aircraft_stage.h"
 #include "core/log.h"
 #include "game/audit_addresses.h"
 #include "game/game_api.h"
@@ -76,8 +77,11 @@ uint8_t* SpawnInteractiveVehicle(int32_t& model) {
     const registry::Content* content = registry::ActiveContent();
     const registry::Asset* asset = content ? content->assets.FindByPath(g_path) : nullptr;
     if (!asset || asset->type != registry::AssetType::kVehicle ||
-        !vehicle::ClassFromVehicleType(asset->vehicleType, g_class) || !RoadClass(g_class)) {
-        core::Log("interactive test: selected asset must be a road vehicle: %s", g_path);
+        !vehicle::ClassFromVehicleType(asset->vehicleType, g_class) ||
+        (!RoadClass(g_class) && g_class != vehicle::VehicleClass::kHeli &&
+         g_class != vehicle::VehicleClass::kPlane)) {
+        core::Log("interactive test: selected asset must be a road vehicle or aircraft: %s",
+                  g_path);
         return nullptr;
     }
     model = asset->Id();
@@ -87,12 +91,19 @@ uint8_t* SpawnInteractiveVehicle(int32_t& model) {
         core::Log("interactive test: native vehicle class mismatch: %s", g_path);
         return nullptr;
     }
-    if (g_road) {
+    const bool aircraft = g_class == vehicle::VehicleClass::kHeli ||
+                          g_class == vehicle::VehicleClass::kPlane;
+    if (aircraft && !StageAircraftPlayer()) {
+        return nullptr;
+    }
+    if (g_road && !aircraft) {
         StageRoad();
     }
     core::Log("interactive test: vehicle %s class %s native-type %d", g_path,
               asset->vehicleType.c_str(), game::VehicleType(info));
-    return reinterpret_cast<uint8_t*(__cdecl*)(int32_t)>(game::kVehicleCheat.address)(model);
+    const auto spawn = reinterpret_cast<uint8_t*(__cdecl*)(int32_t)>(game::kVehicleCheat.address);
+    auto* spawned = spawn(model);
+    return aircraft && !PlaceAircraftOnRunway(spawned) ? nullptr : spawned;
 }
 
 int32_t InteractiveBonnetStatus(uint8_t* car) {

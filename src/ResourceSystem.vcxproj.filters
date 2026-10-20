@@ -136,6 +136,12 @@
     <ClCompile Include="autotest\physical_drive_test.cpp">
       <Filter>autotest</Filter>
     </ClCompile>
+    <ClCompile Include="autotest\aircraft_stage.cpp">
+      <Filter>autotest</Filter>
+    </ClCompile>
+    <ClCompile Include="autotest\physical_flight_test.cpp">
+      <Filter>autotest</Filter>
+    </ClCompile>
     <ClCompile Include="autotest\audit_tour.cpp">
       <Filter>autotest</Filter>
     </ClCompile>
@@ -906,6 +912,12 @@
       <Filter>autotest</Filter>
     </ClInclude>
     <ClInclude Include="autotest\physical_drive_test.h">
+      <Filter>autotest</Filter>
+    </ClInclude>
+    <ClInclude Include="autotest\aircraft_stage.h">
+      <Filter>autotest</Filter>
+    </ClInclude>
+    <ClInclude Include="autotest\physical_flight_test.h">
       <Filter>autotest</Filter>
     </ClInclude>
     <ClInclude Include="autotest\audit_tour.h">
