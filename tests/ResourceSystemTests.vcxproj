@@ -214,6 +214,7 @@
       <ObjectFileName>$(IntDir)stb_%(Filename).obj</ObjectFileName>
     </ClCompile>
     <ClCompile Include="..\src\core\patch.cpp" />
+    <ClCompile Include="..\src\core\code_patch.cpp" />
     <ClCompile Include="..\src\collision\col_entry.cpp" />
     <ClCompile Include="..\src\collision\face_groups.cpp" />
     <ClCompile Include="..\src\collision\glb_collision.cpp" />

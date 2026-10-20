@@ -889,6 +889,14 @@ IDs 1-19 as automobile (doors not swinging), then `misc` 1-3 = `misc_a` ..
 
 #### RC helicopter and RC plane (`rcHeli`, `rcPlane`; unused in vanilla)
 
+These are the engine's fake aircraft classes, not the ordinary `heli` and
+`plane` classes used by the vanilla RC vehicles. The loader corrects the
+original `f_heli` IDE parser's type value before reading vehicle lines. It
+checks the dedicated branch's bytes and also accepts that exact correction
+from an earlier plugin. If another patch changes this branch, the
+correction is refused and `rcHeli` models may fail to load. Offline
+validation cannot inspect patches in the running game.
+
 | Class | Role | Frame | ID |
 | --- | --- | --- | --- |
 | rcHeli | chassis | `chassis_dummy` | 1 |

@@ -5,6 +5,7 @@
 #include "autotest/dump_text.h"
 #include "autotest/txd_dump.h"
 #include "core/log.h"
+#include "core/module.h"
 #include "game/addresses.h"
 #include "game/debug_addresses.h"
 #include "game/game_api.h"
@@ -120,6 +121,10 @@ Lines StructureLines(void* modelInfo) {
 void DumpVehicleModel(int32_t modelId, const char* source) {
     void* modelInfo = game::ModelInfo(modelId);
     game::RpClump* clump = modelInfo ? game::ModelClump(modelInfo) : nullptr;
+    if (modelInfo && core::EnvironmentFlag(L"RESOURCESYSTEM_AUTOTEST_MODEL_TYPES")) {
+        core::Log("autotest: model %d native vehicle type %d clump %s", modelId,
+                  game::VehicleType(modelInfo), clump ? "loaded" : "missing");
+    }
     core::Log("--- dump begin: model %d ---", modelId);
     if (!clump) {
         core::Log("model %d is not loaded", modelId);

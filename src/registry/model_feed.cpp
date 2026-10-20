@@ -1,13 +1,16 @@
 #include "registry/model_feed.h"
 
+#include "core/code_patch.h"
 #include "core/log.h"
 #include "core/pattern_hook.h"
 #include "game/game_api.h"
 #include "game/loader_addresses.h"
 #include "registry/content_scan.h"
 #include "registry/ide_lines.h"
+#include "vehicle/vehicle_classes.h"
 
 #include <cstdio>
+#include <cstring>
 #include <iterator>
 #include <map>
 #include <set>
@@ -41,6 +44,22 @@ std::function<bool(int32_t)> g_claim;
 std::function<void(const Content&)> g_prepared;
 std::set<int32_t> g_fed;
 size_t g_replaced = 0;
+
+void CorrectFakeHeliType() {
+    const core::CodeSite& corrected = game::kCorrectFakeHeliType;
+    if (core::IsReadable(corrected.address, corrected.size) &&
+        std::memcmp(reinterpret_cast<const void*>(corrected.address), corrected.bytes,
+                    corrected.size) == 0) {
+        core::Log("registry: f_heli already uses the rcHeli type");
+        return;
+    }
+    const int32_t type = static_cast<int32_t>(vehicle::VehicleClass::kRcHeli);
+    if (core::PatchCode(game::kFakeHeliType, game::kFakeHeliTypeOperand, &type, sizeof(type))) {
+        core::Log("registry: f_heli uses the rcHeli type");
+    } else {
+        core::Log("registry: f_heli correction unavailable; rcHeli models may not load");
+    }
+}
 
 LineLoader LoaderFor(AssetType type) {
     // Upgrade parts are objs models.
@@ -157,6 +176,8 @@ bool CreateModelFeedHooks(std::function<bool(int32_t)> claim,
             core::RemovePatternHook(g_loaders[i].site);
         }
         core::Log("registry: IDE line hooks not installed");
+    } else {
+        CorrectFakeHeliType();
     }
     return all;
 }

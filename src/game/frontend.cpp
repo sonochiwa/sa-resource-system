@@ -114,6 +114,14 @@ void RequestQuit() {
                 } else if (owner != GetCurrentProcessId()) {
                     error = ERROR_INVALID_OWNER;
                 } else if (PostMessageW(creation.hFocusWindow, WM_CLOSE, 0, 0)) {
+                    wchar_t windowClass[96] = {};
+                    if (GetClassNameW(creation.hFocusWindow, windowClass, 96)) {
+                        core::Log("autotest: close target %p class %ls",
+                                  creation.hFocusWindow, windowClass);
+                    } else {
+                        core::Log("autotest: close target class unavailable (error %lu)",
+                                  GetLastError());
+                    }
                     core::Log("autotest: WM_CLOSE requested");
                     return;
                 } else {

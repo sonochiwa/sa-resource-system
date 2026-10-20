@@ -13,6 +13,8 @@
 - Fixed freezes when animated materials, such as waterfalls, come into view,
   and preserved their original interpolation during conversion.
 - Fixed aircraft weapon checks corrupting the game's state.
+- Fixed fake helicopter models being rejected after IDE parsing assigned
+  the ordinary helicopter type.
 - Fixed clothing without UVs or enabled normals passing validation before
   crashing the game's body blender; Blender checks now reject these edits.
 - Fixed mismatched CJ body texture sizes passing validation and reaching

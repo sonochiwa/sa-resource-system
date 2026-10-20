@@ -245,6 +245,12 @@ Vehicle glb rules the validator checks:
   holds `_ok`, `_dam` or `_vlo` needs the `state` and `lod` the game reads
   from them (format section 5.4).
 
+The vanilla RC helicopters use `heli`, and the RC Baron uses `plane`.
+`rcHeli` and `rcPlane` name the separate, unused fake aircraft classes.
+For `rcHeli`, the loader checks and corrects the game's IDE type branch;
+a conflicting patch can prevent this class from loading even when offline
+validation succeeds (format section 7.2).
+
 ## Add a tuning part
 
 A tuning part is an `upgrade` asset. Start from a vanilla part of the same

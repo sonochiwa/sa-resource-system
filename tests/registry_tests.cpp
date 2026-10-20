@@ -1,15 +1,21 @@
 #include "registry_tests.h"
 
+#include "core/code_patch.h"
 #include "core/json.h"
+#include "game/loader_addresses.h"
 #include "registry/asset_registry.h"
 #include "registry/glb_facts.h"
 #include "registry/id_table.h"
 #include "registry/ide_lines.h"
 #include "test_support.h"
+#include "vehicle/vehicle_classes.h"
 #include "vfs/asset_paths.h"
+
+#include <windows.h>
 
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
 #include <set>
 #include <string>
 #include <string_view>
@@ -17,6 +23,47 @@
 
 namespace tests {
 namespace {
+
+void TestFakeHeliParserPatch() {
+    auto* page = static_cast<uint8_t*>(VirtualAlloc(nullptr, 4096, MEM_COMMIT | MEM_RESERVE,
+                                                   PAGE_READWRITE));
+    Check(page != nullptr, "allocate an isolated parser patch page");
+    if (!page) {
+        return;
+    }
+    core::CodeSite original = game::kFakeHeliType;
+    core::CodeSite corrected = game::kCorrectFakeHeliType;
+    original.address = corrected.address = reinterpret_cast<uintptr_t>(page);
+    std::memcpy(page, original.bytes, original.size);
+    DWORD previous = 0;
+    const bool protectedPage = VirtualProtect(page, 4096, PAGE_EXECUTE_READ, &previous) != 0;
+    Check(protectedPage, "make the parser fixture read-only executable code");
+    if (protectedPage) {
+        const int32_t type = static_cast<int32_t>(vehicle::VehicleClass::kRcHeli);
+        Check(core::PatchCode(original, game::kFakeHeliTypeOperand, &type, sizeof(type)) &&
+                  core::VerifySite(corrected),
+              "the fake heli patch changes only its checked type operand to rcHeli");
+        MEMORY_BASIC_INFORMATION info = {};
+        Check(VirtualQuery(page, &info, sizeof(info)) == sizeof(info) &&
+                  info.Protect == PAGE_EXECUTE_READ,
+              "the parser patch restores executable page protection");
+        Check(!core::PatchCode(original, game::kFakeHeliTypeOperand, &type, sizeof(type)) &&
+                  core::VerifySite(corrected),
+              "an already corrected branch is not overwritten by the original-byte patch");
+        const bool writable = VirtualProtect(page, 4096, PAGE_READWRITE, &previous) != 0;
+        Check(writable,
+              "make the isolated branch writable for conflicting-patch fixtures");
+        for (size_t i = 0; writable && i < original.size; ++i) {
+            std::memcpy(page, original.bytes, original.size);
+            page[i] ^= 1;
+            const std::vector<uint8_t> before(page, page + original.size);
+            Check(!core::PatchCode(original, game::kFakeHeliTypeOperand, &type, sizeof(type)) &&
+                      std::memcmp(page, before.data(), before.size()) == 0,
+                  "a changed parser comparison or instruction refuses the complete patch");
+        }
+    }
+    Check(VirtualFree(page, 0, MEM_RELEASE) != 0, "release the isolated parser patch page");
+}
 
 // The infernus data of the format examples, shortened to the columns
 // the IDE line needs.
@@ -349,6 +396,7 @@ void TestRegistry() {
 
 void RunRegistryTests() {
     std::printf("registry\n");
+    TestFakeHeliParserPatch();
     TestIdeLines();
     TestIdAllocation();
     TestGlbFacts();

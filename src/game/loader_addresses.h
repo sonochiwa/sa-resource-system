@@ -33,6 +33,17 @@ inline constexpr PatternSite kLoadAnimatedClumpObject = {
     "CFileLoader::LoadAnimatedClumpObject", 0x5B40C0, "83 EC 4C A1 ?? ?? ?? ??|E9 ?? ?? ?? ??"};
 inline constexpr PatternSite kLoadVehicleObject = {"CFileLoader::LoadVehicleObject", 0x5B6F30,
                                                    "81 EC A8 00 00 00 55 56|E9 ?? ?? ?? ??"};
+// LoadVehicleObject's dedicated f_heli comparison writes ordinary heli (3)
+// instead of the fake helicopter (7); the ordinary heli branch is separate.
+inline constexpr auto kFakeHeliType = core::Site(
+    "LoadVehicleObject: f_heli type", 0x5B718F,
+    "\xBF\xC0\x97\x86\x00\x8D\x74\x24\x18\xB9\x07\x00\x00\x00"
+    "\x33\xD2\xF3\xA6\x75\x0C\xC7\x45\x3C\x03\x00\x00\x00");
+inline constexpr auto kCorrectFakeHeliType = core::Site(
+    "LoadVehicleObject: corrected f_heli type", 0x5B718F,
+    "\xBF\xC0\x97\x86\x00\x8D\x74\x24\x18\xB9\x07\x00\x00\x00"
+    "\x33\xD2\xF3\xA6\x75\x0C\xC7\x45\x3C\x07\x00\x00\x00");
+constexpr size_t kFakeHeliTypeOperand = 23;
 inline constexpr PatternSite kLoadPedObject = {"CFileLoader::LoadPedObject", 0x5B7420,
                                                "81 EC 28 01 00 00 53 55|E9 ?? ?? ?? ??"};
 // CFileLoader::MatchAllModelStrings(): the first step of the one-time block

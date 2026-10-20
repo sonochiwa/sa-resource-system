@@ -367,6 +367,9 @@
     <ClCompile Include="..\src\core\patch.cpp">
       <Filter>src\core</Filter>
     </ClCompile>
+    <ClCompile Include="..\src\core\code_patch.cpp">
+      <Filter>src\core</Filter>
+    </ClCompile>
     <ClCompile Include="..\src\collision\col_entry.cpp">
       <Filter>src\collision</Filter>
     </ClCompile>
