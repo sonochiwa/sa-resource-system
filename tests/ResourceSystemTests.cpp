@@ -39,6 +39,7 @@
 #include "record_tests.h"
 #include "registry_tests.h"
 #include "render_tests.h"
+#include "test_messages_tests.h"
 #include "test_support.h"
 #include "texture_rule_tests.h"
 #include "texture_tests.h"
@@ -83,6 +84,7 @@ int wmain(int argc, wchar_t** argv) {
     tests::RunTextureSetTests();
     tests::RunTextureTests();
     tests::RunTextureRuleTests();
+    tests::RunTestMessageTests();
     tests::RemoveTemporaryDirectories();
     const int failures = tests::FailureCount();
     std::printf(failures == 0 ? "all tests passed\n" : "%d failure(s)\n", failures);

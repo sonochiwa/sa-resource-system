@@ -142,6 +142,9 @@
     <ClCompile Include="autotest\crash_capture.cpp">
       <Filter>autotest</Filter>
     </ClCompile>
+    <ClCompile Include="autotest\test_messages.cpp">
+      <Filter>autotest</Filter>
+    </ClCompile>
     <ClCompile Include="autotest\physical_flight_test.cpp">
       <Filter>autotest</Filter>
     </ClCompile>
@@ -921,6 +924,9 @@
       <Filter>autotest</Filter>
     </ClInclude>
     <ClInclude Include="autotest\crash_capture.h">
+      <Filter>autotest</Filter>
+    </ClInclude>
+    <ClInclude Include="autotest\test_messages.h">
       <Filter>autotest</Filter>
     </ClInclude>
     <ClInclude Include="autotest\physical_flight_test.h">

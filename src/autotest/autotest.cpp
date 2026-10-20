@@ -8,6 +8,7 @@
 #include "autotest/pose_test.h"
 #include "autotest/reload_pass.h"
 #include "autotest/save_start.h"
+#include "autotest/test_messages.h"
 #include "autotest/texture_set_dump.h"
 #include "autotest/upgrade_test.h"
 #include "autotest/watchdog.h"
@@ -181,6 +182,9 @@ void RunAll() {
         }
         KeepResidentObjects(models);
         for (const int32_t modelId : models) {
+            if (!ProcessTestMessages()) {
+                return;
+            }
             const auto slot = g_slotNames.find(modelId);
             TestModel(modelId, slot == g_slotNames.end() ? std::string() : slot->second);
         }
@@ -255,6 +259,9 @@ void __cdecl UpdatePadsHook() {
 }
 
 void __cdecl GameProcessHook() {
+    if (TestMessageDispatchActive()) {
+        return;
+    }
     if (!SaveStartReady()) {
         g_gameProcess();
         return;
@@ -281,7 +288,9 @@ void __cdecl GameProcessHook() {
     } else if (g_stayEnd != 0) {
         Stay();
     }
-    g_gameProcess();
+    if (!TestQuitRequested()) {
+        g_gameProcess();
+    }
 }
 
 }  // namespace

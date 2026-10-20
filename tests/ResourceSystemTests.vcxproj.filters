@@ -103,6 +103,10 @@
     </ClCompile>
     <ClCompile Include="render_tests.cpp" />
     <ClCompile Include="test_support.cpp" />
+    <ClCompile Include="test_messages_tests.cpp" />
+    <ClCompile Include="..\src\autotest\test_messages.cpp">
+      <Filter>src\autotest</Filter>
+    </ClCompile>
     <ClCompile Include="texture_rule_tests.cpp" />
     <ClCompile Include="texture_tests.cpp" />
     <ClCompile Include="ui_tests.cpp" />
@@ -573,6 +577,10 @@
     <ClInclude Include="mesh_tests.h" />
     <ClInclude Include="model_tests.h" />
     <ClInclude Include="registry_tests.h" />
+    <ClInclude Include="test_messages_tests.h" />
+    <ClInclude Include="..\src\autotest\test_messages.h">
+      <Filter>src\autotest</Filter>
+    </ClInclude>
     <ClInclude Include="record_tests.h" />
     <ClInclude Include="uv_animation_tests.h" />
     <ClInclude Include="..\src\model\uv_animation_stream.h">

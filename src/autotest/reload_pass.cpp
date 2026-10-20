@@ -1,6 +1,7 @@
 #include "autotest/reload_pass.h"
 
 #include "autotest/model_test.h"
+#include "autotest/test_messages.h"
 #include "core/log.h"
 #include "core/pattern_hook.h"
 #include "game/addresses.h"
@@ -54,6 +55,9 @@ void StartReloadPass(const std::vector<int32_t>& models,
     }
     const bool markersReleased = ReleaseMarkerTemplates(models);
     for (const int32_t modelId : models) {
+        if (!ProcessTestMessages()) {
+            return;
+        }
         void* modelInfo = game::ModelInfo(modelId);
         if (!modelInfo) {
             continue;
@@ -72,6 +76,9 @@ void StartReloadPass(const std::vector<int32_t>& models,
     core::Log("autotest: %u models the world used, reloaded after %d frames",
               static_cast<unsigned>(resident.size()), kResidentFrames);
     for (const int32_t modelId : models) {
+        if (!ProcessTestMessages()) {
+            return;
+        }
         void* modelInfo = game::ModelInfo(modelId);
         if (!modelInfo || game::ModelClump(modelInfo)) {
             continue;
@@ -97,6 +104,9 @@ bool RunReloadPassFrame() {
         return g_waiting.empty();
     }
     for (const int32_t modelId : g_waiting) {
+        if (!ProcessTestMessages()) {
+            return false;
+        }
         DumpModel(modelId);
         game::SetModelIsDeletable(modelId);
     }
