@@ -6,6 +6,7 @@
 #include "autotest/physical_flight_test.h"
 #include "autotest/rail_test.h"
 #include "autotest/save_start.h"
+#include "autotest/shop_ui_test.h"
 #include "autotest/trailer_test.h"
 #include "core/hook.h"
 #include "core/log.h"
@@ -127,6 +128,7 @@ void Sample() {
               health, speed[0], speed[1], speed[2], InteractiveThrottle(g_car),
               bonnet, Field<void*>(g_car, game::kVehicleDriver) == Player() ? 1u : 0u);
     LogAuditPlayer();
+    LogShopUiTest(g_car);
 }
 
 void __cdecl UpdatePads() {

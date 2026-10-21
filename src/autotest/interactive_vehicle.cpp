@@ -2,6 +2,7 @@
 
 #include "autotest/aircraft_stage.h"
 #include "autotest/rail_test.h"
+#include "autotest/shop_ui_test.h"
 #include "core/log.h"
 #include "game/audit_addresses.h"
 #include "game/game_api.h"
@@ -52,6 +53,9 @@ void StageRoad() {
 }  // namespace
 
 bool PrepareInteractiveVehicle() {
+    if (!PrepareShopUiTest()) {
+        return false;
+    }
     char value[sizeof(g_path)] = {};
     const DWORD size = GetEnvironmentVariableA("RESOURCESYSTEM_INTERACTIVE_VEHICLE",
                                                value, sizeof(value));
@@ -94,13 +98,22 @@ uint8_t* SpawnInteractiveVehicle(int32_t& model) {
     }
     const bool aircraft = g_class == vehicle::VehicleClass::kHeli ||
                           g_class == vehicle::VehicleClass::kPlane;
+    if (ShopUiTestEnabled() && (g_class != vehicle::VehicleClass::kAutomobile ||
+                               std::strcmp(g_path, "vehicles/premier") != 0)) {
+        core::Log("shop UI test: vehicles/premier selector required");
+        return nullptr;
+    }
     if (g_class == vehicle::VehicleClass::kTrain) {
         return SpawnRailTest(model);
     }
     if (aircraft && !StageAircraftPlayer()) {
         return nullptr;
     }
-    if (g_road && !aircraft) {
+    if (ShopUiTestEnabled()) {
+        if (!StageShopUiPlayer()) {
+            return nullptr;
+        }
+    } else if (g_road && !aircraft) {
         StageRoad();
     }
     core::Log("interactive test: vehicle %s class %s native-type %d", g_path,
