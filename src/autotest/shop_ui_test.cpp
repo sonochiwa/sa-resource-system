@@ -1,5 +1,6 @@
 #include "autotest/shop_ui_test.h"
 
+#include "autotest/shop_menu_test.h"
 #include "autotest/upgrade_test.h"
 #include "core/log.h"
 #include "core/pattern_hook.h"
@@ -118,7 +119,7 @@ bool PrepareShopUiTest() {
         }
         g_fixture = true;
     }
-    return g_enabled;
+    return g_enabled && PrepareShopMenuTest(g_fixture);
 }
 
 bool ShopUiTestEnabled() {

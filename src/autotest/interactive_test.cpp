@@ -6,6 +6,7 @@
 #include "autotest/physical_flight_test.h"
 #include "autotest/rail_test.h"
 #include "autotest/save_start.h"
+#include "autotest/shop_menu_test.h"
 #include "autotest/shop_ui_test.h"
 #include "autotest/trailer_test.h"
 #include "core/hook.h"
@@ -145,6 +146,7 @@ void __cdecl UpdatePads() {
     if (g_started && !g_done) {
         DrivePhysicalTestPad();
         DrivePhysicalFlightPad();
+        DriveShopMenuTestPad();
     }
 }
 
@@ -162,6 +164,7 @@ void __cdecl GameProcess() {
         return;
     }
     Sample();
+    RunShopMenuTest(g_car);
     RunRailTest(g_car);
     RunTrailerTest(g_car);
     RunPhysicalDriveTest(g_car);
