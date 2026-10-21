@@ -237,6 +237,11 @@ inherited behaviour or engine sounds; validate warns even when a known
 `handling.legacyName` lets the model load. Without a handling line the
 vehicle is rejected with a diagnostic.
 
+For an imported vehicle, changing `legacyId` or `basedOn` in Blender keeps
+the original mesh streams and frame order when the rest of the scene is
+unchanged or its position edits pass the source-retention checks. Saved
+wheel-reference records also support these identity edits after an upgrade.
+
 When copying Maverick or Skimmer, review the moving rotor or propeller
 parts. SilentPatch disables their original blurred parts through its
 default per-model exceptions. A new model's ID and name do not inherit that

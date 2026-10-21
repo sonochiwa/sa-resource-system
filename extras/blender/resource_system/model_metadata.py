@@ -1,4 +1,4 @@
-"""Retain source streams for checked draw-distance and wheel-reference edits."""
+"""Retain source streams for checked identity, distance and wheel edits."""
 
 import copy
 import hashlib
@@ -24,6 +24,8 @@ def note(scene, document):
     paths = []
     if "drawDistance" in data and "drawDistance" in original:
         paths.append(["drawDistance"])
+    if "vehicleType" in data and "vehicleType" in original:
+        paths.extend([["legacyId"], ["basedOn"]])
     if ("vehicleType" in data and "vehicleType" in original
             and isinstance(data.get("wheels"), dict)
             and isinstance(original.get("wheels"), dict)):
@@ -85,7 +87,12 @@ def restore(path, scene, saved, export):
     current = gtasa_data.read(obj)
     if current is None:
         return False
-    paths = record.get("paths", [["drawDistance"]])
+    paths = list(record.get("paths", [["drawDistance"]]))
+    # Saved wheel-reference records also carry the original vehicle data.
+    if "vehicleType" in current and "vehicleType" in record["data"]:
+        for field in ("legacyId", "basedOn"):
+            if [field] not in paths:
+                paths.append([field])
     if ["drawDistance"] in paths and "drawDistance" not in current:
         return False
     compared = copy.deepcopy(current)
