@@ -120,6 +120,9 @@ uint8_t* SpawnInteractiveVehicle(int32_t& model) {
               asset->vehicleType.c_str(), game::VehicleType(info));
     const auto spawn = reinterpret_cast<uint8_t*(__cdecl*)(int32_t)>(game::kVehicleCheat.address);
     auto* spawned = spawn(model);
+    if (ShopUiTestEnabled() && !StageShopUiCar(spawned)) {
+        return nullptr;
+    }
     return aircraft && !PlaceAircraftOnRunway(spawned) ? nullptr : spawned;
 }
 
