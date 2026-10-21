@@ -14,6 +14,11 @@ namespace game {
 
 using core::PatternSite;
 
+// LoadLevel's path copy starts 64 bytes below its saved return address.
+// LoadLine replaces CR/LF with spaces; retain room for both and the NUL.
+constexpr size_t kLevelPathBufferBytes = 64;
+constexpr size_t kLevelPathEndingBytes = 2;
+
 // CFileLoader::LoadLevel(const char*): sub esp,44h; push ebx..edi
 inline constexpr PatternSite kLoadLevel = {"CFileLoader::LoadLevel", 0x5B9030,
                                            "83 EC 44 53 55 56 57|E9 ?? ?? ?? ??"};

@@ -126,6 +126,7 @@
   </ItemDefinitionGroup>
 
   <ItemGroup>
+    <ClCompile Include="registry\level_path.cpp" />
     <ClCompile Include="autotest\object_role_test.cpp" />
     <ClCompile Include="ResourceSystem.cpp" />
     <ClCompile Include="anim\anim_blocks.cpp" />
@@ -379,6 +380,7 @@
     <ClCompile Include="native\store_files.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="registry\level_path.h" />
     <ClInclude Include="game\object_role_test_addresses.h" />
     <ClInclude Include="autotest\object_role_test.h" />
     <ClInclude Include="autotest\cutscene_dump.h" />

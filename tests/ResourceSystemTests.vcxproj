@@ -89,6 +89,8 @@
   </ItemDefinitionGroup>
 
   <ItemGroup>
+    <ClCompile Include="level_path_tests.cpp" />
+    <ClCompile Include="..\src\registry\level_path.cpp" />
     <ClCompile Include="anim_tests.cpp" />
     <ClCompile Include="audit_tests.cpp" />
     <ClCompile Include="collision_tests.cpp" />
@@ -279,6 +281,8 @@
     <ClCompile Include="..\src\converter\formats\effect2d.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="level_path_tests.h" />
+    <ClInclude Include="..\src\registry\level_path.h" />
     <ClInclude Include="..\src\autotest\legacy_files.h" />
     <ClInclude Include="..\src\converter\ascii_text.h" />
     <ClInclude Include="..\src\converter\convert\carmods_file.h" />

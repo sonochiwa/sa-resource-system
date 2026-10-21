@@ -3,6 +3,8 @@
 #include "core/file.h"
 #include "core/log.h"
 #include "core/module.h"
+#include "game/loader_addresses.h"
+#include "registry/level_path.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -51,20 +53,6 @@ size_t PathStart(const std::string& line) {
         return start;
     }
     return std::string::npos;
-}
-
-bool Resolve(const Content& content, const std::string& logical, std::string& relative) {
-    const vfs::FileEntry* file = content.files.Find(logical);
-    if (!file) {
-        return false;
-    }
-    const std::wstring& root = content.gameDirectory;
-    std::wstring path = file->physical;
-    if (path.size() > root.size() + 1 && _wcsnicmp(path.c_str(), root.c_str(), root.size()) == 0) {
-        path = path.substr(root.size() + 1);
-    }
-    relative = core::Narrow(path);
-    return true;
 }
 
 // The IMG line of the cutscene models is dropped when the content provides
@@ -124,7 +112,7 @@ bool WriteLevelFile(const Content& content, const char* name, std::string& relat
         std::string out = line;
         if (start != std::string::npos && line.find('/', start) != std::string::npos) {
             std::string relative;
-            if (!Resolve(content, line.substr(start), relative)) {
+            if (!ResolveLevelPath(content, line.substr(start), name, resolved, relative)) {
                 core::Log("registry: %s: %s names a file no layer provides; the game reads "
                           "data\\%s",
                           levelFile.c_str(), line.c_str(), name);
@@ -132,6 +120,12 @@ bool WriteLevelFile(const Content& content, const char* name, std::string& relat
             }
             out = line.substr(0, start) + relative;
             ++resolved;
+        }
+        if (start != std::string::npos &&
+            out.size() - start + game::kLevelPathEndingBytes >= game::kLevelPathBufferBytes) {
+            core::Log("registry: %s: level path exceeds the native filename buffer",
+                      levelFile.c_str());
+            return false;
         }
         text += out + "\r\n";
     }

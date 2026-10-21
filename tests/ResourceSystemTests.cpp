@@ -33,6 +33,7 @@
 #include "frame_tests.h"
 #include "file_io_tests.h"
 #include "handling_tests.h"
+#include "level_path_tests.h"
 #include "mesh_tests.h"
 #include "model_tests.h"
 #include "ped_tests.h"
@@ -59,6 +60,7 @@ int wmain(int argc, wchar_t** argv) {
     }
     tests::RunFileIoTests();
     tests::RunVfsTests();
+    tests::RunLevelPathTests();
     tests::RunRegistryTests();
     tests::RunHandlingTests();
     tests::RunUpgradeTests();

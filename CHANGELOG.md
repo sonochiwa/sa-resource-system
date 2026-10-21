@@ -2,6 +2,7 @@
 
 ## 0.6.0
 
+- Fixed long mod paths overflowing the game's map filename buffer.
 - Fixed cyclic vehicle parents overflowing the stack, and reported parent
   chains that cannot supply inherited behaviour or engine sounds.
 - Fixed new trailers using their parent's unloaded hitch geometry during

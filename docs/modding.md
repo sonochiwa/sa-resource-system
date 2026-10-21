@@ -376,6 +376,12 @@ cover, one collision slot per folder of their glbs, so keep one map area
 per folder. Two mods that both change `maps/gta.dat` replace each other's copy;
 merge their `IPL` lines into one mod.
 
+Long mod-folder paths are staged through short cache paths before the
+game reads the level file. Keep the original IPL basename: it identifies
+related streamed placements. The loader copies bytes without editing your
+mod. A basename too long for the compact 61-byte path, or an unwritable
+cache, prevents level preparation and is reported by the Debug log.
+
 In Blender, **Export and Check > Add World Object Placement** reads an
 exported world-object GLB with an explicit `legacyId`. It creates an arrow
 marker in a separate placement scene at the 3D cursor, retaining your
@@ -556,7 +562,7 @@ To build a ped with clothing and a rigid head accessory:
 
 1. Import a converted `peds/<name>.glb` into a scene containing only that
    ped. Keep the imported armature and its bone IDs.
-2. In Edit Mode, select the clothing or shoe faces and use **Separate →
+2. In Edit Mode, select the clothing or shoe faces and use **Separate в†’
    Selection**. This preserves their vertex groups and weights. Give the
    resulting objects useful names such as `body`, `jacket` and `shoes`.
 3. Model the accessory against the imported head in its rest pose. Check

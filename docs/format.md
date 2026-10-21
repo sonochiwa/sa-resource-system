@@ -1814,6 +1814,15 @@ sampling settings of its textures, which no PNG holds.
   `IPL maps/la/lae.ipl`, `IDE maps/la/LAe.IDE`,
   `COLFILE 0 maps/coll/WEAPONS.COL`); a line with a vanilla path reads that
   file of the game as before.
+- Resolved level paths that would exceed the game's filename buffer use a
+  byte-exact copy under `cache/l/`, retaining the original basename for
+  related IPL lookup. Source files and registration names do not change.
+  The compact path must fit 61 bytes, leaving room for sanitized line
+  endings and a terminator. If the basename itself prevents this, or the
+  copy cannot be written, the level file cannot be prepared; the Debug log
+  reports the failure. Vanilla physical paths also must fit 61 bytes; use
+  logical paths for mod files. Validate cannot predict runtime cache write
+  access.
 - The IDE files under `maps/` keep the game's text format. The data of a
   model's glb replaces its line; the `txdp` (texture parents) and `2dfx`
   sections and the lines of models without a file (special character and

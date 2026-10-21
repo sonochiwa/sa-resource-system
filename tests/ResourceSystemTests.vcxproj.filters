@@ -81,6 +81,10 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="level_path_tests.cpp" />
+    <ClCompile Include="..\src\registry\level_path.cpp">
+      <Filter>src</Filter>
+    </ClCompile>
     <ClCompile Include="anim_tests.cpp" />
     <ClCompile Include="audit_tests.cpp" />
     <ClCompile Include="collision_tests.cpp" />
@@ -513,6 +517,10 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="level_path_tests.h" />
+    <ClInclude Include="..\src\registry\level_path.h">
+      <Filter>src</Filter>
+    </ClInclude>
     <ClInclude Include="..\src\autotest\legacy_files.h">
       <Filter>src\autotest</Filter>
     </ClInclude>

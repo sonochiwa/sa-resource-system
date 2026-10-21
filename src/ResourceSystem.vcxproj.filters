@@ -84,6 +84,9 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="registry\level_path.cpp">
+      <Filter>registry</Filter>
+    </ClCompile>
     <ClCompile Include="autotest\object_role_test.cpp">
       <Filter>autotest</Filter>
     </ClCompile>
@@ -747,6 +750,9 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="registry\level_path.h">
+      <Filter>registry</Filter>
+    </ClInclude>
     <ClInclude Include="game\object_role_test_addresses.h">
       <Filter>game</Filter>
     </ClInclude>
