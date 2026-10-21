@@ -5,6 +5,7 @@
 #include "autotest/clothes_test.h"
 #include "autotest/cutscene_dump.h"
 #include "autotest/dump_text.h"
+#include "autotest/test_messages.h"
 #include "autotest/watchdog.h"
 #include "core/file.h"
 #include "core/hook.h"
@@ -12,14 +13,17 @@
 #include "core/module.h"
 #include "core/pattern_hook.h"
 #include "game/addresses.h"
+#include "game/audit_addresses.h"
 #include "game/cutscene_addresses.h"
 #include "game/frontend.h"
 #include "game/game_api.h"
 #include "game/test_addresses.h"
+#include "game/vehicle_test_addresses.h"
 
 #include <windows.h>
 
 #include <algorithm>
+#include <initializer_list>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -29,6 +33,8 @@ namespace {
 
 using NameFunction = void(__cdecl*)(const char*);
 using GameFunction = void(__cdecl*)();
+using PlayerFunction = uint8_t*(__cdecl*)(int32_t);
+using LoadSceneFunction = void(__cdecl*)(const game::RwV3d&);
 using RequestSpecialModelFunction = void(__cdecl*)(int32_t, const char*, int32_t);
 
 constexpr int32_t kDefaultSeconds = 5;
@@ -44,6 +50,7 @@ struct Entry {
     Kind kind;
     std::string name;
     int32_t seconds = kDefaultSeconds;
+    int32_t area = -1;
 };
 
 enum class Phase { kStart, kLoading, kPlaying, kGap, kDone };
@@ -56,6 +63,8 @@ DWORD g_lastLog = 0;
 int32_t g_gap = 0;
 bool g_holdScripts = false;
 GameFunction g_scriptsProcess = nullptr;
+int32_t g_previousArea = -1;
+uint8_t g_previousPlayerArea = 0;
 
 template <typename T>
 T& At(uintptr_t address) {
@@ -82,6 +91,14 @@ bool ReadPlan(const std::wstring& path) {
                      : word == "model" ? Kind::kModel
                                        : Kind::kCutscene;
         fields >> entry.seconds;
+        int32_t area = -1;
+        if (fields >> area) {
+            if (area < 0 || area > game::kLastInteriorArea) {
+                core::Log("autotest: cutscene area must be 0-%d", game::kLastInteriorArea);
+                return false;
+            }
+            entry.area = area;
+        }
         g_plan.push_back(entry);
     }
     core::Log("autotest: cutscene plan of %u entries", static_cast<unsigned>(g_plan.size()));
@@ -109,7 +126,7 @@ void Release(int32_t modelId) {
 
 // Loads every special and model entry by name the way scripts and the
 // cutscene manager do, dumps and releases it.
-void TestNamedModels() {
+bool TestNamedModels() {
     const auto request =
         reinterpret_cast<RequestSpecialModelFunction>(game::kRequestSpecialModel.address);
     int32_t special = 0;
@@ -117,6 +134,9 @@ void TestNamedModels() {
     for (const Entry& entry : g_plan) {
         if (entry.kind == Kind::kCutscene) {
             continue;
+        }
+        if (!ProcessTestMessages()) {
+            return false;
         }
         const bool isSpecial = entry.kind == Kind::kSpecial;
         const int32_t modelId =
@@ -129,6 +149,37 @@ void TestNamedModels() {
         Release(modelId);
         core::Log("autotest: %s done in %lu ms", entry.name.c_str(), GetTickCount() - start);
     }
+    return true;
+}
+
+bool EnterArea(const Entry& entry) {
+    if (entry.area < 0) {
+        return true;
+    }
+    auto* player = reinterpret_cast<PlayerFunction>(game::kFindPlayerPed.address)(-1);
+    if (!player) {
+        core::Log("autotest: FAILED: no player for cutscene area");
+        return false;
+    }
+    g_previousArea = At<int32_t>(game::kCurrentArea);
+    g_previousPlayerArea = player[game::kEntityAreaCode];
+    At<int32_t>(game::kCurrentArea) = entry.area;
+    player[game::kEntityAreaCode] = static_cast<uint8_t>(entry.area);
+    core::Log("autotest: cutscene %s area %d, previous area %d", entry.name.c_str(),
+              entry.area, g_previousArea);
+    return true;
+}
+
+void RestoreArea() {
+    if (g_previousArea < 0) {
+        return;
+    }
+    At<int32_t>(game::kCurrentArea) = g_previousArea;
+    if (auto* player = reinterpret_cast<PlayerFunction>(game::kFindPlayerPed.address)(-1)) {
+        player[game::kEntityAreaCode] = g_previousPlayerArea;
+    }
+    core::Log("autotest: cutscene area restored to %d", g_previousArea);
+    g_previousArea = -1;
 }
 
 void LogCamera() {
@@ -150,8 +201,17 @@ bool NextCutscene() {
 
 void StartLoad(DWORD now) {
     const Entry& entry = g_plan[g_next];
+    if (!EnterArea(entry)) {
+        g_phase = Phase::kDone;
+        game::RequestQuit();
+        return;
+    }
     core::Log("autotest: cutscene %s loading", entry.name.c_str());
     reinterpret_cast<NameFunction>(game::kLoadCutsceneData.address)(entry.name.c_str());
+    if (entry.area >= 0) {
+        const auto& position = At<game::RwV3d>(game::kCutsceneOffset);
+        reinterpret_cast<LoadSceneFunction>(game::kLoadScene.address)(position);
+    }
     g_phase = Phase::kLoading;
     g_phaseStart = now;
 }
@@ -159,6 +219,7 @@ void StartLoad(DWORD now) {
 void Finish(const char* outcome, DWORD now) {
     const Entry& entry = g_plan[g_next];
     reinterpret_cast<GameFunction>(game::kDeleteCutsceneData.address)();
+    RestoreArea();
     core::Log("autotest: cutscene %s %s after %lu ms", entry.name.c_str(), outcome,
               now - g_phaseStart);
     ++g_next;
@@ -212,8 +273,17 @@ bool StartCutsceneTest(const std::wstring& planPath) {
             return false;
         }
     }
-    if (!ReadPlan(planPath) ||
-        !core::CreatePatternHook(game::kScriptsProcess,
+    if (!ReadPlan(planPath)) {
+        return false;
+    }
+    if (std::any_of(g_plan.begin(), g_plan.end(), [](const Entry& e) { return e.area >= 0; })) {
+        for (const core::PatternSite* site : {&game::kFindPlayerPed, &game::kLoadScene}) {
+            if (!core::VerifyPattern(*site)) {
+                return false;
+            }
+        }
+    }
+    if (!core::CreatePatternHook(game::kScriptsProcess,
                                  reinterpret_cast<void*>(&ScriptsProcessHook),
                                  reinterpret_cast<void**>(&g_scriptsProcess))) {
         return false;
@@ -232,7 +302,9 @@ bool RunCutsceneTestFrame() {
             game::RequestQuit();
             return false;
         }
-        TestNamedModels();
+        if (!TestNamedModels()) {
+            return false;
+        }
         g_phase = NextCutscene() ? Phase::kGap : Phase::kDone;
         g_gap = 1;
         break;

@@ -6,14 +6,15 @@
 // plan lists, one per line ('#' starts a comment):
 //   special <name>             loaded by name into a special character slot
 //   model <name>               loaded by name into a cutscene object slot
-//   cutscene <name> [seconds]  loaded, dumped and played (default 5 s)
-// In the first frame of the new game every special and model entry is
+//   cutscene <name> [seconds] [area]  played (default 5 s, current area)
+// Once the starting scene is ready, every special and model entry is
 // requested with CStreaming::RequestSpecialModel, dumped and released. Then
 // each cutscene is loaded with CCutsceneMgr::LoadCutsceneData, dumped when
 // the manager reports it loaded (the animation block is dumped as it loads),
 // started, played for its seconds with the camera position logged every
 // second, and deleted again, before the game quits. The mission scripts
-// are held for the whole test.
+// are held for the whole test. An explicit area streams the scene's
+// interior and restores the preceding area after the cutscene is deleted.
 namespace autotest {
 
 constexpr char kCutsceneTestPrefix[] = "cutscenes:";

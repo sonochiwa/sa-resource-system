@@ -101,6 +101,8 @@ inline constexpr auto kRequestSpecialModel =
 // render_test_addresses.h).
 constexpr uintptr_t kCutsceneLoadStatus = 0xB5F84C;
 constexpr int32_t kCutsceneLoaded = 2;
+// eAreaCodes: the outside world is 0, interiors are 1-18.
+constexpr int32_t kLastInteriorArea = 18;
 constexpr uintptr_t kCutsceneAnimLoaded = 0xB5F850;
 constexpr uintptr_t kCutsceneDataFileLoaded = 0xBC4006;
 constexpr uintptr_t kCutsceneTimer = 0xBC3F08;
