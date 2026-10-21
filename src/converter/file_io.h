@@ -21,6 +21,11 @@ bool WriteFileBytes(const std::filesystem::path& path, const void* data, size_t 
 
 bool WriteFileText(const std::filesystem::path& path, std::string_view text, std::string& error);
 
+#if defined(RESOURCESYSTEM_TESTS)
+// Unit-test process only: pause after a written chunk, before publication.
+void SetFileWriteCheckpointForTest(void (*checkpoint)());
+#endif
+
 // Creates the directory and its missing parents.
 bool MakeDirectories(const std::filesystem::path& directory, std::string& error);
 

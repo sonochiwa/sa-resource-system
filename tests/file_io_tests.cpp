@@ -13,6 +13,19 @@
 namespace tests {
 namespace {
 
+HANDLE g_writeReady = nullptr;
+
+std::wstring WriteEventName(DWORD process) {
+    return L"Local\\ResourceSystemAtomicWrite-" + std::to_wstring(process);
+}
+
+void PauseWrittenChunk() {
+    if (!SetEvent(g_writeReady)) {
+        ExitProcess(3);
+    }
+    Sleep(INFINITE);
+}
+
 void TestCompleteReplacement() {
     const std::filesystem::path folder = TemporaryDirectory(L"complete_write");
     const auto path = folder / L"\u0446\u0432\u0435\u0442.glb";
@@ -62,16 +75,36 @@ void TestInvalidDestination() {
           "atomic write: missing parent reports failure without creating unrelated directories");
 }
 
-bool HasPartialSibling(const std::filesystem::path& path) {
+bool HasTemporarySibling(const std::filesystem::path& path, bool requireBytes) {
     const std::wstring prefix = path.filename().wstring() + L".rs-";
     for (const auto& item : std::filesystem::directory_iterator(path.parent_path())) {
         std::error_code code;
-        if (item.path().filename().wstring().find(prefix) == 0 && item.file_size(code) > 0 &&
-            !code) {
+        if (item.path().filename().wstring().find(prefix) == 0 &&
+            (!requireBytes || (item.file_size(code) > 0 && !code))) {
             return true;
         }
     }
     return false;
+}
+
+bool WaitForWrittenChunk(const PROCESS_INFORMATION& worker) {
+    const auto name = WriteEventName(worker.dwProcessId);
+    const ULONGLONG deadline = GetTickCount64() + 10000;
+    HANDLE ready = nullptr;
+    while (WaitForSingleObject(worker.hProcess, 0) == WAIT_TIMEOUT &&
+           GetTickCount64() < deadline) {
+        ready = OpenEventW(SYNCHRONIZE, FALSE, name.c_str());
+        if (ready) {
+            break;
+        }
+        Sleep(1);
+    }
+    if (!ready) {
+        return false;
+    }
+    const bool signaled = WaitForSingleObject(ready, 10000) == WAIT_OBJECT_0;
+    Check(CloseHandle(ready) != FALSE, "atomic write: close checkpoint event");
+    return signaled;
 }
 
 void TestInterruptedWrite() {
@@ -95,17 +128,15 @@ void TestInterruptedWrite() {
     if (!created) {
         return;
     }
-    const ULONGLONG deadline = GetTickCount64() + 10000;
-    bool partial = false;
-    while (WaitForSingleObject(worker.hProcess, 0) == WAIT_TIMEOUT &&
-           GetTickCount64() < deadline) {
-        if (HasPartialSibling(path)) {
-            partial = true;
-            break;
-        }
-        Sleep(0);
-    }
-    Check(partial, "atomic write: observe bytes in the worker's temporary sibling");
+    const bool reached = WaitForWrittenChunk(worker);
+    Check(reached, "atomic write: worker pauses after a written chunk before publication");
+    // Directory size metadata can remain zero until the exclusive writer closes.
+    const bool partial = reached && HasTemporarySibling(path, false);
+    Check(partial, "atomic write: observe the worker's temporary sibling at checkpoint");
+    Check(ReadFile(path.wstring()) == "old complete result",
+          "atomic write: checkpoint leaves the destination unpublished");
+    Check(WaitForSingleObject(worker.hProcess, 0) == WAIT_TIMEOUT,
+          "atomic write: worker remains live at the interruption checkpoint");
     const BOOL terminated = TerminateProcess(worker.hProcess, 73);
     Check(terminated != FALSE, "atomic write: interrupt owned worker before replacement");
     Check(WaitForSingleObject(worker.hProcess, 10000) == WAIT_OBJECT_0,
@@ -117,7 +148,8 @@ void TestInterruptedWrite() {
     Check(CloseHandle(worker.hProcess) != FALSE, "atomic write: close worker process handle");
     Check(ReadFile(path.wstring()) == "old complete result",
           "atomic write: interruption preserves previous complete output");
-    Check(partial && HasPartialSibling(path), "atomic write: orphan remains isolated from output");
+    Check(partial && HasTemporarySibling(path, true),
+          "atomic write: written orphan remains isolated from output");
     std::string error;
     Check(WriteFileText(path, "recovered complete result", error),
           "atomic write: a later run ignores the orphan and replaces normally");
@@ -128,9 +160,17 @@ void TestInterruptedWrite() {
 }
 
 int RunAtomicWriteFixture(const wchar_t* path) {
-    const std::vector<uint8_t> bytes(256u << 20, 0x5a);
+    g_writeReady = CreateEventW(nullptr, TRUE, FALSE, WriteEventName(GetCurrentProcessId()).c_str());
+    if (!g_writeReady) {
+        return 4;
+    }
+    SetFileWriteCheckpointForTest(&PauseWrittenChunk);
+    const std::vector<uint8_t> bytes(2u << 20, 0x5a);
     std::string error;
-    return WriteFileBytes(path, bytes.data(), bytes.size(), error) ? 0 : 2;
+    const bool written = WriteFileBytes(path, bytes.data(), bytes.size(), error);
+    SetFileWriteCheckpointForTest(nullptr);
+    CloseHandle(g_writeReady);
+    return written ? 0 : 2;
 }
 
 void RunFileIoTests() {

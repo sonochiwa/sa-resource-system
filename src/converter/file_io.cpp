@@ -13,6 +13,10 @@ namespace {
 
 std::atomic<unsigned long long> g_temporaryId{0};
 
+#if defined(RESOURCESYSTEM_TESTS)
+void (*g_writeCheckpoint)() = nullptr;
+#endif
+
 std::string DescribeErrno(int code) {
     char buffer[128];
     strerror_s(buffer, sizeof(buffer), code);
@@ -54,6 +58,11 @@ bool WriteComplete(HANDLE file, const void* data, size_t size, DWORD& code) {
             return false;
         }
         offset += written;
+#if defined(RESOURCESYSTEM_TESTS)
+        if (g_writeCheckpoint) {
+            g_writeCheckpoint();
+        }
+#endif
     }
     if (!FlushFileBuffers(file)) {
         code = GetLastError();
@@ -63,6 +72,12 @@ bool WriteComplete(HANDLE file, const void* data, size_t size, DWORD& code) {
 }
 
 }
+
+#if defined(RESOURCESYSTEM_TESTS)
+void SetFileWriteCheckpointForTest(void (*checkpoint)()) {
+    g_writeCheckpoint = checkpoint;
+}
+#endif
 
 std::string PathToUtf8(const std::filesystem::path& path) {
     return path.u8string();
