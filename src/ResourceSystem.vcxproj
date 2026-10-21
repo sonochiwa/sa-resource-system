@@ -149,6 +149,7 @@
     <ClCompile Include="autotest\test_messages.cpp" />
     <ClCompile Include="autotest\physical_flight_test.cpp" />
     <ClCompile Include="autotest\trailer_test.cpp" />
+    <ClCompile Include="autotest\rail_test.cpp" />
     <ClCompile Include="autotest\audit_tour.cpp" />
     <ClCompile Include="autotest\autotest.cpp" />
     <ClCompile Include="autotest\clothes_test.cpp" />
@@ -444,6 +445,7 @@
     <ClInclude Include="autotest\test_messages.h" />
     <ClInclude Include="autotest\physical_flight_test.h" />
     <ClInclude Include="autotest\trailer_test.h" />
+    <ClInclude Include="autotest\rail_test.h" />
     <ClInclude Include="autotest\audit_tour.h" />
     <ClInclude Include="autotest\autotest.h" />
     <ClInclude Include="autotest\clothes_test.h" />
@@ -514,6 +516,7 @@
     <ClInclude Include="game\ui_addresses.h" />
     <ClInclude Include="game\vehicle_test_addresses.h" />
     <ClInclude Include="game\trailer_test_addresses.h" />
+    <ClInclude Include="game\rail_test_addresses.h" />
     <ClInclude Include="limits\handling_table.h" />
     <ClInclude Include="limits\handling_values.h" />
     <ClInclude Include="limits\kill_counter.h" />

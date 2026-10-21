@@ -151,6 +151,9 @@
     <ClCompile Include="autotest\trailer_test.cpp">
       <Filter>autotest</Filter>
     </ClCompile>
+    <ClCompile Include="autotest\rail_test.cpp">
+      <Filter>autotest</Filter>
+    </ClCompile>
     <ClCompile Include="autotest\audit_tour.cpp">
       <Filter>autotest</Filter>
     </ClCompile>
@@ -938,6 +941,9 @@
     <ClInclude Include="autotest\trailer_test.h">
       <Filter>autotest</Filter>
     </ClInclude>
+    <ClInclude Include="autotest\rail_test.h">
+      <Filter>autotest</Filter>
+    </ClInclude>
     <ClInclude Include="autotest\audit_tour.h">
       <Filter>autotest</Filter>
     </ClInclude>
@@ -1143,6 +1149,9 @@
       <Filter>game</Filter>
     </ClInclude>
     <ClInclude Include="game\trailer_test_addresses.h">
+      <Filter>game</Filter>
+    </ClInclude>
+    <ClInclude Include="game\rail_test_addresses.h">
       <Filter>game</Filter>
     </ClInclude>
     <ClInclude Include="limits\handling_table.h">

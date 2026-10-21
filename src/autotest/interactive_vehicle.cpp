@@ -1,6 +1,7 @@
 #include "autotest/interactive_vehicle.h"
 
 #include "autotest/aircraft_stage.h"
+#include "autotest/rail_test.h"
 #include "core/log.h"
 #include "game/audit_addresses.h"
 #include "game/game_api.h"
@@ -79,8 +80,8 @@ uint8_t* SpawnInteractiveVehicle(int32_t& model) {
     if (!asset || asset->type != registry::AssetType::kVehicle ||
         !vehicle::ClassFromVehicleType(asset->vehicleType, g_class) ||
         (!RoadClass(g_class) && g_class != vehicle::VehicleClass::kHeli &&
-         g_class != vehicle::VehicleClass::kPlane)) {
-        core::Log("interactive test: selected asset must be a road vehicle or aircraft: %s",
+         g_class != vehicle::VehicleClass::kPlane && g_class != vehicle::VehicleClass::kTrain)) {
+        core::Log("interactive test: unsupported vehicle class: %s",
                   g_path);
         return nullptr;
     }
@@ -93,6 +94,9 @@ uint8_t* SpawnInteractiveVehicle(int32_t& model) {
     }
     const bool aircraft = g_class == vehicle::VehicleClass::kHeli ||
                           g_class == vehicle::VehicleClass::kPlane;
+    if (g_class == vehicle::VehicleClass::kTrain) {
+        return SpawnRailTest(model);
+    }
     if (aircraft && !StageAircraftPlayer()) {
         return nullptr;
     }
@@ -108,11 +112,16 @@ uint8_t* SpawnInteractiveVehicle(int32_t& model) {
 
 int32_t InteractiveBonnetStatus(uint8_t* car) {
     using Class = vehicle::VehicleClass;
-    if (g_class == Class::kBike || g_class == Class::kBmx) {
+    if (g_class == Class::kBike || g_class == Class::kBmx || g_class == Class::kTrain) {
         return -1;
     }
     return reinterpret_cast<int32_t(__thiscall*)(void*, int32_t)>(
         game::kDamageGetDoor.address)(car + game::kDamageManager, game::kDamageBonnet);
+}
+
+float InteractiveThrottle(uint8_t* car) {
+    return g_class == vehicle::VehicleClass::kTrain ? RailTestThrottle(car) :
+        *reinterpret_cast<const float*>(car + game::kVehicleGasPedal);
 }
 
 }  // namespace autotest

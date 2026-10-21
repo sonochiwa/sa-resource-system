@@ -4,6 +4,7 @@
 #include "autotest/interactive_vehicle.h"
 #include "autotest/physical_drive_test.h"
 #include "autotest/physical_flight_test.h"
+#include "autotest/rail_test.h"
 #include "autotest/save_start.h"
 #include "autotest/trailer_test.h"
 #include "core/hook.h"
@@ -123,7 +124,7 @@ void Sample() {
     core::Log("interactive test: sample model %d position %.4f %.4f %.4f health %.4f "
               "speed %.4f %.4f %.4f gas %.4f bonnet %d player-driver %u",
               Field<int16_t>(g_car, game::kEntityModelIndex), position[0], position[1], position[2],
-              health, speed[0], speed[1], speed[2], Field<float>(g_car, game::kVehicleGasPedal),
+              health, speed[0], speed[1], speed[2], InteractiveThrottle(g_car),
               bonnet, Field<void*>(g_car, game::kVehicleDriver) == Player() ? 1u : 0u);
     LogAuditPlayer();
 }
@@ -159,6 +160,7 @@ void __cdecl GameProcess() {
         return;
     }
     Sample();
+    RunRailTest(g_car);
     RunTrailerTest(g_car);
     RunPhysicalDriveTest(g_car);
     RunPhysicalFlightTest(g_car);
@@ -187,6 +189,7 @@ bool CreateInteractiveTestHooks() {
         }
     }
     if (!PrepareInteractiveVehicle() || !PreparePhysicalDriveTest() || !PrepareTrailerTest() ||
+        !PrepareRailTest() ||
         !PreparePhysicalFlightTest() || !PrepareSaveStart() ||
         !PrepareAuditState() ||
         !game::VerifyAutotestSites() ||
