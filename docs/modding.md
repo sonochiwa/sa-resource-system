@@ -217,6 +217,8 @@ Blender component dialog; use the matching converter version.
 3. `basedOn` names the vehicle whose behaviour the new car copies wherever
    the game decides by model ID: engine sounds, sirens and police
    behaviour, aircraft weapons, boat buoyancy, towing, kill counters.
+   Trailer hitch positions use the new trailer's own geometry, so its
+   parent need not be loaded when scanning for or attaching a tow link.
 4. The new car starts from the handling line of its `basedOn` vehicle (or
    the line `handling.legacyName` names). To change a value, write the
    whole group in `handling`: every car key, or the complete `bike`,
@@ -241,6 +243,11 @@ For an imported vehicle, changing `legacyId` or `basedOn` in Blender keeps
 the original mesh streams and frame order when the rest of the scene is
 unchanged or its position edits pass the source-retention checks. Saved
 wheel-reference records also support these identity edits after an upgrade.
+
+Position edits to several rigid mesh parts can retain the original part
+order and untouched buffers. This requires a fresh import, unchanged
+shading and scene structure, and consistent movement of coincident points.
+An ambiguous point mapping uses the regular export path.
 
 When copying Maverick or Skimmer, review the moving rotor or propeller
 parts. SilentPatch disables their original blurred parts through its

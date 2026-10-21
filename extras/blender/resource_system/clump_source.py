@@ -13,6 +13,7 @@ from . import glb_file
 from . import clump_positions
 from . import clump_topology
 from . import model_metadata
+from . import rigid_positions
 from . import rest_guard
 from . import rest_edit
 
@@ -74,6 +75,9 @@ def note(path, scene, export, was_empty, records=()):
             topology = clump_topology.note(scene, document, binary, positions, temporary, export)
             if topology is not None:
                 saved["topology"] = topology
+        rigid = rigid_positions.note(scene, document, binary)
+        if rigid is not None:
+            saved["rigid_positions"] = rigid
     finally:
         if os.path.exists(temporary):
             os.remove(temporary)
@@ -102,6 +106,7 @@ def restore(path, scene, export=None):
             return True
         if (model_metadata.restore(path, scene, saved, export) or
                 clump_positions.restore(path, scene, saved, export) or
+                rigid_positions.restore(path, scene, saved, export) or
                 clump_topology.restore(path, scene, saved, export)):
             return True
     document, binary = glb_file.read(path)

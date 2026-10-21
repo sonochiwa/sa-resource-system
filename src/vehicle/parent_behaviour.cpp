@@ -109,7 +109,8 @@ bool __fastcall TowBarHook(void* vehicle, void* edx, void* position, uint32_t ig
 
 bool __fastcall TowHitchHook(void* trailer, void* edx, void* position, uint32_t checkModel,
                              void* tower) {
-    ModelAlias alias(tower);
+    // SetTowLink and ScanForTowLink pass self as tower; its hitch needs its own model info.
+    ModelAlias alias(tower != trailer ? tower : nullptr);
     return reinterpret_cast<TowFunction>(g_originals[kTowHitch])(trailer, edx, position,
                                                                 checkModel, tower);
 }

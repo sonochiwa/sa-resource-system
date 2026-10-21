@@ -5,6 +5,7 @@
 #include "autotest/physical_drive_test.h"
 #include "autotest/physical_flight_test.h"
 #include "autotest/save_start.h"
+#include "autotest/trailer_test.h"
 #include "core/hook.h"
 #include "core/log.h"
 #include "core/pattern_hook.h"
@@ -97,6 +98,9 @@ bool Start() {
     g_started = GetTickCount();
     core::Log("interactive test: READY model %d; native controls; no automatic purchase, "
               "damage, repair, velocity or save writes", g_model);
+    if (!BeginTrailerTest(g_car)) {
+        return false;
+    }
     BeginPhysicalDriveTest(g_car);
     return BeginPhysicalFlightTest(g_car);
 }
@@ -155,6 +159,7 @@ void __cdecl GameProcess() {
         return;
     }
     Sample();
+    RunTrailerTest(g_car);
     RunPhysicalDriveTest(g_car);
     RunPhysicalFlightTest(g_car);
 }
@@ -181,7 +186,7 @@ bool CreateInteractiveTestHooks() {
             return false;
         }
     }
-    if (!PrepareInteractiveVehicle() || !PreparePhysicalDriveTest() ||
+    if (!PrepareInteractiveVehicle() || !PreparePhysicalDriveTest() || !PrepareTrailerTest() ||
         !PreparePhysicalFlightTest() || !PrepareSaveStart() ||
         !PrepareAuditState() ||
         !game::VerifyAutotestSites() ||

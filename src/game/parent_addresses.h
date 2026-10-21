@@ -61,7 +61,7 @@ inline constexpr core::PatternSite kGetPlaneWeaponFiringStatus = {
 inline constexpr core::PatternSite kGetTowBarPos = {
     "CAutomobile::GetTowBarPos", 0x6AF250, "66 8B 41 22 83 EC 0C 66 3D 0D 02|E9 ?? ?? ?? ??"};
 // CTrailer::GetTowHitchPos(CVector&, bool, CVehicle* tower), __thiscall; only
-// the tower is aliased (the trailer's own model info gives the hitch).
+// a distinct tower is aliased (the trailer's own model info gives the hitch).
 inline constexpr core::PatternSite kGetTowHitchPos = {
     "CTrailer::GetTowHitchPos", 0x6CEEA0, "0F BF 41 22 8B 14 85 C8 B0 A9 00|E9 ?? ?? ?? ??"};
 

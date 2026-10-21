@@ -1,5 +1,6 @@
 #include "autotest/physical_drive_test.h"
 
+#include "autotest/trailer_test.h"
 #include "core/log.h"
 #include "game/audit_addresses.h"
 #include "game/frontend.h"
@@ -40,7 +41,9 @@ uint32_t Now() {
 }
 
 void Finish(bool measured) {
-    const bool passed = measured && g_distance > 5.0f && g_speed > 0.05f && g_throttle > 0.5f;
+    const bool trailer = FinishTrailerTest();
+    const bool passed = measured && trailer && g_distance > 5.0f && g_speed > 0.05f &&
+                        g_throttle > 0.5f;
     core::Log("physical drive test: %s distance %.4f max-speed %.4f max-gas %.4f; "
               "no velocity, damage, repair or save writes; impact/shop not asserted",
               passed ? "PASSED" : "FAILED", g_distance, g_speed, g_throttle);
@@ -152,6 +155,10 @@ void RunPhysicalDriveTest(uint8_t* car) {
         }
         const auto* position = reinterpret_cast<const float*>(matrix + game::kMatrixPosition);
         std::copy_n(position, 3, g_origin);
+        if (!BeginTrailerMeasurement()) {
+            Finish(false);
+            return;
+        }
         g_start = Now();
         g_phase = Phase::kDrive;
         core::Log("physical drive test: throttle started at %.4f %.4f %.4f",

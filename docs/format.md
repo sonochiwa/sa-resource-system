@@ -1104,6 +1104,11 @@ silent), and destroying it counts as destroying that vehicle (kill
 frenzies, script counters). RC vehicles, trains, Hydra and Vortex
 specifics and cheats stay tied to the vanilla model IDs.
 
+Trailer hitch geometry comes from the new trailer's own model, including
+when native tow-link scans and attachment pass the trailer itself as the
+towing argument. The parent's model does not need to be loaded for this
+hitch lookup.
+
 A missing `basedOn` target is ignored with a warning. If a cyclic chain
 or a non-vehicle parent prevents reaching a vanilla vehicle, validation
 warns that special behaviour and engine sounds are not inherited. A known
