@@ -11,7 +11,7 @@
 // requested with CStreaming::RequestSpecialModel, dumped and released. Then
 // each cutscene is loaded with CCutsceneMgr::LoadCutsceneData, dumped when
 // the manager reports it loaded (the animation block is dumped as it loads),
-// started, played for its seconds with the camera position logged every
+// started, timed from native playback with the camera position logged every
 // second, and deleted again, before the game quits. The mission scripts
 // are held for the whole test. An explicit area streams the scene's
 // interior and restores the preceding area after the cutscene is deleted.

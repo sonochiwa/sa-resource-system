@@ -55,7 +55,7 @@ struct Entry {
     int32_t area = -1;
 };
 
-enum class Phase { kStart, kLoading, kPlaying, kGap, kDone };
+enum class Phase { kStart, kLoading, kStarting, kPlaying, kGap, kDone };
 
 std::vector<Entry> g_plan;
 size_t g_next = 0;
@@ -248,13 +248,24 @@ void StepLoading(DWORD now) {
             }
         }
         reinterpret_cast<GameFunction>(game::kStartCutscene.address)();
-        g_phase = Phase::kPlaying;
-        g_phaseStart = now;
-        g_lastLog = now;
+        g_phase = Phase::kStarting;
+        g_phaseStart = GetTickCount();
         return;
     }
     if (now - g_phaseStart >= kLoadTimeoutMilliseconds) {
         Finish("NOT LOADED", now);
+    }
+}
+
+void StepStarting(DWORD now) {
+    if (At<bool>(game::kCutsceneRunning)) {
+        g_phase = Phase::kPlaying;
+        g_phaseStart = now;
+        g_lastLog = now;
+        core::Log("autotest: cutscene %s native playback started", g_plan[g_next].name.c_str());
+        LogCamera();
+    } else if (now - g_phaseStart >= kLoadTimeoutMilliseconds) {
+        Finish("FAILED TO START", now);
     }
 }
 
@@ -265,6 +276,7 @@ void StepPlaying(DWORD now) {
     }
     const Entry& entry = g_plan[g_next];
     if (now - g_phaseStart >= static_cast<DWORD>(entry.seconds) * 1000) {
+        LogCamera();
         Finish("played", now);
     }
 }
@@ -325,6 +337,9 @@ bool RunCutsceneTestFrame() {
         break;
     case Phase::kLoading:
         StepLoading(now);
+        break;
+    case Phase::kStarting:
+        StepStarting(now);
         break;
     case Phase::kPlaying:
         StepPlaying(now);

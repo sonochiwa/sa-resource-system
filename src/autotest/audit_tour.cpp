@@ -1,6 +1,7 @@
 #include "autotest/audit_tour.h"
 
 #include "autotest/audit_car.h"
+#include "autotest/audit_cutscenes.h"
 #include "autotest/audit_state.h"
 #include "autotest/clothes_test.h"
 #include "autotest/content_scene.h"
@@ -54,12 +55,6 @@ constexpr size_t kLoadPlaces = 3;
 constexpr Vector kClothesShop = {207.7f, -109.0f, 1005.1f};
 constexpr uint8_t kClothesShopArea = 15;
 
-// Cutscenes from every part of the story: definitions, animations, camera
-// paths and the models they load by name.
-constexpr const char* kCutscenes[] = {"intro1a", "sweet1a", "ryder1a", "cas_1a", "desert1"};
-constexpr DWORD kCutsceneMs = 8000;
-constexpr DWORD kCutsceneLoadMs = 60000;
-
 // A Sultan: four doors, common in traffic, drives well on any road.
 constexpr int32_t kCarModel = 560;
 constexpr DWORD kSettleMs = 5000;
@@ -90,7 +85,6 @@ using CameraFunction = void(__thiscall*)(void*);
 using SlotFunction = bool(__cdecl*)(int32_t);
 using SaveSlotFunction = uint32_t(__thiscall*)(void*, int32_t);
 using MenuFunction = void(__thiscall*)(void*);
-using NameFunction = void(__cdecl*)(const char*);
 
 Mode g_mode = Mode::kTour;
 Step g_step = Step::kStart;
@@ -103,9 +97,6 @@ DWORD g_lastReport = 0;
 size_t g_place = 0;
 bool g_placeStarted = false;
 uint8_t* g_car = nullptr;
-// The cutscene being loaded or played, and whether it plays.
-size_t g_cutscene = 0;
-bool g_cutscenePlaying = false;
 bool g_routeOk = true;
 
 void Finish();
@@ -280,42 +271,6 @@ void VisitClothesShop() {
     g_routeOk = dressed && g_routeOk;
 }
 
-void StartCutscene(DWORD now) {
-    SetArea(0);
-    core::Log("audit tour: cutscene %s loading", kCutscenes[g_cutscene]);
-    reinterpret_cast<NameFunction>(game::kLoadCutsceneData.address)(kCutscenes[g_cutscene]);
-    g_cutscenePlaying = false;
-    g_stepStart = now;
-}
-
-// Loads and plays the cutscenes one after another; returns true when the
-// last one is done.
-bool PlayCutscenes(DWORD now) {
-    if (!g_cutscenePlaying) {
-        const bool loaded = At<int32_t>(game::kCutsceneLoadStatus) == game::kCutsceneLoaded;
-        if (!loaded && now - g_stepStart < kCutsceneLoadMs) {
-            return false;
-        }
-        if (loaded) {
-            reinterpret_cast<GameFunction>(game::kStartCutscene.address)();
-            g_cutscenePlaying = true;
-            g_stepStart = now;
-            core::Log("audit tour: cutscene %s playing", kCutscenes[g_cutscene]);
-            return false;
-        }
-        core::Log("audit tour: cutscene %s NOT LOADED", kCutscenes[g_cutscene]);
-        g_routeOk = false;
-    } else if (now - g_stepStart < kCutsceneMs) {
-        return false;
-    }
-    reinterpret_cast<GameFunction>(game::kDeleteCutsceneData.address)();
-    if (++g_cutscene >= std::size(kCutscenes)) {
-        return true;
-    }
-    StartCutscene(now);
-    return false;
-}
-
 void Finish() {
     g_step = Step::kDone;
     SetAuditPhase("finish");
@@ -366,10 +321,11 @@ void Advance() {
         break;
     case Step::kClothes:
         StartStep(Step::kCutscenes, "cutscenes");
-        StartCutscene(now);
+        SetArea(0);
+        StartAuditCutscenes(now);
         break;
     case Step::kCutscenes:
-        if (PlayCutscenes(now)) {
+        if (RunAuditCutscenes(now, g_routeOk)) {
             Vector position = {};
             if (!Ground(kPlaces[0], kAboveGround, position)) {
                 Finish();
