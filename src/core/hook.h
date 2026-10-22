@@ -24,7 +24,8 @@ void RemoveHook(const CodeSite& site);
 // holds around its thread freezes. Two plugins that suspend all threads at
 // once from different threads suspend each other and the game hangs before
 // its window appears; a holder suspended by a plugin that does not take the
-// mutex is waited for only so long, then the freeze goes ahead.
+// mutex is waited for only so long. Failure to acquire it leaves the queue
+// unapplied, without suspending another thread.
 bool ApplyQueuedHooks();
 
 }  // namespace core

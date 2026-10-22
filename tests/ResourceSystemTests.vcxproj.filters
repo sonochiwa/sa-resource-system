@@ -79,6 +79,15 @@
     <Filter Include="src\converter\verify">
       <UniqueIdentifier>{6B1E2F4A-8C3D-4E5F-9A7B-2D4C6E8F0A13}</UniqueIdentifier>
     </Filter>
+    <Filter Include="vendor\minhook">
+      <UniqueIdentifier>{6FDC2F43-71B7-5F97-A1E9-C3D50F94496C}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="vendor\minhook\src">
+      <UniqueIdentifier>{89B16056-BBE4-555D-B1B9-E8EFF81E65ED}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="vendor\minhook\src\hde">
+      <UniqueIdentifier>{B016E466-7310-58A8-9AB1-6BFC4328ABC5}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="level_path_tests.cpp" />
@@ -95,6 +104,7 @@
     <ClCompile Include="frame_rule_tests.cpp" />
     <ClCompile Include="clothes_tests.cpp" />
     <ClCompile Include="handling_tests.cpp" />
+    <ClCompile Include="hook_tests.cpp" />
     <ClCompile Include="mesh_tests.cpp" />
     <ClCompile Include="model_tests.cpp" />
     <ClCompile Include="ResourceSystemTests.cpp" />
@@ -450,6 +460,24 @@
     <ClCompile Include="..\src\core\module.cpp">
       <Filter>src\core</Filter>
     </ClCompile>
+    <ClCompile Include="..\src\core\hook.cpp">
+      <Filter>src\core</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\core\thread_freeze.cpp">
+      <Filter>src\core</Filter>
+    </ClCompile>
+    <ClCompile Include="..\vendor\minhook\src\buffer.c">
+      <Filter>vendor\minhook\src</Filter>
+    </ClCompile>
+    <ClCompile Include="..\vendor\minhook\src\hook.c">
+      <Filter>vendor\minhook\src</Filter>
+    </ClCompile>
+    <ClCompile Include="..\vendor\minhook\src\trampoline.c">
+      <Filter>vendor\minhook\src</Filter>
+    </ClCompile>
+    <ClCompile Include="..\vendor\minhook\src\hde\hde32.c">
+      <Filter>vendor\minhook\src\hde</Filter>
+    </ClCompile>
     <ClCompile Include="..\vendor\miniz\src\miniz.c">
       <Filter>vendor\miniz\src</Filter>
     </ClCompile>
@@ -582,6 +610,10 @@
     <ClInclude Include="engine_tests.h" />
     <ClInclude Include="ped_tests.h" />
     <ClInclude Include="handling_tests.h" />
+    <ClInclude Include="hook_tests.h" />
+    <ClInclude Include="..\src\core\thread_freeze.h">
+      <Filter>src\core</Filter>
+    </ClInclude>
     <ClInclude Include="mesh_tests.h" />
     <ClInclude Include="model_tests.h" />
     <ClInclude Include="registry_tests.h" />

@@ -2,6 +2,7 @@
 
 #include "core/log.h"
 #include "core/patch.h"
+#include "core/thread_freeze.h"
 #include "game/frontend.h"
 
 #include <windows.h>
@@ -62,18 +63,31 @@ void LogMainThread(DWORD threadId) {
     context.ContextFlags = CONTEXT_CONTROL;
     static uintptr_t stack[kStackWords];
     size_t words = 0;
-    if (SuspendThread(thread) != static_cast<DWORD>(-1)) {
-        if (GetThreadContext(thread, &context)) {
-            const auto* top = reinterpret_cast<const uintptr_t*>(context.Esp);
-            while (words < kStackWords &&
-                   core::IsReadable(reinterpret_cast<uintptr_t>(top + words), sizeof(uintptr_t))) {
-                stack[words] = top[words];
-                ++words;
+    bool locked = false;
+    DWORD lockError = ERROR_SUCCESS;
+    {
+        const core::ThreadFreezeLock freeze(0);
+        locked = freeze.Held();
+        lockError = freeze.Error();
+        if (locked && SuspendThread(thread) != static_cast<DWORD>(-1)) {
+            if (GetThreadContext(thread, &context)) {
+                const auto* top = reinterpret_cast<const uintptr_t*>(context.Esp);
+                while (words < kStackWords &&
+                       core::IsReadable(reinterpret_cast<uintptr_t>(top + words),
+                                        sizeof(uintptr_t))) {
+                    stack[words] = top[words];
+                    ++words;
+                }
             }
+            ResumeThread(thread);
         }
-        ResumeThread(thread);
     }
     CloseHandle(thread);
+    if (!locked) {
+        core::Log("autotest: watchdog skipped thread snapshot; freeze lock unavailable (%lu)",
+                  lockError);
+        return;
+    }
     core::Log("autotest: game state %d unchanged for %lu s; main thread at %s",
               game::GameState(), kStuckMs / 1000, CodeAddress(context.Eip).c_str());
     for (size_t i = 0; i < words; ++i) {

@@ -33,6 +33,7 @@
 #include "frame_tests.h"
 #include "file_io_tests.h"
 #include "handling_tests.h"
+#include "hook_tests.h"
 #include "level_path_tests.h"
 #include "mesh_tests.h"
 #include "model_tests.h"
@@ -58,6 +59,7 @@ int wmain(int argc, wchar_t** argv) {
     if (argc == 3 && std::wcscmp(argv[1], L"--atomic-write-fixture") == 0) {
         return tests::RunAtomicWriteFixture(argv[2]);
     }
+    tests::RunHookTests();
     tests::RunFileIoTests();
     tests::RunVfsTests();
     tests::RunLevelPathTests();

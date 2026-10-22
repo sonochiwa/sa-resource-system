@@ -355,6 +355,9 @@
     <ClCompile Include="core\pattern_hook.cpp">
       <Filter>core</Filter>
     </ClCompile>
+    <ClCompile Include="core\thread_freeze.cpp">
+      <Filter>core</Filter>
+    </ClCompile>
     <ClCompile Include="game\executable_check.cpp">
       <Filter>game</Filter>
     </ClCompile>
@@ -1089,6 +1092,9 @@
       <Filter>core</Filter>
     </ClInclude>
     <ClInclude Include="core\pattern_hook.h">
+      <Filter>core</Filter>
+    </ClInclude>
+    <ClInclude Include="core\thread_freeze.h">
       <Filter>core</Filter>
     </ClInclude>
     <ClInclude Include="game\addresses.h">

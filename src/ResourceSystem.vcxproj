@@ -218,6 +218,7 @@
     <ClCompile Include="core\module.cpp" />
     <ClCompile Include="core\patch.cpp" />
     <ClCompile Include="core\pattern_hook.cpp" />
+    <ClCompile Include="core\thread_freeze.cpp" />
     <ClCompile Include="game\executable_check.cpp" />
     <ClCompile Include="game\frontend.cpp" />
     <ClCompile Include="game\game_api.cpp" />
@@ -499,6 +500,7 @@
     <ClInclude Include="core\module.h" />
     <ClInclude Include="core\patch.h" />
     <ClInclude Include="core\pattern_hook.h" />
+    <ClInclude Include="core\thread_freeze.h" />
     <ClInclude Include="game\addresses.h" />
     <ClInclude Include="game\anim_addresses.h" />
     <ClInclude Include="game\audit_addresses.h" />
