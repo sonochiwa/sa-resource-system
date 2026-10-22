@@ -126,6 +126,8 @@
   </ItemDefinitionGroup>
 
   <ItemGroup>
+    <ClCompile Include="autotest\jetpack_role_test.cpp" />
+    <ClCompile Include="autotest\weapon_role_test.cpp" />
     <ClCompile Include="registry\level_path.cpp" />
     <ClCompile Include="autotest\object_role_test.cpp" />
     <ClCompile Include="ResourceSystem.cpp" />
@@ -380,6 +382,9 @@
     <ClCompile Include="native\store_files.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="game\weapon_role_test_addresses.h" />
+    <ClInclude Include="autotest\jetpack_role_test.h" />
+    <ClInclude Include="autotest\weapon_role_test.h" />
     <ClInclude Include="registry\level_path.h" />
     <ClInclude Include="game\object_role_test_addresses.h" />
     <ClInclude Include="autotest\object_role_test.h" />

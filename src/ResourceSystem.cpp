@@ -109,6 +109,7 @@
 #include "autotest/object_role_test.h"
 #include "autotest/profile_test.h"
 #include "autotest/render_test.h"
+#include "autotest/weapon_role_test.h"
 #include "clothes/clothes_loader.h"
 #include "collision/new_objects.h"
 #include "core/hook.h"
@@ -262,7 +263,7 @@ bool InstallHooks(bool vanilla) {
     // that loads, for the autotest.
     queued = anim::CreateAnimationHooks(!vanilla) || queued;
     if constexpr (core::kDebugBuild) {
-        queued = autotest::CreateObjectRoleTestHooks() ||
+        queued = autotest::CreateWeaponRoleTestHooks() || autotest::CreateObjectRoleTestHooks() ||
                  autotest::CreateInteractiveTestHooks() || autotest::CreateAuditTourHooks() ||
                  autotest::CreateContentTestHooks() ||
                  autotest::CreateAutotestHooks() || autotest::CreateRenderTestHooks() ||

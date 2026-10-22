@@ -84,6 +84,12 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="autotest\jetpack_role_test.cpp">
+      <Filter>autotest</Filter>
+    </ClCompile>
+    <ClCompile Include="autotest\weapon_role_test.cpp">
+      <Filter>autotest</Filter>
+    </ClCompile>
     <ClCompile Include="registry\level_path.cpp">
       <Filter>registry</Filter>
     </ClCompile>
@@ -750,6 +756,15 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="game\weapon_role_test_addresses.h">
+      <Filter>game</Filter>
+    </ClInclude>
+    <ClInclude Include="autotest\jetpack_role_test.h">
+      <Filter>autotest</Filter>
+    </ClInclude>
+    <ClInclude Include="autotest\weapon_role_test.h">
+      <Filter>autotest</Filter>
+    </ClInclude>
     <ClInclude Include="registry\level_path.h">
       <Filter>registry</Filter>
     </ClInclude>
