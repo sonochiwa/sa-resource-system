@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/patch.h"
 #include "core/pattern_hook.h"
 
 #include <cstddef>
@@ -116,10 +117,11 @@ constexpr uintptr_t kUserPause = 0xB7CB49;
 inline constexpr core::PatternSite kPlayerOnMission = {
     "CTheScripts::IsPlayerOnAMission", 0x464D50, "A1 AC 76 A4 00|E9 ?? ?? ?? ??"};
 
-// Performance autotest (perf_test.h). CTheScripts::Process(): mov al,[...];
-// hooked to keep the mission scripts from moving the player or the camera.
-inline constexpr core::PatternSite kScriptsProcess = {"CTheScripts::Process", 0x46A000,
-                                                      "A0 ?? ?? ?? ?? 83 EC 10|E9 ?? ?? ?? ??"};
+// Hold script threads inside CTheScripts::Process, preserving the function's
+// native housekeeping and other plugins' per-frame entry callbacks.
+inline constexpr auto kScriptsProcessCall = core::Site(
+    "CTheScripts::Process: call CRunningScript::Process", 0x46A21B,
+    "\xE8\xE0\xFC\xFF\xFF");
 // CCamera::Fade(float duration, uint16 direction) and
 // CCamera::SetCameraDirectlyBehindForFollowPed_CamOnAString(), __thiscall on
 // TheCamera (render_test_addresses.h, with AddPed, the clock and weather).

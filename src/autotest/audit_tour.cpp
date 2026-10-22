@@ -6,6 +6,7 @@
 #include "autotest/content_scene.h"
 #include "autotest/file_audit.h"
 #include "autotest/save_start.h"
+#include "core/call_redirect.h"
 #include "core/hook.h"
 #include "core/log.h"
 #include "core/pattern_hook.h"
@@ -47,7 +48,6 @@ constexpr Place kPlaces[] = {
     {"san fierro downtown", -1899.125f, 818.375f}, {"fort carson", -150.0f, 1100.0f},
     {"the strip", 2040.0f, 1500.0f},        {"palomino creek", 2300.0f, 60.0f},
 };
-// The load session takes the first places only.
 constexpr size_t kLoadPlaces = 3;
 
 // Binco in Ganton: interior 15.
@@ -79,6 +79,7 @@ enum class Mode { kTour, kLoad };
 enum class Step { kStart, kSettle, kWalk, kClothes, kCutscenes, kDrive, kDone };
 
 using GameFunction = void(__cdecl*)();
+using ScriptFunction = void(__thiscall*)(void*);
 using VehicleCheatFunction = uint8_t*(__cdecl*)(int32_t);
 using PlayerPedFunction = uint8_t*(__cdecl*)(int32_t);
 using TeleportFunction = void(__thiscall*)(void*, Vector, bool);
@@ -95,7 +96,7 @@ Mode g_mode = Mode::kTour;
 Step g_step = Step::kStart;
 GameFunction g_updatePads = nullptr;
 GameFunction g_gameProcess = nullptr;
-GameFunction g_scriptsProcess = nullptr;
+ScriptFunction g_scriptsProcess = nullptr;
 bool g_loadRequested = false;
 DWORD g_stepStart = 0;
 DWORD g_lastReport = 0;
@@ -439,11 +440,10 @@ void __cdecl GameProcessHook() {
     g_gameProcess();
 }
 
-// CGame::Initialise runs the scripts once to create the player; during the
-// tour they stay halted.
-void __cdecl ScriptsProcessHook() {
+// Allow initialization to create the player; hold script threads during the tour.
+void __fastcall ScriptsProcessHook(void* script, void*) {
     if (g_step == Step::kStart) {
-        g_scriptsProcess();
+        g_scriptsProcess(script);
     }
 }
 
@@ -486,9 +486,9 @@ bool CreateAuditTourHooks() {
         core::RemoveHook(game::kUpdatePads);
         return false;
     }
-    if (!core::CreatePatternHook(game::kScriptsProcess,
-                                 reinterpret_cast<void*>(&ScriptsProcessHook),
-                                 reinterpret_cast<void**>(&g_scriptsProcess))) {
+    if (!core::RedirectCall(game::kScriptsProcessCall,
+                           reinterpret_cast<void*>(&ScriptsProcessHook),
+                           reinterpret_cast<void**>(&g_scriptsProcess))) {
         core::RemoveHook(game::kGameProcess);
         core::RemoveHook(game::kUpdatePads);
         return false;

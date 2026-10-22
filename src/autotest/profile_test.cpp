@@ -4,6 +4,7 @@
 #include "autotest/profile_scenes.h"
 #include "autotest/save_start.h"
 #include "autotest/screenshot.h"
+#include "core/call_redirect.h"
 #include "core/hook.h"
 #include "core/log.h"
 #include "core/module.h"
@@ -67,6 +68,7 @@ struct Vector {
 enum class Step { kWaitGame, kPlace, kSettle, kRecord, kSave, kDone };
 
 using GameFunction = void(__cdecl*)();
+using ScriptFunction = void(__thiscall*)(void*);
 using FindPlayerPedFunction = uint8_t*(__cdecl*)(int32_t);
 using TeleportFunction = void(__thiscall*)(uint8_t*, Vector, bool);
 using LoadSceneFunction = void(__cdecl*)(const Vector&);
@@ -79,7 +81,7 @@ using FindIplFunction = int32_t(__cdecl*)(const char*);
 using RemoveIplFunction = void(__cdecl*)(int32_t);
 
 GameFunction g_updatePads = nullptr;
-GameFunction g_scriptsProcess = nullptr;
+ScriptFunction g_scriptsProcess = nullptr;
 std::wstring g_directory;
 std::wstring g_label = L"run";
 std::vector<const ProfileScene*> g_scenes;
@@ -415,9 +417,9 @@ void __cdecl UpdatePadsHook() {
 // The scripts create the player when the new game starts; from the test's
 // first frame on they stay halted, so no mission moves the player or the
 // camera.
-void __cdecl ScriptsProcessHook() {
+void __fastcall ScriptsProcessHook(void* script, void*) {
     if (g_step == Step::kWaitGame) {
-        g_scriptsProcess();
+        g_scriptsProcess(script);
     }
 }
 
@@ -485,13 +487,12 @@ bool CreateProfileTestHooks() {
         core::Log("profile: the profile test cannot start");
         return false;
     }
-    if (!core::CreatePatternHook(game::kScriptsProcess,
-                                 reinterpret_cast<void*>(&ScriptsProcessHook),
-                                 reinterpret_cast<void**>(&g_scriptsProcess))) {
+    if (!core::RedirectCall(game::kScriptsProcessCall,
+                           reinterpret_cast<void*>(&ScriptsProcessHook),
+                           reinterpret_cast<void**>(&g_scriptsProcess))) {
         return false;
     }
-    // Other plugins in the target setup detour CPad::UpdatePads too; the test
-    // chains through theirs.
+    // Chain through the target setup's CPad::UpdatePads detours.
     return core::CreateHook(game::kUpdatePads, reinterpret_cast<void*>(&UpdatePadsHook),
                             reinterpret_cast<void**>(&g_updatePads), true);
 }

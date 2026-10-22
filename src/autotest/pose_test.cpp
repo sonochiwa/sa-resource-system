@@ -5,6 +5,7 @@
 #include "autotest/screenshot.h"
 #include "autotest/watchdog.h"
 #include "clothes/clothes_keys.h"
+#include "core/call_redirect.h"
 #include "core/log.h"
 #include "core/pattern_hook.h"
 #include "game/addresses.h"
@@ -38,7 +39,8 @@ constexpr const char* kNames[] = {
 constexpr DWORD kDurations[] = {3000, 3500, 4000, 6000, 10000, 4000, 8000};
 constexpr int kPhaseCount = static_cast<int>(std::size(kNames));
 using GameFunction = void(__cdecl*)();
-GameFunction g_scripts = nullptr;
+using ScriptFunction = void(__thiscall*)(void*);
+ScriptFunction g_scripts = nullptr;
 DWORD g_start = 0;
 DWORD g_quiet = 0;
 DWORD g_pauseStart = 0;
@@ -67,9 +69,9 @@ T Function(const core::PatternSite& site) {
     return reinterpret_cast<T>(site.address);
 }
 
-void ScriptsProcess() {
+void __fastcall ScriptsProcess(void* script, void*) {
     if (!g_installed) {
-        g_scripts();
+        g_scripts(script);
     }
 }
 
@@ -290,16 +292,10 @@ bool StartPoseTest() {
             return false;
         }
     }
-    if (!core::CreatePatternHook(game::kScriptsProcess,
-                                 reinterpret_cast<void*>(&ScriptsProcess),
-                                 reinterpret_cast<void**>(&g_scripts))) {
-        return false;
-    }
-    if (!StartClothesCompositionTrace()) {
-        core::RemovePatternHook(game::kScriptsProcess);
-        return false;
-    }
-    return true;
+    return StartClothesCompositionTrace() &&
+           core::RedirectCall(game::kScriptsProcessCall,
+                              reinterpret_cast<void*>(&ScriptsProcess),
+                              reinterpret_cast<void**>(&g_scripts));
 }
 
 bool RunPoseTestFrame() {

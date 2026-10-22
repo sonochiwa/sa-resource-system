@@ -7,6 +7,7 @@
 #include "autotest/dump_text.h"
 #include "autotest/test_messages.h"
 #include "autotest/watchdog.h"
+#include "core/call_redirect.h"
 #include "core/file.h"
 #include "core/hook.h"
 #include "core/log.h"
@@ -33,6 +34,7 @@ namespace {
 
 using NameFunction = void(__cdecl*)(const char*);
 using GameFunction = void(__cdecl*)();
+using ScriptFunction = void(__thiscall*)(void*);
 using PlayerFunction = uint8_t*(__cdecl*)(int32_t);
 using LoadSceneFunction = void(__cdecl*)(const game::RwV3d&);
 using RequestSpecialModelFunction = void(__cdecl*)(int32_t, const char*, int32_t);
@@ -62,7 +64,7 @@ DWORD g_phaseStart = 0;
 DWORD g_lastLog = 0;
 int32_t g_gap = 0;
 bool g_holdScripts = false;
-GameFunction g_scriptsProcess = nullptr;
+ScriptFunction g_scriptsProcess = nullptr;
 int32_t g_previousArea = -1;
 uint8_t g_previousPlayerArea = 0;
 
@@ -105,9 +107,13 @@ bool ReadPlan(const std::wstring& path) {
     return !g_plan.empty();
 }
 
-void __cdecl ScriptsProcessHook() {
+void __fastcall ScriptsProcessHook(void* script, void*) {
+    static bool reported = false;
     if (!g_holdScripts) {
-        g_scriptsProcess();
+        g_scriptsProcess(script);
+    } else if (!reported) {
+        reported = true;
+        core::Log("autotest: mission scripts held at script-thread call");
     }
 }
 
@@ -283,9 +289,9 @@ bool StartCutsceneTest(const std::wstring& planPath) {
             }
         }
     }
-    if (!core::CreatePatternHook(game::kScriptsProcess,
-                                 reinterpret_cast<void*>(&ScriptsProcessHook),
-                                 reinterpret_cast<void**>(&g_scriptsProcess))) {
+    if (!core::RedirectCall(game::kScriptsProcessCall,
+                           reinterpret_cast<void*>(&ScriptsProcessHook),
+                           reinterpret_cast<void**>(&g_scriptsProcess))) {
         return false;
     }
     anim::SetLoadObserver(&DumpAnimationBlock);

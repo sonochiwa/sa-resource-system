@@ -4,6 +4,7 @@
 #include "autotest/perf_stats.h"
 #include "autotest/vehicle_dump.h"
 #include "autotest/watchdog.h"
+#include "core/call_redirect.h"
 #include "core/log.h"
 #include "core/pattern_hook.h"
 #include "game/addresses.h"
@@ -35,6 +36,7 @@ struct Place {
 };
 
 using GameFunction = void(__cdecl*)();
+using ScriptFunction = void(__thiscall*)(void*);
 using FindPlayerPedFunction = uint8_t*(__cdecl*)(int32_t);
 using VehicleCheatFunction = uint8_t*(__cdecl*)(int32_t);
 using AddPedFunction = void*(__cdecl*)(int32_t, int32_t, const Vector&, bool);
@@ -84,7 +86,7 @@ constexpr int16_t kSunny = 1;
 
 enum class Phase { kFirstFrame, kSceneSettle, kScene, kTourSettle, kTourStop, kDone };
 
-GameFunction g_scriptsProcess = nullptr;
+ScriptFunction g_scriptsProcess = nullptr;
 Phase g_phase = Phase::kFirstFrame;
 LARGE_INTEGER g_frequency = {};
 LARGE_INTEGER g_lastFrame = {};
@@ -117,9 +119,9 @@ void StartPhase(Phase phase) {
 
 // CGame::Initialise runs the scripts once to create the player; from the
 // first frame of the test on they stay halted.
-void __cdecl ScriptsProcessHook() {
+void __fastcall ScriptsProcessHook(void* script, void*) {
     if (g_phase == Phase::kFirstFrame) {
-        g_scriptsProcess();
+        g_scriptsProcess(script);
     }
 }
 
@@ -366,9 +368,9 @@ bool StartPerfTest() {
         }
     }
     return streaming::CreateConvertHook() &&
-           core::CreatePatternHook(game::kScriptsProcess,
-                                   reinterpret_cast<void*>(&ScriptsProcessHook),
-                                   reinterpret_cast<void**>(&g_scriptsProcess));
+           core::RedirectCall(game::kScriptsProcessCall,
+                              reinterpret_cast<void*>(&ScriptsProcessHook),
+                              reinterpret_cast<void**>(&g_scriptsProcess));
 }
 
 bool RunPerfTestFrame() {
