@@ -2,15 +2,6 @@
 
 ## 0.6.0
 
-- Fixed long mod paths overflowing the game's map filename buffer.
-- Fixed cyclic vehicle parents overflowing the stack, and reported parent
-  chains that cannot supply inherited behaviour or engine sounds.
-- Fixed new trailers using their parent's unloaded hitch geometry during
-  automatic tow-link scans and attachment.
-- Preserved Blender vehicle source streams for new identities, including
-  combined identity and checked position edits.
-- Fixed Blender position edits across rigid parts changing the original
-  part order or untouched buffers.
 - Added Blender creation tools for objects, clothing, vehicle components,
   weapons and tuning parts, with checked skin-weight transfer.
 - Added Blender editors for wheel sets, extra rules, dictionary textures,
@@ -19,26 +10,24 @@
   original object example and its source script.
 - Added original grass and vehicle-data verification, and conversion of
   custom vehicle wheel references with checks for unsupported targets.
-- Fixed freezes when animated materials, such as waterfalls, come into view,
+- Fixed unsafe startup patching when another plugin blocks initialization.
+- Fixed long mod paths overflowing the game's map filename buffer.
+- Fixed cyclic vehicle parents overflowing the stack, invalid inherited
+  behaviour chains passing checks, and unloaded trailer hitch geometry.
+- Fixed freezes when animated materials, such as waterfalls, come into view
   and preserved their original interpolation during conversion.
 - Fixed aircraft weapon checks corrupting the game's state.
-- Fixed fake helicopter models being rejected after IDE parsing assigned
-  the ordinary helicopter type.
-- Fixed clothing without UVs or enabled normals passing validation before
-  crashing the game's body blender; Blender checks now reject these edits.
-- Fixed mismatched CJ body texture sizes passing validation and reaching
-  native blending.
-- Fixed Blender round trips losing untouched model and animation data,
-  including bindings, normals, colours, timing and unedited keys, and
-  retained vehicle geometry when changing a wheel-model reference.
-- Fixed Blender exports including unrelated scene data or choosing ambiguous
-  texture pixels, and accessory normals under mirrored or uneven scaling.
-- Fixed Blender sidebar lists staying stale after editing resource data.
-- Fixed Blender asset folders resetting after reopening a saved scene, and
-  collision editors showing fields excluded by the selected shape.
-- Fixed reordering Blender mesh joint lists after adding an unused joint.
-- Fixed Blender game-view wheel copies and paint leaking into saved scenes
-  or remaining after disabling the add-on.
+- Fixed fake helicopter models being rejected after object-type parsing.
+- Fixed missing clothing UVs, disabled normals and mismatched body texture
+  sizes passing checks before crashing the game's body blender.
+- Fixed Blender round trips losing model and animation data, part order or
+  untouched buffers, including vehicle identity, wheel and position edits.
+- Fixed Blender exports including unrelated scenes or ambiguous texture
+  pixels, and accessory normals under mirrored or uneven scaling.
+- Fixed stale Blender lists, forgotten asset folders, incorrect collision
+  fields and joint reordering after adding an unused joint.
+- Fixed Blender preview wheels and paint leaking into saved scenes or
+  remaining after disabling the add-on.
 - Fixed converter output replacement losing complete files on write failure
   or interruption; documented saved-vehicle dependencies when removing mods.
 - Improved Blender import speed for models with retained source data and
