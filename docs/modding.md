@@ -27,6 +27,13 @@ Keep the game files that are not converted, including `data/fonts.dat`
 and `models/effects.fxp`. Original asset folders such as `models/txd`
 may be absent; texture loading follows the game's logical directory.
 
+Car recordings under `recordings/` and streamed scripts under `scripts/`
+keep their native `.rrr` and `.scm` formats. Replace them at the same path
+in a mod and preserve the registration order in `maps/streaming.json`
+(format section 14). The Blender add-on edits glTF assets; recording frames
+and script bytecode need native-format tools and in-game checks because
+`ResourceConverter validate` does not inspect their binary payloads.
+
 ## Folder layout
 
 ```text

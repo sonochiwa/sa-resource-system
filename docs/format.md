@@ -1836,6 +1836,10 @@ sampling settings of its textures, which no PNG holds.
 - IPL, COL, path node (`nodes<N>.dat`), recording (`.rrr`) and script
   (`.scm`) files keep the game's formats; replace a file by providing the same
   path in a mod.
+- Recording frames and streamed script bytecode are read by the game's own
+  consumers. `ResourceConverter validate` does not inspect these binary
+  payloads; they must follow the native formats. The glTF and texture-set
+  layer fallback does not validate their contents.
 - A mod places objects with an IPL file of its own, for example
   `maps/my-map/my-map.ipl`, named by an `IPL` line in its copy of
   `maps/gta.dat`. IPL lines give model IDs, so a new object placed there

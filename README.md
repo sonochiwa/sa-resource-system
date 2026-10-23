@@ -32,9 +32,9 @@ their original folders.
   the mod garages; new map objects collide like the game's own.
 - New vehicles take their handling from their model file and can behave as a
   stock vehicle for sounds, sirens, weapons and other special features.
-- An asset a mod breaks falls back to the next lower mod, then to the
-  converted original; one that no layer can build is left out instead of
-  crashing the game.
+- Invalid glTF assets and texture sets fall back to the next lower mod,
+  then to the converted original; one that no layer can build is left out
+  instead of crashing the game.
 - Draws materials with metallic, roughness, normal, occlusion or emission
   data with physically based shading; every other material keeps the stock
   look.
