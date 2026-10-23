@@ -96,6 +96,9 @@
     <ClCompile Include="autotest\object_role_test.cpp">
       <Filter>autotest</Filter>
     </ClCompile>
+    <ClCompile Include="autotest\plain_file_test.cpp">
+      <Filter>autotest</Filter>
+    </ClCompile>
     <ClCompile Include="ResourceSystem.cpp" />
     <ClCompile Include="anim\anim_blocks.cpp">
       <Filter>anim</Filter>
@@ -778,6 +781,12 @@
       <Filter>game</Filter>
     </ClInclude>
     <ClInclude Include="autotest\object_role_test.h">
+      <Filter>autotest</Filter>
+    </ClInclude>
+    <ClInclude Include="game\plain_file_test_addresses.h">
+      <Filter>game</Filter>
+    </ClInclude>
+    <ClInclude Include="autotest\plain_file_test.h">
       <Filter>autotest</Filter>
     </ClInclude>
     <ClInclude Include="autotest\cutscene_dump.h">

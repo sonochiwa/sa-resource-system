@@ -107,6 +107,7 @@
 #include "autotest/file_audit.h"
 #include "autotest/interactive_test.h"
 #include "autotest/object_role_test.h"
+#include "autotest/plain_file_test.h"
 #include "autotest/profile_test.h"
 #include "autotest/render_test.h"
 #include "autotest/weapon_role_test.h"
@@ -263,7 +264,8 @@ bool InstallHooks(bool vanilla) {
     // that loads, for the autotest.
     queued = anim::CreateAnimationHooks(!vanilla) || queued;
     if constexpr (core::kDebugBuild) {
-        queued = autotest::CreateWeaponRoleTestHooks() || autotest::CreateObjectRoleTestHooks() ||
+        queued = autotest::CreatePlainFileTestHooks() || autotest::CreateWeaponRoleTestHooks() ||
+                 autotest::CreateObjectRoleTestHooks() ||
                  autotest::CreateInteractiveTestHooks() || autotest::CreateAuditTourHooks() ||
                  autotest::CreateContentTestHooks() ||
                  autotest::CreateAutotestHooks() || autotest::CreateRenderTestHooks() ||

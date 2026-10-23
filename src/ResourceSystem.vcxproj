@@ -130,6 +130,7 @@
     <ClCompile Include="autotest\weapon_role_test.cpp" />
     <ClCompile Include="registry\level_path.cpp" />
     <ClCompile Include="autotest\object_role_test.cpp" />
+    <ClCompile Include="autotest\plain_file_test.cpp" />
     <ClCompile Include="ResourceSystem.cpp" />
     <ClCompile Include="anim\anim_blocks.cpp" />
     <ClCompile Include="anim\anp3_writer.cpp" />
@@ -390,6 +391,8 @@
     <ClInclude Include="registry\level_path.h" />
     <ClInclude Include="game\object_role_test_addresses.h" />
     <ClInclude Include="autotest\object_role_test.h" />
+    <ClInclude Include="autotest\plain_file_test.h" />
+    <ClInclude Include="game\plain_file_test_addresses.h" />
     <ClInclude Include="autotest\cutscene_dump.h" />
     <ClInclude Include="autotest\cutscene_test.h" />
     <ClInclude Include="autotest\geometry_sets.h" />
