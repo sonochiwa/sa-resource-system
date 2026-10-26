@@ -253,7 +253,7 @@ def read_palette(path):
 def palette_path(context):
     prefs = context.preferences.addons[__package__].preferences
     folder = bpy.path.abspath(prefs.game_directory) if prefs.game_directory else ""
-    path = os.path.join(folder, "data", "carcols.dat") if folder else ""
+    path = os.path.join(folder, "content", "data", "carcols.dat") if folder else ""
     return path if path and os.path.isfile(path) else None
 
 
@@ -468,7 +468,7 @@ def notes(context):
         return lines
     data = gtasa_data.read(root) or {}
     if data.get("colors") and palette(context) is None:
-        lines.append("Paint untinted: set the Game directory (data\\carcols.dat)")
+        lines.append("Paint untinted: set the Game directory (content/data/carcols.dat)")
     if any(gtasa_data.get(o, ("role",)) == "extra" for o in root.children_recursive):
         lines.append("Extras stay visible; the game picks them by extraRules")
     if data.get("vehicleType") in CAR_CLASSES:

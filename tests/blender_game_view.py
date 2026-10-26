@@ -166,5 +166,30 @@ class GameViewTests(unittest.TestCase):
             addon.register()
 
 
+class GamePaletteTests(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        self.game = Path(self.temporary.name)
+        self.prefs = bpy.context.preferences.addons[ADDON_MODULE].preferences
+        self.previous = self.prefs.game_directory
+        self.prefs.game_directory = str(self.game)
+        self.addCleanup(setattr, self.prefs, "game_directory", self.previous)
+        legacy = self.game / "data/carcols.dat"
+        legacy.parent.mkdir()
+        legacy.write_text("col\n255, 0, 0\nend\n", encoding="ascii")
+
+    def test_preview_reads_converted_palette_even_with_conflicting_legacy_file(self):
+        converted = self.game / "content/data/carcols.dat"
+        converted.parent.mkdir(parents=True)
+        converted.write_text("col\n0, 255, 0\nend\n", encoding="ascii")
+        self.assertEqual(Path(view.palette_path(bpy.context)), converted)
+        self.assertEqual(view.palette(bpy.context), [(0, 255, 0)])
+
+    def test_legacy_palette_alone_is_not_used(self):
+        self.assertIsNone(view.palette_path(bpy.context))
+        self.assertIsNone(view.palette(bpy.context))
+
+
 if __name__ == "__main__":
     unittest.main(argv=[sys.argv[0]])

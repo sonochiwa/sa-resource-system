@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.2
+
+- Fixed the Blender vehicle paint preview to read `content/data/carcols.dat`
+  after native data migration, without using the original physical path.
+
 ## 0.10.1
 
 - Fixed installation and upgrade instructions to preserve converted content

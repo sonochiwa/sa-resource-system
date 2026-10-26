@@ -811,7 +811,8 @@ with the updated add-on. Save your edits before replacing the extension.
 In the add-on's preferences set **ResourceConverter.exe** and the **Game
 directory** (the folder with `content`). Every export is then validated,
 and **Show as in game** takes the paint palette from the game's
-`data\carcols.dat`.
+`content/data/carcols.dat`. The original `data/carcols.dat` is not used by
+the preview; keep the converted native palette in your selected game.
 
 For a manual installation, copy
 [`extras/blender/resource_system`](../extras/blender/resource_system) into

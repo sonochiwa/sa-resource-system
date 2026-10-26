@@ -1993,6 +1993,9 @@ installed as described in the [modding guide](modding.md#install-the-blender-add
 - The game-view preview's wheel copies, paint and visibility changes are
   excluded from saved `.blend` files and Resource System GLB exports.
   Saving restores the preview afterward; loading or disabling clears it.
+- Vehicle preview paint uses `content/data/carcols.dat` in the selected
+  game directory. A missing converted palette leaves paint untinted;
+  the preview does not read the original `data/carcols.dat`.
 
 Options the add-on sets, for reference: export GLB with custom properties,
 attributes (for `_NIGHT_COLOR` and `_VERTEX_ID`), the active colour attribute
