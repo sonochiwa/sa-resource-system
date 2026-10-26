@@ -37,15 +37,32 @@ clothes.dat, shopping.dat, script/main.scm, decisions and train tracks) are
 copied unchanged by `convert-data` into `content/data/`. Read-only opens
 through the game's CFileMgr resolve the highest folder or ZIP layer at the
 same `data/` path, including names relative to its logical directory.
-Missing layer files fall back to the original game path; writes and update
-modes, user directories and files outside this game's data tree are never
-redirected. Native syntax and bytecode are not parsed by validate: preserve
+There is no fallback to original data/text/models paths. Startup checks
+required native entry files in the resolved layers and stops with an error
+if any is missing or empty; whole-game or base-content validate runs the same
+check. A partial mod is not required to contain the whole game. Writes and
+update modes, user directories and files outside this game's data/text trees
+are never redirected. Native syntax and bytecode are not parsed by validate: preserve
 complete valid native files and test edits in-game. A whole file replaces
 the lower layer's file; individual lines are not merged.
 Relocating a native table does not change which values come from an asset's
 GLB metadata. Vehicle handling and colour entries already stored in GLB
 remain authoritative; use the asset fields to change those values. Native
 files still provide the global tables and other values the engine reads.
+
+`convert-data` also copies available `text/*.gxt` language files unchanged
+to `content/text/`. GXT reads, including reopens for mission tables, resolve
+through the same layers. The game selects the language filename; adding a
+file does not add a new language to its menu. A whole GXT file replaces the
+lower layer, preserving native table offsets; keys are not merged. Validate
+does not inspect GXT headers, tables or text encoding, so use complete valid
+files and check edited translations in-game. The five standard 1.0 US
+language files must be available in the layers. User mission-pack text outside the game text
+tree is unchanged. The old `text` directory may be removed after conversion
+and checks if no other plugin needs its physical files. An absent source
+`text` folder is reported by conversion without inventing replacement
+language files; the incomplete installation fails whole-game validation
+and startup until the missing content is supplied.
 
 Legacy IMG/DFF/TXD/IFP/COL/IDE/IPL files are excluded from this native copy,
 as are `data/default.dat`, `data/gta.dat` and `data/carmods.dat`. The level
@@ -62,8 +79,8 @@ it can then be removed if no other mod needs its physical files. Plugins
 using their own file APIs do not automatically acquire CFileMgr redirection.
 `convert-data` copies `models/effects.fxp` unchanged to `data/effects.fxp`
 inside content. The loader opens the highest layer's copy there; its
-texture dictionary still comes from `textures/effects`. Older content
-without this file falls back to the original `models/effects.fxp`.
+texture dictionary still comes from `textures/effects`. This file is
+required; `models/effects.fxp` is never used as a fallback.
 Once converted, the original `models` folder is unnecessary if it holds no
 other files required by a different mod. The converter does not delete it.
 
@@ -195,6 +212,7 @@ Other content that is plain files:
 | `cutscene/<name>/<name>.cut`, `.dat` | Cutscene files in the game's text format |
 | `data/effects.fxp` | Native FX project, copied byte-for-byte by `convert-data`; replace the whole file in a folder or ZIP mod |
 | `data/<path>` | Remaining native data, copied unchanged; read-only CFileMgr opens resolve whole-file folder/ZIP overrides (section 1) |
+| `text/<language>.gxt` | Native complete GXT language file; copied unchanged and replaced whole through folder/ZIP layers (section 1) |
 
 `validate` does not parse the native FX project grammar. Use a well-formed
 game FX project and test its systems in-game; invalid FX text can fail in

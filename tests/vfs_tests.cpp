@@ -7,6 +7,7 @@
 #include "vfs/layers.h"
 #include "vfs/logical_path.h"
 #include "vfs/native_data_path.h"
+#include "vfs/native_requirements.h"
 #include "vfs/zip_extract.h"
 
 #include <cstdio>
@@ -126,7 +127,7 @@ void TestZipModRoots() {
     const std::wstring root = TemporaryDirectory(L"zip-roots");
     const wchar_t* folders[] = {L"vehicles", L"peds", L"clothes", L"anims", L"objects",
         L"cutscene", L"weapons", L"textures", L"ui", L"maps", L"collision", L"paths",
-        L"recordings", L"scripts", L"data", L"anim", L"plants", L"VeHiClEs"};
+        L"recordings", L"scripts", L"data", L"text", L"anim", L"plants", L"VeHiClEs"};
     for (const wchar_t* folder : folders) {
         const std::wstring direct = root + L"\\" + folder;
         WriteFile(direct + L"\\" + folder + L"\\fixture.glb", "glb");
@@ -279,18 +280,48 @@ void TestDictionaryOwner() {
           "vehicles and peds own their dictionaries, the other types share");
 }
 
+void TestNativeRequirements() {
+    const std::wstring root = TemporaryDirectory(L"native-required");
+    const std::wstring content = root + L"\\content";
+    WriteFile(root + L"\\text\\american.gxt", "legacy must not satisfy content");
+    for (const std::string& path : vfs::RequiredNativeFiles()) {
+        if (path != "text/american.gxt") {
+            WriteFile(content + L"\\" + std::wstring(path.begin(), path.end()), "native fixture");
+        }
+    }
+    std::vector<std::string> notes;
+    vfs::FileIndex files;
+    files.Build({{"base", content}}, notes);
+    Check(vfs::MissingNativeFiles(files) == std::vector<std::string>{"text/american.gxt"},
+          "legacy GXT outside the layers never satisfies a required file");
+    WriteFile(content + L"\\text\\american.gxt", "");
+    files.Build({{"base", content}}, notes);
+    Check(vfs::MissingNativeFiles(files) == std::vector<std::string>{"text/american.gxt"},
+          "empty native files are rejected before native parsers run");
+    WriteFile(content + L"\\text\\american.gxt", "complete language fixture");
+    files.Build({{"base", content}}, notes);
+    Check(vfs::MissingNativeFiles(files).empty(), "complete layered entry files pass startup check");
+}
+
 }  // namespace
 
 void RunVfsTests() {
     std::printf("vfs\n");
     TestLogicalPaths();
     const auto dataPath = [](const char* path, const char* directory, const char* mode = "rb") {
-        return vfs::NativeDataPath(path, directory, "D:/own game", mode);
+        return vfs::NativeFilePath(path, directory, "D:/own game", mode);
     };
     Check(dataPath("DATA\\FONTS.DAT", "D:/own game/") == "data/fonts.dat",
           "native data paths normalize case and separators");
     Check(dataPath("HANDLING.CFG", "D:/own game/DATA/") == "data/handling.cfg",
           "relative reads use the logical directory even without a physical data folder");
+    Check(dataPath("AMERICAN.GXT", "D:/own game/TEXT/") == "text/american.gxt" &&
+              dataPath("text\\French.GXT", "D:/own game/") == "text/french.gxt",
+          "GXT reads resolve relative and explicit language paths without a physical text folder");
+    Check(dataPath("text/readme.txt", "D:/own game/").empty() &&
+              dataPath("american.gxt", "D:/own game/TEXT/", "rb+").empty() &&
+              dataPath("MPACK/MPACK1/TEXT.GXT", "C:/Users/player/Documents/").empty(),
+          "only read-only GXT in the game text tree redirects; mission-pack user files stay separate");
     Check(dataPath("test.ped", "D:/own game/data/Decision/allowed/") ==
               "data/decision/allowed/test.ped", "nested native data preserves its logical path");
     Check(dataPath("D:/own game/data/script/main.scm", "C:/elsewhere/") ==
@@ -313,6 +344,7 @@ void RunVfsTests() {
     TestFileIndex();
     TestIndexCache();
     TestDictionaryOwner();
+    TestNativeRequirements();
 }
 
 }  // namespace tests

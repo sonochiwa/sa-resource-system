@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.10.0
+
+- Added native GXT localizations under `content/text`, including folder and
+  ZIP overrides and GXT reopens for mission text. User mission-pack files
+  and writes are not redirected.
+- Changed `convert-data` to copy available `text/*.gxt` files unchanged.
+  Native GXT payloads are not validated; keep complete valid language files
+  and test translations in-game. Keep the original folder if another
+  installed mod still needs its physical files.
+- Removed original-path fallback for transferred native data, GXT, FX and
+  level descriptors. Startup and whole-game/base-content validation check
+  required converted entry files before native loading.
+
 ## 0.9.0
 
 - Added layered loading of native `data/` files through the game's CFileMgr,

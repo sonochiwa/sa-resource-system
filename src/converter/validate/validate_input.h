@@ -27,6 +27,8 @@ struct ValidationInput {
     // The layers whose assets are checked; the others are context.
     std::vector<uint32_t> targets;
     bool hasBase = false;
+    // A game/mods folder or that game's base content: require startup files.
+    bool completeGame = false;
     // One asset: only this asset path is checked.
     std::string assetPath;
     // A glb outside the category folders: checked on its own.

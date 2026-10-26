@@ -659,4 +659,7 @@
   <ItemGroup>
     <ClCompile Include="..\src\vfs\native_data_path.cpp" />
   </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="..\src\vfs\native_requirements.cpp" />
+  </ItemGroup>
 </Project>

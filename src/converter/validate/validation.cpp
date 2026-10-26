@@ -16,6 +16,7 @@
 #include "vfs/file_index.h"
 #include "vfs/index_cache.h"
 #include "vfs/logical_path.h"
+#include "vfs/native_requirements.h"
 
 #include <algorithm>
 #include <cstring>
@@ -268,6 +269,17 @@ size_t Validate(const ValidationInput& input, const Schemas& schemas, Report& re
     std::vector<std::string> notes = input.notes;
     vfs::FileIndex index;
     index.Build(input.layers, notes);
+    if (input.completeGame) {
+        const auto missing = vfs::MissingNativeFiles(index);
+        for (const std::string& path : missing) {
+            report.SetAsset(path);
+            report.Error("native content", "required converted file is missing or empty",
+                         "Run convert-data from your own complete source; original paths are not used");
+        }
+        if (!missing.empty()) {
+            return 0;
+        }
+    }
     AddInputNotes(input, notes, report);
     core::SetLogSink(CollectLine);
     const CheckContext context = {schemas, index, report, input.hasBase};

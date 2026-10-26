@@ -22,7 +22,13 @@ bool IsNativeDataFile(std::string_view path) {
     return true;
 }
 
-std::string NativeDataPath(std::string_view path, std::string_view directory,
+bool IsNativeTextFile(std::string_view path) {
+    const std::string key = PathKey(path);
+    return key.compare(0, 5, "text/") == 0 && IsValidLogicalPath(key) &&
+           std::filesystem::path(key).extension() == ".gxt";
+}
+
+std::string NativeFilePath(std::string_view path, std::string_view directory,
                            std::string_view gameRoot, std::string_view mode) {
     if (path.empty() || mode.empty() || mode.front() != 'r' ||
         mode.find('+') != std::string_view::npos || gameRoot.empty()) {
@@ -41,7 +47,7 @@ std::string NativeDataPath(std::string_view path, std::string_view directory,
         return {};
     }
     const std::string relative = full.substr(root.size());
-    return IsNativeDataFile(relative) ? relative : std::string();
+    return IsNativeDataFile(relative) || IsNativeTextFile(relative) ? relative : std::string();
 }
 
 }  // namespace vfs

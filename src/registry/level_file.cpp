@@ -74,7 +74,7 @@ bool WriteLevelFile(const Content& content, const char* name, std::string& relat
     const vfs::FileEntry* source = content.files.Find(levelFile);
     std::vector<uint8_t> bytes;
     if (!source || !core::ReadWholeFile(source->physical, bytes)) {
-        core::Log("registry: no %s; the game reads data\\%s", levelFile.c_str(), name);
+        core::Log("registry: required %s is missing or unreadable", levelFile.c_str());
         return false;
     }
     std::string text;

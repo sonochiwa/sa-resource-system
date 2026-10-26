@@ -6,6 +6,7 @@
 #include "registry/content_scan.h"
 #include "registry/level_file.h"
 #include "registry/model_feed.h"
+#include "vfs/native_failure.h"
 
 #include <windows.h>
 
@@ -47,9 +48,15 @@ void __cdecl LoadLevelHook(const char* path) {
     const Content* content = ActiveContent();
     const char* level = LevelName(path);
     std::string generated;
+    if (level) {
+        vfs::RequireNativeContent(content);
+    }
     if (content && level && WriteLevelFile(*content, level, generated)) {
         g_loadLevel(generated.c_str());
         return;
+    }
+    if (level) {
+        vfs::StopForNativeFile(std::string("maps/") + level);
     }
     g_loadLevel(path);
 }

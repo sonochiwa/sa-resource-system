@@ -172,6 +172,7 @@ bool ResolveInput(const InputOptions& options, ValidationInput& input, std::stri
     if (options.baseDirectory.empty() && !game.empty() &&
         (SamePath(path, game) || (isMods && SamePath(path.parent_path(), game)))) {
         input.idsFile = (game / "mods" / "ids.json").wstring();
+        input.completeGame = true;
         return ResolveGameDirectory(game, input);
     }
     AddBase(options.baseDirectory.empty() ? (game.empty() ? fs::path() : game / "content")
@@ -179,6 +180,7 @@ bool ResolveInput(const InputOptions& options, ValidationInput& input, std::stri
             input);
     if (!game.empty()) {
         input.idsFile = (game / "mods" / "ids.json").wstring();
+        input.completeGame = SamePath(path, game / "content");
     }
     if (extension == ".zip") {
         return ResolveZip(path, input, error);

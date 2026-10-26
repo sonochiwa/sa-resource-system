@@ -14,6 +14,11 @@ into `mods`. After the conversion the game opens none of its IMG archives
 or loose model, texture, animation, collision and map files. Other game files,
 such as handling tables, the main script and the FX project, keep their
 native formats under `content/data` and can be replaced through mod layers.
+Native GXT localizations likewise load from `content/text`, with complete
+language-file overrides from mod folders and ZIPs.
+Transferred native files and level descriptors have no original-path
+fallback. Startup and whole-game validation reject missing required content;
+run `convert-data` again when upgrading an older converted installation.
 
 ## Features
 
@@ -84,9 +89,9 @@ $source = 'D:\GTA SA original files'
 ```
 
 Move only files whose replacements have been converted and checked in-game.
-Native `data` files and `models\effects.fxp` are included by `convert-data`;
+Native `data` files, available `text\*.gxt` and `models\effects.fxp` are included by `convert-data`;
 keep either original directory if another installed mod needs it physically.
-Audio and text remain in place. The converter's source folder alone is not
+Audio and movies remain in place. The converter's source folder alone is not
 a complete game installation.
 
 Mods go into `mods` in the game directory, one folder or zip each. Check a
@@ -118,7 +123,7 @@ SHA-256 file. Releases of the public repository also carry a
 build-provenance attestation:
 
 ```text
-gh attestation verify ResourceSystem-v0.9.0.zip -R sonochiwa/sa-resource-system
+gh attestation verify ResourceSystem-v0.10.0.zip -R sonochiwa/sa-resource-system
 ```
 
 ## License

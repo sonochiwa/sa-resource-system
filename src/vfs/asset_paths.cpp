@@ -26,7 +26,7 @@ constexpr CategoryRoot kRoots[] = {
 
 constexpr std::string_view kResourceFolders[] = {
     "maps", "plants", "anim", "textures", "ui", "data", "collision", "paths",
-    "recordings", "scripts",
+    "recordings", "scripts", "text",
 };
 
 }  // namespace

@@ -3,6 +3,7 @@
 #include "core/pattern_hook.h"
 
 #include <cstdint>
+#include <cstddef>
 
 namespace game {
 
@@ -19,6 +20,18 @@ constexpr uintptr_t kPlainRecordingCount = 0x97F630;
 constexpr uintptr_t kPlainRecordingTable = 0x97D880;
 constexpr int32_t kPlainRecordingCapacity = 475;
 constexpr int32_t kPlainScriptCapacity = 82;
+
+// CText native main/mission TDAT buffers, for optional Debug byte comparisons.
+constexpr uintptr_t kPlainText = 0xC1B340;
+constexpr size_t kPlainMainTextData = 8;
+constexpr size_t kPlainMissionTextData = 24;
+inline constexpr core::PatternSite kPlainLoadMissionText = {
+    "CText::LoadMissionText", 0x69FBF0, "83 EC 34 A0 10 29 B7 00 84 C0 55 8B E9 89"};
+struct PlainTextData {
+    const uint8_t* data;
+    uint32_t bytes;
+};
+static_assert(sizeof(PlainTextData) == 8);
 
 struct PlainRecording {
     int32_t number;

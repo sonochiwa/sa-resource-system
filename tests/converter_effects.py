@@ -79,6 +79,48 @@ class EffectsConversionTests(unittest.TestCase):
             self.assertFalse((self.game / 'data/effects.fxp').exists())
             self.assertFalse((self.game / 'data/nested').exists())
 
+    def test_gxt_languages_copy_byte_exact_and_ignore_unrelated_files(self):
+        (self.game / 'models/effects.fxp').write_bytes(b'own FX')
+        source = self.game / 'text'
+        source.mkdir()
+        for name in ['american.gxt', 'French.GXT', 'german.gxt', 'italian.gxt', 'spanish.gxt']:
+            (source / name).write_bytes(b'own GXT fixture\0\xff\r\n' + name.encode('ascii'))
+        (source / 'Thumbs.db').write_bytes(b'desktop cache')
+        (source / 'readme.txt').write_bytes(b'not a language file')
+        result = self.run_conversion()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        for path in source.glob('*'):
+            target = self.out / 'text' / path.name
+            if path.suffix.lower() == '.gxt':
+                self.assertEqual(target.read_bytes(), path.read_bytes())
+            else:
+                self.assertFalse(target.exists())
+
+    def test_output_cannot_overlap_source_text(self):
+        (self.game / 'models/effects.fxp').write_bytes(b'own FX')
+        source = self.game / 'text'
+        source.mkdir()
+        original = source / 'american.gxt'
+        original.write_bytes(b'own GXT fixture')
+        self.out = source / 'nested'
+        result = self.run_conversion()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('outside the input text tree', result.stdout)
+        self.assertEqual(original.read_bytes(), b'own GXT fixture')
+        self.assertFalse((source / 'nested').exists())
+
+    def test_whole_game_validate_does_not_accept_legacy_native_files(self):
+        (self.game / 'content').mkdir()
+        (self.game / 'text').mkdir()
+        (self.game / 'models/effects.fxp').write_bytes(b'legacy FX is not content')
+        (self.game / 'text/american.gxt').write_bytes(b'legacy GXT is not content')
+        result = subprocess.run([str(CONVERTER), 'validate', str(self.game)],
+                                capture_output=True, text=True, encoding='utf-8', errors='replace')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('text/american.gxt', result.stdout)
+        self.assertIn('data/effects.fxp', result.stdout)
+        self.assertIn('required converted file is missing or empty', result.stdout)
+
 
 if __name__ == '__main__':
     unittest.main()

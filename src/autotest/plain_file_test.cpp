@@ -7,6 +7,8 @@
 #include "core/log.h"
 #include "core/module.h"
 #include "core/pattern_hook.h"
+#include "core/patch.h"
+#include "registry/content_scan.h"
 #include "game/addresses.h"
 #include "game/debug_addresses.h"
 #include "game/frontend.h"
@@ -209,13 +211,81 @@ bool CheckScript() {
     return match && (wasLoaded || !entry.data);
 }
 
+bool TextPayload(const std::vector<uint8_t>& bytes, const char* table,
+                  std::vector<uint8_t>& payload) {
+    if (bytes.size() < 12 || std::memcmp(bytes.data() + 4, "TABL", 4)) {
+        return false;
+    }
+    uint32_t length = 0;
+    std::memcpy(&length, bytes.data() + 8, 4);
+    if (length % 12 || length > bytes.size() - 12) {
+        return false;
+    }
+    size_t position = 0;
+    for (size_t i = 12; i < 12 + length; i += 12) {
+        if (std::strncmp(reinterpret_cast<const char*>(bytes.data() + i), table, 8) == 0) {
+            uint32_t offset = 0;
+            std::memcpy(&offset, bytes.data() + i + 8, 4);
+            position = static_cast<size_t>(offset) + (std::strcmp(table, "MAIN") == 0 ? 0u : 8u);
+            break;
+        }
+    }
+    if (!position) {
+        return false;
+    }
+    while (position <= bytes.size() && bytes.size() - position >= 8) {
+        uint32_t size = 0;
+        std::memcpy(&size, bytes.data() + position + 4, 4);
+        if (size > bytes.size() - position - 8) {
+            return false;
+        }
+        if (std::memcmp(bytes.data() + position, "TDAT", 4) == 0) {
+            payload.assign(bytes.begin() + position + 8, bytes.begin() + position + 8 + size);
+            return !payload.empty();
+        }
+        position += 8 + size;
+    }
+    return false;
+}
+
+bool MatchTextData(size_t offset, const std::vector<uint8_t>& expected) {
+    const auto& native = *reinterpret_cast<const game::PlainTextData*>(game::kPlainText + offset);
+    return native.bytes == expected.size() && core::IsReadable(
+        reinterpret_cast<uintptr_t>(native.data), native.bytes) &&
+        std::memcmp(native.data, expected.data(), expected.size()) == 0;
+}
+
+bool CheckNativeText() {
+    if (!core::EnvironmentFlag(L"RESOURCESYSTEM_NATIVE_TEXT_TEST")) {
+        return true;
+    }
+    const registry::Content* content = registry::ActiveContent();
+    const vfs::FileEntry* file = content ? content->files.Find("text/american.gxt") : nullptr;
+    std::vector<uint8_t> bytes, main, mission;
+    if (!file || !core::ReadWholeFile(file->physical, bytes) ||
+        !TextPayload(bytes, "MAIN", main) || !TextPayload(bytes, "AMBULAE", mission) ||
+        !core::VerifyPattern(game::kPlainLoadMissionText)) {
+        core::Log("native text: FAILED English test source or native site");
+        return false;
+    }
+    const bool mainMatch = MatchTextData(game::kPlainMainTextData, main);
+    using LoadMission = void(__thiscall*)(void*, const char*);
+    reinterpret_cast<LoadMission>(game::kPlainLoadMissionText.address)(
+        reinterpret_cast<void*>(game::kPlainText), "AMBULAE");
+    const bool missionMatch = MatchTextData(game::kPlainMissionTextData, mission);
+    core::Log("native text: %s main TDAT %u bytes, AMBULAE mission TDAT %u bytes; native reopen",
+              mainMatch && missionMatch ? "PASS" : "FAILED", static_cast<unsigned>(main.size()),
+              static_cast<unsigned>(mission.size()));
+    return mainMatch && missionMatch;
+}
+
 bool Start() {
     g_recordings = *reinterpret_cast<const int32_t*>(game::kPlainRecordingCount);
     g_scripts = Scripts().count;
     core::Log("plain files: registered recordings %d scripts %d", g_recordings, g_scripts);
     return g_recordings > 0 && g_recordings <= game::kPlainRecordingCapacity &&
            g_scripts > 0 && g_scripts <= game::kPlainScriptCapacity && FindRecordingSources() &&
-           BeginAuditState();
+           BeginAuditState() && CheckNativeText();
 }
 
 void __cdecl UpdatePads() {

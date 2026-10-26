@@ -1014,5 +1014,8 @@
   <ItemGroup>
     <ClCompile Include="..\vfs\native_data_path.cpp" />
   </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="..\vfs\native_requirements.cpp" />
+  </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>
