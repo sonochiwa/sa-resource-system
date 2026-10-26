@@ -1,7 +1,7 @@
 schema_version = "1.0.0"
 
 id = "resource_system"
-version = "0.6.0"
+version = "0.7.0"
 name = "GTA SA Resource System"
 tagline = "Edit and export GTA San Andreas Resource System glb models"
 maintainer = "sonochiwa"

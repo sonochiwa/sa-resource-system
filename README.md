@@ -116,7 +116,7 @@ SHA-256 file. Releases of the public repository also carry a
 build-provenance attestation:
 
 ```text
-gh attestation verify ResourceSystem-v0.6.0.zip -R sonochiwa/sa-resource-system
+gh attestation verify ResourceSystem-v0.7.0.zip -R sonochiwa/sa-resource-system
 ```
 
 ## License

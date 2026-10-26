@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.0
+
+- Fixed unsafe UV animations passing validation and reaching native playback;
+  Blender reports unfinished key sets before export and keeps them editable.
+- Fixed unsupported original UV key links changing during conversion;
+  conversion now rejects links that cannot be preserved.
+- Fixed initialization continuing after queued hooks fail to apply.
+- Fixed missing level-file references and overlong IPL/TEXDICTION filenames
+  escaping validation, and avoided unnecessary copies for other path types.
+
 ## 0.6.0
 
 - Added Blender creation tools for objects, clothing, vehicle components,
