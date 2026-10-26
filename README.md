@@ -18,7 +18,7 @@ Native GXT localizations likewise load from `content/text`, with complete
 language-file overrides from mod folders and ZIPs.
 Transferred native files and level descriptors have no original-path
 fallback. Startup and whole-game validation reject missing required content;
-run `convert-data` again when upgrading an older converted installation.
+use the upgrade steps below for an older converted installation.
 
 ## Features
 
@@ -89,10 +89,42 @@ $source = 'D:\GTA SA original files'
 ```
 
 Move only files whose replacements have been converted and checked in-game.
-Native `data` files, available `text\*.gxt` and `models\effects.fxp` are included by `convert-data`;
-keep either original directory if another installed mod needs it physically.
+Native `data` files, available `text\*.gxt` and `models\effects.fxp` are
+included by `convert-data`; keep the original directories if another
+installed mod needs their physical files. Keep all five standard language
+files: American, French, German, Italian and Spanish.
 Audio and movies remain in place. The converter's source folder alone is not
 a complete game installation.
+
+For an update, close the game and back up the working plugin, converter,
+`content`, `mods` (including `mods\ids.json`), settings and saves. Replace
+the plugin and converter together. Keep existing `content`; a routine
+update needs no conversion unless its release notes say otherwise.
+
+When upgrading from a version before 0.10.0, run the following command
+against your preserved original files, which must include `data`, `text`
+and `models\effects.fxp`. The source is not the stripped game directory:
+
+```powershell
+$source = 'D:\GTA SA original files'
+.\ResourceConverter.exe convert-data $source content
+```
+
+This updates converted data and copies native data, FX and languages into
+existing `content`, preserving its models and textures. It overwrites matching
+converted files; keep your own edits in `mods`. Do not delete `content` or
+use it as the original source. If a future release requires a full rebuild,
+convert preserved originals into a separate output directory, validate it
+and keep the working content until its replacement has passed in-game checks.
+
+Before starting either a new or updated installation, check its base content:
+
+```powershell
+.\ResourceConverter.exe validate content
+```
+
+Resolve errors before playing. Validation cannot prove native file syntax or
+in-game behaviour; see the [user testing checklist](docs/testing.md).
 
 Mods go into `mods` in the game directory, one folder or zip each. Check a
 mod before starting the game; the plugin itself writes no log, and this
@@ -123,7 +155,7 @@ SHA-256 file. Releases of the public repository also carry a
 build-provenance attestation:
 
 ```text
-gh attestation verify ResourceSystem-v0.10.0.zip -R sonochiwa/sa-resource-system
+gh attestation verify ResourceSystem-v0.10.1.zip -R sonochiwa/sa-resource-system
 ```
 
 ## License

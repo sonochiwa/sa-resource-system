@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.1
+
+- Fixed installation and upgrade instructions to preserve converted content
+  and use retained original files for required data migrations.
+- Added a user testing checklist and reproducible bug report guidance.
+
 ## 0.10.0
 
 - Added native GXT localizations under `content/text`, including folder and
