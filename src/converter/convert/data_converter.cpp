@@ -356,6 +356,17 @@ void Append(std::vector<convert::LevelData>& to, const std::vector<convert::Leve
 int RunConvertData(const std::filesystem::path& gameDir, const std::filesystem::path& outDir) {
     DataOutput output;
     output.outDir = outDir;
+    // Native FX project text is preserved, not rewritten as model data.
+    std::vector<uint8_t> effects;
+    std::string effectsError;
+    if (!ReadFileBytes(gameDir / "models" / "effects.fxp", effects, effectsError)) {
+        ReportError(output, effectsError);
+        return 1;
+    }
+    if (!WriteOutput(output, "data/effects.fxp", effects.data(), effects.size())) {
+        return 1;
+    }
+    std::printf("data/effects.fxp: %zu byte(s), unchanged\n", effects.size());
     output.written = {kManifestOutput};
     convert::LevelPlan plan;
     for (const LevelFile& level : kLevelFiles) {

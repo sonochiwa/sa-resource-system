@@ -24,6 +24,9 @@ struct Content {
 // initialization thread after the hooks are live.
 void ScanContent(const std::wstring& gameDirectory);
 
+// Wait for loose files without activating the registry before LoadLevel.
+const Content* WaitForContent();
+
 // Called once when the game starts loading its level: blocks until the scan
 // finished and makes the content active for every hook. Only the hooks call
 // it, and the initialization thread scans right after installing them, so

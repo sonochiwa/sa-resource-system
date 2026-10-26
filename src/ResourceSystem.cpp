@@ -139,6 +139,7 @@
 #include "ui/texture_sets.h"
 #include "vehicle/parent_behaviour.h"
 #include "vehicle/upgrade_hooks.h"
+#include "vfs/effects_file.h"
 #include "vfs/stream_probe.h"
 #include "vfs/streaming_binding.h"
 #include "vfs/version_stamp.h"
@@ -281,6 +282,9 @@ DWORD WINAPI Initialize(LPVOID) {
     core::OpenLog(LogName(vanilla).c_str());
     vfs::LogStreamProbe();
     const bool active = InstallHooks(vanilla);
+    if (active && !vanilla) {
+        vfs::RedirectEffectsProject();
+    }
     // The game's main thread waits in CdStreamInit until here.
     vfs::ReleaseStreamProbe();
     if (active && !vanilla) {

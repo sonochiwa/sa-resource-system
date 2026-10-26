@@ -23,8 +23,13 @@ After the conversion the game reads none of its IMG archives or its DFF,
 TXD, IFP, COL, IDE and IPL files; everything comes from `content` and
 the mods.
 
-Keep the game files that are not converted, including `data/fonts.dat`
-and `models/effects.fxp`. Original asset folders such as `models/txd`
+Keep the game files that are not converted, including `data/fonts.dat`.
+`convert-data` also copies `models/effects.fxp` to `content/data/effects.fxp`.
+After conversion, `models` can be removed if no other mod needs files there.
+To replace the FX project, put a complete native `data/effects.fxp` in a
+folder or ZIP mod; its textures remain in `textures/effects`. Validate
+does not check FX project syntax, so test edited effects in-game.
+Original asset folders such as `models/txd`
 may be absent; texture loading follows the game's logical directory.
 
 Car recordings under `recordings/` and streamed scripts under `scripts/`

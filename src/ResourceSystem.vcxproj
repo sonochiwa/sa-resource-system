@@ -330,6 +330,7 @@
     <ClCompile Include="vehicle\vehicle_record.cpp" />
     <ClCompile Include="vehicle\vehicle_tree.cpp" />
     <ClCompile Include="vfs\asset_paths.cpp" />
+    <ClCompile Include="vfs\effects_file.cpp" />
     <ClCompile Include="vfs\content_index.cpp" />
     <ClCompile Include="vfs\data_binding.cpp" />
     <ClCompile Include="vfs\dictionary_owner.cpp" />
@@ -535,6 +536,7 @@
     <ClInclude Include="game\test_addresses.h" />
     <ClInclude Include="game\pose_addresses.h" />
     <ClInclude Include="game\ui_addresses.h" />
+    <ClInclude Include="game\effects_addresses.h" />
     <ClInclude Include="game\vehicle_test_addresses.h" />
     <ClInclude Include="game\trailer_test_addresses.h" />
     <ClInclude Include="game\rail_test_addresses.h" />
@@ -622,6 +624,7 @@
     <ClInclude Include="vfs\logical_path.h" />
     <ClInclude Include="vfs\model_binding.h" />
     <ClInclude Include="vfs\stream_probe.h" />
+    <ClInclude Include="vfs\effects_file.h" />
     <ClInclude Include="vfs\stream_reader.h" />
     <ClInclude Include="vfs\streaming_binding.h" />
     <ClInclude Include="vfs\streaming_order.h" />

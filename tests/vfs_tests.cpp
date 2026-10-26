@@ -161,12 +161,15 @@ std::wstring MakeGame() {
     WriteFile(base + L"\\ui\\hud\\asset.json", "base hud");
     WriteFile(base + L"\\ui\\hud\\radardisc.png", "png");
     WriteFile(base + L"\\data\\handling.cfg", "base handling");
+    WriteFile(base + L"\\data\\effects.fxp", "base FX");
     WriteFile(base + L"\\maps\\la\\LAe.IPL", "ipl");
     WriteFile(game + L"\\mods\\cars\\vehicles\\infernus.glb", "mod glb");
     WriteFile(game + L"\\mods\\cars\\data\\handling.cfg", "mod handling");
+    WriteFile(game + L"\\mods\\cars\\data\\effects.fxp", "mod FX");
     WriteFile(game + L"\\mods\\cars\\ui\\hud\\fist.png", "partial");
     WriteZip(game + L"\\mods\\zipped.zip",
-             {{"zipped/vehicles/newcar.glb", "new"}, {"zipped/data/handling.cfg", "zip"}}, 6);
+             {{"zipped/vehicles/newcar.glb", "new"}, {"zipped/data/handling.cfg", "zip"},
+              {"zipped/data/effects.fxp", "zip FX"}}, 6);
     WriteFile(game + L"\\mods\\load-order.json", "{\"order\": [\"zipped.zip\", \"cars\"]}");
     return game;
 }
@@ -185,6 +188,9 @@ void TestFileIndex() {
     vfs::FileIndex index;
     index.Build(layers, notes);
     const vfs::FileEntry* handling = index.Find("DATA/Handling.cfg");
+    const auto* fx = index.Find("data/effects.fxp");
+    Check(fx && fx->layer == 2 && ReadFile(fx->physical) == "mod FX",
+          "FX projects follow loose-file override order over ZIP and base copies");
     Check(handling && handling->layer == 2, "the highest layer's loose file wins");
     Check(AnyNoteContains(notes, "data/handling.cfg: cars overrides zipped.zip"),
           "the override is logged");
@@ -213,6 +219,13 @@ void TestFileIndex() {
     Check(index.LogicalPathOf(glb ? glb->physical : L"", logical) &&
               logical == "vehicles/infernus.glb",
           "a physical path maps back to its logical path");
+    auto zipLayers = layers;
+    zipLayers.pop_back();
+    vfs::FileIndex zipIndex;
+    zipIndex.Build(zipLayers, notes);
+    const auto* zippedFx = zipIndex.Find("data/effects.fxp");
+    Check(zippedFx && zippedFx->layer == 1 && ReadFile(zippedFx->physical) == "zip FX",
+          "a ZIP mod's native FX project overrides the base project");
 }
 
 void TestIndexCache() {

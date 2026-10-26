@@ -661,6 +661,9 @@
     <ClCompile Include="vfs\asset_paths.cpp">
       <Filter>vfs</Filter>
     </ClCompile>
+    <ClCompile Include="vfs\effects_file.cpp">
+      <Filter>vfs</Filter>
+    </ClCompile>
     <ClCompile Include="vfs\content_index.cpp">
       <Filter>vfs</Filter>
     </ClCompile>
@@ -1193,6 +1196,9 @@
     <ClInclude Include="game\ui_addresses.h">
       <Filter>game</Filter>
     </ClInclude>
+    <ClInclude Include="game\effects_addresses.h">
+      <Filter>game</Filter>
+    </ClInclude>
     <ClInclude Include="game\test_addresses.h">
       <Filter>game</Filter>
     </ClInclude>
@@ -1467,6 +1473,9 @@
       <Filter>vfs</Filter>
     </ClInclude>
     <ClInclude Include="vfs\stream_probe.h">
+      <Filter>vfs</Filter>
+    </ClInclude>
+    <ClInclude Include="vfs\effects_file.h">
       <Filter>vfs</Filter>
     </ClInclude>
     <ClInclude Include="vfs\stream_reader.h">

@@ -80,9 +80,13 @@ void ScanContent(const std::wstring& gameDirectory) {
     SetEvent(ReadyEvent());
 }
 
-const Content* ActivateContent() {
+const Content* WaitForContent() {
     WaitForSingleObject(ReadyEvent(), INFINITE);
-    g_active = g_content.load();
+    return g_content.load();
+}
+
+const Content* ActivateContent() {
+    g_active = WaitForContent();
     return g_active.load();
 }
 

@@ -84,7 +84,7 @@ $source = 'D:\GTA SA original files'
 ```
 
 Move only the converted original files. Leave the remaining game files,
-including `data\fonts.dat`, `models\effects.fxp`, audio and text, in place;
+including `data\fonts.dat`, audio and text, in place;
 the converter's source folder alone is not a complete game installation.
 
 Mods go into `mods` in the game directory, one folder or zip each. Check a
@@ -116,7 +116,7 @@ SHA-256 file. Releases of the public repository also carry a
 build-provenance attestation:
 
 ```text
-gh attestation verify ResourceSystem-v0.7.0.zip -R sonochiwa/sa-resource-system
+gh attestation verify ResourceSystem-v0.8.0.zip -R sonochiwa/sa-resource-system
 ```
 
 ## License

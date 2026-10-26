@@ -32,7 +32,7 @@ from . import vehicle_wheel
 bl_info = {
     "name": "GTA SA Resource System",
     "author": "sonochiwa",
-    "version": (0, 7, 0),
+    "version": (0, 8, 0),
     "blender": (5, 2, 0),
     "location": "File > Import/Export, 3D Viewport > Sidebar > GTA SA",
     "description": "Edit and export GTA San Andreas Resource System glb models",

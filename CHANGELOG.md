@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.8.0
+
+- Added `content/data/effects.fxp` loading, including folder and ZIP mod
+  overrides. `convert-data` copies the original project unchanged; older
+  content still uses `models/effects.fxp` when no layer provides it.
+- Changed conversion to include the FX project. Run `convert-data` from your
+  original game files before removing the old `models` folder; keep files
+  there if another mod requires them.
+
 ## 0.7.0
 
 - Fixed unsafe UV animations passing validation and reaching native playback;

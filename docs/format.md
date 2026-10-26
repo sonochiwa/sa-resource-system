@@ -42,7 +42,13 @@ none of its IMG archives, DFF, TXD, IFP, COL, IDE or IPL files:
 
 File-based texture dictionaries use CFileMgr's logical directory, including
 when the original directory (such as `models/txd`) no longer exists.
-Keep unconverted files such as `data/fonts.dat` and `models/effects.fxp`.
+Keep unconverted files such as `data/fonts.dat`.
+`convert-data` copies `models/effects.fxp` unchanged to `data/effects.fxp`
+inside content. The loader opens the highest layer's copy there; its
+texture dictionary still comes from `textures/effects`. Older content
+without this file falls back to the original `models/effects.fxp`.
+Once converted, the original `models` folder is unnecessary if it holds no
+other files required by a different mod. The converter does not delete it.
 
 ## 2. Mods
 
@@ -170,6 +176,11 @@ Other content that is plain files:
 | `maps/.../*.ide`, `maps/.../*.ipl`, `maps/coll/*.col` | Object type, map and loaded-at-start collision files the level files name (section 14) |
 | `collision/*.col`, `paths/nodes*.dat`, `recordings/*.rrr`, `scripts/*.scm` | Streamed data in the game's own formats |
 | `cutscene/<name>/<name>.cut`, `.dat` | Cutscene files in the game's text format |
+| `data/effects.fxp` | Native FX project, copied byte-for-byte by `convert-data`; replace the whole file in a folder or ZIP mod |
+
+`validate` does not parse the native FX project grammar. Use a well-formed
+game FX project and test its systems in-game; invalid FX text can fail in
+the game's native parser. Conversion preserves line endings and bytes.
 
 ## 4. Asset data
 
