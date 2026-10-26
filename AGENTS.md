@@ -3,6 +3,23 @@
 Project-specific additions to the workspace style guide. Everything not
 named here follows the guide.
 
+## Local reference installation
+
+- The single user reference is `D:\gta stuff\modpacks\gta sa glb`.
+  After successful checks keep the latest verified main-branch Release ASI,
+  current converter and compatible verified content/textures installed.
+- Back up before updates. Roll back failed/incomplete candidates; do not
+  restore an old ASI solely because a test started with it. Temporary
+  Debug/Profile runs end on the current verified Release. Preserve foreign
+  plugins, user mods/IDs, settings and saves. Keep a matching build cache.
+- Record source identity, artifact hashes, content origin and actual checks.
+  Never fake a cache marker or infer currency from dates/version strings.
+- `perf lab glb` is an optional pinned performance/SA-MP experiment, not a
+  second reference or a source for downgrading the user installation.
+- Follow `D:\gta stuff\dev\_tmp\CODEX-INGAME-TESTS.md` rule 4. Historical
+  exact-restore harness cleanup needs a separate verified update step;
+  preserve frozen scripts and their evidence.
+
 ## Products
 
 - `ResourceSystem.asi` is the plugin. `ResourceConverter.exe` is its
