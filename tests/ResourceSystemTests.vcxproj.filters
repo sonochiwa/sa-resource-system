@@ -656,4 +656,7 @@
   <ItemGroup>
     <ResourceCompile Include="ResourceSystemTests.rc" />
   </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="..\src\vfs\native_data_path.cpp" />
+  </ItemGroup>
 </Project>

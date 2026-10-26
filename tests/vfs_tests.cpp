@@ -6,6 +6,7 @@
 #include "vfs/index_cache.h"
 #include "vfs/layers.h"
 #include "vfs/logical_path.h"
+#include "vfs/native_data_path.h"
 #include "vfs/zip_extract.h"
 
 #include <cstdio>
@@ -283,6 +284,29 @@ void TestDictionaryOwner() {
 void RunVfsTests() {
     std::printf("vfs\n");
     TestLogicalPaths();
+    const auto dataPath = [](const char* path, const char* directory, const char* mode = "rb") {
+        return vfs::NativeDataPath(path, directory, "D:/own game", mode);
+    };
+    Check(dataPath("DATA\\FONTS.DAT", "D:/own game/") == "data/fonts.dat",
+          "native data paths normalize case and separators");
+    Check(dataPath("HANDLING.CFG", "D:/own game/DATA/") == "data/handling.cfg",
+          "relative reads use the logical directory even without a physical data folder");
+    Check(dataPath("test.ped", "D:/own game/data/Decision/allowed/") ==
+              "data/decision/allowed/test.ped", "nested native data preserves its logical path");
+    Check(dataPath("D:/own game/data/script/main.scm", "C:/elsewhere/") ==
+              "data/script/main.scm", "absolute own-game data paths resolve");
+    Check(dataPath("fonts.dat", "D:/own game/data/", "r+").empty() &&
+              dataPath("fonts.dat", "D:/own game/data/", "wb").empty(),
+          "update and write modes never redirect to content");
+    Check(dataPath("data/fonts.dat", "C:/Users/player/Documents/").empty() &&
+              dataPath("D:/own game other/data/fonts.dat", "D:/own game/").empty() &&
+              dataPath("../settings.dat", "D:/own game/data/").empty(),
+          "user directories, sibling games and paths outside data are excluded");
+    Check(!vfs::IsNativeDataFile("data/gta.dat") &&
+              !vfs::IsNativeDataFile("data/maps/test.IPL") &&
+              !vfs::IsNativeDataFile("data/script/script.img") &&
+              !vfs::IsNativeDataFile("data/carmods.dat"),
+          "native data does not reintroduce converted level/model/archive files");
     TestModOrder();
     TestZipExtraction();
     TestZipModRoots();

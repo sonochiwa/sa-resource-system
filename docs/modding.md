@@ -23,7 +23,18 @@ After the conversion the game reads none of its IMG archives or its DFF,
 TXD, IFP, COL, IDE and IPL files; everything comes from `content` and
 the mods.
 
-Keep the game files that are not converted, including `data/fonts.dat`.
+`convert-data` copies remaining native files from `data/` unchanged into
+`content/data/`, including fonts, global gameplay tables, decisions, train
+tracks and the main script. Replace complete files at the same path in a
+folder or ZIP mod. Files are resolved through the game's CFileMgr read API;
+writes and user files keep their original paths. Missing content falls back
+to the old path. Native syntax/bytecode is not checked by validate, so test
+edits in-game. Converted archives/model formats, level descriptors and
+carmods.dat are excluded (format section 1).
+For converted vehicles, edit handling and colour fields in the asset:
+moving native tables does not supersede the entries embedded in GLB.
+Remove the original `data` folder only after conversion and game checks,
+and only if other installed plugins do not need its physical files.
 `convert-data` also copies `models/effects.fxp` to `content/data/effects.fxp`.
 After conversion, `models` can be removed if no other mod needs files there.
 To replace the FX project, put a complete native `data/effects.fxp` in a

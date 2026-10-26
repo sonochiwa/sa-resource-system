@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.9.0
+
+- Added layered loading of native `data/` files through the game's CFileMgr,
+  including relative paths. Folder and ZIP mods replace complete files;
+  missing content retains the original path and writes are never redirected.
+- Changed `convert-data` to copy remaining native data unchanged alongside
+  the FX project, excluding converted legacy formats and level descriptors.
+  Keep the original `data` folder until game checks pass and other installed
+  plugins no longer need its physical files. Native syntax and bytecode
+  require in-game testing.
+
 ## 0.8.0
 
 - Added `content/data/effects.fxp` loading, including folder and ZIP mod

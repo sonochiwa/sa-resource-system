@@ -1004,5 +1004,15 @@
     <None Include="..\..\vendor\miniz\LICENSE" />
     <None Include="..\..\LICENSE" />
   </ItemGroup>
+
+  <ItemGroup>
+    <ClCompile Include="convert\native_data.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="convert\native_data.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="..\vfs\native_data_path.cpp" />
+  </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>

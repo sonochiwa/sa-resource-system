@@ -1,4 +1,4 @@
-"""Native FX projects are copied unchanged by convert-data."""
+"""Native data and FX projects are copied unchanged by convert-data."""
 
 import os
 from pathlib import Path
@@ -44,6 +44,40 @@ class EffectsConversionTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('effects.fxp', result.stdout)
         self.assertEqual(previous.read_bytes(), b'previous complete project')
+
+    def test_copies_nested_native_data_without_converted_or_desktop_files(self):
+        (self.game / 'models/effects.fxp').write_bytes(b'own FX')
+        files = {'handling.cfg': b'own handling\r\n\x80',
+                 'Decision/allowed/test.ped': b'own decision\r\n',
+                 'script/main.scm': b'\0\xffown script',
+                 'fonts.dat': b'own font widths\r\n'}
+        for name, data in files.items():
+            path = self.game / 'data' / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+        for name in ['unused.ide', 'unused.ipl', 'carmods.dat', 'Thumbs.db', 'desktop.ini']:
+            (self.game / 'data' / name).write_bytes(b'excluded fixture')
+        result = self.run_conversion()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        for name, data in files.items():
+            self.assertEqual((self.out / 'data' / name).read_bytes(), data)
+            self.assertEqual((self.game / 'data' / name).read_bytes(), data)
+        for name in ['unused.ide', 'unused.ipl', 'carmods.dat', 'default.dat', 'gta.dat',
+                     'Thumbs.db', 'desktop.ini']:
+            self.assertFalse((self.out / 'data' / name).exists())
+
+    def test_output_cannot_overlap_source_data(self):
+        (self.game / 'models/effects.fxp').write_bytes(b'own FX')
+        source = self.game / 'data/fonts.dat'
+        source.write_bytes(b'own font widths')
+        for destination in [self.game, self.game / 'data/nested']:
+            self.out = destination
+            result = self.run_conversion()
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn('outside the input data tree', result.stdout)
+            self.assertEqual(source.read_bytes(), b'own font widths')
+            self.assertFalse((self.game / 'data/effects.fxp').exists())
+            self.assertFalse((self.game / 'data/nested').exists())
 
 
 if __name__ == '__main__':

@@ -140,6 +140,7 @@
 #include "vehicle/parent_behaviour.h"
 #include "vehicle/upgrade_hooks.h"
 #include "vfs/effects_file.h"
+#include "vfs/native_data.h"
 #include "vfs/stream_probe.h"
 #include "vfs/streaming_binding.h"
 #include "vfs/version_stamp.h"
@@ -284,6 +285,7 @@ DWORD WINAPI Initialize(LPVOID) {
     const bool active = InstallHooks(vanilla);
     if (active && !vanilla) {
         vfs::RedirectEffectsProject();
+        vfs::InstallNativeDataHook();
     }
     // The game's main thread waits in CdStreamInit until here.
     vfs::ReleaseStreamProbe();

@@ -12,8 +12,8 @@ its game data inside, and PNG images that `ResourceConverter.exe` converts
 once from your own copy of the game, and from mod folders and zips dropped
 into `mods`. After the conversion the game opens none of its IMG archives
 or loose model, texture, animation, collision and map files. Other game files,
-such as `data\handling.cfg`, `data\main.scm` and `models\effects.fxp`, stay in
-their original folders.
+such as handling tables, the main script and the FX project, keep their
+native formats under `content/data` and can be replaced through mod layers.
 
 ## Features
 
@@ -83,9 +83,11 @@ $source = 'D:\GTA SA original files'
 .\ResourceConverter.exe convert-data $source content
 ```
 
-Move only the converted original files. Leave the remaining game files,
-including `data\fonts.dat`, audio and text, in place;
-the converter's source folder alone is not a complete game installation.
+Move only files whose replacements have been converted and checked in-game.
+Native `data` files and `models\effects.fxp` are included by `convert-data`;
+keep either original directory if another installed mod needs it physically.
+Audio and text remain in place. The converter's source folder alone is not
+a complete game installation.
 
 Mods go into `mods` in the game directory, one folder or zip each. Check a
 mod before starting the game; the plugin itself writes no log, and this
@@ -116,7 +118,7 @@ SHA-256 file. Releases of the public repository also carry a
 build-provenance attestation:
 
 ```text
-gh attestation verify ResourceSystem-v0.8.0.zip -R sonochiwa/sa-resource-system
+gh attestation verify ResourceSystem-v0.9.0.zip -R sonochiwa/sa-resource-system
 ```
 
 ## License

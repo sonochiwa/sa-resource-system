@@ -2,6 +2,7 @@
 
 #include "converter/ascii_text.h"
 #include "converter/convert/level_file.h"
+#include "converter/convert/native_data.h"
 #include "converter/file_io.h"
 #include "converter/img_archive.h"
 #include "converter/json_writer.h"
@@ -356,6 +357,9 @@ void Append(std::vector<convert::LevelData>& to, const std::vector<convert::Leve
 int RunConvertData(const std::filesystem::path& gameDir, const std::filesystem::path& outDir) {
     DataOutput output;
     output.outDir = outDir;
+    if (!NativeDataDestinationIsSeparate(gameDir, outDir)) {
+        return 1;
+    }
     // Native FX project text is preserved, not rewritten as model data.
     std::vector<uint8_t> effects;
     std::string effectsError;
@@ -367,6 +371,9 @@ int RunConvertData(const std::filesystem::path& gameDir, const std::filesystem::
         return 1;
     }
     std::printf("data/effects.fxp: %zu byte(s), unchanged\n", effects.size());
+    if (!CopyNativeData(gameDir, outDir)) {
+        return 1;
+    }
     output.written = {kManifestOutput};
     convert::LevelPlan plan;
     for (const LevelFile& level : kLevelFiles) {

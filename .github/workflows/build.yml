@@ -34,7 +34,7 @@ jobs:
       - name: Test converter plant selection
         run: python tests/converter_plants.py
 
-      - name: Test native FX project conversion
+      - name: Test native data and FX conversion
         run: python tests/converter_effects.py
 
       - name: Install Blender 5.2.2

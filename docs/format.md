@@ -32,9 +32,24 @@ it is not an asset, and a later conversion uses a different temporary name.
   cache/               rebuilt automatically; delete only with the game closed
 ```
 
-The game's own `data/` text files that are not listed in section 3
-(handling.cfg, carcols.dat, weapon.dat, clothes.dat, shopping.dat, main.scm,
-...) are still read from the game's `data/` folder. carmods.dat is not: the
+Native files under `data/` (handling.cfg, carcols.dat, weapon.dat, fonts.dat,
+clothes.dat, shopping.dat, script/main.scm, decisions and train tracks) are
+copied unchanged by `convert-data` into `content/data/`. Read-only opens
+through the game's CFileMgr resolve the highest folder or ZIP layer at the
+same `data/` path, including names relative to its logical directory.
+Missing layer files fall back to the original game path; writes and update
+modes, user directories and files outside this game's data tree are never
+redirected. Native syntax and bytecode are not parsed by validate: preserve
+complete valid native files and test edits in-game. A whole file replaces
+the lower layer's file; individual lines are not merged.
+Relocating a native table does not change which values come from an asset's
+GLB metadata. Vehicle handling and colour entries already stored in GLB
+remain authoritative; use the asset fields to change those values. Native
+files still provide the global tables and other values the engine reads.
+
+Legacy IMG/DFF/TXD/IFP/COL/IDE/IPL files are excluded from this native copy,
+as are `data/default.dat`, `data/gta.dat` and `data/carmods.dat`. The level
+descriptors remain under `maps/` and are checked there. carmods.dat is not read: the
 upgrade assets and the vehicles' `upgrades` lists replace it, and the mod
 garages take their parts and prices from the assets (7.4). The game opens
 none of its IMG archives, DFF, TXD, IFP, COL, IDE or IPL files:
@@ -42,7 +57,9 @@ none of its IMG archives, DFF, TXD, IFP, COL, IDE or IPL files:
 
 File-based texture dictionaries use CFileMgr's logical directory, including
 when the original directory (such as `models/txd`) no longer exists.
-Keep unconverted files such as `data/fonts.dat`.
+Keep the old `data` directory until conversion and game checks succeed;
+it can then be removed if no other mod needs its physical files. Plugins
+using their own file APIs do not automatically acquire CFileMgr redirection.
 `convert-data` copies `models/effects.fxp` unchanged to `data/effects.fxp`
 inside content. The loader opens the highest layer's copy there; its
 texture dictionary still comes from `textures/effects`. Older content
@@ -177,6 +194,7 @@ Other content that is plain files:
 | `collision/*.col`, `paths/nodes*.dat`, `recordings/*.rrr`, `scripts/*.scm` | Streamed data in the game's own formats |
 | `cutscene/<name>/<name>.cut`, `.dat` | Cutscene files in the game's text format |
 | `data/effects.fxp` | Native FX project, copied byte-for-byte by `convert-data`; replace the whole file in a folder or ZIP mod |
+| `data/<path>` | Remaining native data, copied unchanged; read-only CFileMgr opens resolve whole-file folder/ZIP overrides (section 1) |
 
 `validate` does not parse the native FX project grammar. Use a well-formed
 game FX project and test its systems in-game; invalid FX text can fail in

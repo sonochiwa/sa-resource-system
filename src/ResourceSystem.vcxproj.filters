@@ -1560,4 +1560,19 @@
     <None Include="..\LICENSE" />
     <None Include="..\README.md" />
   </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="vfs\native_data.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="vfs\native_data_path.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="vfs\native_data.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="vfs\native_data_path.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="game\data_addresses.h" />
+  </ItemGroup>
 </Project>
