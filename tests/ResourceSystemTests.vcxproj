@@ -301,6 +301,9 @@
       <ObjectFileName>$(IntDir)convert_%(Filename).obj</ObjectFileName>
     </ClCompile>
     <ClCompile Include="..\src\converter\formats\byte_reader.cpp" />
+    <ClCompile Include="..\src\converter\rw_ids.cpp" />
+    <ClCompile Include="..\src\converter\formats\rw_chunk.cpp" />
+    <ClCompile Include="..\src\converter\formats\uv_anim_dictionary.cpp" />
     <ClCompile Include="..\src\converter\formats\effect2d.cpp" />
   </ItemGroup>
   <ItemGroup>

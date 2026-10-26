@@ -3,7 +3,6 @@
 #include "core/file.h"
 #include "core/log.h"
 #include "core/module.h"
-#include "game/loader_addresses.h"
 #include "registry/level_path.h"
 
 #include <algorithm>
@@ -15,10 +14,6 @@
 
 namespace registry {
 namespace {
-
-// Keywords followed by a path; COLFILE puts a slot number first.
-constexpr const char* kPathKeywords[] = {"IDE",       "IPL",      "IMG",     "TEXDICTION",
-                                         "MODELFILE", "HIERFILE", "COLFILE"};
 
 std::vector<std::string> SplitLines(const std::vector<uint8_t>& bytes) {
     std::vector<std::string> lines;
@@ -35,24 +30,6 @@ std::vector<std::string> SplitLines(const std::vector<uint8_t>& bytes) {
         lines.push_back(line);
     }
     return lines;
-}
-
-// The start of the path in a line such as "IPL maps/la/LAe.IPL", or npos.
-size_t PathStart(const std::string& line) {
-    for (const char* keyword : kPathKeywords) {
-        const size_t length = std::char_traits<char>::length(keyword);
-        if (line.compare(0, length, keyword) != 0 || line.size() <= length ||
-            line[length] != ' ') {
-            continue;
-        }
-        size_t start = length + 1;
-        if (std::string(keyword) == "COLFILE") {
-            start = line.find(' ', start);
-            start = start == std::string::npos ? start : start + 1;
-        }
-        return start;
-    }
-    return std::string::npos;
 }
 
 // The IMG line of the cutscene models is dropped when the content provides
@@ -108,11 +85,12 @@ bool WriteLevelFile(const Content& content, const char* name, std::string& relat
                       levelFile.c_str(), line.c_str());
             continue;
         }
-        const size_t start = PathStart(line);
+        const size_t start = LevelPathStart(line);
+        const bool bounded = LevelPathBounded(line);
         std::string out = line;
         if (start != std::string::npos && line.find('/', start) != std::string::npos) {
             std::string relative;
-            if (!ResolveLevelPath(content, line.substr(start), name, resolved, relative)) {
+            if (!ResolveLevelPath(content, line.substr(start), name, resolved, relative, bounded)) {
                 core::Log("registry: %s: %s names a file no layer provides; the game reads "
                           "data\\%s",
                           levelFile.c_str(), line.c_str(), name);
@@ -121,8 +99,8 @@ bool WriteLevelFile(const Content& content, const char* name, std::string& relat
             out = line.substr(0, start) + relative;
             ++resolved;
         }
-        if (start != std::string::npos &&
-            out.size() - start + game::kLevelPathEndingBytes >= game::kLevelPathBufferBytes) {
+        if (bounded && start != std::string::npos &&
+            !LevelPathFits(out.substr(start))) {
             core::Log("registry: %s: level path exceeds the native filename buffer",
                       levelFile.c_str());
             return false;

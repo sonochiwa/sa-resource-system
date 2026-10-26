@@ -11,14 +11,17 @@
 #include "game/texture_types.h"
 #include "registry/asset_registry.h"
 #include "registry/id_table.h"
+#include "registry/level_path.h"
 #include "ui/texture_sets.h"
 #include "vfs/file_index.h"
 #include "vfs/index_cache.h"
 #include "vfs/logical_path.h"
 
+#include <algorithm>
 #include <cstring>
 #include <map>
 #include <mutex>
+#include <sstream>
 
 namespace validate {
 namespace {
@@ -206,6 +209,59 @@ void CheckClothesTextures(const ValidationInput& input, const vfs::FileIndex& in
     }
 }
 
+void CheckLevelFiles(const ValidationInput& input, const vfs::FileIndex& index, Report& report) {
+    if (!input.assetPath.empty()) {
+        return;
+    }
+    for (const char* name : {"gta.dat", "default.dat"}) {
+        const auto* file = index.Find(std::string("maps/") + name);
+        if (!file || !input.IsTarget(file->layer)) {
+            continue;
+        }
+        report.SetAsset(file->path);
+        std::vector<uint8_t> bytes;
+        if (!core::ReadWholeFile(file->physical, bytes)) {
+            report.Error("level file", "cannot read the level file");
+            continue;
+        }
+        std::istringstream lines(std::string(bytes.begin(), bytes.end()));
+        std::string line;
+        size_t ordinal = 0, number = 0;
+        while (std::getline(lines, line)) {
+            ++number;
+            line.erase(std::remove(line.begin(), line.end(), '\r'), line.end());
+            const size_t start = registry::LevelPathStart(line);
+            if (start == std::string::npos) {
+                continue;
+            }
+            const std::string path = line.substr(start);
+            const bool logical = path.find('/') != std::string::npos;
+            const std::string subject = "line " + std::to_string(number);
+            if (logical && !index.Find(path)) {
+                if (input.hasBase) {
+                    report.Error(subject, "level path names a file no layer provides: " + path);
+                } else {
+                    report.Warning(subject, "level path names a file no layer provides: " + path,
+                                   "supply --base content or --game to check base references");
+                }
+            }
+            if (registry::LevelPathBounded(line) &&
+                !registry::LevelPathFits(logical ? std::string(vfs::LastSegment(path)) : path)) {
+                report.Error(subject, "level path cannot fit the native filename buffer",
+                             "shorten the filename and update this entry");
+            } else if (registry::LevelPathBounded(line) && logical &&
+                       !registry::LevelPathFits(registry::LevelPathAlias(path, name, ordinal))) {
+                report.Warning(subject, "level filename is too long for a cache alias; "
+                                         "loading depends on the installed physical path",
+                               "shorten the filename and update this entry");
+            }
+            if (logical) {
+                ++ordinal;
+            }
+        }
+    }
+}
+
 }  // namespace
 
 size_t Validate(const ValidationInput& input, const Schemas& schemas, Report& report) {
@@ -239,6 +295,7 @@ size_t Validate(const ValidationInput& input, const Schemas& schemas, Report& re
     checked += CheckCutsceneData(context, input);
     CheckTextureSetDictionaries(input, index, report);
     CheckClothesTextures(input, index, report);
+    CheckLevelFiles(input, index, report);
     if (!input.targets.empty()) {
         RunRegistry(input, index, report);
     }

@@ -402,11 +402,11 @@
         "name": { "description": "Animation name, at most 31 UTF-8 bytes without embedded NUL characters. The schema character limit is supplemented by native validation.", "type": "string", "maxLength": 31 },
         "slot": { "description": "The UV Animation PLG slot (0-7) the animation plays in, as stored; the slots of one material differ. Default: its position in uvAnimations.", "type": "integer", "minimum": 0, "maximum": 7 },
         "interpolation": { "description": "parameter (default): rotation in radians, U/V scale, skew and U/V offsets. linear: a 2x3 matrix. Matches the original RW interpolator type.", "enum": ["parameter", "linear"] },
-        "duration": { "description": "Loop length in seconds. Default: time of the last key.", "type": "number", "minimum": 0 },
+        "duration": { "description": "Positive loop length in seconds, representable as a nonzero finite float32. Default: time of the last key.", "type": "number", "minimum": 0.001 },
         "keys": {
-          "description": "Keyframes in time order; linear interpolation. Without keys the entry is a name only, as a DFF that names an animation its dictionary does not hold: the engine plays its placeholder, two identity keys over one second.",
+          "description": "Keyframes in time order, interpreted by the selected interpolator (parameter by default). Start with one zero-time key per node and provide a later key for each node. Without keys the entry is a name only, as a DFF that names an animation its dictionary does not hold: the engine plays its placeholder, two identity keys over one second.",
           "type": "array",
-          "minItems": 1,
+          "minItems": 2,
           "items": {
             "type": "object",
             "additionalProperties": false,

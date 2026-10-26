@@ -1,12 +1,67 @@
 """UV animation metadata and ordered parameter-key editing."""
 
 import copy
+import math
+import struct
 
-from . import gtasa_data, schema, upgrade_setup
+from . import asset_users, gtasa_data, schema, upgrade_setup
 
 IDENTITY = (0., 1., 1., 0., 0., 0.)
 LINEAR_IDENTITY = (1., 0., 0., 1., 0., 0.)
 FLOAT_MAX = 3.4028234663852886e38
+
+
+def shape_check(values):
+    # Editing may contain incomplete keys; export checks playback separately.
+    checked = copy.deepcopy(values)
+    for entry in checked if isinstance(checked, list) else []:
+        if not isinstance(entry, dict):
+            continue
+        duration = entry.get("duration")
+        if type(duration) in (int, float) and 0 <= duration < .001:
+            entry["duration"] = 1.
+        keys = entry.get("keys")
+        if isinstance(keys, list) and len(keys) < 2:
+            if keys:
+                keys.append(copy.deepcopy(keys[0]))
+            else:
+                entry.pop("keys")
+    upgrade_setup.check(checked, schema.properties(schema.definition("material"))["uvAnimations"], "uvAnimations")
+
+
+def playback_error(entry):
+    def f32(number):
+        if type(number) not in (int, float):
+            raise ValueError("UV values must be numbers")
+        value = struct.unpack("<f", struct.pack("<f", number))[0]
+        if not math.isfinite(value):
+            raise ValueError("UV values must fit finite 32-bit floats")
+        return value
+    try:
+        duration = f32(entry["duration"]) if "duration" in entry else None
+        if duration is not None and duration < f32(.001):
+            return "duration must remain finite and at least 0.001 seconds as a 32-bit float"
+        if "keys" not in entry:
+            return ""
+        keys = entry["keys"]
+        if not isinstance(keys, list) or len(keys) < 2:
+            return "inline keys need at least two frames"
+        times = [f32(key["time"]) for key in keys]
+        for key in keys:
+            if len(key["uv"]) != 6:
+                return "each key needs six UV values"
+            for number in key["uv"]:
+                f32(number)
+        if any(t < 0 for t in times) or any(a > b for a, b in zip(times, times[1:])):
+            return "key times must be nonnegative and in time order"
+        nodes = next((i for i, t in enumerate(times) if t != 0), len(times))
+        if nodes == 0 or nodes > 8 or len(times) // nodes < 2:
+            return "start with one zero-time key per node, then a second per node"
+        if duration is None and times[-1] < f32(.001):
+            return "the inferred duration must be at least 0.001 seconds"
+        return ""
+    except (ValueError, OverflowError, KeyError, TypeError, struct.error) as error:
+        return "invalid UV animation: " + str(error)
 
 
 def animations(material):
@@ -15,12 +70,24 @@ def animations(material):
     if gtasa_data.has(material, ("surface",)):
         raise ValueError("Collision surface materials cannot have UV animations")
     values = gtasa_data.get(material, ("uvAnimations",), [])
-    upgrade_setup.check(values, schema.properties(schema.definition("material"))["uvAnimations"], "uvAnimations")
+    shape_check(values)
     return copy.deepcopy(values)
 
 
+def check_export(objects):
+    materials = {material for obj in objects if obj.type == "MESH"
+                 for material in asset_users.materials(obj)}
+    for material in sorted(materials, key=lambda item: item.name):
+        if not gtasa_data.has(material, ("uvAnimations",)):
+            continue
+        for index, entry in enumerate(animations(material)):
+            error = playback_error(entry)
+            if error:
+                raise ValueError("%s UV animation #%d: %s" % (material.name, index, error))
+
+
 def store(material, values):
-    upgrade_setup.check(values, schema.properties(schema.definition("material"))["uvAnimations"], "uvAnimations")
+    shape_check(values)
     slots = [entry.get("slot", index) for index, entry in enumerate(values)]
     if len(set(slots)) != len(slots):
         raise ValueError("A material plays one UV animation per slot; choose distinct slots")

@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
+    <Filter Include="src\registry" />
+    <Filter Include="src\model" />
     <Filter Include="anim" />
     <Filter Include="collision" />
     <Filter Include="core" />
@@ -38,6 +40,12 @@
     <Filter Include="object">
       <UniqueIdentifier>{7B3E9A15-4C82-4D6F-9E21-5A8C3F1D6B47}</UniqueIdentifier>
     </Filter>
+    <ClCompile Include="..\model\uv_animation_stream.cpp">
+      <Filter>src\model</Filter>
+    </ClCompile>
+    <ClCompile Include="..\registry\level_path.cpp">
+      <Filter>src\registry</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="ResourceConverter.cpp" />

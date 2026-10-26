@@ -1121,6 +1121,11 @@ interpolation does not convert existing keys. Keys stay in time order;
 equal times keep their
 original order. Opening keys at time zero determine the native channel
 grouping, so preserve that layout when editing an imported animation.
+Each node needs at least two keys, and times must not decrease after
+conversion to 32-bit floats. Repeated times are preserved. Duration must stay
+at least 0.001 seconds in that precision;
+zero is invalid. An unfinished single-key draft can remain in the editor,
+but checking or exporting reports an error until it is completed or cleared.
 **Clear Keys (Placeholder)** removes all keys deliberately. Removing the
 last key individually is rejected; removing an animation removes its keys.
 
@@ -1286,3 +1291,8 @@ The plugin writes no log; `validate` is the place to look.
   add-on.
 - **Something else looks stale.** Close the game and delete `cache`; it is
   rebuilt at the next start. Never delete `mods/ids.json`.
+
+Level files in `maps/gta.dat` and `maps/default.dat` are checked by validate
+for missing logical references and overlong IPL/TEXDICTION filenames.
+Shorten names when
+a cache-alias warning appears; successful staging also needs a writable cache.

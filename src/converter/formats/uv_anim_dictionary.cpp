@@ -41,10 +41,11 @@ ParseStatus ReadAnimation(ByteSpan data, UvAnimation& animation) {
     }
     for (size_t i = start; i < animation.frames.size() && reader.Ok(); ++i) {
         const int32_t previous = animation.frames[i].previous;
-        if (previous < 0 || static_cast<size_t>(previous) >= i) {
+        if (start == 0 || previous != static_cast<int32_t>(i - start)) {
             reader.Fail(ParseFailure::Invalid, animation.name + ": key frame " +
                                                    std::to_string(i) + " follows frame " +
-                                                   std::to_string(previous));
+                                                   std::to_string(previous) +
+                                                   "; unsupported UV node predecessor stride");
         }
     }
     return reader.Finish("the key frames");

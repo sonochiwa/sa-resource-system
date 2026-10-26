@@ -1,6 +1,7 @@
 #include "uv_animation_tests.h"
 
 #include "core/json.h"
+#include "converter/formats/uv_anim_dictionary.h"
 #include "model/uv_animation_stream.h"
 #include "model/uv_animations.h"
 #include "test_support.h"
@@ -45,7 +46,7 @@ void TestInterpolatorAndHeader() {
     Check(Read<char>(legacy, 24) == 's' && Read<char>(legacy, 55) == '\0',
           "native UV name occupies its 32-byte field");
     const auto explicitDuration = Stream(R"({"name":"scroll","duration":0)" + keys);
-    Check(Read<float>(explicitDuration, 16) == 0.0f, "explicit zero duration stays explicit");
+    Check(explicitDuration.empty(), "zero duration never reaches the native animation reader");
 }
 
 void TestKeyBytesAndChannelLinks() {
@@ -84,7 +85,9 @@ void TestSlotOwnership() {
                              R"({"name":"","slot":0},)"
                              R"({"name":"second","slot":0,"keys":[{"time":0,"uv":[0,1,1,0,0,0]}]},)"
                              R"({"name":"placeholder","slot":3},)"
-                             R"({"name":"linear","slot":7,"interpolation":"linear","keys":[{"time":0,"uv":[1,0,0,1,0,0]}]})"
+                             R"({"name":"linear","slot":7,"interpolation":"linear","keys":[)"
+                             R"({"time":0,"uv":[1,0,0,1,0,0]},)"
+                             R"({"time":1,"uv":[1,0,0,1,0,0]}]})"
                              R"(]}})";
     cgltf_material material{};
     material.extras.data = const_cast<char*>(json.c_str());
@@ -98,6 +101,61 @@ void TestSlotOwnership() {
     Check(model::UvAnimationStreams(nullptr).empty(), "absent UV material has no slots");
 }
 
+void TestUnsafeKeys() {
+    const std::string key = R"({"time":0,"uv":[0,1,1,0,0,0]})";
+    Check(Stream(R"({"name":"one","keys":[)" + key + "]}").empty(),
+          "one key cannot make native GetNumNodes read past the stream");
+    Check(Stream(R"({"duration":1e-40,"keys":[)" + key +
+                     R"(,{"time":1,"uv":[0,1,1,0,0,0]}]})").empty(),
+          "representable tiny durations cannot stall native repeated subtraction");
+    Check(Stream(R"({"keys":[)" + key + "," + key + "]}").empty(),
+          "all-zero opening keys have no second node keys");
+    const std::string tail = R"(,"uv":[0,1,1,0,0,0]})";
+    for (const char* times : {"2,1"}) {
+        const std::string values(times);
+        const auto a = values.substr(0, values.find(','));
+        const auto b = values.substr(values.find(',') + 1);
+        Check(Stream(R"({"keys":[)" + key + R"(,{"time":)" + a + tail +
+                         R"(,{"time":)" + b + tail + "]}").empty(),
+              "unordered key times are rejected");
+    }
+    Check(Stream(R"({"duration":1e-50,"keys":[)" + key +
+                     R"(,{"time":1,"uv":[0,1,1,0,0,0]}]})").empty(),
+          "positive JSON duration that becomes zero in float32 is rejected");
+    Check(Stream(R"({"keys":[)" + key + "," + key +
+                     R"(,{"time":1,"uv":[0,1,1,0,0,0]}]})").empty(),
+          "every opening node needs a second key");
+}
+
+void TestOriginalPredecessors() {
+    const auto stream = Stream(R"({"name":"source","keys":[)"
+                               R"({"time":0,"uv":[0,1,1,0,0,0]},)"
+                               R"({"time":1,"uv":[0,1,1,0,0,0]},)"
+                               R"({"time":2,"uv":[0,1,1,0,0,0]}]})");
+    auto chunk = [](uint32_t type, const std::vector<uint8_t>& data) {
+        const uint32_t header[] = {type, static_cast<uint32_t>(data.size()), 0};
+        const auto* bytes = reinterpret_cast<const uint8_t*>(header);
+        std::vector<uint8_t> out(bytes, bytes + sizeof(header));
+        out.insert(out.end(), data.begin(), data.end());
+        return out;
+    };
+    for (const bool supported : {true, false}) {
+        auto frames = stream;
+        if (!supported) {
+            const int32_t previous = 0;
+            std::memcpy(frames.data() + 88 + 2 * 32 + 28, &previous, sizeof(previous));
+        }
+        auto dictionary = chunk(1, {1, 0, 0, 0});
+        const auto animation = chunk(0x1B, frames);
+        dictionary.insert(dictionary.end(), animation.begin(), animation.end());
+        std::vector<formats::UvAnimation> parsed;
+        const auto status = formats::ParseUvAnimDictionary(
+            {dictionary.data(), dictionary.size()}, parsed);
+        Check(status.Ok() == supported,
+              "original UV chains cannot silently change during conversion: " + status.message);
+    }
+}
+
 }  // namespace
 
 void RunUvAnimationTests() {
@@ -105,6 +163,8 @@ void RunUvAnimationTests() {
     TestInterpolatorAndHeader();
     TestKeyBytesAndChannelLinks();
     TestSlotOwnership();
+    TestUnsafeKeys();
+    TestOriginalPredecessors();
 }
 
 }  // namespace tests

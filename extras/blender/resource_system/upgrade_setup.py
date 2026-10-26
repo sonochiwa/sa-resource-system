@@ -48,6 +48,9 @@ def check(value, rule, path):
     elif kind in ("integer", "number"):
         if not rule.get("minimum", value) <= value <= rule.get("maximum", value):
             raise ValueError(path + " is outside the allowed range")
+        if ("exclusiveMinimum" in rule and value <= rule["exclusiveMinimum"] or
+                "exclusiveMaximum" in rule and value >= rule["exclusiveMaximum"]):
+            raise ValueError(path + " is outside the allowed range")
 
 
 def validate(settings):

@@ -21,6 +21,46 @@ editor, data, templates, glb, faces = [importlib.import_module(ADDON_MODULE + ".
 
 
 class UvEditorTests(unittest.TestCase):
+    def test_unsafe_playback_and_float32_boundaries(self):
+        def animation(times, **extra):
+            return dict(name="own", keys=[dict(time=t, uv=list(editor.IDENTITY))
+                                          for t in times], **extra)
+        for entry in (animation([0]), animation([0, 0]), animation([0, 2, 1]),
+                      animation([0, 0, 1]),
+                      animation([0, 1], duration=0), animation([0, 1], duration=1e-40),
+                      animation([0, 1e-40]), animation([0, 1], duration=1e-50)):
+            with self.subTest(entry=entry):
+                self.assertTrue(editor.playback_error(entry))
+        self.assertFalse(editor.playback_error(animation([0, 1, 1])))
+        self.assertFalse(editor.playback_error(animation([0, 0, 1, 1])))
+        self.assertFalse(editor.playback_error(animation([0, 1], duration=2)))
+        self.assertFalse(editor.playback_error(dict(name="placeholder")))
+
+    def test_draft_remains_editable_but_cannot_export(self):
+        editor.metadata(self.material, "ADD", entry={"name": "draft"})
+        editor.key(self.material, 0, "ADD", entry={"time": 0., "uv": list(editor.IDENTITY)})
+        self.assertEqual(len(editor.animations(self.material)[0]["keys"]), 1)
+        data.write(bpy.context.object, {"role": "root", "drawDistance": 100.})
+        bpy.context.window_manager.gtasa_category = "objects"
+        with tempfile.TemporaryDirectory(prefix="rs_uv_draft_") as folder:
+            target = Path(folder) / "objects/own_draft.glb"
+            target.parent.mkdir()
+            with self.assertRaises(RuntimeError):
+                bpy.ops.export_scene.gtasa_glb(filepath=str(target), validate=False)
+            self.assertFalse(target.exists())
+        editor.key(self.material, 0, "ADD", entry={"time": 1., "uv": list(editor.IDENTITY)})
+        self.assertFalse(editor.playback_error(editor.animations(self.material)[0]))
+
+    def test_legacy_short_duration_can_be_repaired_without_changing_keys(self):
+        keys = [{"time": t, "uv": list(editor.IDENTITY)} for t in (0., 1.)]
+        data.write(self.material, {"uvAnimations": [{"name": "legacy", "duration": 1e-40,
+                                                    "keys": keys}]})
+        self.assertTrue(editor.playback_error(editor.animations(self.material)[0]))
+        editor.metadata(self.material, "EDIT", index=0,
+                        entry={"name": "legacy", "duration": 1.})
+        self.assertEqual(editor.animations(self.material)[0]["keys"], keys)
+        self.assertFalse(editor.playback_error(editor.animations(self.material)[0]))
+
     def setUp(self):
         previous = bpy.context.scene
         category = bpy.context.window_manager.gtasa_category

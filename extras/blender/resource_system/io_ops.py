@@ -288,6 +288,12 @@ class GTASA_OT_export_glb(bpy.types.Operator, ExportHelper):
         # A glb imported with Blender's own importer keeps the gtasa data
         # that importer could not store as text (repair_words).
         gtasa_data.repair_words()
+        from . import uv_editor
+        try:
+            uv_editor.check_export(context.scene.objects)
+        except ValueError as error:
+            self.report({"ERROR"}, "export cancelled: " + str(error))
+            return {"CANCELLED"}
         category = schema.category_of_path(self.filepath)
         if category:
             context.window_manager.gtasa_category = category

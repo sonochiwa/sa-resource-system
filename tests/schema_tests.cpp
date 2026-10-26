@@ -319,7 +319,8 @@ void TestEmbeddedSchemas() {
                              R"("specular":{"factor":0},"bumpMap":{"coefficient":1},)"
                              R"("envMap":{"mode":"camera","texture":"missingname"},)"
                              R"("uvAnimations":[{"name":"a","slot":3,"keys":[)"
-                             R"({"time":0,"uv":[1,0,0,1,0,0]}]}],)"
+                             R"({"time":0,"uv":[1,0,0,1,0,0]},)"
+                             R"({"time":1,"uv":[1,0,0,1,0,0]}]}],)"
                              R"("textureHints":{"bumpMap":{"filterMode":0,"addressU":4}}})");
     Check(kept.empty(), "kept vanilla material data passes" + Dump(kept));
     Check(Has(Issues(schemas.extras, "#/$defs/material",

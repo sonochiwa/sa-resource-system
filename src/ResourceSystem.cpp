@@ -251,7 +251,9 @@ bool InstallHooks(bool vanilla) {
         autotest::PrepareCrashCapture();
         // Live at once, so the audit sees as much of the start-up as it can.
         if (autotest::CreateFileAuditHooks()) {
-            core::ApplyQueuedHooks();
+            if (!core::ApplyQueuedHooks()) {
+                return false;
+            }
         }
     }
     bool queued = false;
@@ -271,10 +273,7 @@ bool InstallHooks(bool vanilla) {
                  autotest::CreateAutotestHooks() || autotest::CreateRenderTestHooks() ||
                  autotest::CreateProfileTestHooks() || queued;
     }
-    if (queued) {
-        core::ApplyQueuedHooks();
-    }
-    return true;
+    return !queued || core::ApplyQueuedHooks();
 }
 
 DWORD WINAPI Initialize(LPVOID) {

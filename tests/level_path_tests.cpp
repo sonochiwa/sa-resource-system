@@ -61,6 +61,10 @@ void TestLongLevelPaths() {
         Check(CloseHandle(locked) != FALSE, "level path: close source reader");
     }
     Check(ReadFile(source) == "changed", "level path: staging leaves original mod file intact");
+    std::string unbounded;
+    Check(registry::ResolveLevelPath(content, logical, "gta.dat", 0, unbounded, false) &&
+              unbounded == core::Narrow(source.substr(game.size() + 1)),
+          "level path: pointer-based keywords keep long physical paths without copying");
     std::string missing;
     Check(!registry::ResolveLevelPath(content, "maps/missing.ipl", "gta.dat", 0, missing),
           "level path: missing logical path fails");
@@ -88,6 +92,21 @@ void TestLevelPathBoundary() {
 }  // namespace
 
 void RunLevelPathTests() {
+    Check(registry::LevelPathBounded("IPL maps/own.ipl") &&
+              registry::LevelPathBounded("TEXDICTION models/own.txd") &&
+              !registry::LevelPathBounded("IMG models/own.img") &&
+              !registry::LevelPathBounded("IDE maps/own.ide"),
+          "level path: only native filename-copy keywords need staging");
+    Check(registry::LevelPathStart("COLFILE 0 maps/own.col") == 10,
+          "level path: COLFILE slot is skipped");
+    Check(registry::LevelPathStart("# IPL maps/own.ipl") == std::string::npos,
+          "level path: comments have no rewritten path");
+    Check(registry::LevelPathFits(std::string(61, 'x')) &&
+              !registry::LevelPathFits(std::string(62, 'x')),
+          "level path: shared validator boundary includes line ending and NUL");
+    Check(!registry::LevelPathFits(registry::LevelPathAlias(std::string(60, 'x'),
+                                                          "gta.dat", 100)),
+          "level path: offline alias check rejects an unstageable basename");
     TestLongLevelPaths();
     TestLevelPathBoundary();
 }

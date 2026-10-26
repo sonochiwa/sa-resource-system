@@ -81,15 +81,15 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & $env:BLENDER_EXE --factory-startup -b --python-exit-code 1 --python tests/blender_mesh_indices.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-            & $env:BLENDER_EXE --factory-startup -b --python-exit-code 1 --python tests/blender_placements.py
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-            & $env:BLENDER_EXE --factory-startup -b --python-exit-code 1 --python tests/blender_geometry_preparation.py
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-            & $env:BLENDER_EXE --factory-startup -b --python-exit-code 1 --python tests/blender_vehicle_wheel.py
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-            & $env:BLENDER_EXE --factory-startup -b --python-exit-code 1 --python tests/blender_vehicle_identity.py
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-            & $env:BLENDER_EXE --factory-startup -b --python-exit-code 1 --python tests/blender_rigid_positions.py
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $env:BLENDER_EXE --factory-startup -b --python-exit-code 1 --python tests/blender_placements.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $env:BLENDER_EXE --factory-startup -b --python-exit-code 1 --python tests/blender_geometry_preparation.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $env:BLENDER_EXE --factory-startup -b --python-exit-code 1 --python tests/blender_vehicle_wheel.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $env:BLENDER_EXE --factory-startup -b --python-exit-code 1 --python tests/blender_vehicle_identity.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $env:BLENDER_EXE --factory-startup -b --python-exit-code 1 --python tests/blender_rigid_positions.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tests/blender_install.py --blender $env:BLENDER_EXE --out "$env:RUNNER_TEMP\rs-addon-install"
           exit $LASTEXITCODE

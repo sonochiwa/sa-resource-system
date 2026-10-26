@@ -2,6 +2,7 @@
 
 #include "model/extras.h"
 #include "model/uv_animations.h"
+#include "model/uv_animation_stream.h"
 
 #include <cstring>
 #include <string>
@@ -88,6 +89,12 @@ void CheckUvAnimationSlots(const GlbCheck& glb, const core::JsonValue* gtasa,
     for (size_t i = 0; animations && i < animations->Items().size(); ++i) {
         const core::JsonValue& animation = animations->Items()[i];
         const std::string name = animation.StringOr("name", "");
+        const std::string error = model::UvAnimationError(animation);
+        if (!error.empty()) {
+            glb.Out().Error(subject, "UV animation #" + std::to_string(i) + ": " + error,
+                            "use ordered zero-time opening keys and a later key per node; "
+                            "the loader ignores invalid inline animations");
+        }
         if (name.size() > 31 || name.find('\0') != std::string::npos) {
             glb.Out().Error(subject, "UV animation #" + std::to_string(i) +
                                         " name does not fit its 31-byte native string",

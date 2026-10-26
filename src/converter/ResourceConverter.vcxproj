@@ -558,6 +558,8 @@
     <ClCompile Include="validate\collision_checks.cpp" />
     <ClCompile Include="validate\cutscene_checks.cpp" />
     <ClCompile Include="validate\extras_checks.cpp" />
+    <ClCompile Include="..\model\uv_animation_stream.cpp" />
+    <ClCompile Include="..\registry\level_path.cpp" />
     <ClCompile Include="validate\glb_check.cpp" />
     <ClCompile Include="validate\glb_validation.cpp" />
     <ClCompile Include="validate\json_schema.cpp" />

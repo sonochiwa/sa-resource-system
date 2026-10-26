@@ -151,6 +151,50 @@ void TestSlots() {
           "a position past the primitives and a slot given twice are errors" + result.Dump());
 }
 
+void TestUnsafeUvPlayback() {
+    const std::wstring mod = TemporaryDirectory(L"validate_uv_playback");
+    const std::string key = R"({"time":0,"uv":[0,1,1,0,0,0]})";
+    const std::string end = R"({"time":1,"uv":[0,1,1,0,0,0]})";
+    const std::vector<std::string> entries = {
+        R"({"name":"one","keys":[)" + key + "]}",
+        R"({"name":"zero","duration":0,"keys":[)" + key + "," + end + "]}",
+        R"({"name":"unordered","keys":[)" + key + "," + end + "," + key + "]}",
+        R"({"name":"rounded","duration":1e-50,"keys":[)" + key + "," + end + "]}"};
+    for (size_t i = 0; i < entries.size(); ++i) {
+        std::string json = std::string(R"({"asset":{"version":"2.0"},"scenes":[{"nodes":[0]}],)") +
+                           R"("nodes":[{"name":"model","mesh":0}],)" + kGlbTail + "}";
+        json.insert(json.find(R"("name":"body")") + 13,
+                    R"(,"extras":{"gtasa":{"uvAnimations":[)" + entries[i] + "]}}");
+        const std::string name = "objects/unsafe" + std::to_string(i);
+        WriteAsset(mod, name, kObjectData, MakeGlb(json, TriangleBinary()));
+        ValidationResult result;
+        RunValidate(mod, result);
+        Check(result.Has(Severity::kError, "UV animation"),
+              "validate rejects unsafe UV playback " + std::to_string(i) + result.Dump());
+    }
+}
+
+void TestLevelFileValidation() {
+    const std::wstring mod = TemporaryDirectory(L"validate_level_file");
+    WriteAsset(mod, "objects/own", kObjectData, Glb(kRoot, {}));
+    WriteFile(mod + L"\\maps\\gta.dat", "IPL maps/missing.ipl\r\n");
+    ValidationResult missing;
+    RunValidate(mod, missing);
+    Check(missing.Has(Severity::kWarning, "no layer provides"),
+          "validate requests missing base context for level-file references" + missing.Dump());
+    WriteFile(mod + L"\\maps\\gta.dat", "IPL " + std::string(62, 'x') + "\r\n");
+    ValidationResult longName;
+    RunValidate(mod, longName);
+    Check(longName.Has(Severity::kError, "native filename buffer"),
+          "validate rejects a physical level path over the native boundary" + longName.Dump());
+    WriteFile(mod + L"\\maps\\own.ipl", "inst\r\nend\r\n");
+    WriteFile(mod + L"\\maps\\gta.dat", "IPL maps/own.ipl\r\n");
+    ValidationResult valid;
+    RunValidate(mod, valid);
+    Check(!valid.Has(Severity::kError, "level path"),
+          "validate accepts a provided short logical level path" + valid.Dump());
+}
+
 }  // namespace
 
 void RunValidateModelTests() {
@@ -160,6 +204,8 @@ void RunValidateModelTests() {
     TestClumpBreakables();
     TestFloatKeysCompression();
     TestSlots();
+    TestUnsafeUvPlayback();
+    TestLevelFileValidation();
 }
 
 }  // namespace tests

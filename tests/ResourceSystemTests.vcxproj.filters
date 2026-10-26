@@ -88,6 +88,15 @@
     <Filter Include="vendor\minhook\src\hde">
       <UniqueIdentifier>{B016E466-7310-58A8-9AB1-6BFC4328ABC5}</UniqueIdentifier>
     </Filter>
+    <ClCompile Include="..\src\converter\formats\uv_anim_dictionary.cpp">
+      <Filter>src\converter\formats</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\converter\formats\rw_chunk.cpp">
+      <Filter>src\converter\formats</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\converter\rw_ids.cpp">
+      <Filter>src\converter</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="level_path_tests.cpp" />

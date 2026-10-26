@@ -678,6 +678,16 @@ Opening keys at time zero determine the animated node count; later keys
 follow the key that many positions earlier. Preserve their order and channel
 layout. Name-only placeholders use the engine's built-in identity animation.
 
+Inline animations require at least two keys per node. There must be one
+opening zero-time key per node (one to eight nodes), followed by keys in
+nondecreasing time order after conversion to 32-bit floats. Repeated times
+are preserved, as in original game animations. Duration must remain finite
+and at least 0.001 seconds as a 32-bit float; when
+omitted it is the last key time. UV values must also fit finite 32-bit floats.
+Validate rejects unsafe animations; the loader ignores their animation and
+keeps the material static. The converter rejects original predecessor chains
+that cannot be represented by this node stride rather than changing them.
+
 ### 6.5 Animation keys
 
 | Where | Key | Default | Meaning |
@@ -1814,7 +1824,7 @@ sampling settings of its textures, which no PNG holds.
   `IPL maps/la/lae.ipl`, `IDE maps/la/LAe.IDE`,
   `COLFILE 0 maps/coll/WEAPONS.COL`); a line with a vanilla path reads that
   file of the game as before.
-- Resolved level paths that would exceed the game's filename buffer use a
+- Resolved `IPL` and `TEXDICTION` paths exceeding the filename buffer use a
   byte-exact copy under `cache/l/`, retaining the original basename for
   related IPL lookup. Source files and registration names do not change.
   The compact path must fit 61 bytes, leaving room for sanitized line
@@ -1827,6 +1837,12 @@ sampling settings of its textures, which no PNG holds.
   model's glb replaces its line; the `txdp` (texture parents) and `2dfx`
   sections and the lines of models without a file (special character and
   cutscene slots) are read from the IDE file.
+- Other path keywords pass their physical path directly, without staging.
+- Validate checks level-file references and the 61-byte `IPL`/`TEXDICTION`
+  filename limit.
+  A basename that fits by itself but cannot fit a compact cache alias gets
+  a warning: its physical installation path may still fit. Validate cannot
+  predict the player's installation path or cache write permissions.
 - `maps/streaming.json` holds `resources`, the streamed files in the vanilla
   order, and `textureDictionaries` and `animationBlocks`, the texture
   dictionary and animation block names in the order the game's IMG

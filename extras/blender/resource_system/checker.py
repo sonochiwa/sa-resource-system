@@ -88,6 +88,13 @@ def _check_values(owner_kind, datablock, subject, findings, asset_types=()):
     data = gtasa_data.read(datablock)
     if data is None:
         return
+    if owner_kind == "material":
+        from . import uv_editor
+        animations = data.get("uvAnimations", [])
+        for index, entry in enumerate(animations if isinstance(animations, list) else []):
+            error = uv_editor.playback_error(entry) if isinstance(entry, dict) else "expected an object"
+            if error:
+                findings.append(("ERROR", subject, "UV animation #%d: %s" % (index, error)))
     known = dict(schema.properties(gtasa_data.definition(owner_kind)))
     for asset_type in asset_types:
         known.update(schema.asset_definition(asset_type)["properties"])
